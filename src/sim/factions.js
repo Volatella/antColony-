@@ -104,7 +104,7 @@ export function onRaidEnd(g, raid) {
 function shatter(g, c) {
   c.alive = false; c.strength = 0;
   g.say(`${clanTitle(c)} is broken. Its last warriors scatter into the wilds, and ${c.chief} is never seen again.`, 'good');
-  for (const k of g.colonists) if (!k.dead) g.addThought(k, 'A clan was destroyed', 10, DAY_TICKS * 3);
+  for (const k of g.members()) if (!k.dead) g.addThought(k, 'A clan was destroyed', 10, DAY_TICKS * 3);
   g.factions.nextRise = g.tick + DAY_TICKS * g.rng.range(4, 7);
   g.factions.risingSide = c.side;
 }
@@ -145,7 +145,7 @@ export function sendEnvoy(g, c, force = false) {
   if (g.factions.envoys.some(v => v.clan === c.id)) return false;
   if (!force && g.tick - c.lastEnvoy < DAY_TICKS * 3) return false;
   c.lastEnvoy = g.tick;
-  const pop = g.colonists.filter(k => !k.dead).length;
+  const pop = g.members().filter(k => !k.dead).length;
   const greedy = c.temper === 'greedy' ? 1.4 : 1;
   const demand = { food: Math.round((20 + pop * 1.2) * greedy), wood: Math.round((30 + pop * 1.5) * greedy), iron: g.day > 15 ? Math.round(8 * greedy) : 0 };
   const e = clanEdge(g, c);
@@ -181,9 +181,9 @@ function decide(g, c, v) {
   const col = g.colony, res = col.res, dem = v.demand;
   const threat = c.strength * (1 + c.grudge / 100) * 1.6;
   const might = g.director.strength();
-  const pop = g.colonists.filter(k => !k.dead).length;
+  const pop = g.members().filter(k => !k.dead).length;
   const canPay = Object.entries(dem).every(([k, n]) => res[k] >= n * 1.4) && res.food - dem.food > pop * 5;
-  const captain = g.colonists.find(k => k.id === col.captainId && !k.dead);
+  const captain = g.members().find(k => k.id === col.captainId && !k.dead);
   const proud = captain && captain.traits.includes('brave') ? 0.7 : 1;
   const want = threat * proud > might * 0.85 || (c.grudge > 70 && threat > might * 0.55);
   const what = Object.entries(dem).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ');
@@ -192,13 +192,13 @@ function decide(g, c, v) {
     c.truceUntil = g.tick + DAY_TICKS * g.rng.range(3, 5); c.tributes++;
     c.grudge = clamp(c.grudge - 20, 0, 100);
     g.say(`${g.colony.name} pays ${c.name} tribute (${what}). The envoy rides home and a truce holds - for now.`, 'warn', v);
-    for (const k of g.colonists) if (!k.dead) g.addThought(k, 'We paid tribute to raiders', -3, DAY_TICKS * 2);
+    for (const k of g.members()) if (!k.dead) g.addThought(k, 'We paid tribute to raiders', -3, DAY_TICKS * 2);
   } else {
     c.refusals++;
     c.grudge = clamp(c.grudge + 22 * CLAN_TEMPERS[c.temper].grudge, 0, 100);
     const why = !canPay && want ? 'cannot spare' : 'refuses';
     g.say(`${g.colony.name} ${why} the tribute ${c.name} demands (${what}). "${c.chief} will collect it in blood," the envoy spits.`, 'bad', v);
-    for (const k of g.colonists) if (!k.dead) g.addThought(k, 'We defied the raiders', 3, DAY_TICKS * 2);
+    for (const k of g.members()) if (!k.dead) g.addThought(k, 'We defied the raiders', 3, DAY_TICKS * 2);
     // retribution comes soon (one vendetta at a time)
     if (c.vengeanceAt > g.tick) return;
     const dir = g.director, gap = DAY_TICKS * 1.5;

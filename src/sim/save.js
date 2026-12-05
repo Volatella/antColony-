@@ -6,18 +6,19 @@ import { Director } from './director.js';
 import { Weather, WEATHER } from './weather.js';
 import { Fire } from './fire.js';
 import { RNG } from './rng.js';
-import { TERRAIN, BUILDINGS, ENEMIES, POWERS, TRAITS, TECHS, CLAN_TEMPERS, CLAN_SPECIALS } from './defs.js';
+import { TERRAIN, BUILDINGS, ENEMIES, POWERS, TRAITS, TECHS, CLAN_TEMPERS, CLAN_SPECIALS, SETTLEMENT_COLORS } from './defs.js';
+import { initSettlements } from './settlements.js';
 
 // Save games: a reference-preserving graph serialiser. Shared objects and cycles survive,
 // Maps/Sets/typed arrays round-trip, class instances get their prototypes back, and the
 // static definition tables (buildings, enemies, ...) are stored as references, not copies.
 // Transient caches (pathfinder scratch, spatial hashes) are rebuilt on load.
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2; // 2: many settlements (v1 saves are migrated on load)
 
 const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
 const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
-const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx'], World: ['dirtyTiles'] };
+const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow'], World: ['dirtyTiles'] };
 
 let statics = null;
 function staticTable() {
@@ -75,12 +76,12 @@ export function serialize(game) {
   };
   const root = enc(game);
   const pf = game.pf; // the invaders' current flow field, so a loaded game continues exactly
-  const flow = enc({ dist: pf.dist, extra: pf.extra, hard: pf.hard, hardList: pf.hardList, flowVersion: pf.flowVersion, flowTick: pf.flowTick });
+  const flow = enc({ extra: pf.extra, hard: pf.hard, hardList: pf.hardList, flowVersion: pf.flowVersion, flowTick: pf.flowTick });
   return { v: SAVE_VERSION, seed: game.seed, tick: game.tick, colony: game.colony.name, day: game.day, flow, root, objs };
 }
 
 export function deserialize(data) {
-  if (!data || data.v !== SAVE_VERSION) throw new Error('Unsupported save version');
+  if (!data || (data.v !== SAVE_VERSION && data.v !== 1)) throw new Error('Unsupported save version');
   const { byKey } = staticTable();
   const live = data.objs.map(o => {
     switch (o.t) {
@@ -105,7 +106,10 @@ export function deserialize(data) {
     if (o.t === 'A') for (const e of o.d) x.push(dec(e));
     else if (o.t === 'M') for (const [k, e] of o.d) x.set(dec(k), dec(e));
     else if (o.t === 'S') for (const e of o.d) x.add(dec(e));
-    else if (o.t === 'C' || o.t === 'O') for (const k in o.d) x[k] = dec(o.d[k]);
+    else if (o.t === 'C' || o.t === 'O') for (const k in o.d) {
+      if (data.v === 1 && o.t === 'C' && o.c === 'Game' && k === 'planner') { x.__planner = dec(o.d[k]); continue; } // now a getter
+      x[k] = dec(o.d[k]);
+    }
   });
   const g = dec(data.root), flow = dec(data.flow);
   // rebuild transient caches
@@ -114,9 +118,29 @@ export function deserialize(data) {
   g.ehash = Array.from({ length: g.hashW * g.hashH }, () => []);
   g.world.dirtyTiles = [];
   g.rebuildHash();
-  Object.assign(g.pf, flow);
+  if (data.v === 1) migrateV1(g, flow);
+  else Object.assign(g.pf, flow);
+  g.use(g.colony);
   return g;
 }
 
 export const saveString = game => JSON.stringify(serialize(game));
 export const loadString = str => deserialize(JSON.parse(str));
+
+// v1 had a single colony: wrap it into the realm of settlements.
+function migrateV1(g, flow) {
+  const col = g.colony;
+  Object.assign(col, { id: 0, parent: -1, founded: 0, alive: !g.fallen, color: SETTLEMENT_COLORS[0], keepWasBuilt: true, lord: -1, loyalty: 100, planner: g.__planner, fdist: flow.dist, flowVersion: flow.flowVersion, flowTick: flow.flowTick });
+  if (!col.keepId) { const k = [...g.buildings.values()].find(b => b.type === 'keep'); col.keepId = k ? k.id : 0; }
+  delete g.__planner;
+  g.colonies = [col]; g.focus = 0;
+  for (const c of g.colonists) c.col = 0;
+  for (const b of g.buildings.values()) b.col = 0;
+  for (const e of g.enemies) e.goal = 0;
+  for (const r of g.raids.values()) r.col = 0;
+  for (const m of g.stats.memorial) m.col = m.col || col.name;
+  if (g.cards && g.cards.active) for (const a of g.cards.active) if (a.col === undefined) a.col = 0;
+  initSettlements(g);
+  const { extra, hard, hardList } = flow;
+  Object.assign(g.pf, { extra, hard, hardList });
+}

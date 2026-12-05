@@ -62,7 +62,7 @@ export class Weather {
       if (pick !== prev && (pick !== 'clear' || ['storm', 'blizzard', 'drought'].includes(prev))) this.announce();
     }
     if (this.def.lightning && g.tick % 90 === 0 && g.rng.chance(0.35)) {
-      const col = g.colony, w = g.world;
+      const cols = g.liveColonies ? g.liveColonies() : [g.colony], col = cols.length ? g.rng.pick(cols) : g.colony, w = g.world;
       const x = col.cx + g.rng.int(-45, 45), y = col.cy + g.rng.int(-35, 35);
       if (w.inb(x, y)) g.director.lightning(x, y, 1.2, true);
     }

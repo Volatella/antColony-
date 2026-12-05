@@ -28,7 +28,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 | Power button or hotkey, then click the map | Use a director power (Esc / right-click cancels) |
 | Space, + / - | Pause, change speed (1×–8×) |
 | Shift+F | Follow the selection |
-| P | Show the colony's wall plan |
+| P | Show every town's wall plan |
+| Colony tab → Realm | Click a settlement to fly to it (the panels follow the town nearest the camera) |
 | M or 🎥 | Auto-camera: follow the action |
 | 🔊 or Shift+M | Sound on/off (volume in ⚙ World settings) |
 | ⏩ | Skip ahead: let days pass in the background |
@@ -69,6 +70,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   it can wake you when enemies reach the walls or fate offers a choice.
 - **Sound**, all synthesised on the fly: wind, rain, birdsong and crickets, the clash of blades, arrow volleys,
   cannon booms, collapsing walls and the alarm bell.
+- **Many settlements**: a crowded, well-fed town sends settlers in wagons to found a daughter town elsewhere on the
+  map. Caravans carry trade, tribute and famine relief along roads their wheels wear into the grass, and raiders
+  ambush them. Daughters owe their lord loyalty and may break away; towns that come to hate each other go to war,
+  marching their own soldiers and battering rams on each other's walls — razing a keep makes its town a vassal. The
+  Realm powers let you lead settlers, whisper sedition, stoke a border war or broker peace.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development
