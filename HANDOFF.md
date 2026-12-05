@@ -73,11 +73,43 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   cram 110 people into r=17), and the flow-field Dijkstra got a settled-node marker — float32 rounding was reopening
   settled tiles, making some maps' rebuilds 60 ms instead of 5 ms.
   Not done (ideas for later): catapults, double walls/bastions, armor tiers beyond one, lumber camps/quarries.
-- [ ] **Phase 5: Enemy factions** — persistent raider clans with memory and grudges, envoys demanding tribute
-  (the colony decides), trebuchets and siege towers, sappers that tunnel under walls, flying monsters that ignore walls,
-  more bosses. Powers: Bribe a clan, Curse a clan, Rally the horde.
-- [ ] **Phase 6: Persistence & spectating** — save/load (localStorage + file), chronicle export as a story, statistics
-  screen with graphs, cinematic auto-camera that follows the action, event cards with choices for the director.
+- [x] **Phase 5: Enemy factions** — `src/sim/factions.js`, state in `g.factions` (`clans`, `envoys`, `focus`).
+  Four clans at a time, each with a home side of the map (`side` angle → `clanEdge`), temper (bloodthirsty, greedy,
+  cunning, proud), two specialties (`CLAN_SPECIALS`: sappers, trebuchets, siege towers, wyvern riders, fire archers,
+  brutes) and a named chieftain. Strength regrows daily and is spent by losses (`onEnemyKilled`); grudge rises with
+  kills and refused tribute; fear rises when war hosts are crushed (`onRaidEnd`) — feared clans send gifts and a truce.
+  A clan at ≤0 strength is shattered and a new clan rises 4–7 days later. The storyteller's raid/siege/warlord picks a
+  clan by grudge × strength × (1 − fear) (`pickClan`); war hosts scale with `clanPoints` and add specialty troops
+  (`clanExtras`), plus the chieftain (boss; killing him guts the clan) when grudge ≥ 70 in a siege. Envoys ride in
+  under a white flag and demand food/wood/iron; the colony pays if the clan looks stronger than it (`decide`,
+  brave captains are prouder) and can spare it, otherwise one vendetta raid is scheduled (respects a 1.5-day gap).
+  New invaders in `enemy.js`: sappers burrow at R+5 (hidden from `ehash`, untargetable), tunnel to R−4 and emerge;
+  trebuchets stop at range 15 and lob splash stones at towers/walls (enemy splash now hits buildings and colonists);
+  siege towers dock at a wall and unload 6 warriors inside; wyvern riders fly over everything (`fly`); mountain troll
+  boss regenerates. Powers: Sappers, Wyvern Riders, Mountain Troll, Rally the Horde, Bribe a Clan, Curse a Clan, Send
+  an Envoy. Colony tab lists clans (click to focus clan powers). Research scoring reacts to the new threats.
+- [x] **Phase 6: Persistence & spectating**
+  - **Save/load** — `src/sim/save.js` is a reference-preserving graph serialiser (Maps, Sets, typed arrays as base64,
+    class prototypes, cycles). Static definition objects (`BUILDINGS.x`, `ENEMIES.x`, `WEATHER.x`, …) are stored as
+    references. The pathfinder's scratch space and the spatial hashes are rebuilt on load; the current flow field is
+    saved, so a loaded game continues exactly (verified byte-identical after 4 more days). A save is ~0.9 MB and
+    takes ~10 ms. **Rules for new code:** sim state must be plain data (no closures: `director.pending` entries are now
+    `{ at, act, ... }` handled by `runPending`); a new class kept in game state must be added to `CLASSES` in save.js,
+    and a new static table referenced from state must be added to `staticTable()`. Bump `SAVE_VERSION` when the
+    shape changes incompatibly.
+  - UI (`src/ui/extras.js`): 💾 save/load in the browser (`bulwark.save`), autosave every in-game day
+    (`bulwark.autosave`), download/upload save files, and Continue / Load buttons on the start screen.
+  - **Chronicle as a story** — `src/sim/story.js` turns `g.annals` (every non-trivial log entry, kept separately from
+    the 400-line chronicle) into Markdown: seasons, days, epilogue, clans, heroes, remembered leaders. Read it in-game
+    or download `.md`.
+  - **Statistics** (📊) — six charts from `stats.history` (now also soldiers, iron, buildings, born/died/killed,
+    influence) plus causes of death (`stats.causes`), the memorial (`stats.memorial`) and heroes.
+  - **Auto-camera** (🎥 / M) — picks the most interesting thing (war hosts near the walls, bosses, fires, envoys at
+    the gate, recent dramatic chronicle entries, everyday life, the town from above), tracks it and eases between
+    shots; any manual camera input hands control back.
+  - **Event cards** — `src/sim/cards.js`: every 1.5–3 days fate offers the Director a choice (prayer for rain, a
+    veteran stranger, a comet, a clan feud, the harvest feast, rats, a chieftain's duel challenge, a soldier losing
+    heart). Choices may cost or earn Influence; an ignored card resolves to its `dflt` after ~0.8 days.
 - [ ] **Phase 7: Audio & performance** — WebAudio procedural ambience, combat, alarm bells; move the sim into a Web
   Worker; target 500+ units at 8×.
 - [ ] **Phase 8: Many settlements** — bigger maps, migrants founding daughter colonies, caravans and wars between them.

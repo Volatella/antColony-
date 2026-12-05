@@ -48,6 +48,12 @@ export const ENEMIES = {
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
+  sapper:  { name: 'Sapper', hp: 55, speed: 0.05, dmg: 5, cd: 30, range: 1.1, bdmg: 14, cost: 14, color: '#a0784a', r: 0.28, sapper: true },
+  trebuchet: { name: 'Trebuchet', hp: 450, speed: 0.022, dmg: 0, cd: 230, range: 15, bdmg: 170, cost: 70, color: '#6d4c2f', r: 0.6, siege: true, artillery: true },
+  siegetower: { name: 'Siege Tower', hp: 900, speed: 0.024, dmg: 0, cd: 60, range: 1.3, bdmg: 30, cost: 80, color: '#7a5a3a', r: 0.65, siege: true, carrier: 6 },
+  wyvern:  { name: 'Wyvern Rider', hp: 110, speed: 0.085, dmg: 12, cd: 26, range: 1.2, bdmg: 5, cost: 28, color: '#3f7f5f', r: 0.42, flying: true },
+  chieftain: { name: 'Clan Chieftain', hp: 1000, speed: 0.05, dmg: 28, cd: 28, range: 1.4, bdmg: 45, cost: 120, color: '#2c1a4a', r: 0.6, boss: true, chief: true },
+  troll:   { name: 'Mountain Troll', hp: 1800, speed: 0.04, dmg: 40, cd: 40, range: 1.5, bdmg: 80, cost: 140, color: '#5b6b4a', r: 0.75, boss: true, beast: true, regen: 0.6 },
   warlord: { name: 'Warlord', hp: 1400, speed: 0.045, dmg: 35, cd: 30, range: 1.5, bdmg: 60, cost: 150, color: '#4a0e4e', r: 0.7, boss: true },
 };
 
@@ -57,6 +63,10 @@ export const POWERS = [
   { id: 'beasts',    group: 'Wrath',    name: 'Beast Pack',      cost: 14, target: 'edge',  key: '3', desc: 'Hungry wolves and bears stalk the colony.' },
   { id: 'warlord',   group: 'Wrath',    name: 'Warlord',         cost: 90, target: 'edge',  key: '4', desc: 'A legendary warlord and his guard.' },
   { id: 'horrors',   group: 'Wrath',    name: 'Night Horrors',   cost: 35, target: 'none',  key: '5', desc: 'Shadows crawl out of the forests.' },
+  { id: 'sappers',   group: 'Wrath',    name: 'Sappers',         cost: 30, target: 'edge',  key: '6', desc: 'Sappers tunnel under the walls and burst up inside.' },
+  { id: 'wyverns',   group: 'Wrath',    name: 'Wyvern Riders',   cost: 40, target: 'edge',  key: '7', desc: 'Riders on wyverns fly over every wall.' },
+  { id: 'troll',     group: 'Wrath',    name: 'Mountain Troll',  cost: 70, target: 'edge',  key: '9', desc: 'A regenerating troll lumbers down from the hills.' },
+  { id: 'rally',     group: 'Wrath',    name: 'Rally the Horde', cost: 80, target: 'none',  key: '8', desc: 'Every clan marches at once, each from its own lands.' },
   { id: 'lightning', group: 'Nature',   name: 'Lightning',       cost: 4,  target: 'point', key: 'q', radius: 1.5, desc: 'Strike a point with lightning.' },
   { id: 'meteor',    group: 'Nature',   name: 'Meteor',          cost: 30, target: 'point', key: 'w', radius: 4, desc: 'Devastating impact. Leaves an iron-rich crater.' },
   { id: 'wildfire',  group: 'Nature',   name: 'Wildfire',        cost: 12, target: 'point', key: 'y', radius: 2, desc: 'Set the land ablaze. Spreads through forests, fields and wood.' },
@@ -77,6 +87,9 @@ export const POWERS = [
   { id: 'discord',   group: 'Mischief', name: 'Sow Discord',     cost: 15, target: 'none',  key: 'v', desc: 'Old grudges flare. Opinions sour and fists fly.' },
   { id: 'prophet',   group: 'Mischief', name: 'Send a Prophet',  cost: 20, target: 'edge',  key: 'b', desc: 'A wandering prophet joins, preaching hope... or doom.' },
   { id: 'revelation', group: 'Grace',   name: 'Revelation',      cost: 25, target: 'none',  key: 'l', desc: "The scholars' current research is completed in a flash of insight." },
+  { id: 'bribe',     group: 'Grace',    name: 'Bribe a Clan',    cost: 25, target: 'none',  key: 'x', desc: 'The chosen clan (or the angriest) swears a four-day truce.' },
+  { id: 'curse',     group: 'Mischief', name: 'Curse a Clan',    cost: 20, target: 'none',  key: 'c', desc: 'Sickness sweeps the chosen (or strongest) clan\'s camp.' },
+  { id: 'envoy',     group: 'Mischief', name: 'Send an Envoy',   cost: 12, target: 'none',  key: 'n', desc: 'A clan sends an envoy demanding tribute. Will the colony pay?' },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
@@ -97,6 +110,24 @@ export const TRAITS = [
   { id: 'nightowl', name: 'Night owl', desc: 'Needs less rest.' },
 ];
 export const RAIDER_CLANS = ['the Ashen Hand', 'the Red Fang', 'the Hollow Crown', 'the Iron Wolves', 'the Pale Riders', 'the Thornborn', 'the Grim Tide', 'the Ninth Banner'];
+export const CLAN_COLORS = ['#9c9c9c', '#d0402a', '#d4b030', '#5c7fa6', '#e8e8e8', '#5a9a40', '#2a8a9a', '#9a4ad0'];
+export const CLAN_TEMPERS = {
+  bloodthirsty: { name: 'Bloodthirsty', raid: 1.4, envoy: 0.3, grudge: 1.2 },
+  greedy:       { name: 'Greedy', raid: 0.9, envoy: 2.2, grudge: 0.9 },
+  cunning:      { name: 'Cunning', raid: 1, envoy: 1, grudge: 1, sly: true },
+  proud:        { name: 'Proud', raid: 1, envoy: 1, grudge: 1.7 },
+};
+// a clan's specialty adds troops to its war hosts once the day is late enough
+export const CLAN_SPECIALS = {
+  sappers:   { name: 'Sappers', unit: 'sapper', day: 12, weight: 15 },
+  artillery: { name: 'Trebuchets', unit: 'trebuchet', day: 16, per: 260 },
+  towers:    { name: 'Siege towers', unit: 'siegetower', day: 13, per: 300 },
+  wyverns:   { name: 'Wyvern riders', unit: 'wyvern', day: 17, weight: 14 },
+  fire:      { name: 'Fire archers', unit: 'firearcher', day: 6, weight: 26 },
+  brutes:    { name: 'Brutes', unit: 'brute', day: 5, weight: 24 },
+};
+export const CHIEF_NAMES = ['Grukk', 'Vorna', 'Haldrek', 'Skarn', 'Morrigu', 'Teg', 'Ulfrik', 'Brana', 'Kezzar', 'Ysmay', 'Dravik', 'Hel'];
+export const CHIEF_EPITHETS = ['the Red', 'Ironjaw', 'Half-Hand', 'the Pale', 'Bonebreaker', 'the Cruel', 'Oathless', 'Stormborn', 'the Hungry', 'Ashmantle'];
 
 // Technologies researched at libraries. The governor picks the order based on what it has faced.
 export const TECHS = [

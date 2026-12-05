@@ -8,6 +8,8 @@ import { Planner } from './planner.js';
 import { Director } from './director.js';
 import { Weather } from './weather.js';
 import { Fire } from './fire.js';
+import { initFactions, dailyFactions, updateEnvoys, onEnemyKilled, onRaidEnd } from './factions.js';
+import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
 
@@ -30,7 +32,8 @@ export class Game {
     this.log = [];
     this.raids = new Map();
     this.fallen = false;
-    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [] };
+    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [], causes: {}, memorial: [], peakPop: 0 };
+    this.annals = []; // every notable chronicle entry, kept for the story export
     const W = this.world.W, H = this.world.H;
     this.hashW = Math.ceil(W / CELL); this.hashH = Math.ceil(H / CELL);
     this.uhash = Array.from({ length: this.hashW * this.hashH }, () => []);
@@ -50,6 +53,8 @@ export class Game {
     this.fire = new Fire(this);
     this.planner = new Planner(this);
     this.director = new Director(this, opts);
+    initFactions(this);
+    initCards(this);
     this.found();
   }
 
@@ -66,6 +71,7 @@ export class Game {
   // ---------- chronicle ----------
   say(text, kind = 'info', at = null) {
     this.log.push({ text, kind, day: this.day, time: this.clock(), at, tick: this.tick });
+    if (kind !== 'info' && kind !== 'chat') { this.annals.push({ text, kind, day: this.day, time: this.clock(), tick: this.tick }); if (this.annals.length > 6000) this.annals.splice(0, 1000); }
     if (this.log.length > 400) this.log.splice(0, this.log.length - 400);
   }
 
@@ -210,7 +216,7 @@ export class Game {
     for (const a of this.ehash) a.length = 0;
     const hw = this.hashW;
     for (const c of this.colonists) if (!c.dead) this.uhash[((c.y / CELL) | 0) * hw + ((c.x / CELL) | 0)].push(c);
-    for (const e of this.enemies) if (!e.dead) this.ehash[((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0)].push(e);
+    for (const e of this.enemies) if (!e.dead && !e.burrowed) this.ehash[((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0)].push(e);
   }
   near(hash, x, y, r, fn) {
     const hw = this.hashW, hh = this.hashH;
@@ -252,15 +258,20 @@ export class Game {
       this.stats.died++;
       releaseClaims(this, u);
       if (u.inside) leaveBuilding(this, u);
-      const how = cause || (src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
+      const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
+      this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
+      this.stats.memorial.push({ name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
+      if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
       this.stats.killed++;
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
-      if (u.def.boss) { this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) this.addThought(c, 'The warlord is dead!', 15, DAY_TICKS * 3); }
+      onEnemyKilled(this, u, src);
+      if (u.def.boss) { if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
   }
   addThought(c, text, mood, dur) {
@@ -312,6 +323,9 @@ export class Game {
       this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     }
     this.updateRaids();
+    updateEnvoys(this);
+    updateCards(this);
+    if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     this.planner.update();
     this.director.update();
     this.weather.update();
@@ -328,7 +342,11 @@ export class Game {
 
   recordHistory() {
     const alive = this.colonists.filter(c => !c.dead && !c.gone);
-    this.stats.history.push({ t: this.tick, pop: alive.length, food: this.colony.res.food, wood: this.colony.res.wood, stone: this.colony.res.stone, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0 });
+    const r = this.colony.res;
+    this.stats.peakPop = Math.max(this.stats.peakPop || 0, alive.length);
+    let built = 0; for (const b of this.buildings.values()) if (b.built && !b.crop) built++;
+    this.stats.history.push({ t: this.tick, pop: alive.length, food: r.food, wood: r.wood, stone: r.stone, iron: r.iron, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0,
+      soldiers: alive.filter(c => c.role === 'soldier').length, buildings: built, killed: this.stats.killed, died: this.stats.died, born: this.stats.born, influence: this.director.influence });
     if (this.stats.history.length > 600) this.stats.history.shift();
   }
 
@@ -367,6 +385,7 @@ export class Game {
             r.reported = true; this.stats.raidsRepelled++;
             this.colony.threatMemory += r.size / 10;
             if (r.kind !== 'horrors') for (const c of this.colonists) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
+            onRaidEnd(this, r);
           }
           if (r.alive === 0) r.done = true;
         }
@@ -432,7 +451,14 @@ export class Game {
           if (p.fire && this.rng.chance(tgt.def && tgt.def.w ? 0.4 : 0.15)) this.fire.ignite(Math.round(tx), Math.round(ty), 120);
           if (p.splash) {
             this.addFx('boom', tx, ty, 20, { r: p.splash });
-            this.near(this.ehash, tx, ty, p.splash, e => { if (e !== tgt) this.damageUnit(e, p.dmg * 0.5, src); });
+            if (p.team === 'enemy') {
+              this.near(this.uhash, tx, ty, p.splash, c => { if (c !== tgt && !c.inside) this.damageUnit(c, p.dmg * 0.15, src, 'crushed by a trebuchet stone'); });
+              const hit = new Set([tgt]), r = Math.ceil(p.splash);
+              for (let yy = Math.round(ty) - r; yy <= Math.round(ty) + r; yy++) for (let xx = Math.round(tx) - r; xx <= Math.round(tx) + r; xx++) {
+                const b = this.buildingAt(xx, yy); if (!b || hit.has(b) || b.crop || Math.hypot(xx - tx, yy - ty) > p.splash) continue;
+                hit.add(b); this.damageBuilding(b, p.dmg * 0.4, src);
+              }
+            } else this.near(this.ehash, tx, ty, p.splash, e => { if (e !== tgt) this.damageUnit(e, p.dmg * 0.5, src); });
           }
         }
         continue;

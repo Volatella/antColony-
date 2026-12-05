@@ -63,7 +63,31 @@ canvas.spark { width: 100%; height: 60px; background: rgba(255,255,255,0.03); bo
 .form label { display: grid; gap: 4px; color: var(--muted); }
 button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; background: var(--accent); color: #1a1408; border: none; }
 .card ul { padding-left: 18px; }
-#update { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #1c1e25; border: 1px solid var(--accent); max-width: 520px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
+#update { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #1c1e25; border: 1px solid var(--accent); max-width: 520px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
 #update.hidden { display: none; }
 #update .msg { flex: 1; font-size: 13px; }
 .buildtag { margin-top: 10px; font-size: 11px; text-align: center; opacity: 0.6; }
+
+/* Phase 6: saves, stats, story, event cards */
+.card.wide { width: min(980px, 92vw); max-height: 88vh; overflow: auto; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.grid2 button { padding: 8px; }
+#continueBox button { margin-top: 8px; width: 100%; padding: 9px; }
+.storytext { white-space: pre-wrap; font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.5; max-height: 70vh; overflow: auto; padding: 4px 8px 12px; }
+.storytext h1 { font-size: 24px; margin: 4px 0; } .storytext h2 { font-size: 18px; margin: 14px 0 4px; color: var(--accent); }
+.storytext h3 { font-size: 15px; margin: 10px 0 2px; }
+.charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.chart { background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.chart h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+.chart canvas { width: 100%; height: 120px; display: block; }
+.chart .lg { font-size: 11px; } .chart .lg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 3px 0 8px; }
+.statcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 12px; font-size: 13px; }
+.statcols h3 { margin: 4px 0; font-size: 13px; color: var(--accent); }
+.statcols ol, .statcols ul { margin: 0; padding-left: 18px; }
+#card { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); width: min(520px, 60vw); background: rgba(24, 20, 30, 0.95); border: 1px solid #8f73c9; border-radius: 12px; padding: 12px 16px; z-index: 6; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+#card.hidden { display: none; }
+#card h3 { margin: 0 0 4px; font-size: 15px; color: #d7c2ff; } #card p { margin: 0 0 10px; font-size: 13px; }
+#card .ch { display: flex; gap: 8px; flex-wrap: wrap; } #card .ch button { flex: 1; min-width: 120px; }
+#card .ch .cost { opacity: 0.75; font-size: 11px; margin-left: 4px; }
+#card .timer { height: 3px; background: #8f73c9; border-radius: 2px; margin-top: 10px; }
+#cineBtn.on { background: var(--accent); color: #1a1408; }

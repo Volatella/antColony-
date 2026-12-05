@@ -11,7 +11,7 @@ meteors, earthquakes, wildfires, droughts and blizzards, or grant harvests, refu
 
 - **Online (auto-updating):** https://volatella.github.io/antColony-/ (deployed from `main` by GitHub Pages). Every
   merge to `main` redeploys; an open tab checks for a new build every 2 minutes (and when you come back to it),
-  reloads by itself on the title screen and offers *Reload now / Later* mid-game. Bookmark it or install it to your
+  reloads by itself on the title screen and offers *Reload now / Later* mid-game (Reload now autosaves; pick *Continue* to resume). Bookmark it or install it to your
   home screen. One-time setup: *Settings → Pages → Source: GitHub Actions*.
 - **Offline, single file:** open `dist/bulwark.html` in any modern browser by double-clicking it.
 - **From source:** `node tools/serve.mjs` then open http://localhost:8080
@@ -29,6 +29,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 | Space, + / - | Pause, change speed (1×–8×) |
 | F | Follow the selection |
 | P | Show the colony's wall plan |
+| M or 🎥 | Auto-camera: follow the action |
+| 📊 / 💾 | Statistics / saves, loading and the chronicle as a story |
 
 ## What the colony does without you
 
@@ -53,6 +55,14 @@ No dependencies, no install. Plain JavaScript and Canvas.
   Ballistics and gunpowder turn towers into ballista and cannon towers; spike traps line the approaches; earthworks
   dig a ditch that slows attackers; plate armor, dressed stone, fortification, crop rotation and herbal medicine
   strengthen the town. A market sells surplus timber.
+- **Raider clans** remember. Each has its own lands, temper, specialties and chieftain; grudges grow with every
+  warrior slain and every refused tribute, crushing defeats breed fear (and gifts), and a broken clan is replaced by a
+  new power. Envoys demand tribute and the colony decides whether to pay. Sappers tunnel under walls, trebuchets batter
+  towers from afar, siege towers unload warriors over the ramparts, and wyvern riders ignore walls entirely.
+- **Fate's choices**: now and then a card offers the Director a choice — answer a prayer, take in a stranger, bring
+  down a comet, set clans against each other, bless a champion's duel. Ignore it and fate decides.
+- **Saves and spectating**: autosave every day, save/load in the browser or as a file, read or download the whole
+  chronicle as a story, statistics with graphs, and an auto-camera (M) that follows the action.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

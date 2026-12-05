@@ -1,6 +1,8 @@
 // Auto-update for the hosted build. The deploy workflow stamps <meta name="build"> with the commit and publishes a
 // matching version.json; this polls it and picks up new deploys. With no game running it reloads straight away;
-// mid-game it offers a reload instead of throwing the world away. Local/offline builds ("dev") never check.
+// mid-game it offers a reload that autosaves first, so the world can be continued from the start screen. Local/offline builds ("dev") never check.
+import { saveString } from './sim/save.js';
+
 const CHECK_MS = 2 * 60 * 1000;
 
 export function startUpdater(app) {
@@ -23,8 +25,11 @@ export function startUpdater(app) {
       if (offered === next) return;
       offered = next;
       const bar = document.getElementById('update');
-      bar.querySelector('.msg').textContent = `A new version of Bulwark is out (${next}).${app.game ? ' Reloading starts a new world.' : ''}`;
-      bar.querySelector('.go').onclick = () => reloadTo(next);
+      bar.querySelector('.msg').textContent = `A new version of Bulwark is out (${next}). Your world is saved on reload: pick Continue to resume it.`;
+      bar.querySelector('.go').onclick = () => {
+        try { if (app.game) localStorage.setItem('bulwark.autosave', saveString(app.game)); } catch { /* storage full: reload anyway */ }
+        reloadTo(next);
+      };
       bar.querySelector('.later').onclick = () => bar.classList.add('hidden');
       bar.classList.remove('hidden');
     } catch { /* offline or mid-deploy: try again later */ }
