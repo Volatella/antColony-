@@ -24,13 +24,13 @@ function score(g, t) {
   const pop = g.colonists.filter(c => !c.dead).length || 1;
   switch (t.id) {
     case 'agriculture': return 1 + (col.res.food < pop * 6 ? 1 : 0);
-    case 'masonry': return 1 + (s.firearcher || 0) * 0.03 + (s.ram || 0) * 0.05;
+    case 'masonry': return 1 + (s.firearcher || 0) * 0.03 + (s.ram || 0) * 0.05 + (s.trebuchet || 0) * 0.12;
     case 'traps': return 1 + (s.total || 0) * 0.004 + (s.wolf || 0) * 0.01;
     case 'medicine': return 0.8 + (col.plagues || 0) * 0.5;
-    case 'ballistics': return 1.2 + (s.brute || 0) * 0.03 + (s.ram || 0) * 0.08 + (s.warlord || 0) * 0.3;
-    case 'earthworks': return 0.9 + (s.ram || 0) * 0.1 + (s.brute || 0) * 0.02;
+    case 'ballistics': return 1.2 + (s.brute || 0) * 0.03 + (s.ram || 0) * 0.08 + (s.warlord || 0) * 0.3 + (s.wyvern || 0) * 0.06 + (s.siegetower || 0) * 0.08;
+    case 'earthworks': return 0.9 + (s.ram || 0) * 0.1 + (s.brute || 0) * 0.02 + (s.siegetower || 0) * 0.15;
     case 'armor': return 1 + (s.archer || 0) * 0.015 + (s.firearcher || 0) * 0.015;
-    case 'fortification': return 1;
+    case 'fortification': return 1 + (s.sapper || 0) * 0.04 + (s.trebuchet || 0) * 0.08;
     case 'gunpowder': return 1.3;
   }
   return 1;

@@ -3,7 +3,10 @@
 export function updateEnemy(g, e) {
   const w = g.world, def = e.def;
   if (e.cd > 0) e.cd--;
+  if (def.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen);
+  if (def.flying) return fly(g, e);
   if (e.fleeing) return flee(g, e);
+  if (def.sapper && !e.dug && sap(g, e)) return;
   if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
     const tb = g.buildingAt(Math.round(e.x), Math.round(e.y));
     if (tb && tb.def.trap && tb.built && tb.hp > 1) {
@@ -53,6 +56,14 @@ export function updateEnemy(g, e) {
     const b = flammableNear(g, e, def.range);
     if (b) { g.shoot(e, b, def.bdmg, { fire: true }); e.cd = def.cd; return; }
   }
+  // trebuchets stop at range and hurl stones at the walls
+  if (def.artillery) {
+    if (!(--e.aimT > 0) || !e.aimB || !g.buildings.has(e.aimB.id)) { e.aimT = 30; e.aimB = siegeTarget(g, e, def.range); }
+    if (e.aimB) {
+      if (e.cd <= 0) { g.shoot(e, e.aimB, def.bdmg, { kind: 'stone', splash: 1.3, speed: 0.32, miss: g.rng.chance(0.25) }); e.cd = def.cd; }
+      return;
+    }
+  }
   // ranged units shoot at walls/towers in range when nothing else to do
   const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
   const n = g.pf.flowNext(i);
@@ -65,6 +76,7 @@ export function updateEnemy(g, e) {
   if (bid) {
     const b = g.buildings.get(bid);
     if (b && b.built && b.def.eblock) {
+      if (def.carrier && !e.unloaded && b.def.wall) unload(g, e, b);
       if (def.ranged) { // archers stand off and shoot defenders or the obstacle
         const c = g.nearestColonist(e.x, e.y, def.range, k => !k.inside || isTowerGarrison(g, k));
         if (c && e.cd <= 0) { g.shoot(e, c, def.dmg, { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
@@ -74,6 +86,95 @@ export function updateEnemy(g, e) {
   }
   const nx = n % w.W, ny = (n - nx) / w.W;
   moveTo(g, e, nx, ny);
+}
+
+// ---- special invaders ----
+
+// Flyers ignore walls and terrain: they hunt colonists in the open, else harass buildings.
+function fly(g, e) {
+  const def = e.def, col = g.colony;
+  const sp = def.speed * g.weather.get('move');
+  if (e.fleeing) {
+    if (!e.fleeTo) { const a = Math.atan2(e.y - col.cy, e.x - col.cx); e.fleeTo = [col.cx + Math.cos(a) * 300, col.cy + Math.sin(a) * 300]; }
+    const dx = e.fleeTo[0] - e.x, dy = e.fleeTo[1] - e.y, d = Math.hypot(dx, dy);
+    e.x += dx / d * sp; e.y += dy / d * sp;
+    if (!g.world.inb(Math.round(e.x), Math.round(e.y))) e.gone = e.dead = true;
+    return;
+  }
+  if (--e.think <= 0) {
+    e.think = 15;
+    const c = g.nearestColonist(e.x, e.y, 30, k => !k.inside || isTowerGarrison(g, k));
+    e.target = c ? c.id : null;
+    if (!c && !e.aimB) e.aimB = g.nearestOf([...g.buildings.values()].filter(b => b.built && !b.crop && !b.def.trap), col.cx + g.rng.range(-8, 8), col.cy + g.rng.range(-8, 8));
+  }
+  let tx, ty, c = null;
+  if (e.target) { c = g.colonists.find(k => k.id === e.target); if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; c = null; } }
+  if (c) { tx = c.x; ty = c.y; }
+  else if (e.aimB && g.buildings.has(e.aimB.id)) { tx = e.aimB.x + e.aimB.def.w / 2 - 0.5; ty = e.aimB.y + e.aimB.def.h / 2 - 0.5; }
+  else { e.aimB = null; tx = col.cx; ty = col.cy; }
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+  const reach = c ? def.range : (e.aimB ? Math.max(e.aimB.def.w, e.aimB.def.h) / 2 + 0.7 : 0.5);
+  if (d > reach) { e.x += dx / d * Math.min(sp, d); e.y += dy / d * Math.min(sp, d); return; }
+  if (e.cd > 0) return;
+  if (c) { g.damageUnit(c, def.dmg * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
+  else if (e.aimB) hitBuilding(g, e, e.aimB);
+  e.cd = def.cd;
+}
+
+// Sappers burrow near the walls, tunnel beneath them and burst up inside.
+function sap(g, e) {
+  const col = g.colony, w = g.world;
+  const d = Math.hypot(e.x - col.cx, e.y - col.cy);
+  if (!e.burrowed) {
+    if (d > col.ringR + 5) return false;
+    e.burrowed = true; e.target = null;
+    g.addFx('dust', e.x, e.y, 20);
+    return true;
+  }
+  const sp = e.def.speed * 0.6;
+  e.x += (col.cx - e.x) / d * sp; e.y += (col.cy - e.y) / d * sp;
+  if ((g.tick + e.id) % 25 === 0) g.addFx('dust', e.x, e.y, 14);
+  if (d < Math.max(3, col.ringR - 4)) {
+    const i = w.nearest(Math.round(e.x), Math.round(e.y), j => w.tpass[j] && !w.bgrid[j], 6);
+    if (i < 0) return true; // keep digging
+    e.x = i % w.W; e.y = (i / w.W) | 0; e.burrowed = false; e.dug = true;
+    g.addFx('debris', e.x, e.y, 20, { size: 1 });
+    const raid = g.raids.get(e.raid);
+    if (raid && !raid.sapNote) { raid.sapNote = true; g.say(`Sappers burst out of the ground inside the walls of ${col.name}!`, 'bad', { x: e.x, y: e.y }); }
+  }
+  return true;
+}
+
+// Siege towers dock at a wall and pour their warriors over it.
+function unload(g, e, b) {
+  const w = g.world, col = g.colony;
+  e.unloaded = true;
+  const a = Math.atan2(b.y - col.cy, b.x - col.cx);
+  const lx = Math.round(b.x - Math.cos(a) * 2), ly = Math.round(b.y - Math.sin(a) * 2);
+  const i = w.nearest(lx, ly, j => w.tpass[j] && !w.bgrid[j] && Math.hypot(j % w.W - col.cx, ((j / w.W) | 0) - col.cy) < col.ringR - 0.5, 4);
+  if (i < 0) return;
+  const raid = g.raids.get(e.raid);
+  for (let k = 0; k < e.def.carrier; k++) {
+    const u = g.spawnEnemy(k % 3 === 2 ? 'brute' : 'raider', (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), e.raid);
+    u.banner = e.banner;
+  }
+  if (raid) raid.size += e.def.carrier;
+  g.addFx('dust', i % w.W, (i / w.W) | 0, 20);
+  g.say(`A siege tower reaches the walls - warriors pour over the ramparts!`, 'bad', { x: b.x, y: b.y });
+}
+
+// Artillery prefers towers, then walls and gates, then anything else in range.
+function siegeTarget(g, e, r) {
+  let best = null, bs = -1e9;
+  const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
+  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+    const b = g.buildingAt(x, y);
+    if (!b || !b.built || b.crop || b.def.trap) continue;
+    const d = Math.hypot(x - e.x, y - e.y); if (d > r) continue;
+    const s = (b.def.garrison ? 30 : b.def.wall ? 18 : 8) - d;
+    if (s > bs) { bs = s; best = b; }
+  }
+  return best;
 }
 
 function isTowerGarrison(g, c) { const b = c.inside ? g.buildings.get(c.inside) : null; return !!(b && b.def.garrison); }

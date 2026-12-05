@@ -600,7 +600,7 @@ function runTask(g, c) {
     }
     case 'fight': {
       const e = t.target ? g.enemies.find(x => x.id === t.target) : null;
-      if (!e || e.dead || e.gone || (e.fleeing && distTo(c, e.x, e.y) > 6) || distTo(c, e.x, e.y) > 50) return endTask(g, c);
+      if (!e || e.dead || e.gone || e.burrowed || (e.fleeing && distTo(c, e.x, e.y) > 6) || distTo(c, e.x, e.y) > 50) return endTask(g, c);
       if (c.hp < c.maxHp * (c.traits.includes('coward') ? 0.5 : c.traits.includes('brave') ? 0.15 : 0.25) && !c.hero) return setTask(g, c, { type: 'flee' });
       if (tryAttack(g, c, e)) { c.path = null; return; }
       const r = attackRange(c);

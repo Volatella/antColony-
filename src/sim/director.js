@@ -1,6 +1,7 @@
 import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
 import { festival, discord, surname } from './social.js';
 import { completeResearch, pickResearch } from './research.js';
+import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -58,6 +59,35 @@ export class Director {
       case 'beasts': return this.raid(t, this.raidPoints(0.6), 'beasts');
       case 'warlord': return this.raid(t, this.raidPoints(1.4), 'warlord');
       case 'horrors': return this.horrors(this.raidPoints(0.9));
+      case 'sappers': return this.raid(t, this.raidPoints(0.7), 'sappers');
+      case 'wyverns': return this.raid(t, this.raidPoints(0.8), 'wyverns');
+      case 'troll': return this.raid(t, this.raidPoints(1.2), 'troll');
+      case 'rally': {
+        const cl = liveClans(g); if (!cl.length) return false;
+        g.say(pre + 'The war horns sound in every valley. All the clans march at once!', 'bad');
+        cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, fn: () => this.clanAttack(c, 'raid', 0.9, '', true) }));
+        return true;
+      }
+      case 'bribe': {
+        const c = this.focusedClan() || liveClans(g).sort((a, b) => b.grudge - a.grudge)[0];
+        if (!c) return false;
+        c.truceUntil = Math.max(c.truceUntil, g.tick) + DAY_TICKS * 4; c.grudge = Math.max(0, c.grudge - 30);
+        g.say(pre + `Gold changes hands in the night. ${clanTitle(c)} swear a truce with ${g.colony.name}.`, 'good');
+        return true;
+      }
+      case 'curse': {
+        const c = this.focusedClan() || liveClans(g).sort((a, b) => b.strength - a.strength)[0];
+        if (!c) return false;
+        c.strength *= 0.55; c.fear = Math.min(100, c.fear + 10);
+        g.say(pre + `A wasting sickness sweeps the camps of ${c.name}. Their warriors die in their tents.`, 'info');
+        return true;
+      }
+      case 'envoy': {
+        const c = this.focusedClan() || pickClan(g, true);
+        if (!c) return false;
+        if (onTruce(g, c)) c.truceUntil = g.tick;
+        return sendEnvoy(g, c, true);
+      }
       case 'lightning': this.lightning(t.x, t.y); return true;
       case 'smite': { const u = t.unit; this.lightning(u.x, u.y, 0.4); g.damageUnit(u, 9999, null, 'struck down by the heavens'); return true; }
       case 'meteor': this.meteor(t.x, t.y); return true;
@@ -175,12 +205,14 @@ export class Director {
     return i < 0 ? null : { x: i % w.W, y: (i / w.W) | 0 };
   }
 
-  spawnGroup(sp, list, raid) {
+  spawnGroup(sp, list, raid, clan) {
     const g = this.g, w = g.world;
     for (const type of list) {
       const i = w.nearest(sp.x + g.rng.int(-3, 3), sp.y + g.rng.int(-3, 3), j => w.tpass[j] && g.pf.dist[j] < 1e8, 10);
       if (i < 0) continue;
-      g.spawnEnemy(type, (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), raid.id);
+      const e = g.spawnEnemy(type, (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), raid.id);
+      if (clan) e.banner = clan.color;
+      if (type === 'chieftain' && clan) e.name = clan.chief;
     }
     raid.size = raid.alive = list.length;
   }
@@ -197,29 +229,54 @@ export class Director {
     return out;
   }
 
-  raid(t, points, kind) {
+  focusedClan() { const f = this.g.factions; const c = f.focus ? f.clans.find(k => k.id === f.focus && k.alive) : null; return c || null; }
+
+  // A clan's war host, from its own lands.
+  clanAttack(c, kind, mult = 1, pre = '', force = false) {
+    if (!c || !c.alive || (!force && onTruce(this.g, c))) return false;
+    if (force) c.truceUntil = 0;
+    this.lastAttack = this.g.tick; this.nextEvent = Math.max(this.nextEvent, this.g.tick + DAY_TICKS);
+    return this.raid({ clan: c, edge: clanEdge(this.g, c) }, Math.round(this.raidPoints(kind === 'siege' ? 2.2 : 1) * mult), kind, pre);
+  }
+
+  raid(t, points, kind, pre = '') {
     const g = this.g;
     const live = g.enemies.filter(e => !e.dead).length;
     const room = Math.max(0, 420 - live);
-    const sp = this.edgeSpawn(t);
+    const clanKinds = ['raid', 'siege', 'warlord', 'sappers', 'wyverns'];
+    let clan = t && t.clan ? t.clan : null;
+    if (!clan && clanKinds.includes(kind)) clan = this.focusedClan() || pickClan(g, true);
+    if (clan) points = clanPoints(clan, points);
+    const sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null);
     if (!sp || room <= 0) return false;
     let list;
     const fireA = g.day >= 8 ? 14 : 0;
+    const ex = clan && kind !== 'sappers' && kind !== 'wyverns' ? clanExtras(g, clan, points, kind) : { add: [], table: [] };
     if (kind === 'beasts') list = this.compose(points, [['wolf', 70], ['bear', 30]]);
+    else if (kind === 'troll') list = ['troll', ...this.compose(points * 0.4, [['wolf', 70], ['bear', 30]])];
+    else if (kind === 'sappers') list = this.compose(points, [['sapper', 60], ['raider', 25], ['archer', 15]]);
+    else if (kind === 'wyverns') { list = this.compose(points, [['wyvern', 100]]); while (list.length < 3) list.push('wyvern'); }
     else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25], ['firearcher', fireA * 1.5]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
     else if (kind === 'warlord') { list = ['warlord', ...this.compose(points * 0.5, [['raider', 40], ['brute', 30], ['archer', 30]])]; }
-    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18], ['firearcher', fireA]] : [['raider', 60], ['archer', 40], ['firearcher', fireA / 2]]);
+    else list = this.compose(points, (points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18], ['firearcher', fireA]] : [['raider', 60], ['archer', 40], ['firearcher', fireA / 2]]).concat(ex.table));
+    if (kind !== 'beasts' && kind !== 'troll') list = ex.add.concat(list);
     list = list.slice(0, room);
-    const clan = g.rng.pick(RAIDER_CLANS);
-    const name = kind === 'beasts' ? 'The beasts' : kind === 'warlord' ? `The Warlord of ${clan.replace('the ', '')}` : clan[0].toUpperCase() + clan.slice(1);
-    const raid = { id: g.nextId++, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false };
+    const cname = clan ? clan.name : g.rng.pick(RAIDER_CLANS);
+    const title = cname[0].toUpperCase() + cname.slice(1);
+    const name = kind === 'beasts' ? 'The beasts' : kind === 'troll' ? 'The troll and its pack' : kind === 'warlord' ? `The Warlord of ${cname.replace('the ', '')}` : title;
+    const raid = { id: g.nextId++, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' || kind === 'troll' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false, list };
     g.raids.set(raid.id, raid);
-    this.spawnGroup(sp, list, raid);
-    const dir = sp.x === 0 ? 'west' : sp.x >= g.world.W - 2 ? 'east' : sp.y === 0 ? 'north' : sp.y >= g.world.H - 2 ? 'south' : (sp.x < g.colony.cx ? 'west' : 'east');
-    const what = kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
+    if (clan) noteRaid(g, clan, raid);
+    this.spawnGroup(sp, list, raid, clan);
+    const dir = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][((Math.round(Math.atan2(sp.y - g.colony.cy, sp.x - g.colony.cx) / (Math.PI / 4)) % 8) + 8) % 8];
+    const extra = list.includes('chieftain') ? ` ${raid.chief} rides at their head!` : list.includes('trebuchet') ? ' They drag trebuchets.' : list.includes('siegetower') ? ' Siege towers roll behind them.' : '';
+    const what = pre + (kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
+      : kind === 'troll' ? `The ground shakes: a mountain troll comes down from the ${dir} with ${list.length - 1} beasts.`
+      : kind === 'sappers' ? `${name} send ${list.length} sappers from the ${dir}. Watch the ground.`
+      : kind === 'wyverns' ? `Wings on the wind! ${list.length} wyvern riders of ${cname} fly in from the ${dir}.`
       : kind === 'siege' ? `SIEGE! ${name} march from the ${dir} with ${list.length} warriors and battering rams.`
       : kind === 'warlord' ? `${name} marches from the ${dir} with ${list.length - 1} sworn blades.`
-      : `${name} raid from the ${dir} - ${list.length} warriors.`;
+      : `${name} raid from the ${dir} - ${list.length} warriors.`) + extra;
     g.say(what, 'bad', sp);
     for (const c of g.colonists) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
     return true;
@@ -326,7 +383,7 @@ export class Director {
     const table = [
       ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
-      ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
@@ -335,7 +392,7 @@ export class Director {
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
     const scale = st.mult;
-    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors'];
+    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll'];
     // give the colony room to breathe between attacks, more so while it is young
     const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
     if (attacks.includes(pick) && g.tick - (this.lastAttack || -1e9) < minGap) {
@@ -346,10 +403,15 @@ export class Director {
     if (attacks.includes(pick)) this.lastAttack = g.tick;
     let ok;
     switch (pick) {
-      case 'raid': ok = this.raid(null, Math.round(this.raidPoints(1) * scale), 'raid'); break;
+      case 'raid': case 'siege': case 'warlord': {
+        const c = pickClan(g);
+        if (!c) { ok = this.raid(null, Math.round(this.raidPoints(0.6) * scale), 'beasts'); pick = 'beasts'; break; }
+        ok = this.raid({ clan: c }, Math.round(this.raidPoints(pick === 'siege' ? 2.2 : pick === 'warlord' ? 1.3 : 1) * scale), pick);
+        break;
+      }
       case 'beasts': ok = this.raid(null, Math.round(this.raidPoints(0.6) * scale), 'beasts'); break;
-      case 'siege': ok = this.raid(null, Math.round(this.raidPoints(2.2) * scale), 'siege'); break;
-      case 'warlord': ok = this.raid(null, Math.round(this.raidPoints(1.3) * scale), 'warlord'); break;
+      case 'troll': ok = this.raid(null, Math.round(this.raidPoints(1.2) * scale), 'troll'); break;
+      case 'envoy': { const c = pickClan(g); ok = c ? sendEnvoy(g, c) : false; break; }
       case 'horrors': ok = this.horrors(this.raidPoints(0.8) * scale); break;
       case 'wildfire': {
         // a fire starts somewhere in the woods around the colony
@@ -366,7 +428,7 @@ export class Director {
       default: ok = this.exec(pick, {}, true);
     }
     this.lastStory = pick;
-    const bad = ['raid', 'beasts', 'siege', 'warlord', 'horrors'].includes(pick);
+    const bad = attacks.includes(pick);
     this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)));
   }
 }

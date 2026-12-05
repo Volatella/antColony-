@@ -175,6 +175,8 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
     <p>Weather follows the seasons: rain, thunderstorms (lightning starts fires), fog that blinds the towers, snow and blizzards in winter, droughts in summer. Fire spreads with the wind through forests, fields and anything wooden. Colonists form bucket lines, faster near wells and water. Stone does not burn, and fire archers know it.</p>
     <h3>Research &amp; war engines</h3>
     <p>Once the colony builds a library, its scholars study technologies chosen by the threats they have faced: crop rotation, dressed stone, spike traps, herbal medicine, ballistics, earthworks, plate armor, fortification and finally gunpowder. Ballistics turns watchtowers into ballistae and gunpowder into cannon towers; engines need a crew to fire. Spike traps line the approaches (thickest at the gates), and earthworks dig a ditch beyond the walls that slows every attacker. A market trades surplus timber for food, iron and stone. The <b>Revelation</b> power completes the current study at once.</p>
+    <h3>Raider clans</h3>
+    <p>Four clans share the wilds, each attacking from its own side of the map with its own specialties (sappers who tunnel under walls, trebuchets, siege towers, wyvern riders, fire archers, brutes). Kill their warriors and their grudge grows; crush their war hosts and they grow afraid and may send gifts. Envoys ride in demanding tribute; the colony pays when it feels outmatched, and refuses at its peril. When a clan's grudge runs deep, its chieftain leads the siege in person. Click a clan on the Colony tab to aim <b>Bribe</b>, <b>Curse</b> and <b>Send an Envoy</b> at it.</p>
     <h3>The colony thinks for itself</h3>
     <p>Its governor plans rings of walls (palisades first, stone later), towers, gates, houses, storehouses, barracks, an infirmary and a smithy, and widens its walls as it grows. Fields go outside the walls. Soldiers man towers, hold the walls and sally out; workers flee into the keep. Morale, hunger, rest, sickness, traits and skills drive every colonist.</p>
     <button id="helpClose" class="big">Close</button>
@@ -283,6 +285,12 @@ const ENEMIES = {
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
+  sapper:  { name: 'Sapper', hp: 55, speed: 0.05, dmg: 5, cd: 30, range: 1.1, bdmg: 14, cost: 14, color: '#a0784a', r: 0.28, sapper: true },
+  trebuchet: { name: 'Trebuchet', hp: 450, speed: 0.022, dmg: 0, cd: 230, range: 15, bdmg: 170, cost: 70, color: '#6d4c2f', r: 0.6, siege: true, artillery: true },
+  siegetower: { name: 'Siege Tower', hp: 900, speed: 0.024, dmg: 0, cd: 60, range: 1.3, bdmg: 30, cost: 80, color: '#7a5a3a', r: 0.65, siege: true, carrier: 6 },
+  wyvern:  { name: 'Wyvern Rider', hp: 110, speed: 0.085, dmg: 12, cd: 26, range: 1.2, bdmg: 5, cost: 28, color: '#3f7f5f', r: 0.42, flying: true },
+  chieftain: { name: 'Clan Chieftain', hp: 1000, speed: 0.05, dmg: 28, cd: 28, range: 1.4, bdmg: 45, cost: 120, color: '#2c1a4a', r: 0.6, boss: true, chief: true },
+  troll:   { name: 'Mountain Troll', hp: 1800, speed: 0.04, dmg: 40, cd: 40, range: 1.5, bdmg: 80, cost: 140, color: '#5b6b4a', r: 0.75, boss: true, beast: true, regen: 0.6 },
   warlord: { name: 'Warlord', hp: 1400, speed: 0.045, dmg: 35, cd: 30, range: 1.5, bdmg: 60, cost: 150, color: '#4a0e4e', r: 0.7, boss: true },
 };
 
@@ -292,6 +300,10 @@ const POWERS = [
   { id: 'beasts',    group: 'Wrath',    name: 'Beast Pack',      cost: 14, target: 'edge',  key: '3', desc: 'Hungry wolves and bears stalk the colony.' },
   { id: 'warlord',   group: 'Wrath',    name: 'Warlord',         cost: 90, target: 'edge',  key: '4', desc: 'A legendary warlord and his guard.' },
   { id: 'horrors',   group: 'Wrath',    name: 'Night Horrors',   cost: 35, target: 'none',  key: '5', desc: 'Shadows crawl out of the forests.' },
+  { id: 'sappers',   group: 'Wrath',    name: 'Sappers',         cost: 30, target: 'edge',  key: '6', desc: 'Sappers tunnel under the walls and burst up inside.' },
+  { id: 'wyverns',   group: 'Wrath',    name: 'Wyvern Riders',   cost: 40, target: 'edge',  key: '7', desc: 'Riders on wyverns fly over every wall.' },
+  { id: 'troll',     group: 'Wrath',    name: 'Mountain Troll',  cost: 70, target: 'edge',  key: '9', desc: 'A regenerating troll lumbers down from the hills.' },
+  { id: 'rally',     group: 'Wrath',    name: 'Rally the Horde', cost: 80, target: 'none',  key: '8', desc: 'Every clan marches at once, each from its own lands.' },
   { id: 'lightning', group: 'Nature',   name: 'Lightning',       cost: 4,  target: 'point', key: 'q', radius: 1.5, desc: 'Strike a point with lightning.' },
   { id: 'meteor',    group: 'Nature',   name: 'Meteor',          cost: 30, target: 'point', key: 'w', radius: 4, desc: 'Devastating impact. Leaves an iron-rich crater.' },
   { id: 'wildfire',  group: 'Nature',   name: 'Wildfire',        cost: 12, target: 'point', key: 'y', radius: 2, desc: 'Set the land ablaze. Spreads through forests, fields and wood.' },
@@ -312,6 +324,9 @@ const POWERS = [
   { id: 'discord',   group: 'Mischief', name: 'Sow Discord',     cost: 15, target: 'none',  key: 'v', desc: 'Old grudges flare. Opinions sour and fists fly.' },
   { id: 'prophet',   group: 'Mischief', name: 'Send a Prophet',  cost: 20, target: 'edge',  key: 'b', desc: 'A wandering prophet joins, preaching hope... or doom.' },
   { id: 'revelation', group: 'Grace',   name: 'Revelation',      cost: 25, target: 'none',  key: 'l', desc: "The scholars' current research is completed in a flash of insight." },
+  { id: 'bribe',     group: 'Grace',    name: 'Bribe a Clan',    cost: 25, target: 'none',  key: 'x', desc: 'The chosen clan (or the angriest) swears a four-day truce.' },
+  { id: 'curse',     group: 'Mischief', name: 'Curse a Clan',    cost: 20, target: 'none',  key: 'c', desc: 'Sickness sweeps the chosen (or strongest) clan\'s camp.' },
+  { id: 'envoy',     group: 'Mischief', name: 'Send an Envoy',   cost: 12, target: 'none',  key: 'n', desc: 'A clan sends an envoy demanding tribute. Will the colony pay?' },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
@@ -332,6 +347,24 @@ const TRAITS = [
   { id: 'nightowl', name: 'Night owl', desc: 'Needs less rest.' },
 ];
 const RAIDER_CLANS = ['the Ashen Hand', 'the Red Fang', 'the Hollow Crown', 'the Iron Wolves', 'the Pale Riders', 'the Thornborn', 'the Grim Tide', 'the Ninth Banner'];
+const CLAN_COLORS = ['#9c9c9c', '#d0402a', '#d4b030', '#5c7fa6', '#e8e8e8', '#5a9a40', '#2a8a9a', '#9a4ad0'];
+const CLAN_TEMPERS = {
+  bloodthirsty: { name: 'Bloodthirsty', raid: 1.4, envoy: 0.3, grudge: 1.2 },
+  greedy:       { name: 'Greedy', raid: 0.9, envoy: 2.2, grudge: 0.9 },
+  cunning:      { name: 'Cunning', raid: 1, envoy: 1, grudge: 1, sly: true },
+  proud:        { name: 'Proud', raid: 1, envoy: 1, grudge: 1.7 },
+};
+// a clan's specialty adds troops to its war hosts once the day is late enough
+const CLAN_SPECIALS = {
+  sappers:   { name: 'Sappers', unit: 'sapper', day: 12, weight: 15 },
+  artillery: { name: 'Trebuchets', unit: 'trebuchet', day: 16, per: 260 },
+  towers:    { name: 'Siege towers', unit: 'siegetower', day: 13, per: 300 },
+  wyverns:   { name: 'Wyvern riders', unit: 'wyvern', day: 17, weight: 14 },
+  fire:      { name: 'Fire archers', unit: 'firearcher', day: 6, weight: 26 },
+  brutes:    { name: 'Brutes', unit: 'brute', day: 5, weight: 24 },
+};
+const CHIEF_NAMES = ['Grukk', 'Vorna', 'Haldrek', 'Skarn', 'Morrigu', 'Teg', 'Ulfrik', 'Brana', 'Kezzar', 'Ysmay', 'Dravik', 'Hel'];
+const CHIEF_EPITHETS = ['the Red', 'Ironjaw', 'Half-Hand', 'the Pale', 'Bonebreaker', 'the Cruel', 'Oathless', 'Stormborn', 'the Hungry', 'Ashmantle'];
 
 // Technologies researched at libraries. The governor picks the order based on what it has faced.
 const TECHS = [
@@ -346,7 +379,7 @@ const TECHS = [
   { id: 'gunpowder', name: 'Gunpowder', cost: 650, needs: ['ballistics', 'armor'], desc: 'Ballista towers can be rebuilt as cannon towers.' },
 ];
 
-return { TICKS_PER_SEC, DAY_TICKS, DAYS_PER_SEASON, SEASONS, T, TERRAIN, BUILDINGS, ENEMIES, POWERS, FIRST_NAMES, LAST_NAMES, TRAITS, RAIDER_CLANS, TECHS };
+return { TICKS_PER_SEC, DAY_TICKS, DAYS_PER_SEASON, SEASONS, T, TERRAIN, BUILDINGS, ENEMIES, POWERS, FIRST_NAMES, LAST_NAMES, TRAITS, RAIDER_CLANS, CLAN_COLORS, CLAN_TEMPERS, CLAN_SPECIALS, CHIEF_NAMES, CHIEF_EPITHETS, TECHS };
 })();
 
 // ---- src/sim/world.js ----
@@ -859,13 +892,13 @@ function score(g, t) {
   const pop = g.colonists.filter(c => !c.dead).length || 1;
   switch (t.id) {
     case 'agriculture': return 1 + (col.res.food < pop * 6 ? 1 : 0);
-    case 'masonry': return 1 + (s.firearcher || 0) * 0.03 + (s.ram || 0) * 0.05;
+    case 'masonry': return 1 + (s.firearcher || 0) * 0.03 + (s.ram || 0) * 0.05 + (s.trebuchet || 0) * 0.12;
     case 'traps': return 1 + (s.total || 0) * 0.004 + (s.wolf || 0) * 0.01;
     case 'medicine': return 0.8 + (col.plagues || 0) * 0.5;
-    case 'ballistics': return 1.2 + (s.brute || 0) * 0.03 + (s.ram || 0) * 0.08 + (s.warlord || 0) * 0.3;
-    case 'earthworks': return 0.9 + (s.ram || 0) * 0.1 + (s.brute || 0) * 0.02;
+    case 'ballistics': return 1.2 + (s.brute || 0) * 0.03 + (s.ram || 0) * 0.08 + (s.warlord || 0) * 0.3 + (s.wyvern || 0) * 0.06 + (s.siegetower || 0) * 0.08;
+    case 'earthworks': return 0.9 + (s.ram || 0) * 0.1 + (s.brute || 0) * 0.02 + (s.siegetower || 0) * 0.15;
     case 'armor': return 1 + (s.archer || 0) * 0.015 + (s.firearcher || 0) * 0.015;
-    case 'fortification': return 1;
+    case 'fortification': return 1 + (s.sapper || 0) * 0.04 + (s.trebuchet || 0) * 0.08;
     case 'gunpowder': return 1.3;
   }
   return 1;
@@ -1511,7 +1544,7 @@ function runTask(g, c) {
     }
     case 'fight': {
       const e = t.target ? g.enemies.find(x => x.id === t.target) : null;
-      if (!e || e.dead || e.gone || (e.fleeing && distTo(c, e.x, e.y) > 6) || distTo(c, e.x, e.y) > 50) return endTask(g, c);
+      if (!e || e.dead || e.gone || e.burrowed || (e.fleeing && distTo(c, e.x, e.y) > 6) || distTo(c, e.x, e.y) > 50) return endTask(g, c);
       if (c.hp < c.maxHp * (c.traits.includes('coward') ? 0.5 : c.traits.includes('brave') ? 0.15 : 0.25) && !c.hero) return setTask(g, c, { type: 'flee' });
       if (tryAttack(g, c, e)) { c.path = null; return; }
       const r = attackRange(c);
@@ -1657,7 +1690,10 @@ __mods["src/sim/enemy.js"] = (() => {
 function updateEnemy(g, e) {
   const w = g.world, def = e.def;
   if (e.cd > 0) e.cd--;
+  if (def.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen);
+  if (def.flying) return fly(g, e);
   if (e.fleeing) return flee(g, e);
+  if (def.sapper && !e.dug && sap(g, e)) return;
   if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
     const tb = g.buildingAt(Math.round(e.x), Math.round(e.y));
     if (tb && tb.def.trap && tb.built && tb.hp > 1) {
@@ -1707,6 +1743,14 @@ function updateEnemy(g, e) {
     const b = flammableNear(g, e, def.range);
     if (b) { g.shoot(e, b, def.bdmg, { fire: true }); e.cd = def.cd; return; }
   }
+  // trebuchets stop at range and hurl stones at the walls
+  if (def.artillery) {
+    if (!(--e.aimT > 0) || !e.aimB || !g.buildings.has(e.aimB.id)) { e.aimT = 30; e.aimB = siegeTarget(g, e, def.range); }
+    if (e.aimB) {
+      if (e.cd <= 0) { g.shoot(e, e.aimB, def.bdmg, { kind: 'stone', splash: 1.3, speed: 0.32, miss: g.rng.chance(0.25) }); e.cd = def.cd; }
+      return;
+    }
+  }
   // ranged units shoot at walls/towers in range when nothing else to do
   const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
   const n = g.pf.flowNext(i);
@@ -1719,6 +1763,7 @@ function updateEnemy(g, e) {
   if (bid) {
     const b = g.buildings.get(bid);
     if (b && b.built && b.def.eblock) {
+      if (def.carrier && !e.unloaded && b.def.wall) unload(g, e, b);
       if (def.ranged) { // archers stand off and shoot defenders or the obstacle
         const c = g.nearestColonist(e.x, e.y, def.range, k => !k.inside || isTowerGarrison(g, k));
         if (c && e.cd <= 0) { g.shoot(e, c, def.dmg, { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
@@ -1728,6 +1773,95 @@ function updateEnemy(g, e) {
   }
   const nx = n % w.W, ny = (n - nx) / w.W;
   moveTo(g, e, nx, ny);
+}
+
+// ---- special invaders ----
+
+// Flyers ignore walls and terrain: they hunt colonists in the open, else harass buildings.
+function fly(g, e) {
+  const def = e.def, col = g.colony;
+  const sp = def.speed * g.weather.get('move');
+  if (e.fleeing) {
+    if (!e.fleeTo) { const a = Math.atan2(e.y - col.cy, e.x - col.cx); e.fleeTo = [col.cx + Math.cos(a) * 300, col.cy + Math.sin(a) * 300]; }
+    const dx = e.fleeTo[0] - e.x, dy = e.fleeTo[1] - e.y, d = Math.hypot(dx, dy);
+    e.x += dx / d * sp; e.y += dy / d * sp;
+    if (!g.world.inb(Math.round(e.x), Math.round(e.y))) e.gone = e.dead = true;
+    return;
+  }
+  if (--e.think <= 0) {
+    e.think = 15;
+    const c = g.nearestColonist(e.x, e.y, 30, k => !k.inside || isTowerGarrison(g, k));
+    e.target = c ? c.id : null;
+    if (!c && !e.aimB) e.aimB = g.nearestOf([...g.buildings.values()].filter(b => b.built && !b.crop && !b.def.trap), col.cx + g.rng.range(-8, 8), col.cy + g.rng.range(-8, 8));
+  }
+  let tx, ty, c = null;
+  if (e.target) { c = g.colonists.find(k => k.id === e.target); if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; c = null; } }
+  if (c) { tx = c.x; ty = c.y; }
+  else if (e.aimB && g.buildings.has(e.aimB.id)) { tx = e.aimB.x + e.aimB.def.w / 2 - 0.5; ty = e.aimB.y + e.aimB.def.h / 2 - 0.5; }
+  else { e.aimB = null; tx = col.cx; ty = col.cy; }
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+  const reach = c ? def.range : (e.aimB ? Math.max(e.aimB.def.w, e.aimB.def.h) / 2 + 0.7 : 0.5);
+  if (d > reach) { e.x += dx / d * Math.min(sp, d); e.y += dy / d * Math.min(sp, d); return; }
+  if (e.cd > 0) return;
+  if (c) { g.damageUnit(c, def.dmg * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
+  else if (e.aimB) hitBuilding(g, e, e.aimB);
+  e.cd = def.cd;
+}
+
+// Sappers burrow near the walls, tunnel beneath them and burst up inside.
+function sap(g, e) {
+  const col = g.colony, w = g.world;
+  const d = Math.hypot(e.x - col.cx, e.y - col.cy);
+  if (!e.burrowed) {
+    if (d > col.ringR + 5) return false;
+    e.burrowed = true; e.target = null;
+    g.addFx('dust', e.x, e.y, 20);
+    return true;
+  }
+  const sp = e.def.speed * 0.6;
+  e.x += (col.cx - e.x) / d * sp; e.y += (col.cy - e.y) / d * sp;
+  if ((g.tick + e.id) % 25 === 0) g.addFx('dust', e.x, e.y, 14);
+  if (d < Math.max(3, col.ringR - 4)) {
+    const i = w.nearest(Math.round(e.x), Math.round(e.y), j => w.tpass[j] && !w.bgrid[j], 6);
+    if (i < 0) return true; // keep digging
+    e.x = i % w.W; e.y = (i / w.W) | 0; e.burrowed = false; e.dug = true;
+    g.addFx('debris', e.x, e.y, 20, { size: 1 });
+    const raid = g.raids.get(e.raid);
+    if (raid && !raid.sapNote) { raid.sapNote = true; g.say(`Sappers burst out of the ground inside the walls of ${col.name}!`, 'bad', { x: e.x, y: e.y }); }
+  }
+  return true;
+}
+
+// Siege towers dock at a wall and pour their warriors over it.
+function unload(g, e, b) {
+  const w = g.world, col = g.colony;
+  e.unloaded = true;
+  const a = Math.atan2(b.y - col.cy, b.x - col.cx);
+  const lx = Math.round(b.x - Math.cos(a) * 2), ly = Math.round(b.y - Math.sin(a) * 2);
+  const i = w.nearest(lx, ly, j => w.tpass[j] && !w.bgrid[j] && Math.hypot(j % w.W - col.cx, ((j / w.W) | 0) - col.cy) < col.ringR - 0.5, 4);
+  if (i < 0) return;
+  const raid = g.raids.get(e.raid);
+  for (let k = 0; k < e.def.carrier; k++) {
+    const u = g.spawnEnemy(k % 3 === 2 ? 'brute' : 'raider', (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), e.raid);
+    u.banner = e.banner;
+  }
+  if (raid) raid.size += e.def.carrier;
+  g.addFx('dust', i % w.W, (i / w.W) | 0, 20);
+  g.say(`A siege tower reaches the walls - warriors pour over the ramparts!`, 'bad', { x: b.x, y: b.y });
+}
+
+// Artillery prefers towers, then walls and gates, then anything else in range.
+function siegeTarget(g, e, r) {
+  let best = null, bs = -1e9;
+  const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
+  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+    const b = g.buildingAt(x, y);
+    if (!b || !b.built || b.crop || b.def.trap) continue;
+    const d = Math.hypot(x - e.x, y - e.y); if (d > r) continue;
+    const s = (b.def.garrison ? 30 : b.def.wall ? 18 : 8) - d;
+    if (s > bs) { bs = s; best = b; }
+  }
+  return best;
 }
 
 function isTowerGarrison(g, c) { const b = c.inside ? g.buildings.get(c.inside) : null; return !!(b && b.def.garrison); }
@@ -2220,11 +2354,228 @@ class Planner {
 return { Planner };
 })();
 
+// ---- src/sim/factions.js ----
+__mods["src/sim/factions.js"] = (() => {
+const { DAY_TICKS, ENEMIES, RAIDER_CLANS, CLAN_COLORS, CLAN_TEMPERS, CLAN_SPECIALS, CHIEF_NAMES, CHIEF_EPITHETS } = __mods["src/sim/defs.js"];
+
+// Raider clans: persistent factions that remember. Each has a home side of the map,
+// a war strength that grows back over time, a grudge (rises when its warriors die or
+// its envoys are refused) and fear (rises when its war hosts are crushed).
+// Envoys demand tribute; the colony decides on its own whether to pay.
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const clanTitle = c => cap(c.name);
+
+function chiefName(g) { return `${g.rng.pick(CHIEF_NAMES)} ${g.rng.pick(CHIEF_EPITHETS)}`; }
+
+function makeClan(g, used) {
+  const free = RAIDER_CLANS.map((n, k) => k).filter(k => !used.includes(k));
+  const k = free.length ? g.rng.pick(free) : g.rng.int(0, RAIDER_CLANS.length - 1);
+  const specials = g.rng.shuffle(Object.keys(CLAN_SPECIALS).slice()).slice(0, 2);
+  return {
+    id: g.nextId++, idx: k, name: RAIDER_CLANS[k], color: CLAN_COLORS[k],
+    temper: g.rng.pick(Object.keys(CLAN_TEMPERS)), specials,
+    side: 0, strength: g.rng.range(160, 240), grudge: g.rng.range(0, 20), fear: 0,
+    truceUntil: 0, chief: chiefName(g), alive: true, raids: 0, losses: 0, lastEnvoy: -1e9, tributes: 0, refusals: 0,
+  };
+}
+
+function initFactions(g) {
+  const f = { clans: [], envoys: [], nextRise: 0, focus: null };
+  g.factions = f;
+  const base = g.rng.range(0, Math.PI * 2);
+  for (let k = 0; k < 4; k++) {
+    const c = makeClan(g, f.clans.map(c => c.idx));
+    c.side = base + k * Math.PI / 2 + g.rng.range(-0.4, 0.4);
+    f.clans.push(c);
+  }
+}
+
+const liveClans = g => g.factions.clans.filter(c => c.alive);
+const clanById = (g, id) => g.factions.clans.find(c => c.id === id) || null;
+const onTruce = (g, c) => c.truceUntil > g.tick;
+
+// A point on the map edge in the clan's direction from the colony.
+function clanEdge(g, c) {
+  const w = g.world, col = g.colony;
+  let x = col.cx, y = col.cy;
+  const dx = Math.cos(c.side), dy = Math.sin(c.side);
+  while (w.inb(Math.round(x + dx), Math.round(y + dy))) { x += dx; y += dy; }
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+// The clan most eager to attack now (or null when every clan keeps a truce).
+function pickClan(g, ignoreTruce = false) {
+  let best = null, bs = 0;
+  for (const c of liveClans(g)) {
+    if (!ignoreTruce && onTruce(g, c)) continue;
+    const s = (0.3 + c.grudge / 50) * clamp(c.strength / 200, 0.15, 2) * (1 - c.fear / 160) * CLAN_TEMPERS[c.temper].raid * g.rng.range(0.6, 1.4);
+    if (s > bs) { bs = s; best = c; }
+  }
+  return best;
+}
+
+// Scale a war host to the clan's strength and fury.
+function clanPoints(c, points) { return points * clamp(0.55 + c.strength / 700, 0.6, 1.2) * (1 + c.grudge / 400); }
+
+// Extra troops from the clan's specialties, and the chieftain when the grudge runs deep.
+function clanExtras(g, c, points, kind) {
+  const add = [], table = [];
+  for (const id of c.specials) {
+    const sp = CLAN_SPECIALS[id];
+    if (g.day < sp.day) continue;
+    if (sp.weight) table.push([sp.unit, sp.weight]);
+    else if (kind === 'siege' || (points > 260 && g.rng.chance(0.4))) for (let k = 0; k < Math.max(1, Math.round(points / sp.per)); k++) add.push(sp.unit);
+  }
+  if (c.grudge >= 70 && kind === 'siege' && g.day >= 15 && !c.chiefOut) add.push('chieftain');
+  return { add, table };
+}
+
+function noteRaid(g, c, raid) {
+  c.raids++; raid.clan = c.id;
+  if (raid.list && raid.list.includes('chieftain')) { c.chiefOut = true; raid.chief = c.chief; }
+}
+
+// ---------------- consequences ----------------
+function onEnemyKilled(g, e, src) {
+  const raid = g.raids.get(e.raid); if (!raid || !raid.clan) return;
+  const c = clanById(g, raid.clan); if (!c || !c.alive) return;
+  c.strength -= e.def.cost * 0.6; c.losses++;
+  c.grudge = clamp(c.grudge + 0.22 * CLAN_TEMPERS[c.temper].grudge, 0, 100);
+  if (e.def.chief) {
+    c.strength *= 0.45; c.fear = clamp(c.fear + 45, 0, 100); c.chiefOut = false;
+    const old = c.chief; c.chief = chiefName(g);
+    g.say(`${old} of ${c.name} has fallen${src && src.name ? ' to ' + src.name : ''}! ${clanTitle(c)} chooses ${c.chief} as their new chieftain.`, 'good', { x: e.x, y: e.y });
+  }
+}
+
+function onRaidEnd(g, raid) {
+  if (!raid.clan) return;
+  const c = clanById(g, raid.clan); if (!c || !c.alive) return;
+  c.chiefOut = false;
+  const lost = raid.size ? 1 - raid.alive / raid.size : 0;
+  if (lost > 0.5) c.fear = clamp(c.fear + 6 + lost * 14, 0, 100);
+  if (c.strength <= 0) shatter(g, c);
+}
+
+function shatter(g, c) {
+  c.alive = false; c.strength = 0;
+  g.say(`${clanTitle(c)} is broken. Its last warriors scatter into the wilds, and ${c.chief} is never seen again.`, 'good');
+  for (const k of g.colonists) if (!k.dead) g.addThought(k, 'A clan was destroyed', 10, DAY_TICKS * 3);
+  g.factions.nextRise = g.tick + DAY_TICKS * g.rng.range(4, 7);
+  g.factions.risingSide = c.side;
+}
+
+// ---------------- daily rhythm ----------------
+function dailyFactions(g) {
+  const f = g.factions, col = g.colony;
+  for (const c of liveClans(g)) {
+    const fighting = g.enemies.some(e => !e.dead && g.raids.get(e.raid)?.clan === c.id);
+    if (c.strength <= 0 && !fighting) { shatter(g, c); continue; }
+    c.strength = Math.min(220 + g.day * 6, c.strength + 10 + g.day * 0.4);
+    c.grudge = clamp(c.grudge * 0.97 - 0.3, 0, 100);
+    c.fear = clamp(c.fear * 0.9 - 1, 0, 100);
+    // a cowed clan sends gifts to buy peace
+    if (c.fear > 65 && !onTruce(g, c) && g.rng.chance(0.35)) {
+      const gift = { food: g.rng.int(40, 90), iron: g.rng.int(6, 20), stone: g.rng.int(20, 50) };
+      for (const k in gift) col.res[k] += gift[k];
+      c.truceUntil = g.tick + DAY_TICKS * 3; c.grudge *= 0.7;
+      g.say(`${clanTitle(c)}, cowed by their losses, send gifts (${gift.food} food, ${gift.iron} iron, ${gift.stone} stone) and beg for peace.`, 'good');
+    } else if (g.day >= 5 && !onTruce(g, c) && g.tick - c.lastEnvoy > DAY_TICKS * 5 && g.rng.chance(0.05 * CLAN_TEMPERS[c.temper].envoy)) {
+      sendEnvoy(g, c);
+    }
+  }
+  // a new clan rises where an old one fell
+  if (f.nextRise && g.tick >= f.nextRise && liveClans(g).length < 4) {
+    f.nextRise = 0;
+    const c = makeClan(g, f.clans.filter(c => c.alive).map(c => c.idx));
+    c.side = (f.risingSide ?? g.rng.range(0, Math.PI * 2)) + g.rng.range(-0.3, 0.3);
+    c.strength = 150 + g.day * 4; c.grudge = 10;
+    f.clans = f.clans.filter(k => k.alive).concat(c);
+    g.say(`A new power rises in the wilds: ${c.name}, led by ${c.chief}.`, 'warn', clanEdge(g, c));
+  }
+}
+
+// ---------------- envoys ----------------
+function sendEnvoy(g, c, force = false) {
+  if (!c || !c.alive) return false;
+  if (g.factions.envoys.some(v => v.clan === c.id)) return false;
+  if (!force && g.tick - c.lastEnvoy < DAY_TICKS * 3) return false;
+  c.lastEnvoy = g.tick;
+  const pop = g.colonists.filter(k => !k.dead).length;
+  const greedy = c.temper === 'greedy' ? 1.4 : 1;
+  const demand = { food: Math.round((20 + pop * 1.2) * greedy), wood: Math.round((30 + pop * 1.5) * greedy), iron: g.day > 15 ? Math.round(8 * greedy) : 0 };
+  const e = clanEdge(g, c);
+  g.factions.envoys.push({ id: g.nextId++, clan: c.id, x: e.x, y: e.y, stage: 'come', demand, t: 0 });
+  g.say(`An envoy of ${c.name} rides toward ${g.colony.name} under a white flag.`, 'warn', e);
+  return true;
+}
+
+function updateEnvoys(g) {
+  const f = g.factions, col = g.colony, w = g.world;
+  for (const v of f.envoys) {
+    const c = clanById(g, v.clan);
+    v.t++;
+    if (!c || !c.alive) { v.stage = 'leave'; }
+    const home = c ? clanEdge(g, c) : { x: 0, y: 0 };
+    const tx = v.stage === 'leave' ? home.x : col.cx, ty = v.stage === 'leave' ? home.y : col.cy;
+    const dx = tx - v.x, dy = ty - v.y, d = Math.hypot(dx, dy);
+    if (v.stage === 'come') {
+      if (d <= col.ringR + 3) { v.stage = 'wait'; v.t = 0; }
+      else { const sp = 0.06; v.x += dx / d * sp; v.y += dy / d * sp; }
+    } else if (v.stage === 'wait') {
+      if (v.t > 140) { decide(g, c, v); v.stage = 'leave'; }
+    } else {
+      if (d < 1.5) v.gone = true;
+      else { const sp = 0.07; v.x += dx / d * sp; v.y += dy / d * sp; }
+    }
+    if (!w.inb(Math.round(v.x), Math.round(v.y))) v.gone = true;
+  }
+  f.envoys = f.envoys.filter(v => !v.gone);
+}
+
+function decide(g, c, v) {
+  const col = g.colony, res = col.res, dem = v.demand;
+  const threat = c.strength * (1 + c.grudge / 100) * 1.6;
+  const might = g.director.strength();
+  const pop = g.colonists.filter(k => !k.dead).length;
+  const canPay = Object.entries(dem).every(([k, n]) => res[k] >= n * 1.4) && res.food - dem.food > pop * 5;
+  const captain = g.colonists.find(k => k.id === col.captainId && !k.dead);
+  const proud = captain && captain.traits.includes('brave') ? 0.7 : 1;
+  const want = threat * proud > might * 0.85 || (c.grudge > 70 && threat > might * 0.55);
+  const what = Object.entries(dem).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ');
+  if (canPay && want) {
+    for (const [k, n] of Object.entries(dem)) res[k] -= n;
+    c.truceUntil = g.tick + DAY_TICKS * g.rng.range(3, 5); c.tributes++;
+    c.grudge = clamp(c.grudge - 20, 0, 100);
+    g.say(`${g.colony.name} pays ${c.name} tribute (${what}). The envoy rides home and a truce holds - for now.`, 'warn', v);
+    for (const k of g.colonists) if (!k.dead) g.addThought(k, 'We paid tribute to raiders', -3, DAY_TICKS * 2);
+  } else {
+    c.refusals++;
+    c.grudge = clamp(c.grudge + 22 * CLAN_TEMPERS[c.temper].grudge, 0, 100);
+    const why = !canPay && want ? 'cannot spare' : 'refuses';
+    g.say(`${g.colony.name} ${why} the tribute ${c.name} demands (${what}). "${c.chief} will collect it in blood," the envoy spits.`, 'bad', v);
+    for (const k of g.colonists) if (!k.dead) g.addThought(k, 'We defied the raiders', 3, DAY_TICKS * 2);
+    // retribution comes soon (one vendetta at a time)
+    if (c.vengeanceAt > g.tick) return;
+    const dir = g.director, gap = DAY_TICKS * 1.5;
+    const delay = Math.max(Math.round(DAY_TICKS * g.rng.range(0.8, 1.6)), (dir.lastAttack || -1e9) + gap - g.tick);
+    c.vengeanceAt = g.tick + delay;
+    g.director.pending.push({ at: g.tick + delay, fn: () => { if (c.alive) g.director.clanAttack(c, c.grudge > 60 && g.day >= 12 ? 'siege' : 'raid', 1.1, 'Retribution: '); } });
+  }
+}
+
+return { clanTitle, initFactions, liveClans, clanById, onTruce, clanEdge, pickClan, clanPoints, clanExtras, noteRaid, onEnemyKilled, onRaidEnd, dailyFactions, sendEnvoy, updateEnvoys };
+})();
+
 // ---- src/sim/director.js ----
 __mods["src/sim/director.js"] = (() => {
 const { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } = __mods["src/sim/defs.js"];
 const { festival, discord, surname } = __mods["src/sim/social.js"];
 const { completeResearch, pickResearch } = __mods["src/sim/research.js"];
+const { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } = __mods["src/sim/factions.js"];
+
 
 
 
@@ -2284,6 +2635,35 @@ class Director {
       case 'beasts': return this.raid(t, this.raidPoints(0.6), 'beasts');
       case 'warlord': return this.raid(t, this.raidPoints(1.4), 'warlord');
       case 'horrors': return this.horrors(this.raidPoints(0.9));
+      case 'sappers': return this.raid(t, this.raidPoints(0.7), 'sappers');
+      case 'wyverns': return this.raid(t, this.raidPoints(0.8), 'wyverns');
+      case 'troll': return this.raid(t, this.raidPoints(1.2), 'troll');
+      case 'rally': {
+        const cl = liveClans(g); if (!cl.length) return false;
+        g.say(pre + 'The war horns sound in every valley. All the clans march at once!', 'bad');
+        cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, fn: () => this.clanAttack(c, 'raid', 0.9, '', true) }));
+        return true;
+      }
+      case 'bribe': {
+        const c = this.focusedClan() || liveClans(g).sort((a, b) => b.grudge - a.grudge)[0];
+        if (!c) return false;
+        c.truceUntil = Math.max(c.truceUntil, g.tick) + DAY_TICKS * 4; c.grudge = Math.max(0, c.grudge - 30);
+        g.say(pre + `Gold changes hands in the night. ${clanTitle(c)} swear a truce with ${g.colony.name}.`, 'good');
+        return true;
+      }
+      case 'curse': {
+        const c = this.focusedClan() || liveClans(g).sort((a, b) => b.strength - a.strength)[0];
+        if (!c) return false;
+        c.strength *= 0.55; c.fear = Math.min(100, c.fear + 10);
+        g.say(pre + `A wasting sickness sweeps the camps of ${c.name}. Their warriors die in their tents.`, 'info');
+        return true;
+      }
+      case 'envoy': {
+        const c = this.focusedClan() || pickClan(g, true);
+        if (!c) return false;
+        if (onTruce(g, c)) c.truceUntil = g.tick;
+        return sendEnvoy(g, c, true);
+      }
       case 'lightning': this.lightning(t.x, t.y); return true;
       case 'smite': { const u = t.unit; this.lightning(u.x, u.y, 0.4); g.damageUnit(u, 9999, null, 'struck down by the heavens'); return true; }
       case 'meteor': this.meteor(t.x, t.y); return true;
@@ -2401,12 +2781,14 @@ class Director {
     return i < 0 ? null : { x: i % w.W, y: (i / w.W) | 0 };
   }
 
-  spawnGroup(sp, list, raid) {
+  spawnGroup(sp, list, raid, clan) {
     const g = this.g, w = g.world;
     for (const type of list) {
       const i = w.nearest(sp.x + g.rng.int(-3, 3), sp.y + g.rng.int(-3, 3), j => w.tpass[j] && g.pf.dist[j] < 1e8, 10);
       if (i < 0) continue;
-      g.spawnEnemy(type, (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), raid.id);
+      const e = g.spawnEnemy(type, (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), raid.id);
+      if (clan) e.banner = clan.color;
+      if (type === 'chieftain' && clan) e.name = clan.chief;
     }
     raid.size = raid.alive = list.length;
   }
@@ -2423,29 +2805,54 @@ class Director {
     return out;
   }
 
-  raid(t, points, kind) {
+  focusedClan() { const f = this.g.factions; const c = f.focus ? f.clans.find(k => k.id === f.focus && k.alive) : null; return c || null; }
+
+  // A clan's war host, from its own lands.
+  clanAttack(c, kind, mult = 1, pre = '', force = false) {
+    if (!c || !c.alive || (!force && onTruce(this.g, c))) return false;
+    if (force) c.truceUntil = 0;
+    this.lastAttack = this.g.tick; this.nextEvent = Math.max(this.nextEvent, this.g.tick + DAY_TICKS);
+    return this.raid({ clan: c, edge: clanEdge(this.g, c) }, Math.round(this.raidPoints(kind === 'siege' ? 2.2 : 1) * mult), kind, pre);
+  }
+
+  raid(t, points, kind, pre = '') {
     const g = this.g;
     const live = g.enemies.filter(e => !e.dead).length;
     const room = Math.max(0, 420 - live);
-    const sp = this.edgeSpawn(t);
+    const clanKinds = ['raid', 'siege', 'warlord', 'sappers', 'wyverns'];
+    let clan = t && t.clan ? t.clan : null;
+    if (!clan && clanKinds.includes(kind)) clan = this.focusedClan() || pickClan(g, true);
+    if (clan) points = clanPoints(clan, points);
+    const sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null);
     if (!sp || room <= 0) return false;
     let list;
     const fireA = g.day >= 8 ? 14 : 0;
+    const ex = clan && kind !== 'sappers' && kind !== 'wyverns' ? clanExtras(g, clan, points, kind) : { add: [], table: [] };
     if (kind === 'beasts') list = this.compose(points, [['wolf', 70], ['bear', 30]]);
+    else if (kind === 'troll') list = ['troll', ...this.compose(points * 0.4, [['wolf', 70], ['bear', 30]])];
+    else if (kind === 'sappers') list = this.compose(points, [['sapper', 60], ['raider', 25], ['archer', 15]]);
+    else if (kind === 'wyverns') { list = this.compose(points, [['wyvern', 100]]); while (list.length < 3) list.push('wyvern'); }
     else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25], ['firearcher', fireA * 1.5]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
     else if (kind === 'warlord') { list = ['warlord', ...this.compose(points * 0.5, [['raider', 40], ['brute', 30], ['archer', 30]])]; }
-    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18], ['firearcher', fireA]] : [['raider', 60], ['archer', 40], ['firearcher', fireA / 2]]);
+    else list = this.compose(points, (points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18], ['firearcher', fireA]] : [['raider', 60], ['archer', 40], ['firearcher', fireA / 2]]).concat(ex.table));
+    if (kind !== 'beasts' && kind !== 'troll') list = ex.add.concat(list);
     list = list.slice(0, room);
-    const clan = g.rng.pick(RAIDER_CLANS);
-    const name = kind === 'beasts' ? 'The beasts' : kind === 'warlord' ? `The Warlord of ${clan.replace('the ', '')}` : clan[0].toUpperCase() + clan.slice(1);
-    const raid = { id: g.nextId++, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false };
+    const cname = clan ? clan.name : g.rng.pick(RAIDER_CLANS);
+    const title = cname[0].toUpperCase() + cname.slice(1);
+    const name = kind === 'beasts' ? 'The beasts' : kind === 'troll' ? 'The troll and its pack' : kind === 'warlord' ? `The Warlord of ${cname.replace('the ', '')}` : title;
+    const raid = { id: g.nextId++, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' || kind === 'troll' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false, list };
     g.raids.set(raid.id, raid);
-    this.spawnGroup(sp, list, raid);
-    const dir = sp.x === 0 ? 'west' : sp.x >= g.world.W - 2 ? 'east' : sp.y === 0 ? 'north' : sp.y >= g.world.H - 2 ? 'south' : (sp.x < g.colony.cx ? 'west' : 'east');
-    const what = kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
+    if (clan) noteRaid(g, clan, raid);
+    this.spawnGroup(sp, list, raid, clan);
+    const dir = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][((Math.round(Math.atan2(sp.y - g.colony.cy, sp.x - g.colony.cx) / (Math.PI / 4)) % 8) + 8) % 8];
+    const extra = list.includes('chieftain') ? ` ${raid.chief} rides at their head!` : list.includes('trebuchet') ? ' They drag trebuchets.' : list.includes('siegetower') ? ' Siege towers roll behind them.' : '';
+    const what = pre + (kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
+      : kind === 'troll' ? `The ground shakes: a mountain troll comes down from the ${dir} with ${list.length - 1} beasts.`
+      : kind === 'sappers' ? `${name} send ${list.length} sappers from the ${dir}. Watch the ground.`
+      : kind === 'wyverns' ? `Wings on the wind! ${list.length} wyvern riders of ${cname} fly in from the ${dir}.`
       : kind === 'siege' ? `SIEGE! ${name} march from the ${dir} with ${list.length} warriors and battering rams.`
       : kind === 'warlord' ? `${name} marches from the ${dir} with ${list.length - 1} sworn blades.`
-      : `${name} raid from the ${dir} - ${list.length} warriors.`;
+      : `${name} raid from the ${dir} - ${list.length} warriors.`) + extra;
     g.say(what, 'bad', sp);
     for (const c of g.colonists) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
     return true;
@@ -2552,7 +2959,7 @@ class Director {
     const table = [
       ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
-      ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
@@ -2561,7 +2968,7 @@ class Director {
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
     const scale = st.mult;
-    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors'];
+    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll'];
     // give the colony room to breathe between attacks, more so while it is young
     const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
     if (attacks.includes(pick) && g.tick - (this.lastAttack || -1e9) < minGap) {
@@ -2572,10 +2979,15 @@ class Director {
     if (attacks.includes(pick)) this.lastAttack = g.tick;
     let ok;
     switch (pick) {
-      case 'raid': ok = this.raid(null, Math.round(this.raidPoints(1) * scale), 'raid'); break;
+      case 'raid': case 'siege': case 'warlord': {
+        const c = pickClan(g);
+        if (!c) { ok = this.raid(null, Math.round(this.raidPoints(0.6) * scale), 'beasts'); pick = 'beasts'; break; }
+        ok = this.raid({ clan: c }, Math.round(this.raidPoints(pick === 'siege' ? 2.2 : pick === 'warlord' ? 1.3 : 1) * scale), pick);
+        break;
+      }
       case 'beasts': ok = this.raid(null, Math.round(this.raidPoints(0.6) * scale), 'beasts'); break;
-      case 'siege': ok = this.raid(null, Math.round(this.raidPoints(2.2) * scale), 'siege'); break;
-      case 'warlord': ok = this.raid(null, Math.round(this.raidPoints(1.3) * scale), 'warlord'); break;
+      case 'troll': ok = this.raid(null, Math.round(this.raidPoints(1.2) * scale), 'troll'); break;
+      case 'envoy': { const c = pickClan(g); ok = c ? sendEnvoy(g, c) : false; break; }
       case 'horrors': ok = this.horrors(this.raidPoints(0.8) * scale); break;
       case 'wildfire': {
         // a fire starts somewhere in the woods around the colony
@@ -2592,7 +3004,7 @@ class Director {
       default: ok = this.exec(pick, {}, true);
     }
     this.lastStory = pick;
-    const bad = ['raid', 'beasts', 'siege', 'warlord', 'horrors'].includes(pick);
+    const bad = attacks.includes(pick);
     this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)));
   }
 }
@@ -2818,8 +3230,10 @@ const { Planner } = __mods["src/sim/planner.js"];
 const { Director } = __mods["src/sim/director.js"];
 const { Weather } = __mods["src/sim/weather.js"];
 const { Fire } = __mods["src/sim/fire.js"];
+const { initFactions, dailyFactions, updateEnvoys, onEnemyKilled, onRaidEnd } = __mods["src/sim/factions.js"];
 const { onDeath, ADULT_AGE } = __mods["src/sim/social.js"];
 const { hpMult, garrisonCap, hasTech } = __mods["src/sim/research.js"];
+
 
 
 
@@ -2871,6 +3285,7 @@ class Game {
     this.fire = new Fire(this);
     this.planner = new Planner(this);
     this.director = new Director(this, opts);
+    initFactions(this);
     this.found();
   }
 
@@ -3031,7 +3446,7 @@ class Game {
     for (const a of this.ehash) a.length = 0;
     const hw = this.hashW;
     for (const c of this.colonists) if (!c.dead) this.uhash[((c.y / CELL) | 0) * hw + ((c.x / CELL) | 0)].push(c);
-    for (const e of this.enemies) if (!e.dead) this.ehash[((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0)].push(e);
+    for (const e of this.enemies) if (!e.dead && !e.burrowed) this.ehash[((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0)].push(e);
   }
   near(hash, x, y, r, fn) {
     const hw = this.hashW, hh = this.hashH;
@@ -3073,7 +3488,7 @@ class Game {
       this.stats.died++;
       releaseClaims(this, u);
       if (u.inside) leaveBuilding(this, u);
-      const how = cause || (src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
+      const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
@@ -3081,7 +3496,8 @@ class Game {
       this.stats.killed++;
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
-      if (u.def.boss) { this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) this.addThought(c, 'The warlord is dead!', 15, DAY_TICKS * 3); }
+      onEnemyKilled(this, u, src);
+      if (u.def.boss) { if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
   }
   addThought(c, text, mood, dur) {
@@ -3133,6 +3549,8 @@ class Game {
       this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     }
     this.updateRaids();
+    updateEnvoys(this);
+    if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     this.planner.update();
     this.director.update();
     this.weather.update();
@@ -3188,6 +3606,7 @@ class Game {
             r.reported = true; this.stats.raidsRepelled++;
             this.colony.threatMemory += r.size / 10;
             if (r.kind !== 'horrors') for (const c of this.colonists) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
+            onRaidEnd(this, r);
           }
           if (r.alive === 0) r.done = true;
         }
@@ -3253,7 +3672,14 @@ class Game {
           if (p.fire && this.rng.chance(tgt.def && tgt.def.w ? 0.4 : 0.15)) this.fire.ignite(Math.round(tx), Math.round(ty), 120);
           if (p.splash) {
             this.addFx('boom', tx, ty, 20, { r: p.splash });
-            this.near(this.ehash, tx, ty, p.splash, e => { if (e !== tgt) this.damageUnit(e, p.dmg * 0.5, src); });
+            if (p.team === 'enemy') {
+              this.near(this.uhash, tx, ty, p.splash, c => { if (c !== tgt && !c.inside) this.damageUnit(c, p.dmg * 0.15, src, 'crushed by a trebuchet stone'); });
+              const hit = new Set([tgt]), r = Math.ceil(p.splash);
+              for (let yy = Math.round(ty) - r; yy <= Math.round(ty) + r; yy++) for (let xx = Math.round(tx) - r; xx <= Math.round(tx) + r; xx++) {
+                const b = this.buildingAt(xx, yy); if (!b || hit.has(b) || b.crop || Math.hypot(xx - tx, yy - ty) > p.splash) continue;
+                hit.add(b); this.damageBuilding(b, p.dmg * 0.4, src);
+              }
+            } else this.near(this.ehash, tx, ty, p.splash, e => { if (e !== tgt) this.damageUnit(e, p.dmg * 0.5, src); });
           }
         }
         continue;
@@ -3424,7 +3850,9 @@ class Renderer {
       this.drawBuilding(ctx, b, z, ui);
     }
     for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
-    for (const e of g.enemies) if (!e.dead && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
+    for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
@@ -3578,12 +4006,54 @@ class Renderer {
     }
   }
 
+  drawEnvoy(ctx, v, z) {
+    const x = v.x + 0.5, y = v.y + 0.5, lw = 1 / z;
+    const c = this.g.factions.clans.find(k => k.id === v.clan);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 0.3, 0.45, 0.2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(x, y + 0.05, 0.42, 0.22, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = c ? c.color : '#ccc'; ctx.beginPath(); ctx.arc(x, y - 0.2, 0.22, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.25, y + 0.1); ctx.lineTo(x + 0.25, y - 0.9); ctx.stroke();
+    ctx.fillStyle = '#fff'; const wv = Math.sin(this.g.tick * 0.15) * 0.05; ctx.beginPath(); ctx.moveTo(x + 0.25, y - 0.9); ctx.lineTo(x + 0.7, y - 0.78 + wv); ctx.lineTo(x + 0.25, y - 0.6); ctx.fill();
+    if (v.stage === 'wait' && z > 8) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '0.55px sans-serif'; ctx.fillText('?', x - 0.1, y - 1.05); }
+  }
+
   drawEnemy(ctx, e, z, ui) {
     const x = e.x + 0.5, y = e.y + 0.5, d = e.def, lw = 1 / z;
+    if (e.burrowed) { // a moving mound of earth
+      ctx.fillStyle = 'rgba(90,64,40,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, 0.42, 0.26, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(60,42,26,0.9)'; ctx.fillRect(x - 0.1, y - 0.06, 0.2, 0.08);
+      return;
+    }
     if (z < 7) { ctx.fillStyle = d.color; ctx.fillRect(x - 0.45, y - 0.45, 0.9, 0.9); return; }
+    if (d.flying) {
+      const lift = 0.7, flap = Math.sin((this.g.tick + e.id * 7) * 0.4) * 0.25;
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x + 0.2, y + 0.4, d.r * 1.4, d.r * 0.5, 0, 0, 7); ctx.fill();
+      const fy = y - lift;
+      ctx.globalAlpha = e.fleeing ? 0.6 : 1;
+      ctx.fillStyle = '#2f5f45';
+      for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x + sgn * 0.95, fy - 0.25 - flap); ctx.lineTo(x + sgn * 0.6, fy + 0.15); ctx.fill(); }
+      ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x, fy, d.r * 0.6, d.r, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = e.banner || '#c0392b'; ctx.beginPath(); ctx.arc(x, fy - 0.05, 0.13, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (e.hp < e.maxHp) this.hpBar(ctx, x, fy - d.r - 0.12, e.hp / e.maxHp, true);
+      if (ui && ui.selected === e) { ctx.strokeStyle = '#ff8080'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, fy, d.r + 0.15, 0, 7); ctx.stroke(); }
+      return;
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + d.r * 0.7, d.r, d.r * 0.5, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = e.fleeing ? 0.6 : 1;
-    if (d.siege) {
+    if (e.type === 'trebuchet') {
+      ctx.fillStyle = '#4e3622'; ctx.fillRect(x - 0.6, y - 0.4, 1.2, 0.8);
+      ctx.fillStyle = '#222'; for (const ox of [-0.45, 0.45]) for (const oy of [-0.42, 0.42]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 0.11, 0, 7); ctx.fill(); }
+      const sw = e.cd > d.cd - 25 ? -1.2 : 0.6;
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = lw * 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(sw) * 0.5, y + Math.sin(sw) * 0.5 - 0.3); ctx.lineTo(x + Math.cos(sw) * 0.8, y - Math.sin(sw) * 0.8 - 0.3); ctx.stroke();
+      ctx.fillStyle = '#555'; ctx.fillRect(x - Math.cos(sw) * 0.5 - 0.12, y + Math.sin(sw) * 0.5 - 0.42, 0.24, 0.24);
+    } else if (e.type === 'siegetower') {
+      ctx.fillStyle = '#4e3622'; ctx.fillRect(x - 0.55, y - 1.1, 1.1, 1.5);
+      ctx.fillStyle = d.color; ctx.fillRect(x - 0.45, y - 1.0, 0.9, 1.3);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.45, y - 0.9 + k * 0.32, 0.9, 0.05);
+      ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) { ctx.beginPath(); ctx.arc(x + ox, y + 0.4, 0.13, 0, 7); ctx.fill(); }
+      if (!e.unloaded) { ctx.fillStyle = e.banner || '#c0392b'; ctx.fillRect(x - 0.3, y - 1.25, 0.6, 0.18); }
+    } else if (d.siege) {
       ctx.fillStyle = d.color; ctx.fillRect(x - 0.55, y - 0.35, 1.1, 0.7);
       ctx.fillStyle = '#3e2a1e'; ctx.fillRect(x - 0.7, y - 0.08, 1.4, 0.16);
       ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) for (const oy of [-0.38, 0.38]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 0.12, 0, 7); ctx.fill(); }
@@ -3597,6 +4067,10 @@ class Renderer {
       if (d.boss) { ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.moveTo(x - 0.35, y - 0.55); ctx.lineTo(x - 0.35, y - 0.85); ctx.lineTo(x - 0.15, y - 0.7); ctx.lineTo(x, y - 0.9); ctx.lineTo(x + 0.15, y - 0.7); ctx.lineTo(x + 0.35, y - 0.85); ctx.lineTo(x + 0.35, y - 0.55); ctx.fill(); }
       if (d.ranged && z > 12) { ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.arc(x - 0.18, y, 0.2, 2, 4.3); ctx.stroke(); }
       if (e.type === 'brute' && z > 12) { ctx.fillStyle = '#ddd'; ctx.fillRect(x + 0.25, y - 0.35, 0.12, 0.5); }
+    }
+    if (e.banner && z > 9 && !d.siege) {
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - d.r * 0.7, y); ctx.lineTo(x - d.r * 0.7, y - d.r - 0.35); ctx.stroke();
+      ctx.fillStyle = e.banner; ctx.fillRect(x - d.r * 0.7, y - d.r - 0.35, 0.22, 0.14);
     }
     ctx.globalAlpha = 1;
     if (e.hp < e.maxHp) this.hpBar(ctx, x, y - d.r - 0.12, e.hp / e.maxHp, true);
@@ -3659,6 +4133,7 @@ class Renderer {
     ctx.lineWidth = 1.5 / z;
     for (const p of this.g.projectiles) {
       const a = p.ang || 0, x = p.x + 0.5, y = p.y + 0.5;
+      if (p.kind === 'stone') { ctx.fillStyle = '#8a8070'; ctx.beginPath(); ctx.arc(x, y - Math.sin(Math.min(1, p.life / 120) * Math.PI) * 0.6, 0.24, 0, 7); ctx.fill(); continue; }
       if (p.kind === 'ball') { ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(x, y, 0.18, 0, 7); ctx.fill(); continue; }
       ctx.strokeStyle = p.fire ? '#ff9a2a' : p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
       const L = p.kind === 'bolt' ? 0.8 : 0.4;
@@ -3786,7 +4261,7 @@ class Renderer {
     }
     mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
-    mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
+    mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;
     m.clearRect(0, 0, mcanvas.width, mcanvas.height);
     m.drawImage(this.mini, 0, 0, mcanvas.width, mcanvas.height);
@@ -3803,8 +4278,10 @@ return { Renderer };
 __mods["src/ui/ui.js"] = (() => {
 const { POWERS, BUILDINGS, TRAITS, DAY_TICKS, TECHS } = __mods["src/sim/defs.js"];
 const { garrisonCap } = __mods["src/sim/research.js"];
+const { CLAN_TEMPERS, CLAN_SPECIALS } = __mods["src/sim/defs.js"];
 const { STORYTELLERS } = __mods["src/sim/director.js"];
 const { lifeStage, opinion } = __mods["src/sim/social.js"];
+
 
 
 
@@ -3935,6 +4412,14 @@ class UI {
     $('log').addEventListener('click', e => {
       const el = e.target.closest('.e.at'); if (!el) return;
       this.r.cam.x = Number(el.dataset.x); this.r.cam.y = Number(el.dataset.y); this.follow = false;
+    });
+    $('tab-colony').addEventListener('click', e => {
+      const el = e.target.closest('[data-clan]'); if (!el) return;
+      const f = this.g.factions, id = Number(el.dataset.clan);
+      f.focus = f.focus === id ? null : id;
+      const c = f.clans.find(k => k.id === id);
+      this.hint(f.focus ? `Clan powers now target ${c.name}.` : 'Clan powers target the most fitting clan.');
+      this.colonyTab();
     });
     $('tab-inspect').addEventListener('click', e => {
       const a = e.target.closest('[data-act]'); if (!a) return;
@@ -4082,6 +4567,17 @@ class UI {
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      <h3 class="sec">Clans <span class="muted" style="text-transform:none;letter-spacing:0">(click to target with clan powers)</span></h3>
+      ${g.factions.clans.filter(c => c.alive).map(c => {
+        const truce = c.truceUntil > g.tick, foc = g.factions.focus === c.id;
+        const bar = (v, col) => `<span style="display:inline-block;width:32px;height:6px;margin-right:4px;background:#333;border-radius:3px;vertical-align:middle"><span style="display:block;height:6px;width:${Math.max(0, Math.min(100, v))}%;background:${col};border-radius:3px"></span></span>`;
+        return `<div data-clan="${c.id}" class="clan${foc ? ' foc' : ''}" style="cursor:pointer;padding:5px 6px;margin:3px 0;border-radius:6px;border:1px solid ${foc ? '#e2b45a' : 'rgba(255,255,255,0.08)'}">
+          <div><i style="display:inline-block;width:10px;height:10px;background:${c.color};border-radius:2px;margin-right:6px"></i><b>${esc(c.name[0].toUpperCase() + c.name.slice(1))}</b>
+          <span class="muted"> · ${CLAN_TEMPERS[c.temper].name}${truce ? ' · <span style="color:#8fdc7a">truce</span>' : ''}</span></div>
+          <div class="muted" style="font-size:11px">Chief ${esc(c.chief)} · ${c.specials.map(k => CLAN_SPECIALS[k].name).join(', ')} · ${c.raids} attacks</div>
+          <div style="font-size:11px;white-space:nowrap">Might ${bar(c.strength / 5, '#c0603a')} Grudge ${bar(c.grudge, '#e04a3a')} Fear ${bar(c.fear, '#7fb0e0')}</div>
+        </div>`; }).join('')}
+      ${g.factions.envoys.length ? `<div class="muted">An envoy is ${g.factions.envoys.some(v => v.stage === 'wait') ? 'at the gates' : 'on the road'}.</div>` : ''}
       <h3 class="sec">Research</h3>
       ${(() => { const T = col.tech; const cur = TECHS.find(t => t.id === T.current);
         const bar = cur ? this.bars([[esc(cur.name), T.points / cur.cost * 100, '#b48cff']]) + `<div class="muted">${esc(cur.desc)}</div>` : `<div class="muted">${cnt('library') ? (T.done.length >= TECHS.length ? 'All knowledge mastered.' : 'Choosing a new subject…') : 'No library yet — scholars need one (pop 20+).'}</div>`;
@@ -4146,7 +4642,7 @@ class UI {
       <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
     } else if (s.kind === 'enemy') {
       const raid = g.raids.get(s.raid);
-      h = `<h3 class="sec">${esc(s.def.name)}</h3><div class="muted">${raid ? esc(raid.name) : ''}${s.fleeing ? ' · fleeing' : ''}</div>
+      h = `<h3 class="sec">${esc(s.name ? s.name + ', ' + s.def.name : s.def.name)}</h3><div class="muted">${raid ? esc(raid.name) : ''}${s.burrowed ? ' · tunnelling' : ''}${s.fleeing ? ' · fleeing' : ''}</div>
       ${this.bars([['Health', s.hp / s.maxHp * 100, '#e85a4a']])}
       <div class="kv"><span>Damage</span><span>${s.def.dmg}</span><span>vs structures</span><span>${s.def.bdmg}</span><span>Speed</span><span>${s.def.speed}</span></div>
       <div class="row" style="display:flex;gap:6px"><button data-act="follow">Follow</button><button data-act="smite">Smite (3)</button></div>`;
