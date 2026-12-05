@@ -4,6 +4,8 @@ import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
 import { startUpdater } from './updater.js';
 import { Extras } from './ui/extras.js';
+import { Sound } from './ui/audio.js';
+import { Skip } from './ui/skip.js';
 
 const $ = id => document.getElementById(id);
 
@@ -32,6 +34,8 @@ const app = {
 app.ui = new UI(app);
 startUpdater(app);
 app.extras = new Extras(app);
+app.sound = new Sound();
+app.skip = new Skip(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize); resize();
@@ -56,6 +60,7 @@ function loop(now) {
     app.renderer.render(app.ui);
     app.ui.update();
     app.extras.update(now);
+    app.sound.update(app.game, app.renderer, app.speed);
     if (++mmFrame % 15 === 0) app.renderer.renderMinimap($('minimap'));
   }
   requestAnimationFrame(loop);

@@ -16,7 +16,9 @@
   <div id="resources"></div>
   <div id="alert"></div>
   <div class="tools">
+    <button id="soundBtn" title="Sound on/off (Shift+M)">🔊</button>
     <button id="cineBtn" title="Auto-camera: follow the action (M)">🎥</button>
+    <button id="skipBtn" title="Skip ahead: let days pass unseen">⏩</button>
     <button id="statsBtn" title="Statistics">📊</button>
     <button id="saveBtn" title="Save, load and the chronicle">💾</button>
     <button id="settingsBtn" title="World settings">⚙</button>
@@ -94,6 +96,7 @@
       </label>
       <label class="check"><input type="checkbox" id="sandbox"> Unlimited influence (god mode)</label>
       <label class="check"><input type="checkbox" id="showPlan"> Show the colony's wall plan (P)</label>
+      <label>Volume <input type="range" id="volume" min="0" max="100" step="1"></label>
     </div>
     <div style="display:flex;gap:8px">
       <button id="newWorld" class="big" style="background:#444;color:#eee">New world…</button>
@@ -121,6 +124,26 @@
   </div>
 </div>
 
+<div id="skip" class="modal hidden">
+  <div class="card">
+    <h2>Skip ahead</h2>
+    <p class="muted">Look away and let time pass. The colony lives on without you watching, computed in the background as fast as your computer allows; the storyteller keeps telling its tale.</p>
+    <div class="grid2">
+      <button data-days="1">One day</button>
+      <button data-days="3">Three days</button>
+      <button data-days="6">A season</button>
+      <button data-days="24">A year</button>
+    </div>
+    <label class="check"><input type="checkbox" id="skipWake" checked> Wake me when enemies reach the walls or fate offers a choice</label>
+    <div class="skipbar"><div id="skipBar"></div></div>
+    <p id="skipMsg" class="muted"></p>
+    <div style="display:flex;gap:8px">
+      <button id="skipCancel" class="big hidden" style="background:#444;color:#eee">Cancel</button>
+      <button id="skipClose" class="big">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="story" class="modal hidden">
   <div class="card wide">
     <div id="storyText" class="storytext"></div>
@@ -141,12 +164,13 @@
     <h2>How to direct</h2>
     <ul>
       <li><b>Drag</b> to pan, <b>scroll</b> to zoom, <b>arrow keys</b> also pan. Click the minimap to jump.</li>
-      <li><b>Click</b> a colonist, invader or building to inspect it. <b>F</b> follows the selection.</li>
+      <li><b>Click</b> a colonist, invader or building to inspect it. <b>Shift+F</b> follows the selection.</li>
       <li>Pick a <b>power</b> (or press its key), then click the map. Edge powers launch from the nearest map edge. <b>Esc</b> or right-click cancels.</li>
       <li><b>Space</b> pauses. <b>+ / -</b> change speed. <b>P</b> toggles the wall plan.</li>
       <li>Influence regenerates over time. The storyteller acts on its own unless set to Silent.</li>
       <li>Click a chronicle entry with a ⌖ marker to jump to where it happened.</li>
       <li><b>M</b> or 🎥 turns on the auto-camera, which follows the action until you move the view. 📊 shows statistics, 💾 saves, loads and exports the chronicle as a story.</li>
+      <li><b>⏩</b> skips ahead a day, a season or a year, simulated in the background. <b>🔊</b> or <b>Shift+M</b> toggles sound; set the volume in ⚙.</li>
     </ul>
     <h3>Fate's choices</h3>
     <p>Now and then a card appears offering you a choice: answer a prayer, guide a stranger, bring down a comet, set clans against each other, bless a duel. Some choices cost Influence and some earn it. Ignore a card and fate picks the free option.</p>

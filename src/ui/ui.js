@@ -109,7 +109,7 @@ export class UI {
       if (k === '+' || k === '=') { this.app.setSpeed(Math.min(8, Math.max(1, this.app.speed * 2))); return; }
       if (k === '-') { this.app.setSpeed(this.app.speed <= 1 ? 0 : this.app.speed / 2); return; }
       if (k === 'p') { this.showPlan = !this.showPlan; $('showPlan').checked = this.showPlan; return; }
-      if (k === 'f') { this.follow = !this.follow; return; }
+      if (e.key === 'F') { this.follow = !this.follow; return; } // shift+F: plain f is Divine Mending
       const p = POWERS.find(p => p.key === k);
       if (p) this.pick(p);
     });
