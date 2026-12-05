@@ -1,0 +1,335 @@
+import { POWERS, BUILDINGS, TRAITS, DAY_TICKS } from '../sim/defs.js';
+import { STORYTELLERS } from '../sim/director.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const RES_COLORS = { wood: '#8b5a2b', stone: '#aaa', iron: '#b5652e', food: '#e8c547', weapons: '#7fb0e0' };
+
+export class UI {
+  constructor(app) {
+    this.app = app;
+    this.armed = null;
+    this.selected = null;
+    this.follow = false;
+    this.showPlan = false;
+    this.frame = 0;
+    this.keys = new Set();
+    this.buildPowers();
+    this.bind();
+  }
+
+  get g() { return this.app.game; }
+  get r() { return this.app.renderer; }
+
+  setGame() {
+    this.selected = null; this.armed = null; this.logCount = 0;
+    $('log').innerHTML = '';
+    $('colonyName').textContent = this.g.colony.name;
+    $('storyteller').value = this.g.director.mode;
+    $('sandbox').checked = this.g.director.sandbox;
+    this.lastBannerIdx = 0;
+  }
+
+  buildPowers() {
+    const box = $('powers'); box.innerHTML = '';
+    const groups = {};
+    for (const p of POWERS) (groups[p.group] = groups[p.group] || []).push(p);
+    this.pbtns = {};
+    for (const [name, list] of Object.entries(groups)) {
+      const div = document.createElement('div'); div.className = 'pgroup';
+      div.innerHTML = `<h4>${name}</h4>`;
+      for (const p of list) {
+        const b = document.createElement('button');
+        b.className = `pbtn ${p.group}`; b.title = p.desc + (p.target !== 'none' ? ' (click the map)' : '');
+        b.innerHTML = `<span><span class="k">${p.key.toUpperCase()}</span>${p.name}</span><span class="c">${p.cost}</span>`;
+        b.onclick = () => this.pick(p);
+        div.appendChild(b); this.pbtns[p.id] = b;
+      }
+      box.appendChild(div);
+    }
+  }
+
+  pick(p) {
+    const g = this.g; if (!g) return;
+    if (!g.director.canUse(p.id)) { this.hint('Not enough influence.'); return; }
+    if (p.target === 'none') { g.director.use(p.id, {}); this.armed = null; this.hint(''); return; }
+    if (p.target === 'unit' && this.selected && (this.selected.kind === 'colonist' || (this.selected.kind === 'enemy' && p.id === 'smite'))) {
+      if (g.director.use(p.id, { unit: this.selected })) return;
+    }
+    this.armed = this.armed === p ? null : p;
+    this.hint(this.armed ? `${p.name}: ${p.target === 'edge' ? 'click near a map edge to choose where they come from' : p.target === 'unit' ? 'click a creature' : 'click a target'} (Esc to cancel)` : '');
+  }
+
+  hint(text) { const h = $('hint'); h.textContent = text; h.style.display = text ? 'block' : 'none'; }
+
+  bind() {
+    const cv = $('view');
+    let drag = null;
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, cx: this.r.cam.x, cy: this.r.cam.y, moved: false, btn: e.button }; });
+    window.addEventListener('mousemove', e => {
+      if (!this.r) return;
+      const w = this.r.screenToWorld(e.clientX, e.clientY);
+      this.r.hover = { x: Math.round(w.x), y: Math.round(w.y), fx: w.x, fy: w.y };
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+        if (drag.moved) { this.r.cam.x = drag.cx - dx / this.r.cam.z; this.r.cam.y = drag.cy - dy / this.r.cam.z; this.r.clampCam(); this.follow = false; }
+      }
+    });
+    window.addEventListener('mouseup', e => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.moved || e.target !== cv) return;
+      if (d.btn === 2) { this.armed = null; this.hint(''); return; }
+      this.click(e.clientX, e.clientY);
+    });
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const before = this.r.screenToWorld(e.clientX, e.clientY);
+      this.r.cam.z *= e.deltaY < 0 ? 1.15 : 1 / 1.15; this.r.clampCam();
+      const after = this.r.screenToWorld(e.clientX, e.clientY);
+      this.r.cam.x += before.x - after.x; this.r.cam.y += before.y - after.y; this.r.clampCam();
+    }, { passive: false });
+    const mm = $('minimap');
+    const mmJump = e => { const rc = mm.getBoundingClientRect(); const w = this.g.world; this.r.cam.x = (e.clientX - rc.left) / rc.width * w.W; this.r.cam.y = (e.clientY - rc.top) / rc.height * w.H; this.follow = false; };
+    let mmDown = false;
+    mm.addEventListener('mousedown', e => { mmDown = true; mmJump(e); });
+    window.addEventListener('mouseup', () => { mmDown = false; });
+    mm.addEventListener('mousemove', e => { if (mmDown) mmJump(e); });
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !this.g) return;
+      const k = e.key.toLowerCase();
+      if (k.startsWith('arrow')) { this.keys.add(k); e.preventDefault(); return; }
+      if (k === ' ') { e.preventDefault(); this.app.togglePause(); return; }
+      if (k === 'escape') { this.armed = null; this.hint(''); return; }
+      if (k === '+' || k === '=') { this.app.setSpeed(Math.min(8, Math.max(1, this.app.speed * 2))); return; }
+      if (k === '-') { this.app.setSpeed(this.app.speed <= 1 ? 0 : this.app.speed / 2); return; }
+      if (k === 'p') { this.showPlan = !this.showPlan; $('showPlan').checked = this.showPlan; return; }
+      if (k === 'f') { this.follow = !this.follow; return; }
+      const p = POWERS.find(p => p.key === k);
+      if (p) this.pick(p);
+    });
+    window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+    });
+    document.querySelectorAll('.speed button').forEach(b => b.onclick = () => this.app.setSpeed(Number(b.dataset.speed)));
+    $('storyteller').onchange = e => { this.g.director.mode = e.target.value; this.g.say(`The storyteller is now ${STORYTELLERS[e.target.value].name}.`, 'story'); };
+    $('sandbox').onchange = e => { this.g.director.sandbox = e.target.checked; };
+    $('showPlan').onchange = e => { this.showPlan = e.target.checked; };
+    $('newWorld').onclick = () => { $('settings').classList.add('hidden'); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
+    $('settingsBtn').onclick = () => $('settings').classList.remove('hidden');
+    $('settingsClose').onclick = () => $('settings').classList.add('hidden');
+    $('helpBtn').onclick = () => $('help').classList.remove('hidden');
+    $('helpClose').onclick = () => $('help').classList.add('hidden');
+    $('log').addEventListener('click', e => {
+      const el = e.target.closest('.e.at'); if (!el) return;
+      this.r.cam.x = Number(el.dataset.x); this.r.cam.y = Number(el.dataset.y); this.follow = false;
+    });
+    $('tab-inspect').addEventListener('click', e => {
+      const a = e.target.closest('[data-act]'); if (!a) return;
+      const act = a.dataset.act;
+      if (act === 'follow') this.follow = true;
+      else if (act === 'goto' && this.selected) { const s = this.selected; this.r.cam.x = s.x; this.r.cam.y = s.y; }
+      else { const p = POWERS.find(p => p.id === act); if (p && this.selected) { if (!this.g.director.use(p.id, { unit: this.selected })) this.hint('Not enough influence.'); } }
+    });
+  }
+
+  click(sx, sy) {
+    const g = this.g, w = this.r.screenToWorld(sx, sy);
+    const tx = Math.round(w.x), ty = Math.round(w.y);
+    if (this.armed) {
+      const p = this.armed;
+      let ok = false;
+      if (p.target === 'unit') { const u = this.unitAt(w.x, w.y); if (u) ok = g.director.use(p.id, { unit: u }); else { this.hint('No creature there.'); return; } }
+      else ok = g.director.use(p.id, { x: tx, y: ty });
+      if (!ok) this.hint('That did not work (not enough influence, or no path from that edge).');
+      else if (!g.director.canUse(p.id) || p.target === 'unit' || !(window.event && window.event.shiftKey)) { this.armed = null; this.hint(''); }
+      return;
+    }
+    const u = this.unitAt(w.x, w.y);
+    if (u) { this.selected = u; this.openTab('inspect'); return; }
+    const b = g.buildingAt(tx, ty);
+    if (b) { this.selected = b; this.openTab('inspect'); return; }
+    this.selected = null;
+  }
+
+  openTab(name) { document.querySelector(`.tabs button[data-tab="${name}"]`).click(); }
+
+  unitAt(x, y) {
+    const g = this.g; let best = null, bd = 0.8;
+    for (const list of [g.enemies, g.colonists]) for (const u of list) {
+      if (u.dead || u.inside) continue;
+      const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; }
+    }
+    return best;
+  }
+
+  update() {
+    const g = this.g; if (!g) return;
+    this.frame++;
+    // keyboard panning & follow
+    const sp = 14 / this.r.cam.z;
+    if (this.keys.has('arrowleft')) this.r.cam.x -= sp; if (this.keys.has('arrowright')) this.r.cam.x += sp;
+    if (this.keys.has('arrowup')) this.r.cam.y -= sp; if (this.keys.has('arrowdown')) this.r.cam.y += sp;
+    if (this.keys.size) { this.follow = false; this.r.clampCam(); }
+    if (this.selected && (this.selected.dead || (this.selected.def && this.selected.def.w && !g.buildings.has(this.selected.id)))) this.selected = null;
+    if (this.follow && this.selected && this.selected.x !== undefined) {
+      const s = this.selected; const tx = s.def && s.def.w ? s.x + s.def.w / 2 : s.x, ty = s.def && s.def.w ? s.y + s.def.h / 2 : s.y;
+      this.r.cam.x += (tx - this.r.cam.x) * 0.15; this.r.cam.y += (ty - this.r.cam.y) * 0.15;
+    }
+    if (this.frame % 6 === 0) this.topbar();
+    if (this.frame % 8 === 0) this.updatePowers();
+    if (this.frame % 10 === 0) this.updateLog();
+    if (this.frame % 20 === 0 && $('tab-colony').classList.contains('on')) this.colonyTab();
+    if (this.frame % 8 === 0 && $('tab-inspect').classList.contains('on')) this.inspectTab();
+  }
+
+  topbar() {
+    const g = this.g, r = g.colony.res;
+    $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''}`;
+    const alive = g.colonists.filter(c => !c.dead);
+    const soldiers = alive.filter(c => c.role === 'soldier').length;
+    const html = [`<span class="res" title="Colonists (soldiers)">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)</span></span>`];
+    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
+    $('resources').innerHTML = html.join('');
+    const enemies = g.enemies.filter(e => !e.dead).length;
+    const a = $('alert');
+    a.className = g.fallen ? 'a2' : g.colony.alert ? 'a' + g.colony.alert : '';
+    a.textContent = g.fallen ? 'FALLEN' : g.colony.alert === 2 ? `⚠ UNDER ATTACK (${enemies})` : g.colony.alert === 1 ? `Enemies sighted (${enemies})` : 'Peace';
+    $('infVal').textContent = g.director.sandbox ? '∞' : `${Math.floor(g.director.influence)} / ${g.director.maxInfluence}`;
+    $('infBar').style.width = (g.director.sandbox ? 100 : g.director.influence / g.director.maxInfluence * 100) + '%';
+    document.querySelectorAll('.speed button').forEach(b => b.classList.toggle('on', Number(b.dataset.speed) === this.app.speed));
+  }
+
+  updatePowers() {
+    for (const p of POWERS) {
+      const b = this.pbtns[p.id];
+      b.disabled = !this.g.director.canUse(p.id);
+      b.classList.toggle('on', this.armed === p);
+    }
+  }
+
+  updateLog() {
+    const g = this.g, box = $('log');
+    if (this.logCount > g.log.length) this.logCount = 0;
+    // log is capped; track by object identity via index of last seen
+    const start = this.lastLogObj ? g.log.indexOf(this.lastLogObj) + 1 : 0;
+    const fresh = g.log.slice(start);
+    if (!fresh.length) return;
+    this.lastLogObj = g.log[g.log.length - 1];
+    for (const l of fresh) {
+      const d = document.createElement('div');
+      d.className = `e ${l.kind}${l.at ? ' at' : ''}`;
+      if (l.at) { d.dataset.x = l.at.x; d.dataset.y = l.at.y; }
+      d.innerHTML = `<span class="d">D${l.day} ${l.time}</span>${l.at ? '⌖ ' : ''}${esc(l.text)}`;
+      box.prepend(d);
+      if (/SIEGE|Warlord|has fallen|Keep of/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
+    }
+    while (box.children.length > 250) box.lastChild.remove();
+  }
+
+  banner(text, good) {
+    const b = $('banner'); b.textContent = text; b.className = 'show' + (good ? ' good' : '');
+    clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { b.className = ''; }, 4500);
+  }
+
+  bars(rows) {
+    return `<div class="bars">${rows.map(([n, v, col]) => `<div class="b"><span>${n}</span><div class="t"><div style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></div></div><span class="muted">${Math.round(v)}</span></div>`).join('')}</div>`;
+  }
+
+  colonyTab() {
+    const g = this.g, col = g.colony;
+    const alive = g.colonists.filter(c => !c.dead);
+    const bl = [...g.buildings.values()];
+    const cnt = t => bl.filter(b => b.type === t && b.built).length;
+    let beds = 0; for (const b of bl) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
+    const mood = alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0;
+    const roles = {}; for (const c of alive) roles[c.status] = (roles[c.status] || 0) + 1;
+    const el = $('tab-colony');
+    el.innerHTML = `
+      <h3 class="sec">${esc(col.name)}</h3>
+      <div class="kv">
+        <span>Colonists</span><span>${alive.length}</span>
+        <span>Soldiers / workers</span><span>${alive.filter(c => c.role === 'soldier').length} / ${alive.filter(c => c.role !== 'soldier').length}</span>
+        <span>Champions</span><span>${alive.filter(c => c.hero).length}</span>
+        <span>Sick</span><span>${alive.filter(c => c.sick).length}</span>
+        <span>Beds</span><span>${beds}</span>
+        <span>Average mood</span><span>${Math.round(mood)}</span>
+        <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
+        <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
+        <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
+        <span>Barracks / infirmary / smithy</span><span>${cnt('barracks')} / ${cnt('infirmary')} / ${cnt('smithy')}</span>
+        <span>Fields</span><span>${bl.filter(b => b.crop).length}</span>
+        <span>Born / died</span><span>${g.stats.born} / ${g.stats.died}</span>
+        <span>Invaders slain</span><span>${g.stats.killed}</span>
+        <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
+      </div>
+      <h3 class="sec">Population</h3><canvas class="spark" id="spPop"></canvas>
+      <h3 class="sec">Food</h3><canvas class="spark" id="spFood"></canvas>
+      <h3 class="sec">Mood</h3><canvas class="spark" id="spMood"></canvas>
+      <h3 class="sec">What they are doing</h3>
+      <div class="kv">${Object.entries(roles).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${esc(k)}</span><span>${v}</span>`).join('')}</div>`;
+    const H = g.stats.history;
+    this.spark('spPop', H.map(h => h.pop), '#7fd0ff', H.map(h => h.enemies), '#ff6050');
+    this.spark('spFood', H.map(h => h.food), '#e8c547');
+    this.spark('spMood', H.map(h => h.mood), '#8fdc7a', null, null, 100);
+  }
+
+  spark(id, data, color, data2, color2, fixedMax) {
+    const c = $(id); if (!c) return;
+    c.width = c.clientWidth * 2; c.height = 120;
+    const x = c.getContext('2d');
+    if (data.length < 2) { x.fillStyle = '#777'; x.font = '22px sans-serif'; x.fillText('gathering data…', 10, 60); return; }
+    const max = fixedMax || Math.max(1, ...data, ...(data2 || []));
+    const line = (d, col) => {
+      x.strokeStyle = col; x.lineWidth = 3; x.beginPath();
+      d.forEach((v, i) => { const px = i / (d.length - 1) * c.width, py = c.height - 6 - v / max * (c.height - 14); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+      x.stroke();
+    };
+    if (data2) line(data2, color2);
+    line(data, color);
+    x.fillStyle = '#aaa'; x.font = '20px sans-serif'; x.fillText(Math.round(data[data.length - 1]), 6, 22);
+  }
+
+  inspectTab() {
+    const g = this.g, s = this.selected, el = $('tab-inspect');
+    if (!s) { el.innerHTML = '<div class="muted">Click a colonist, invader or building.</div>'; return; }
+    let h = '';
+    if (s.kind === 'colonist') {
+      const home = s.home ? g.buildings.get(s.home) : null;
+      h = `<h3 class="sec">${s.hero ? '★ ' : ''}${esc(s.name)}</h3>
+      <div class="muted">${s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''} · arrived day ${s.arrived}</div>
+      <p><b>${esc(s.status)}</b>${s.inside ? ' <span class="muted">(inside)</span>' : ''}</p>
+      ${this.bars([['Health', s.hp / s.maxHp * 100, '#7bd06b'], ['Food', s.hunger, '#e8c547'], ['Rest', s.rest, '#7fb0e0'], ['Mood', s.mood, '#c9a6ff']])}
+      ${s.sick ? `<p class="muted" style="color:#9ccf6a">Sick (${Math.round(s.sick * 100)}%)</p>` : ''}
+      <h3 class="sec">Traits</h3><div>${s.traits.map(t => { const d = TRAITS.find(x => x.id === t); return `<span title="${esc(d.desc)}">${d.name}</span>`; }).join(', ') || '<span class="muted">none</span>'}</div>
+      <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
+      <h3 class="sec">Thoughts</h3>${s.thoughts.length ? s.thoughts.map(t => `<div class="thought"><span>${esc(t.text)}${t.stack > 1 ? ' ×' + t.stack : ''}</span><span class="${t.mood >= 0 ? 'p' : 'n'}">${t.mood > 0 ? '+' : ''}${t.mood}</span></div>`).join('') : '<div class="muted">nothing in particular</div>'}
+      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}</span></div>
+      <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
+    } else if (s.kind === 'enemy') {
+      const raid = g.raids.get(s.raid);
+      h = `<h3 class="sec">${esc(s.def.name)}</h3><div class="muted">${raid ? esc(raid.name) : ''}${s.fleeing ? ' · fleeing' : ''}</div>
+      ${this.bars([['Health', s.hp / s.maxHp * 100, '#e85a4a']])}
+      <div class="kv"><span>Damage</span><span>${s.def.dmg}</span><span>vs structures</span><span>${s.def.bdmg}</span><span>Speed</span><span>${s.def.speed}</span></div>
+      <div class="row" style="display:flex;gap:6px"><button data-act="follow">Follow</button><button data-act="smite">Smite (3)</button></div>`;
+    } else {
+      const b = s;
+      h = `<h3 class="sec">${esc(b.def.name)}</h3>
+      ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
+      <div class="kv">
+        ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${b.def.garrison}</span>` : ''}
+        ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
+        ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
+        ${b.crop ? `<span>Crop</span><span>${b.crop.planted ? Math.round(b.crop.growth * 100) + '%' : 'fallow'}</span>` : ''}
+        ${!b.built ? `<span>Materials</span><span>${Object.entries(b.def.cost).map(([k, v]) => v + ' ' + k).join(', ') || 'none'}${b.paid ? ' ✓' : ''}</span>` : ''}
+        ${b.upgradeTo ? `<span>Upgrading to</span><span>${BUILDINGS[b.upgradeTo].name}</span>` : ''}
+        ${b.decon ? `<span>Status</span><span>being dismantled</span>` : ''}
+      </div>`;
+    }
+    el.innerHTML = h;
+  }
+}

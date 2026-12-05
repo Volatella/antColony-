@@ -1,0 +1,615 @@
+import { T, BUILDINGS, DAY_TICKS } from './defs.js';
+
+// ---------------------------------------------------------------------------
+// Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
+// (a small state machine) and re-decides when it finishes or is interrupted.
+// ---------------------------------------------------------------------------
+
+const COMBAT_TASKS = new Set(['fight', 'garrison', 'post', 'flee', 'shelter']);
+const rectAt = (x, y, r = 0) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
+const rectB = (b, pad = 1) => ({ x0: b.x - pad, y0: b.y - pad, x1: b.x + b.def.w - 1 + pad, y1: b.y + b.def.h - 1 + pad });
+const bCenter = b => ({ x: b.x + b.def.w / 2 - 0.5, y: b.y + b.def.h / 2 - 0.5 });
+const skillF = s => 0.55 + s / 20;
+
+export function workSpeed(c) {
+  let f = 1;
+  if (c.traits.includes('industrious')) f *= 1.25;
+  if (c.traits.includes('lazy')) f *= 0.8;
+  if (c.hero) f *= 1.5;
+  f *= 0.7 + c.mood / 200;
+  if (c.sick) f *= 0.6;
+  return f;
+}
+
+function claimKey(c, key, cap = 1) {
+  const claims = c._g.colony.claims;
+  const arr = claims.get(key) || [];
+  if (arr.length >= cap && !arr.includes(c.id)) return false;
+  if (!arr.includes(c.id)) arr.push(c.id);
+  claims.set(key, arr);
+  c.claim = key;
+  return true;
+}
+export function releaseClaims(g, c) {
+  if (c.claim) {
+    const arr = g.colony.claims.get(c.claim);
+    if (arr) { const k = arr.indexOf(c.id); if (k >= 0) arr.splice(k, 1); if (!arr.length) g.colony.claims.delete(c.claim); }
+    c.claim = null;
+  }
+  // refund materials carried for an unfinished build
+  if (c.carry && c.carry.forBuild) {
+    for (const [r, n] of Object.entries(c.carry.forBuild)) g.colony.res[r] += n;
+    const b = g.buildings.get(c.carry.bid); if (b) b.paid = false;
+    c.carry = null;
+  }
+}
+export function leaveBuilding(g, c) {
+  if (!c.inside) return;
+  const b = g.buildings.get(c.inside);
+  if (b) {
+    b.occupants = b.occupants.filter(id => id !== c.id);
+    b.garrison = b.garrison.filter(id => id !== c.id);
+    const door = g.world.nearest(b.x + 1, b.y + b.def.h, j => !g.world.cblock[j], 8);
+    if (door >= 0) { c.x = door % g.world.W; c.y = (door / g.world.W) | 0; }
+  }
+  c.inside = 0; c.path = null;
+  g.unstick(c);
+}
+function enterBuilding(g, c, b, asGarrison) {
+  c.inside = b.id; c.path = null;
+  const ctr = bCenter(b); c.x = ctr.x; c.y = ctr.y;
+  if (asGarrison) b.garrison.push(c.id); else b.occupants.push(c.id);
+}
+
+function endTask(g, c) {
+  releaseClaims(g, c);
+  c.task = null; c.path = null;
+}
+
+// ---- movement ----
+function goTo(g, c, rect, key) {
+  const w = g.world;
+  const tx = Math.round(c.x), ty = Math.round(c.y);
+  const here = w.idx(Math.max(0, Math.min(w.W - 1, tx)), Math.max(0, Math.min(w.H - 1, ty)));
+  if (tx >= rect.x0 && tx <= rect.x1 && ty >= rect.y0 && ty <= rect.y1 && !w.cblock[here]) { c.path = null; return 'arrived'; }
+  if (!c.path || c.pathKey !== key) {
+    if (g.pf.budget <= 0) return 'moving';
+    if (c.failKey === key && c.failUntil > g.tick) return 'fail';
+    const p = g.pf.find(c.x, c.y, rect, 7000);
+    if (!p) { c.path = null; c.failKey = key; c.failUntil = g.tick + 90; c.idleUntil = g.tick + 20; return 'fail'; }
+    if (!p.length) { c.path = null; return 'arrived'; }
+    c.path = p; c.pathI = 0; c.pathKey = key;
+  }
+  const n = c.path[c.pathI];
+  if (w.cblock[n]) { c.path = null; return 'moving'; }
+  const nx = n % w.W, ny = (n - nx) / w.W;
+  const dx = nx - c.x, dy = ny - c.y, d = Math.hypot(dx, dy);
+  let sp = 0.085 / w.moveCost(here);
+  if (c.hero) sp *= 1.3;
+  if (c.hp < c.maxHp * 0.4) sp *= 0.7;
+  if (c.carry) sp *= 0.9;
+  if (d <= sp) {
+    c.x = nx; c.y = ny; c.pathI++;
+    if (c.pathI >= c.path.length) { c.path = null; return 'arrived'; }
+  } else { c.x += dx / d * sp; c.y += dy / d * sp; }
+  return 'moving';
+}
+
+function distTo(c, x, y) { return Math.hypot(c.x - x, c.y - y); }
+function insideRing(g, x, y, pad = 1) { return Math.hypot(x - g.colony.cx, y - g.colony.cy) <= g.colony.ringR - pad; }
+
+// ---- attacks ----
+export function colonistDamage(c) {
+  const sk = skillF(c.skills.combat);
+  let d = c.weapon === 'bow' && c.role === 'soldier' ? 7 : (c.role === 'soldier' ? 11 : 5);
+  d *= sk;
+  if (c.gear) d *= 1.5;
+  if (c.hero) d *= 2.5;
+  if (c.traits.includes('brave')) d *= 1.1;
+  return d;
+}
+function attackRange(c) { return c.role === 'soldier' && c.weapon === 'bow' ? (c.traits.includes('sharpeye') ? 8.5 : 7.5) : 1.3; }
+function tryAttack(g, c, e) {
+  if (c.cd > 0) return false;
+  const d = distTo(c, e.x, e.y), r = attackRange(c);
+  if (d > r) return false;
+  if (r > 2) {
+    const acc = 0.65 + c.skills.combat / 50 + (c.traits.includes('sharpeye') ? 0.1 : 0);
+    g.shoot(c, e, colonistDamage(c), { miss: !g.rng.chance(Math.min(0.95, acc)) });
+    c.cd = 30;
+  } else {
+    g.damageUnit(e, colonistDamage(c), c);
+    g.addFx('slash', e.x, e.y, 8);
+    c.cd = c.hero ? 16 : 26;
+  }
+  c.skills.combat = Math.min(20, c.skills.combat + 0.02);
+  return true;
+}
+
+// ---- needs & mood ----
+function updateNeeds(g, c) {
+  const sleeping = c.task && c.task.type === 'sleep' && c.task.stage === 'sleeping';
+  c.hunger = Math.max(0, c.hunger - (c.traits.includes('glutton') ? 0.06 : 0.045));
+  if (!sleeping) c.rest = Math.max(0, c.rest - (c.traits.includes('nightowl') ? 0.028 : 0.038));
+  if (c.hunger <= 0) { c.hp -= 0.025; if (g.tick % 600 === 0) g.addThought(c, 'Starving', -20, DAY_TICKS); if (c.hp <= 0) g.killUnit(c, null, 'starvation'); }
+  if (c.sick > 0) {
+    c.sick -= c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005;
+    c.hp -= 0.012 * c.sick;
+    if (c.hp <= 0) { g.killUnit(c, null, 'plague'); return; }
+    if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08)) o.sick = 0.6 + g.rng.next() * 0.4; });
+    if (c.sick <= 0) { c.sick = 0; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
+  }
+  // rations are passed around to anyone holed up inside a building
+  if (c.inside && c.hunger < 25 && g.colony.res.food > 0) { g.colony.res.food--; c.hunger += 60; }
+  // regen
+  if (c.hp < c.maxHp && c.hunger > 10 && !c.sick) {
+    const inB = c.inside ? g.buildings.get(c.inside) : null;
+    c.hp = Math.min(c.maxHp, c.hp + (inB ? (inB.def.heal ? 0.06 : 0.03) : 0.008));
+  }
+  if (g.tick % 20 === c.id % 20) {
+    let m = 60;
+    if (c.traits.includes('optimist')) m += 10;
+    if (c.traits.includes('gloomy')) m -= 10;
+    if (c.hunger < 20) m -= 15;
+    if (c.rest < 15) m -= 10;
+    if (!c.home) m -= 6;
+    if (c.sick) m -= 10;
+    if (c.hero) m += 15;
+    if (c.hp < c.maxHp * 0.5) m -= 8;
+    if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
+    c.thoughts = c.thoughts.filter(t => t.until > g.tick);
+    for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
+    c.moodTarget = Math.max(0, Math.min(100, m));
+  }
+  c.mood += (c.moodTarget - c.mood) * 0.004;
+}
+
+// ---- decision making ----
+function interrupt(g, c) {
+  const col = g.colony, tt = c.task ? c.task.type : null;
+  if (c.breakUntil > g.tick) return;
+  // immediate danger
+  if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight') {
+    const e = g.nearestEnemy(c.x, c.y, 6, e => !e.fleeing);
+    if (e) {
+      if (c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
+      return setTask(g, c, { type: 'flee' });
+    }
+  }
+  if (c.role === 'soldier' || c.militia) {
+    if (col.alert > 0 && !COMBAT_TASKS.has(tt) && !(tt === 'eat' && c.hunger < 15)) {
+      if (c.inside) leaveBuilding(g, c);
+      endTask(g, c);
+    }
+    if (col.alert === 0 && c.militia) c.militia = false;
+  }
+  if (tt && c.hunger < 14 && col.res.food > 0 && !c.inside && tt !== 'eat' && tt !== 'flee' && tt !== 'desert' && !(tt === 'fight' && c.hunger > 5)) { endTask(g, c); return; }
+  if (c.task && c.task.t > 3200 && tt !== 'shelter' && tt !== 'garrison' && tt !== 'desert') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return; }
+  if (col.alert === 2 && c.role !== 'soldier' && !c.militia && c.task && c.task.tx !== undefined && !insideRing(g, c.task.tx, c.task.ty, 0)) endTask(g, c);
+  if (tt === 'shelter' && col.alert < 2) { leaveBuilding(g, c); endTask(g, c); }
+}
+
+function setTask(g, c, task) {
+  if (c.task) endTask(g, c);
+  if (c.inside && task.type !== 'garrison') leaveBuilding(g, c);
+  task.stage = task.stage || 'go'; task.t = 0;
+  c.task = task;
+}
+
+function chooseTask(g, c) {
+  const col = g.colony, night = g.isNight();
+  if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
+  const soldier = c.role === 'soldier' || c.militia;
+  if (c.hunger < 30 && col.res.food > 0 && !(soldier && col.alert === 2 && c.hunger > 12)) return setTask(g, c, { type: 'eat' });
+  if (soldier && col.alert > 0) return chooseDefense(g, c);
+  if (col.alert === 2 && !soldier) {
+    // try to keep working inside the walls, otherwise shelter
+    if (g.rng.chance(0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); }
+    return setTask(g, c, { type: 'shelter' });
+  }
+  if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
+  if (c.rest < 15 || (night && c.rest < 80)) return setTask(g, c, { type: 'sleep' });
+  if (c.role === 'soldier') {
+    // peacetime duties
+    const r = g.rng.next();
+    if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
+    const job = findWork(g, c, true, false);
+    if (job) return setTask(g, c, job);
+    const bar = [...g.buildings.values()].find(b => b.built && b.def.train);
+    if (bar && r < 0.75) return setTask(g, c, { type: 'train', bid: bar.id });
+    return setTask(g, c, { type: 'patrol' });
+  }
+  const job = findWork(g, c, false, false);
+  if (job) return setTask(g, c, job);
+  return setTask(g, c, { type: 'wander' });
+}
+
+function freeTower(g, c, nearThreat) {
+  let best = null, bs = 1e9;
+  const td = g.colony.threatDir;
+  for (const b of g.buildings.values()) {
+    if (!b.built || !b.def.garrison || b.garrison.length >= b.def.garrison) continue;
+    let s = distTo(c, b.x, b.y);
+    if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
+    if (s < bs) { bs = s; best = b; }
+  }
+  return best;
+}
+
+function chooseDefense(g, c) {
+  const col = g.colony;
+  // enemy already inside the walls: everyone engages
+  const breach = g.nearestEnemy(col.cx, col.cy, col.ringR - 0.5, e => !e.fleeing);
+  if (breach && distTo(c, breach.x, breach.y) < 40) return setTask(g, c, { type: 'fight', target: breach.id });
+  if (c.weapon === 'bow' && c.role === 'soldier') {
+    const tw = freeTower(g, c, true);
+    if (tw && g.rng.chance(0.7)) return setTask(g, c, { type: 'garrison', bid: tw.id });
+    return setTask(g, c, { type: 'post' });
+  }
+  const e = g.nearestEnemy(c.x, c.y, 45, e => !e.fleeing && Math.hypot(e.x - col.cx, e.y - col.cy) < col.ringR + 9);
+  if (e) return setTask(g, c, { type: 'fight', target: e.id });
+  return setTask(g, c, { type: 'post' });
+}
+
+function canAfford(res, cost) { for (const k in cost) if ((res[k] || 0) < cost[k]) return false; return true; }
+
+function findWork(g, c, defensiveOnly, insideOnly) {
+  const col = g.colony, res = col.res, P = col.prio;
+  const winter = g.seasonIdx === 3;
+  let best = null, bs = 0;
+  const consider = (score, job) => { score *= 0.85 + g.rng.next() * 0.3; if (score > bs) { bs = score; best = job; } };
+  const unreach = col.unreach || (col.unreach = new Map());
+  const ok = key => { const u = unreach.get(key); return !u || u < g.tick; };
+  for (const b of g.buildings.values()) {
+    const key = 'b' + b.id;
+    if (!ok(key)) continue;
+    const ctr = bCenter(b);
+    if (insideOnly && !insideRing(g, ctr.x, ctr.y, 0.5)) continue;
+    const d = distTo(c, ctr.x, ctr.y);
+    const cap = b.def.w * b.def.h >= 4 ? 2 : 1;
+    const claimed = (col.claims.get(key) || []).length;
+    if (claimed >= cap) continue;
+    if (!b.built) {
+      if (defensiveOnly && !b.def.wall) continue;
+      if (!b.paid && !canAfford(res, b.def.cost)) continue;
+      const urgent = b.def.wall ? 1 + Math.min(2, col.threatMemory * 0.3) : 1;
+      consider(P.build * urgent * skillF(c.skills.build) / (1 + d / 14) * (b.prioBoost || 1), { type: 'build', bid: b.id, key, cap, tx: ctr.x, ty: ctr.y });
+    } else if (b.upgradeTo && !b.decon) {
+      if (!b.paid && !canAfford(res, BUILDINGS[b.upgradeTo].cost)) continue;
+      consider(P.build * 0.7 * skillF(c.skills.build) / (1 + d / 14), { type: 'build', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
+    } else if (b.decon) {
+      consider(P.build * 0.7 / (1 + d / 14), { type: 'decon', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
+    } else if (b.crop) {
+      if (defensiveOnly) continue;
+      if (!b.crop.planted && !winter) consider(P.farm * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
+      else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
+    } else if (b.hp < b.maxHp * 0.8 && g.tick - (b.lastHit || -999) > 60) {
+      consider(P.repair * (b.def.wall ? 1.3 : 1) * (1.2 - b.hp / b.maxHp) / (1 + d / 14), { type: 'repair', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
+    } else if (b.def.craft && !defensiveOnly && res.iron >= 2 && res.wood >= 2 && res.weapons < 30) {
+      consider(P.craft * skillF(c.skills.craft) / (1 + d / 14), { type: 'craft', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
+    }
+  }
+  if (!defensiveOnly) {
+    const W = g.world.W;
+    let n = 0;
+    for (const i of col.chop) {
+      if (++n > 400) break;
+      const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
+      const x = i % W, y = (i / W) | 0;
+      if (insideOnly && !insideRing(g, x, y, 0.5)) continue;
+      const clear = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 1.5 ? 4 : 1;
+      consider(Math.max(P.chop, 0.6) * clear * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 14), { type: 'chop', i, key, cap: 1, tx: x, ty: y });
+    }
+    if (col.forage && (P.forage || 0) > 0.05) {
+      for (const i of col.forage) {
+        const key = 'g' + i; if (col.claims.has(key) || !ok(key)) continue;
+        const x = i % W, y = (i / W) | 0;
+        if (insideOnly) break;
+        consider(P.forage * skillF(c.skills.plants) / (1 + distTo(c, x, y) / 14), { type: 'forage', i, key, cap: 1, tx: x, ty: y });
+      }
+    }
+    n = 0;
+    for (const i of col.mine) {
+      if (++n > 400) break;
+      const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
+      const x = i % W, y = (i / W) | 0;
+      if (insideOnly && !insideRing(g, x, y, 0.5)) continue;
+      consider(P.mine * skillF(c.skills.mining) / (1 + distTo(c, x, y) / 14), { type: 'mine', i, key, cap: 1, tx: x, ty: y });
+    }
+  }
+  if (best && !claimKey(c, best.key, best.cap)) return null;
+  return best;
+}
+
+function haulTo(g, c) {
+  const st = g.nearestOf(g.storages(), c.x, c.y);
+  if (!st) { c.carry = null; return 'done'; }
+  const r = goTo(g, c, rectB(st), 's' + st.id);
+  if (r === 'arrived') { g.colony.res[c.carry.type] += c.carry.n; c.carry = null; return 'done'; }
+  if (r === 'fail') { g.colony.res[c.carry.type] += c.carry.n; c.carry = null; return 'done'; }
+  return 'moving';
+}
+
+function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = new Map())).set(key, g.tick + 1200); endTask(g, c); }
+
+const STATUS = {
+  eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
+  craft: 'Forging weapons', forage: 'Foraging', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+};
+
+function runTask(g, c) {
+  const t = c.task, w = g.world, col = g.colony;
+  t.t++;
+  c.status = STATUS[t.type] || t.type;
+  switch (t.type) {
+    case 'eat': {
+      const st = g.nearestOf(g.storages(), c.x, c.y);
+      if (!st || col.res.food <= 0) { g.addThought(c, 'Nothing to eat', -8, DAY_TICKS / 2); return endTask(g, c); }
+      if (t.stage === 'go') { const r = goTo(g, c, rectB(st), 's' + st.id); if (r === 'arrived') { t.stage = 'eating'; t.t = 0; } else if (r === 'fail') { endTask(g, c); c.idleUntil = g.tick + 40; } return; }
+      if (t.t > 25) { col.res.food--; c.hunger = Math.min(100, c.hunger + 60); endTask(g, c); }
+      return;
+    }
+    case 'sleep': {
+      if (t.stage === 'go') {
+        let bed = c.home ? g.buildings.get(c.home) : null;
+        if (t.heal) { const inf = g.nearestOf([...g.buildings.values()].filter(b => b.built && b.def.heal && b.occupants.length < b.def.beds), c.x, c.y); if (inf) bed = inf; }
+        if (!bed || !bed.built) { t.stage = 'sleeping'; t.ground = true; g.addThought(c, 'Slept on the ground', -5, DAY_TICKS); return; }
+        const r = goTo(g, c, rectB(bed), 'b' + bed.id);
+        if (r === 'arrived') { enterBuilding(g, c, bed, false); t.stage = 'sleeping'; }
+        else if (r === 'fail') { t.stage = 'sleeping'; t.ground = true; }
+        return;
+      }
+      c.rest = Math.min(100, c.rest + (t.ground ? 0.1 : 0.16));
+      if (c.hunger < 12 && col.res.food > 0 && !c.inside) return endTask(g, c);
+      const healing = t.heal && c.hp < c.maxHp * 0.9;
+      if ((c.rest >= 99 && (!g.isNight() || t.t > DAY_TICKS * 0.4) && !healing) || (healing && t.t > DAY_TICKS * 1.5)) { if (c.inside) leaveBuilding(g, c); endTask(g, c); }
+      if (col.alert === 2 && c.role === 'soldier') { if (c.inside) leaveBuilding(g, c); endTask(g, c); }
+      return;
+    }
+    case 'build': case 'decon': case 'repair': case 'craft': {
+      const b = g.buildings.get(t.bid);
+      if (!b || (t.type === 'build' && b.built && !b.upgradeTo)) return endTask(g, c);
+      const cost = b.upgradeTo ? BUILDINGS[b.upgradeTo].cost : b.def.cost;
+      if (t.type === 'build' && t.stage === 'go' && !b.paid && Object.keys(cost).length) t.stage = 'fetch';
+      if (t.stage === 'fetch') {
+        const st = g.nearestOf(g.storages(), c.x, c.y);
+        if (!st) return endTask(g, c);
+        const r = goTo(g, c, rectB(st), 's' + st.id);
+        if (r === 'fail') return markUnreachable(g, c, 's' + st.id);
+        if (r !== 'arrived') return;
+        if (b.paid) { t.stage = 'go'; return; }
+        if (!canAfford(col.res, cost)) return endTask(g, c);
+        for (const [k, n] of Object.entries(cost)) col.res[k] -= n;
+        b.paid = true; c.carry = { type: 'materials', n: 1, forBuild: { ...cost }, bid: b.id };
+        t.stage = 'go'; return;
+      }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectB(b), 'b' + b.id);
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r === 'arrived') { t.stage = 'work'; if (c.carry && c.carry.forBuild) c.carry = null; }
+        return;
+      }
+      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build);
+      if (t.type === 'build' && b.upgradeTo) {
+        b.upProgress = (b.upProgress || 0) + sp;
+        if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
+        if (b.upProgress >= BUILDINGS[b.upgradeTo].work) {
+          const frac = b.hp / b.maxHp;
+          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; b.maxHp = b.def.hp; b.hp = Math.max(frac, 0.8) * b.maxHp;
+          b.upgradeTo = null; b.paid = false; b.upProgress = 0; g.world.version++;
+          endTask(g, c);
+        }
+      } else if (t.type === 'build') {
+        b.progress += sp; b.hp = Math.max(b.hp, b.maxHp * (0.1 + 0.9 * b.progress / b.def.work));
+        c.skills.build = Math.min(20, c.skills.build + 0.002);
+        if (g.tick % 12 === 0) g.addFx('dust', b.x + g.rng.next() * b.def.w - 0.5, b.y + g.rng.next() * b.def.h - 0.5, 14);
+        if (b.progress >= b.def.work) { g.completeBuilding(b); endTask(g, c); }
+      } else if (t.type === 'repair') {
+        b.hp = Math.min(b.maxHp, b.hp + 2.5 * sp);
+        if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
+        if (b.hp >= b.maxHp || t.t > 900) endTask(g, c);
+      } else if (t.type === 'decon') {
+        t.work = (t.work || 0) + sp;
+        if (t.work >= b.def.work * 0.5) {
+          for (const [k, n] of Object.entries(b.def.cost)) col.res[k] += Math.floor(n * 0.6);
+          g.removeBuilding(b); endTask(g, c);
+        }
+      } else if (t.type === 'craft') {
+        if (t.t === 1 || !t.started) { if (col.res.iron < 2 || col.res.wood < 2) return endTask(g, c); col.res.iron -= 2; col.res.wood -= 2; t.started = true; }
+        t.work = (t.work || 0) + sp;
+        c.skills.craft = Math.min(20, c.skills.craft + 0.002);
+        if (g.tick % 20 === 0) g.addFx('spark', b.x + 1, b.y + 1, 10);
+        if (t.work >= 160) { col.res.weapons++; endTask(g, c); }
+      }
+      return;
+    }
+    case 'sow': case 'harvest': {
+      const b = g.buildings.get(t.bid);
+      if (!b || !b.crop) return endTask(g, c);
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectAt(b.x, b.y, 0), 'f' + b.id);
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r === 'arrived') t.stage = 'work';
+        return;
+      }
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants);
+      c.skills.plants = Math.min(20, c.skills.plants + 0.002);
+      if (t.type === 'sow' && t.work > 22) { b.crop.planted = true; b.crop.growth = 0; endTask(g, c); }
+      if (t.type === 'harvest' && t.work > 28) {
+        if (!b.crop.planted || b.crop.growth < 1) return endTask(g, c);
+        const fert = w.terrain[w.idx(b.x, b.y)] === T.FERTILE;
+        const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40));
+        b.crop.planted = false; b.crop.growth = 0;
+        c.carry = { type: 'food', n }; t.stage = 'carry';
+        releaseClaims(g, c);
+      }
+      return;
+    }
+    case 'chop': case 'mine': {
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      const want = t.type === 'chop' ? T.FOREST : null;
+      const ter = w.terrain[t.i];
+      if ((t.type === 'chop' && ter !== T.FOREST) || (t.type === 'mine' && ter !== T.ROCK && ter !== T.ORE)) { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return endTask(g, c); }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key);
+        if (r === 'fail') { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return markUnreachable(g, c, t.key); }
+        if (r === 'arrived') t.stage = 'work';
+        return;
+      }
+      const skill = t.type === 'chop' ? c.skills.plants * 0.5 + 5 : c.skills.mining;
+      t.work = (t.work || 0) + workSpeed(c) * skillF(skill);
+      if (g.tick % 15 === 0) g.addFx(t.type === 'chop' ? 'chip' : 'spark', t.tx, t.ty, 10);
+      if (t.work >= 30) {
+        t.work = 0;
+        const take = Math.min(w.amount[t.i], 5);
+        w.amount[t.i] -= take;
+        const rtype = t.type === 'chop' ? 'wood' : (ter === T.ORE ? 'iron' : 'stone');
+        c.carry = c.carry ? { type: rtype, n: c.carry.n + take } : { type: rtype, n: take };
+        if (t.type === 'mine') c.skills.mining = Math.min(20, c.skills.mining + 0.02);
+        if (w.amount[t.i] <= 0) {
+          w.setTerrain(t.i, t.type === 'chop' ? T.GRASS : T.DIRT);
+          (t.type === 'chop' ? col.chop : col.mine).delete(t.i);
+          t.stage = 'carry'; releaseClaims(g, c);
+        } else if (c.carry.n >= 15) { t.stage = 'carry'; releaseClaims(g, c); }
+      }
+      return;
+    }
+    case 'forage': {
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key);
+        if (r === 'fail') { col.forage.delete(t.i); return markUnreachable(g, c, t.key); }
+        if (r === 'arrived') t.stage = 'work';
+        return;
+      }
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants);
+      if (g.tick % 20 === 0) g.addFx('chip', t.tx, t.ty, 10);
+      if (t.work >= 90) {
+        const n = g.seasonIdx === 3 ? 2 : 4;
+        c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n }; t.work = 0;
+        if (c.carry.n >= 8) { t.stage = 'carry'; releaseClaims(g, c); }
+      }
+      return;
+    }
+    case 'flee': {
+      const k = g.keep() || g.nearestOf(g.storages(), c.x, c.y);
+      if (!k) return setTask(g, c, { type: 'fight', target: (g.nearestEnemy(c.x, c.y, 10) || {}).id });
+      const r = goTo(g, c, rectB(k), 'k' + k.id);
+      if (r === 'arrived') { enterBuilding(g, c, k, false); t.type = 'shelter'; t.stage = 'in'; }
+      else if (r === 'fail' || t.t > 900) { const e = g.nearestEnemy(c.x, c.y, 4); if (e) setTask(g, c, { type: 'fight', target: e.id, militia: true }); else endTask(g, c); }
+      return;
+    }
+    case 'shelter': {
+      if (t.stage === 'in') { if (col.alert < 2 && t.t > 60) { leaveBuilding(g, c); endTask(g, c); } return; }
+      t.type = 'flee'; return;
+    }
+    case 'fight': {
+      const e = t.target ? g.enemies.find(x => x.id === t.target) : null;
+      if (!e || e.dead || e.gone || (e.fleeing && distTo(c, e.x, e.y) > 6) || distTo(c, e.x, e.y) > 50) return endTask(g, c);
+      if (c.hp < c.maxHp * (c.traits.includes('coward') ? 0.5 : c.traits.includes('brave') ? 0.15 : 0.25) && !c.hero) return setTask(g, c, { type: 'flee' });
+      if (tryAttack(g, c, e)) { c.path = null; return; }
+      const r = attackRange(c);
+      if (distTo(c, e.x, e.y) <= r) return; // waiting for cooldown
+      const ex = Math.round(e.x), ey = Math.round(e.y);
+      const key = 'e' + e.id + ':' + ((ex / 3) | 0) + ',' + ((ey / 3) | 0);
+      const res = goTo(g, c, rectAt(ex, ey, r > 2 ? Math.floor(r * 0.7) : 1), key);
+      if (res === 'fail') endTask(g, c);
+      if (t.t > 1500) endTask(g, c);
+      return;
+    }
+    case 'post': {
+      // hold position just inside the wall nearest the threat and shoot
+      if (t.stage === 'go') {
+        const td = col.threatDir;
+        if (!td) return endTask(g, c);
+        const ang = Math.atan2(td.y - col.cy, td.x - col.cx), R = Math.max(2, col.ringR - 2);
+        const px = Math.round(col.cx + Math.cos(ang) * R + g.rng.range(-3, 3)), py = Math.round(col.cy + Math.sin(ang) * R + g.rng.range(-3, 3));
+        const i = w.nearest(px, py, j => !w.cblock[j] && insideRing(g, j % w.W, (j / w.W) | 0, 1), 6);
+        if (i < 0) return endTask(g, c);
+        t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
+      }
+      if (t.stage === 'move') {
+        const e = g.nearestEnemy(c.x, c.y, attackRange(c));
+        if (e && tryAttack(g, c, e)) return;
+        const r = goTo(g, c, rectAt(t.px, t.py, 0), 'p' + t.px + ',' + t.py);
+        if (r === 'arrived') { t.stage = 'hold'; t.idle = 0; }
+        else if (r === 'fail') endTask(g, c);
+        return;
+      }
+      const e = g.nearestEnemy(c.x, c.y, attackRange(c));
+      if (e) { tryAttack(g, c, e); t.idle = 0; } else if (++t.idle > 150) endTask(g, c);
+      if (c.role !== 'soldier' || c.weapon !== 'bow') {
+        const near = g.nearestEnemy(c.x, c.y, 8, x => !x.fleeing);
+        if (near) setTask(g, c, { type: 'fight', target: near.id });
+      }
+      return;
+    }
+    case 'garrison': {
+      const b = g.buildings.get(t.bid);
+      if (!b || !b.built) { if (c.inside) leaveBuilding(g, c); return endTask(g, c); }
+      if (t.stage === 'go') {
+        if (b.garrison.length >= b.def.garrison) return endTask(g, c);
+        const r = goTo(g, c, rectB(b), 'b' + b.id);
+        if (r === 'arrived') { enterBuilding(g, c, b, true); t.stage = 'in'; }
+        else if (r === 'fail') markUnreachable(g, c, 'b' + b.id);
+        return;
+      }
+      // in tower: the building does the shooting; leave for needs or after a watch shift
+      const needy = c.hunger < 22 || c.rest < 12;
+      if ((needy && col.alert < 2) || (t.watch && t.t > DAY_TICKS * 0.5 && col.alert === 0) || (!t.watch && col.alert === 0 && t.t > 200)) { leaveBuilding(g, c); endTask(g, c); }
+      return;
+    }
+    case 'train': {
+      const b = g.buildings.get(t.bid);
+      if (!b) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'work'; else if (r === 'fail') endTask(g, c); return; }
+      c.skills.combat = Math.min(20, c.skills.combat + 0.004);
+      if (g.tick % 25 === 0) g.addFx('slash', c.x + g.rng.range(-0.5, 0.5), c.y, 6);
+      if (t.t > 500) endTask(g, c);
+      return;
+    }
+    case 'patrol': case 'wander': case 'daze': {
+      if (t.stage === 'go') {
+        let px, py;
+        if (t.type === 'patrol') {
+          const ang = g.rng.range(0, Math.PI * 2), R = Math.max(2, col.ringR - 2);
+          px = Math.round(col.cx + Math.cos(ang) * R); py = Math.round(col.cy + Math.sin(ang) * R);
+        } else { px = Math.round(c.x + g.rng.int(-6, 6)); py = Math.round(c.y + g.rng.int(-6, 6)); }
+        const i = w.nearest(px, py, j => !w.cblock[j], 4);
+        if (i < 0) return endTask(g, c);
+        t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
+      }
+      if (t.stage === 'move') {
+        const r = goTo(g, c, rectAt(t.px, t.py, 0), 'w' + t.px + ',' + t.py);
+        if (r !== 'moving') { t.stage = 'wait'; t.t = 0; }
+        return;
+      }
+      if (t.t > (t.type === 'daze' ? 40 : 90)) endTask(g, c);
+      return;
+    }
+    case 'desert': {
+      if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; }
+      const r = goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
+      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); }
+      return;
+    }
+  }
+}
+
+export function updateColonist(g, c) {
+  c._g = g;
+  updateNeeds(g, c);
+  if (c.dead) return;
+  if (c.cd > 0) c.cd--;
+  // mental breaks
+  if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
+    if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
+    if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' }); g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); }
+  }
+  if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
+  if (!c.task && (c.idleUntil || 0) > g.tick) return;
+  if (!c.task) chooseTask(g, c);
+  if (c.task) runTask(g, c);
+}

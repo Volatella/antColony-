@@ -1,0 +1,81 @@
+// Static game data: terrain, buildings, enemies, director powers, names.
+export const TICKS_PER_SEC = 20;
+export const DAY_TICKS = 1800;          // 90 real seconds at 1x
+export const DAYS_PER_SEASON = 6;
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+
+export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7 };
+export const TERRAIN = [
+  { name: 'Grass', pass: true, cost: 1, build: true },
+  { name: 'Forest', pass: true, cost: 2.2, build: false },
+  { name: 'Rock', pass: false, cost: 0, build: false },
+  { name: 'Water', pass: false, cost: 0, build: false },
+  { name: 'Sand', pass: true, cost: 1.2, build: true },
+  { name: 'Iron vein', pass: false, cost: 0, build: false },
+  { name: 'Fertile soil', pass: true, cost: 1, build: true },
+  { name: 'Dirt', pass: true, cost: 1, build: true },
+];
+
+// blocks: blocks colonists. eblock: blocks enemies (they must break it).
+export const BUILDINGS = {
+  keep:      { name: 'Keep', w: 3, h: 3, hp: 4000, cost: {}, work: 1, blocks: true, eblock: true, storage: true, beds: 6, inside: true, armed: { range: 8, dmg: 9, cd: 26 } },
+  palisade:  { name: 'Palisade', w: 1, h: 1, hp: 220, cost: { wood: 3 }, work: 30, blocks: true, eblock: true, wall: true },
+  wall:      { name: 'Stone Wall', w: 1, h: 1, hp: 650, cost: { stone: 4 }, work: 55, blocks: true, eblock: true, wall: true },
+  gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true },
+  tower:     { name: 'Watchtower', w: 1, h: 1, hp: 700, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 },
+  house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true },
+  storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true },
+  barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true },
+  infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true },
+  smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true },
+  farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
+};
+
+export const ENEMIES = {
+  raider:  { name: 'Raider', hp: 70, speed: 0.055, dmg: 8, cd: 24, range: 1.2, bdmg: 6, cost: 10, color: '#c0392b', r: 0.32 },
+  archer:  { name: 'Raider Archer', hp: 50, speed: 0.055, dmg: 7, cd: 40, range: 7, bdmg: 2, cost: 12, color: '#e67e22', r: 0.3, ranged: true },
+  brute:   { name: 'Brute', hp: 200, speed: 0.042, dmg: 14, cd: 34, range: 1.3, bdmg: 20, cost: 30, color: '#8e2a1f', r: 0.45 },
+  ram:     { name: 'Battering Ram', hp: 600, speed: 0.03, dmg: 0, cd: 40, range: 1.3, bdmg: 120, cost: 60, color: '#5d4037', r: 0.55, siege: true },
+  wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true },
+  bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
+  horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
+  warlord: { name: 'Warlord', hp: 1400, speed: 0.045, dmg: 35, cd: 30, range: 1.5, bdmg: 60, cost: 150, color: '#4a0e4e', r: 0.7, boss: true },
+};
+
+export const POWERS = [
+  { id: 'raid',      group: 'Wrath',    name: 'Raid',            cost: 20, target: 'edge',  key: '1', desc: 'A raider warband attacks from the chosen edge.' },
+  { id: 'siege',     group: 'Wrath',    name: 'Siege',           cost: 70, target: 'edge',  key: '2', desc: 'A massive host with brutes and battering rams.' },
+  { id: 'beasts',    group: 'Wrath',    name: 'Beast Pack',      cost: 14, target: 'edge',  key: '3', desc: 'Hungry wolves and bears stalk the colony.' },
+  { id: 'warlord',   group: 'Wrath',    name: 'Warlord',         cost: 90, target: 'edge',  key: '4', desc: 'A legendary warlord and his guard.' },
+  { id: 'horrors',   group: 'Wrath',    name: 'Night Horrors',   cost: 35, target: 'none',  key: '5', desc: 'Shadows crawl out of the forests.' },
+  { id: 'lightning', group: 'Nature',   name: 'Lightning',       cost: 4,  target: 'point', key: 'q', radius: 1.5, desc: 'Strike a point with lightning.' },
+  { id: 'meteor',    group: 'Nature',   name: 'Meteor',          cost: 30, target: 'point', key: 'w', radius: 4, desc: 'Devastating impact. Leaves an iron-rich crater.' },
+  { id: 'quake',     group: 'Nature',   name: 'Earthquake',      cost: 45, target: 'none',  key: 'e', desc: 'Every structure shakes and cracks.' },
+  { id: 'plague',    group: 'Nature',   name: 'Plague',          cost: 30, target: 'none',  key: 'r', desc: 'A contagious sickness spreads through the colony.' },
+  { id: 'blight',    group: 'Nature',   name: 'Blight',          cost: 18, target: 'none',  key: 't', desc: 'Crops wither in the fields.' },
+  { id: 'harvest',   group: 'Grace',    name: 'Bountiful Harvest', cost: 18, target: 'none', key: 'a', desc: 'All crops ripen at once.' },
+  { id: 'migrants',  group: 'Grace',    name: 'Migrants',        cost: 15, target: 'edge',  key: 's', desc: 'Wanderers seek refuge in the colony.' },
+  { id: 'caravan',   group: 'Grace',    name: 'Supply Caravan',  cost: 15, target: 'none',  key: 'd', desc: 'Traders gift wood, stone, iron and food.' },
+  { id: 'heal',      group: 'Grace',    name: 'Divine Mending',  cost: 22, target: 'none',  key: 'f', desc: 'Heal every colonist and cure disease.' },
+  { id: 'inspire',   group: 'Grace',    name: 'Inspiration',     cost: 10, target: 'none',  key: 'g', desc: 'Spirits soar. Mood rises for days.' },
+  { id: 'hero',      group: 'Grace',    name: 'Anoint Champion', cost: 25, target: 'unit',  key: 'h', desc: 'Choose a colonist to become a mighty champion.' },
+  { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
+  { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
+  { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
+];
+
+export const FIRST_NAMES = ['Ada','Bram','Cora','Dain','Edda','Fenn','Gilda','Hale','Ivo','Jora','Kell','Lira','Mott','Nessa','Orin','Pella','Quin','Rhea','Soren','Tilda','Ulf','Vera','Wren','Yara','Zane','Aldo','Brina','Cato','Dagna','Eryk','Freya','Gorm','Hilde','Isak','Jutta','Kasimir','Liv','Magnus','Nora','Osk','Pim','Runa','Sigrid','Tor','Ula','Vidar','Wilma','Ysolde','Arne','Bodil','Calla','Dirk','Elin','Folke','Greta','Hakon','Inga','Jarl','Kaia','Leif','Maren','Njal','Odda','Per','Ragna','Stig','Thora','Unn','Varg','Asta','Birger','Dagny','Eir','Frode','Gunnar','Halla','Ingrid','Ketil'];
+export const LAST_NAMES = ['Ashford','Blackwood','Coldbrook','Dunmore','Elmsworth','Fairholt','Greystone','Hollow','Ironside','Kettle','Longbarrow','Marsh','Northgate','Oakheart','Pike','Ravensworth','Stonebridge','Thorne','Underhill','Vale','Westmarch','Wolfe','Yarrow','Brightwater','Copperfield','Deepdell','Emberly','Fallow','Harrow','Lark'];
+export const TRAITS = [
+  { id: 'brave', name: 'Brave', desc: 'Fights harder, rarely flees.' },
+  { id: 'coward', name: 'Cowardly', desc: 'Flees early.' },
+  { id: 'industrious', name: 'Industrious', desc: 'Works 25% faster.' },
+  { id: 'lazy', name: 'Lazy', desc: 'Works 20% slower.' },
+  { id: 'optimist', name: 'Optimist', desc: 'Mood +10.' },
+  { id: 'gloomy', name: 'Gloomy', desc: 'Mood -10.' },
+  { id: 'tough', name: 'Tough', desc: '+30% health.' },
+  { id: 'glutton', name: 'Glutton', desc: 'Gets hungry faster.' },
+  { id: 'sharpeye', name: 'Sharp-eyed', desc: 'Better archer.' },
+  { id: 'nightowl', name: 'Night owl', desc: 'Needs less rest.' },
+];
+export const RAIDER_CLANS = ['the Ashen Hand', 'the Red Fang', 'the Hollow Crown', 'the Iron Wolves', 'the Pale Riders', 'the Thornborn', 'the Grim Tide', 'the Ninth Banner'];

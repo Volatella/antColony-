@@ -1,0 +1,55 @@
+# Bulwark: The Director
+
+A colony simulator where **you are not the colony, you are the Director**.
+
+A settlement of free folk survives on its own. They farm, fell trees, quarry stone, mine iron, forge weapons, raise rings of
+palisades and stone walls with towers and gates, train soldiers, and widen their walls as they grow from a dozen
+settlers into a fortress town of hundreds. You hold the threads of fate. Send raids, sieges, beasts, warlords, plagues,
+meteors and earthquakes, or grant harvests, refugees, healing and champions. Watch them flourish or bring them to ruin.
+
+## Play
+
+- **Online:** https://volatella.github.io/antColony-/ (deployed from `main` by GitHub Pages)
+- **Offline, single file:** open `dist/bulwark.html` in any modern browser by double-clicking it.
+- **From source:** `node tools/serve.mjs` then open http://localhost:8080
+
+No dependencies, no install. Plain JavaScript and Canvas.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Drag / arrow keys | Pan |
+| Mouse wheel | Zoom |
+| Click | Inspect a colonist, invader or building |
+| Power button or hotkey, then click the map | Use a director power (Esc / right-click cancels) |
+| Space, + / - | Pause, change speed (1×–8×) |
+| F | Follow the selection |
+| P | Show the colony's wall plan |
+
+## What the colony does without you
+
+- **Governor AI** plans a circular wall ring with gates at the cardinal points and towers spaced around it, using rock
+  and water as natural walls. Palisades go up first and are upgraded to stone when quarries allow. When the town runs out
+  of room it raises a wider ring and dismantles the old one.
+- It places houses, storehouses, barracks, infirmaries and smithies inside the walls and fields outside them, sizes
+  farms for the population and the coming winter, and designates trees, stone and iron to gather.
+- **Colonists** have hunger, rest, mood, health, sickness, traits and skills that improve with use. They pick jobs
+  (build, repair, sow, harvest, chop, mine, forage, forge), eat and sleep in their homes, have thoughts and mental breaks,
+  and may desert. Births and wanderers grow the town when it is fed, housed and happy.
+- **Defense**: a share of the population (rising after attacks) serves as soldiers: archers man towers and hold the walls,
+  spearmen intercept and sally out, the keep shoots back, workers flee into the keep, and brave folk join as militia.
+- **Invaders** follow a flow field toward the keep, weighing a detour against bashing through a wall, trample crops,
+  shoot defenders off towers, and break and flee when their warband is shattered.
+- **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
+
+## Development
+
+```
+node tools/smoke.mjs [days] [seed] [storyteller]   # headless simulation test
+POWERS=1 node tools/smoke.mjs 8                     # also fires every director power
+node tools/build.mjs                                # rebuild dist/bulwark.html
+node tools/serve.mjs                                # local server
+```
+
+See `HANDOFF.md` for the architecture and the roadmap of content phases.

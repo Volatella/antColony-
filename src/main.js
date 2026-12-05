@@ -1,0 +1,48 @@
+import { Game } from './sim/game.js';
+import { TICKS_PER_SEC } from './sim/defs.js';
+import { Renderer } from './render/renderer.js';
+import { UI } from './ui/ui.js';
+
+const $ = id => document.getElementById(id);
+
+const app = {
+  game: null, renderer: null, ui: null, speed: 1, lastSpeed: 1, acc: 0,
+  setSpeed(s) { if (s > 0) this.lastSpeed = s; this.speed = s; },
+  togglePause() { this.setSpeed(this.speed ? 0 : this.lastSpeed || 1); },
+  start(opts) {
+    this.game = new Game(opts);
+    if (!this.renderer) this.renderer = new Renderer($('view'), this.game); else this.renderer.setGame(this.game);
+    this.ui.setGame();
+    this.setSpeed(1);
+    window.game = this.game; // handy for tinkering in the console
+  },
+};
+app.ui = new UI(app);
+
+function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
+addEventListener('resize', resize); resize();
+
+$('seedIn').value = (Math.random() * 1e6) | 0;
+$('begin').onclick = () => {
+  $('start').classList.add('hidden');
+  app.start({ seed: Number($('seedIn').value) || 1, storyteller: $('storyIn').value, sandbox: $('sandboxIn').checked, colonyName: $('nameIn').value.trim() || 'Hearthmoor' });
+};
+
+let last = performance.now(), mmFrame = 0;
+function loop(now) {
+  const dt = Math.min(250, now - last); last = now;
+  if (app.game) {
+    if (app.speed > 0) {
+      app.acc += dt / 1000 * TICKS_PER_SEC * app.speed;
+      const t0 = performance.now();
+      let n = 0;
+      while (app.acc >= 1 && performance.now() - t0 < 30) { app.game.step(); app.acc--; n++; }
+      if (app.acc > 40) app.acc = 0; // can't keep up: drop time rather than spiral
+    }
+    app.renderer.render(app.ui);
+    app.ui.update();
+    if (++mmFrame % 15 === 0) app.renderer.renderMinimap($('minimap'));
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
