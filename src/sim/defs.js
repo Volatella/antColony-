@@ -4,7 +4,7 @@ export const DAY_TICKS = 1800;          // 90 real seconds at 1x
 export const DAYS_PER_SEASON = 6;
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7 };
+export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8 };
 export const TERRAIN = [
   { name: 'Grass', pass: true, cost: 1, build: true },
   { name: 'Forest', pass: true, cost: 2.2, build: false },
@@ -14,20 +14,22 @@ export const TERRAIN = [
   { name: 'Iron vein', pass: false, cost: 0, build: false },
   { name: 'Fertile soil', pass: true, cost: 1, build: true },
   { name: 'Dirt', pass: true, cost: 1, build: true },
+  { name: 'Scorched earth', pass: true, cost: 1, build: true },
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
 export const BUILDINGS = {
-  keep:      { name: 'Keep', w: 3, h: 3, hp: 4000, cost: {}, work: 1, blocks: true, eblock: true, storage: true, beds: 6, inside: true, armed: { range: 8, dmg: 9, cd: 26 } },
-  palisade:  { name: 'Palisade', w: 1, h: 1, hp: 220, cost: { wood: 3 }, work: 30, blocks: true, eblock: true, wall: true },
+  keep:      { name: 'Keep', w: 3, h: 3, hp: 4000, cost: { wood: 60, stone: 40 }, work: 400, blocks: true, eblock: true, storage: true, beds: 6, inside: true, armed: { range: 8, dmg: 9, cd: 26 } },
+  palisade:  { name: 'Palisade', w: 1, h: 1, hp: 220, cost: { wood: 3 }, work: 30, blocks: true, eblock: true, wall: true , flammable: 0.8 },
   wall:      { name: 'Stone Wall', w: 1, h: 1, hp: 650, cost: { stone: 4 }, work: 55, blocks: true, eblock: true, wall: true },
-  gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true },
-  tower:     { name: 'Watchtower', w: 1, h: 1, hp: 700, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 },
-  house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true },
-  storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true },
-  barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true },
-  infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true },
-  smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true },
+  gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true , flammable: 0.5 },
+  tower:     { name: 'Watchtower', w: 1, h: 1, hp: 700, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 , flammable: 0.3 },
+  house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true , flammable: 0.7 },
+  storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true , flammable: 0.8 },
+  barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true , flammable: 0.4 },
+  infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true , flammable: 0.6 },
+  smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true , flammable: 0.3 },
+  well:      { name: 'Well', w: 1, h: 1, hp: 300, cost: { stone: 8, wood: 2 }, work: 50, blocks: true, eblock: true, inside: true, water: true },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 
@@ -36,6 +38,7 @@ export const ENEMIES = {
   archer:  { name: 'Raider Archer', hp: 50, speed: 0.055, dmg: 7, cd: 40, range: 7, bdmg: 2, cost: 12, color: '#e67e22', r: 0.3, ranged: true },
   brute:   { name: 'Brute', hp: 200, speed: 0.042, dmg: 14, cd: 34, range: 1.3, bdmg: 20, cost: 30, color: '#8e2a1f', r: 0.45 },
   ram:     { name: 'Battering Ram', hp: 600, speed: 0.03, dmg: 0, cd: 40, range: 1.3, bdmg: 120, cost: 60, color: '#5d4037', r: 0.55, siege: true },
+  firearcher: { name: 'Fire Archer', hp: 50, speed: 0.055, dmg: 6, cd: 50, range: 7, bdmg: 2, cost: 16, color: '#ff8c2a', r: 0.3, ranged: true, fire: true },
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
@@ -50,6 +53,10 @@ export const POWERS = [
   { id: 'horrors',   group: 'Wrath',    name: 'Night Horrors',   cost: 35, target: 'none',  key: '5', desc: 'Shadows crawl out of the forests.' },
   { id: 'lightning', group: 'Nature',   name: 'Lightning',       cost: 4,  target: 'point', key: 'q', radius: 1.5, desc: 'Strike a point with lightning.' },
   { id: 'meteor',    group: 'Nature',   name: 'Meteor',          cost: 30, target: 'point', key: 'w', radius: 4, desc: 'Devastating impact. Leaves an iron-rich crater.' },
+  { id: 'wildfire',  group: 'Nature',   name: 'Wildfire',        cost: 12, target: 'point', key: 'y', radius: 2, desc: 'Set the land ablaze. Spreads through forests, fields and wood.' },
+  { id: 'rain',      group: 'Nature',   name: 'Rainstorm',       cost: 10, target: 'none',  key: 'u', desc: 'Heavy rain: douses fires, waters crops.' },
+  { id: 'drought',   group: 'Nature',   name: 'Drought',         cost: 20, target: 'none',  key: 'i', desc: 'Days of scorching heat. Crops wither, fires rage.' },
+  { id: 'blizzard',  group: 'Nature',   name: 'Blizzard',        cost: 28, target: 'none',  key: 'o', desc: 'A howling blizzard. Everyone outdoors suffers.' },
   { id: 'quake',     group: 'Nature',   name: 'Earthquake',      cost: 45, target: 'none',  key: 'e', desc: 'Every structure shakes and cracks.' },
   { id: 'plague',    group: 'Nature',   name: 'Plague',          cost: 30, target: 'none',  key: 'r', desc: 'A contagious sickness spreads through the colony.' },
   { id: 'blight',    group: 'Nature',   name: 'Blight',          cost: 18, target: 'none',  key: 't', desc: 'Crops wither in the fields.' },

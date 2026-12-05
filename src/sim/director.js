@@ -106,6 +106,19 @@ export class Director {
         g.world.version++;
         g.say(pre + `Overnight, ${n} wooden palisades turn to stone.`, 'good'); return true;
       }
+      case 'wildfire': {
+        const n = g.fire.igniteArea(t.x, t.y, 2, 200);
+        g.addFx('boom', t.x, t.y, 30, { r: 2 });
+        if (!n) return false;
+        g.say(pre + 'Flames leap from the earth!', 'bad', { x: t.x, y: t.y }); return true;
+      }
+      case 'rain': {
+        g.weather.set('storm', 0.8, false);
+        for (const i of [...g.fire.burning]) g.fire.douse(i, 120);
+        g.say(pre + 'The heavens open. Rain hammers the land.', 'good'); return true;
+      }
+      case 'drought': { g.weather.set('drought', 3, false); g.say(pre + 'The sun burns without mercy. A drought begins.', 'bad'); return true; }
+      case 'blizzard': { g.weather.set('blizzard', 1.2, false); g.say(pre + 'A killing blizzard descends.', 'bad'); return true; }
       case 'storm': {
         for (let k = 0; k < 8; k++) {
           const x = g.colony.cx + g.rng.int(-30, 30), y = g.colony.cy + g.rng.int(-30, 30);
@@ -171,10 +184,11 @@ export class Director {
     const sp = this.edgeSpawn(t);
     if (!sp || room <= 0) return false;
     let list;
+    const fireA = g.day >= 8 ? 14 : 0;
     if (kind === 'beasts') list = this.compose(points, [['wolf', 70], ['bear', 30]]);
-    else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
+    else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25], ['firearcher', fireA * 1.5]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
     else if (kind === 'warlord') { list = ['warlord', ...this.compose(points * 0.5, [['raider', 40], ['brute', 30], ['archer', 30]])]; }
-    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18]] : [['raider', 60], ['archer', 40]]);
+    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18], ['firearcher', fireA]] : [['raider', 60], ['archer', 40], ['firearcher', fireA / 2]]);
     list = list.slice(0, room);
     const clan = g.rng.pick(RAIDER_CLANS);
     const name = kind === 'beasts' ? 'The beasts' : kind === 'warlord' ? `The Warlord of ${clan.replace('the ', '')}` : clan[0].toUpperCase() + clan.slice(1);
@@ -213,9 +227,10 @@ export class Director {
     return true;
   }
 
-  lightning(x, y, r = 1.5) {
+  lightning(x, y, r = 1.5, natural = false) {
     const g = this.g, w = g.world;
     g.addFx('lightning', x, y, 24);
+    if (g.rng.chance(natural ? 0.45 : 0.6)) g.fire.igniteArea(x, y, 0.9, 180);
     g.near(g.uhash, x, y, r, c => g.damageUnit(c, 70, null, 'struck by lightning'));
     g.near(g.ehash, x, y, r, e => g.damageUnit(e, 70, null));
     for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) {
@@ -247,6 +262,7 @@ export class Director {
         if (d < 1.6) w.setTerrain(i, T.ORE, 40);
         else if (d < R && w.terrain[i] !== T.WATER) w.setTerrain(i, T.DIRT);
       }
+      for (let k = 0; k < 14; k++) { const a = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R, R + 3); g.fire.ignite(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 200); }
     } });
   }
 
@@ -279,6 +295,8 @@ export class Director {
       ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
       ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
+      ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     const total = table.reduce((s, r) => s + r[1], 0);
@@ -292,6 +310,17 @@ export class Director {
       case 'siege': ok = this.raid(null, Math.round(this.raidPoints(2.2) * scale), 'siege'); break;
       case 'warlord': ok = this.raid(null, Math.round(this.raidPoints(1.3) * scale), 'warlord'); break;
       case 'horrors': ok = this.horrors(this.raidPoints(0.8) * scale); break;
+      case 'wildfire': {
+        // a fire starts somewhere in the woods around the colony
+        const w = g.world, col = g.colony; ok = false;
+        for (let k = 0; k < 60 && !ok; k++) {
+          const a = g.rng.range(0, Math.PI * 2), r = g.rng.range(col.ringR + 8, col.ringR + 30);
+          const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+          if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST) ok = g.fire.igniteArea(x, y, 1.5, 200) > 0;
+          if (ok) g.say('Fate: Smoke on the horizon. A wildfire has started in the woods.', 'bad', { x, y });
+        }
+        break;
+      }
       case 'migrants': ok = this.migrants(null, g.rng.int(2, 5), true); break;
       default: ok = this.exec(pick, {}, true);
     }

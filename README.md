@@ -5,7 +5,7 @@ A colony simulator where **you are not the colony, you are the Director**.
 A settlement of free folk survives on its own. They farm, fell trees, quarry stone, mine iron, forge weapons, raise rings of
 palisades and stone walls with towers and gates, train soldiers, and widen their walls as they grow from a dozen
 settlers into a fortress town of hundreds. You hold the threads of fate. Send raids, sieges, beasts, warlords, plagues,
-meteors and earthquakes, or grant harvests, refugees, healing and champions. Watch them flourish or bring them to ruin.
+meteors, earthquakes, wildfires, droughts and blizzards, or grant harvests, refugees, healing and champions. Watch them flourish or bring them to ruin.
 
 ## Play
 
@@ -41,6 +41,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
   spearmen intercept and sally out, the keep shoots back, workers flee into the keep, and brave folk join as militia.
 - **Invaders** follow a flow field toward the keep, weighing a detour against bashing through a wall, trample crops,
   shoot defenders off towers, and break and flee when their warband is shattered.
+- **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through
+  forests, fields and wooden walls; colonists form bucket lines, faster near wells. Fire archers target palisades.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

@@ -35,10 +35,16 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   rings, palisade to stone upgrades, ring expansion, houses/storehouse/barracks/infirmary/smithy, fields, gathering,
   soldier ratio), raids/sieges/beasts/warlord/night horrors, towers and keep that shoot, militia, mental breaks,
   plague, births and migrants, 19 director powers, 4 storytellers, full UI, single-file build, Pages deploy.
-- [ ] **Phase 2: Fire & weather** — fire spreading through forests, fields and wooden buildings (palisades burn!);
-  colonists form bucket lines; wells. Weather system: rain (puts out fires, slows), snow in winter (visual tint, slow
-  movement, cold mood), drought (crops fail), fog (towers see less). Powers: Wildfire, Rainstorm, Drought, Blizzard.
-  Enemy fire archers who set palisades alight.
+- [x] **Phase 2: Fire & weather** — `src/sim/fire.js`: per-tile heat that grows on fuel (forest, planted fields,
+  grass in drought, wooden buildings via `def.flammable`), spreads with the wind, burns buildings/units, leaves
+  scorched earth (`T.ASH`) that regrows. Colonists claim `extinguish` jobs (up to 2 per tile), faster near wells/water
+  (`well` building, planned at 1 per 35 pop). Firebreak: trees within ring+3 are cleared. `src/sim/weather.js`:
+  seasonal weather (clear/rain/storm/fog/snow/blizzard/drought) with movement, crop growth, fire, tower sight and
+  cold-mood modifiers; storms throw lightning that ignites. Fire archers join raids from day 8 and target wooden
+  buildings. Powers: Wildfire, Rainstorm, Drought, Blizzard; lightning and meteors ignite. Storyteller can start
+  wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
+  fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
+  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
 - [ ] **Phase 3: Social depth** — real families: couples, pregnancies, children who grow up (replace the "comes of age"
   abstraction), aging and death of old age, friendships/rivalries, grief, weddings and funerals in the chronicle,
   a captain and a mayor whose traits shape policy, unrest and riots. Powers: Festival, Sow Discord, Send a Prophet.
@@ -59,4 +65,4 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
 - Surplus wood has no sink yet (Phase 4 trade or construction should use it).
 - Children are abstracted: new colonists "come of age" instantly.
 - Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
-- Left power panel scrolls on short screens.
+- Left power panel scrolls on short screens (23 powers now); consider collapsible groups.

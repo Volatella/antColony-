@@ -189,7 +189,7 @@ export class UI {
 
   topbar() {
     const g = this.g, r = g.colony.res;
-    $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''}`;
+    $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
     const alive = g.colonists.filter(c => !c.dead);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const html = [`<span class="res" title="Colonists (soldiers)">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)</span></span>`];
@@ -226,7 +226,7 @@ export class UI {
       if (l.at) { d.dataset.x = l.at.x; d.dataset.y = l.at.y; }
       d.innerHTML = `<span class="d">D${l.day} ${l.time}</span>${l.at ? '⌖ ' : ''}${esc(l.text)}`;
       box.prepend(d);
-      if (/SIEGE|Warlord|has fallen|Keep of/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
+      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
     }
     while (box.children.length > 250) box.lastChild.remove();
   }
@@ -319,6 +319,7 @@ export class UI {
     } else {
       const b = s;
       h = `<h3 class="sec">${esc(b.def.name)}</h3>
+      ${g.tick - (b.burning || -99) < 20 ? '<p style="color:#ff9a2a"><b>On fire!</b></p>' : ''}
       ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
       <div class="kv">
         ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${b.def.garrison}</span>` : ''}

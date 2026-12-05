@@ -141,10 +141,18 @@ export class Planner {
     const pending = t => all.some(b => b.type === t && !b.built);
     let beds = 0; for (const b of all) if (b.def.beds && b.type !== 'infirmary') beds += b.def.beds;
     const wants = [];
+    // the keep is the heart of the colony: rebuild it if it falls
+    if (!g.keep() && !pending('keep') && col.alert < 2) {
+      const kx = col.cx - 1, ky = col.cy - 1;
+      for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const b = g.buildingAt(xx, yy); if (b && (b.crop || !b.built)) g.removeBuilding(b); }
+      if (g.footprintFree('keep', kx, ky)) { const k = g.addBuilding('keep', kx, ky, false); k.prioBoost = 2.5; g.say('The survivors vow to rebuild the keep.', 'story', { x: kx, y: ky }); }
+      else { const k = this.placeInner('keep'); if (k) k.prioBoost = 2.5; }
+    }
     if (beds < pop + 3 && !pending('house')) wants.push(['house', 1.6]);
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
+    if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
     for (const [type, boost] of wants) {
@@ -155,8 +163,8 @@ export class Planner {
     // chop every tree inside the walls (space and clear lines of fire)
     const w = g.world, R = col.ringR;
     if (g.tick % 600 === 11) {
-      for (let y = col.cy - R; y <= col.cy + R; y++) for (let x = col.cx - R; x <= col.cx + R; x++) {
-        if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R + 1) continue;
+      for (let y = col.cy - R - 3; y <= col.cy + R + 3; y++) for (let x = col.cx - R - 3; x <= col.cx + R + 3; x++) {
+        if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R + 3) continue;
         const i = w.idx(x, y); if (w.terrain[i] === T.FOREST) col.chop.add(i);
       }
     }
@@ -221,7 +229,7 @@ export class Planner {
     };
     const workers = g.colonists.filter(c => c.role === 'worker' && !c.dead).length;
     // prune stale orders when stockpiles are full (except clearing inside the walls)
-    const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 1.5;
+    const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 3.5;
     if (res.wood > woodWant * 1.5) for (const i of col.chop) if (!nearRing(i)) col.chop.delete(i);
     if (res.stone > stoneWant * 1.5) for (const i of col.mine) if (w.terrain[i] === T.ROCK) col.mine.delete(i);
     if (res.iron > 120) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
@@ -298,6 +306,6 @@ export class Planner {
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
-    if (g.seasonIdx === 2 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
+    if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
   }
 }
