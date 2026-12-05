@@ -1,0 +1,122 @@
+import { Game } from './game.js';
+import { World } from './world.js';
+import { Pathfinder } from './path.js';
+import { Planner } from './planner.js';
+import { Director } from './director.js';
+import { Weather, WEATHER } from './weather.js';
+import { Fire } from './fire.js';
+import { RNG } from './rng.js';
+import { TERRAIN, BUILDINGS, ENEMIES, POWERS, TRAITS, TECHS, CLAN_TEMPERS, CLAN_SPECIALS } from './defs.js';
+
+// Save games: a reference-preserving graph serialiser. Shared objects and cycles survive,
+// Maps/Sets/typed arrays round-trip, class instances get their prototypes back, and the
+// static definition tables (buildings, enemies, ...) are stored as references, not copies.
+// Transient caches (pathfinder scratch, spatial hashes) are rebuilt on load.
+
+export const SAVE_VERSION = 1;
+
+const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
+const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
+const SKIP = { Game: ['pf', 'uhash', 'ehash'], World: ['dirtyTiles'] };
+
+let statics = null;
+function staticTable() {
+  if (statics) return statics;
+  const byObj = new Map(), byKey = new Map();
+  const add = (key, o) => { if (o && typeof o === 'object' && !byObj.has(o)) { byObj.set(o, key); byKey.set(key, o); } };
+  const tables = { TERRAIN, BUILDINGS, ENEMIES, POWERS, TRAITS, TECHS, WEATHER, CLAN_TEMPERS, CLAN_SPECIALS };
+  for (const [name, tab] of Object.entries(tables)) {
+    add(name, tab);
+    for (const [k, v] of Object.entries(tab)) { add(`${name}.${k}`, v); if (v && typeof v === 'object') for (const [k2, v2] of Object.entries(v)) add(`${name}.${k}.${k2}`, v2); }
+  }
+  statics = { byObj, byKey };
+  return statics;
+}
+
+function toB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function fromB64(str) {
+  const s = atob(str), u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return u8;
+}
+
+export function serialize(game) {
+  const { byObj } = staticTable();
+  const ids = new Map(), objs = [];
+  const enc = v => {
+    if (v === null) return null;
+    const t = typeof v;
+    if (t === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
+    if (t === 'string' || t === 'boolean') return v;
+    if (t === 'undefined') return { $u: 1 };
+    if (t === 'function') return { $u: 1 };
+    if (byObj.has(v)) return { $s: byObj.get(v) };
+    if (ids.has(v)) return { $r: ids.get(v) };
+    const id = objs.length; ids.set(v, id); objs.push(null);
+    let out;
+    if (Array.isArray(v)) out = { t: 'A', d: v.map(enc) };
+    else if (v instanceof Map) out = { t: 'M', d: [...v].map(([k, x]) => [enc(k), enc(x)]) };
+    else if (v instanceof Set) out = { t: 'S', d: [...v].map(enc) };
+    else if (ArrayBuffer.isView(v)) out = { t: 'T', c: v.constructor.name, d: toB64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    else {
+      const proto = Object.getPrototypeOf(v);
+      const cname = proto && proto !== Object.prototype ? proto.constructor.name : null;
+      if (cname && !CLASSES[cname]) throw new Error('save: unregistered class ' + cname);
+      const skip = SKIP[cname] || [], d = {};
+      for (const k of Object.keys(v)) if (!skip.includes(k)) d[k] = enc(v[k]);
+      out = cname ? { t: 'C', c: cname, d } : { t: 'O', d };
+    }
+    objs[id] = out;
+    return { $r: id };
+  };
+  const root = enc(game);
+  const pf = game.pf; // the invaders' current flow field, so a loaded game continues exactly
+  const flow = enc({ dist: pf.dist, extra: pf.extra, hard: pf.hard, hardList: pf.hardList, flowVersion: pf.flowVersion, flowTick: pf.flowTick });
+  return { v: SAVE_VERSION, seed: game.seed, tick: game.tick, colony: game.colony.name, day: game.day, flow, root, objs };
+}
+
+export function deserialize(data) {
+  if (!data || data.v !== SAVE_VERSION) throw new Error('Unsupported save version');
+  const { byKey } = staticTable();
+  const live = data.objs.map(o => {
+    switch (o.t) {
+      case 'A': return [];
+      case 'M': return new Map();
+      case 'S': return new Set();
+      case 'T': { const u8 = fromB64(o.d); const C = TYPED[o.c]; return new C(u8.buffer, 0, u8.byteLength / C.BYTES_PER_ELEMENT); }
+      case 'C': return Object.create(CLASSES[o.c].prototype);
+      default: return {};
+    }
+  });
+  const dec = v => {
+    if (v === null || typeof v !== 'object') return v;
+    if ('$r' in v) return live[v.$r];
+    if ('$s' in v) { if (!byKey.has(v.$s)) throw new Error('save: unknown definition ' + v.$s); return byKey.get(v.$s); }
+    if ('$n' in v) return Number(v.$n);
+    if ('$u' in v) return undefined;
+    throw new Error('save: bad value');
+  };
+  data.objs.forEach((o, i) => {
+    const x = live[i];
+    if (o.t === 'A') for (const e of o.d) x.push(dec(e));
+    else if (o.t === 'M') for (const [k, e] of o.d) x.set(dec(k), dec(e));
+    else if (o.t === 'S') for (const e of o.d) x.add(dec(e));
+    else if (o.t === 'C' || o.t === 'O') for (const k in o.d) x[k] = dec(o.d[k]);
+  });
+  const g = dec(data.root), flow = dec(data.flow);
+  // rebuild transient caches
+  g.pf = new Pathfinder(g.world);
+  g.uhash = Array.from({ length: g.hashW * g.hashH }, () => []);
+  g.ehash = Array.from({ length: g.hashW * g.hashH }, () => []);
+  g.world.dirtyTiles = [];
+  g.rebuildHash();
+  Object.assign(g.pf, flow);
+  return g;
+}
+
+export const saveString = game => JSON.stringify(serialize(game));
+export const loadString = str => deserialize(JSON.parse(str));

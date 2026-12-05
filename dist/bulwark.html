@@ -70,6 +70,30 @@ canvas.spark { width: 100%; height: 60px; background: rgba(255,255,255,0.03); bo
 .form label { display: grid; gap: 4px; color: var(--muted); }
 button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; background: var(--accent); color: #1a1408; border: none; }
 .card ul { padding-left: 18px; }
+
+/* Phase 6: saves, stats, story, event cards */
+.card.wide { width: min(980px, 92vw); max-height: 88vh; overflow: auto; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.grid2 button { padding: 8px; }
+#continueBox button { margin-top: 8px; width: 100%; padding: 9px; }
+.storytext { white-space: pre-wrap; font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.5; max-height: 70vh; overflow: auto; padding: 4px 8px 12px; }
+.storytext h1 { font-size: 24px; margin: 4px 0; } .storytext h2 { font-size: 18px; margin: 14px 0 4px; color: var(--accent); }
+.storytext h3 { font-size: 15px; margin: 10px 0 2px; }
+.charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.chart { background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.chart h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+.chart canvas { width: 100%; height: 120px; display: block; }
+.chart .lg { font-size: 11px; } .chart .lg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 3px 0 8px; }
+.statcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 12px; font-size: 13px; }
+.statcols h3 { margin: 4px 0; font-size: 13px; color: var(--accent); }
+.statcols ol, .statcols ul { margin: 0; padding-left: 18px; }
+#card { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); width: min(520px, 60vw); background: rgba(24, 20, 30, 0.95); border: 1px solid #8f73c9; border-radius: 12px; padding: 12px 16px; z-index: 6; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+#card.hidden { display: none; }
+#card h3 { margin: 0 0 4px; font-size: 15px; color: #d7c2ff; } #card p { margin: 0 0 10px; font-size: 13px; }
+#card .ch { display: flex; gap: 8px; flex-wrap: wrap; } #card .ch button { flex: 1; min-width: 120px; }
+#card .ch .cost { opacity: 0.75; font-size: 11px; margin-left: 4px; }
+#card .timer { height: 3px; background: #8f73c9; border-radius: 2px; margin-top: 10px; }
+#cineBtn.on { background: var(--accent); color: #1a1408; }
 </style>
 </head>
 <body>
@@ -81,6 +105,9 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
   <div id="resources"></div>
   <div id="alert"></div>
   <div class="tools">
+    <button id="cineBtn" title="Auto-camera: follow the action (M)">🎥</button>
+    <button id="statsBtn" title="Statistics">📊</button>
+    <button id="saveBtn" title="Save, load and the chronicle">💾</button>
     <button id="settingsBtn" title="World settings">⚙</button>
     <button id="helpBtn" title="Help">?</button>
   </div>
@@ -115,6 +142,7 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
 <canvas id="minimap" width="240" height="180"></canvas>
 <div id="banner"></div>
 <div id="hint"></div>
+<div id="card" class="hidden"></div>
 
 <div id="start" class="modal">
   <div class="card">
@@ -135,6 +163,7 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
       <label class="check"><input type="checkbox" id="sandboxIn"> Unlimited influence (god mode)</label>
     </div>
     <button id="begin" class="big">Begin</button>
+    <div id="continueBox"></div>
   </div>
 </div>
 
@@ -160,6 +189,40 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
   </div>
 </div>
 
+<div id="saves" class="modal hidden">
+  <div class="card">
+    <h2>Saves &amp; chronicle</h2>
+    <p class="muted">The game autosaves to this browser every day. Save files can be loaded on any computer.</p>
+    <div class="grid2">
+      <button id="saveLocal">Save in browser</button>
+      <button id="loadLocal">Load browser save</button>
+      <button id="loadAuto">Load autosave</button>
+      <button id="saveFile">Download save file</button>
+      <button id="loadFileBtn">Load save file…</button>
+      <button id="storyRead">Read the chronicle</button>
+      <button id="storyFile">Download the chronicle (.md)</button>
+    </div>
+    <input type="file" id="loadFile" accept=".json,.bulwark,application/json" style="display:none">
+    <p id="saveMsg" class="muted"></p>
+    <button id="savesClose" class="big">Close</button>
+  </div>
+</div>
+
+<div id="story" class="modal hidden">
+  <div class="card wide">
+    <div id="storyText" class="storytext"></div>
+    <button id="storyClose" class="big">Close</button>
+  </div>
+</div>
+
+<div id="stats" class="modal hidden">
+  <div class="card wide">
+    <h2>The colony in numbers</h2>
+    <div id="statsBody"></div>
+    <button id="statsClose" class="big">Close</button>
+  </div>
+</div>
+
 <div id="help" class="modal hidden">
   <div class="card">
     <h2>How to direct</h2>
@@ -170,7 +233,10 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
       <li><b>Space</b> pauses. <b>+ / -</b> change speed. <b>P</b> toggles the wall plan.</li>
       <li>Influence regenerates over time. The storyteller acts on its own unless set to Silent.</li>
       <li>Click a chronicle entry with a ⌖ marker to jump to where it happened.</li>
+      <li><b>M</b> or 🎥 turns on the auto-camera, which follows the action until you move the view. 📊 shows statistics, 💾 saves, loads and exports the chronicle as a story.</li>
     </ul>
+    <h3>Fate's choices</h3>
+    <p>Now and then a card appears offering you a choice: answer a prayer, guide a stranger, bring down a comet, set clans against each other, bless a duel. Some choices cost Influence and some earn it. Ignore a card and fate picks the free option.</p>
     <h3>Fire &amp; weather</h3>
     <p>Weather follows the seasons: rain, thunderstorms (lightning starts fires), fog that blinds the towers, snow and blizzards in winter, droughts in summer. Fire spreads with the wind through forests, fields and anything wooden. Colonists form bucket lines, faster near wells and water. Stone does not burn, and fire archers know it.</p>
     <h3>Research &amp; war engines</h3>
@@ -2562,11 +2628,11 @@ function decide(g, c, v) {
     const dir = g.director, gap = DAY_TICKS * 1.5;
     const delay = Math.max(Math.round(DAY_TICKS * g.rng.range(0.8, 1.6)), (dir.lastAttack || -1e9) + gap - g.tick);
     c.vengeanceAt = g.tick + delay;
-    g.director.pending.push({ at: g.tick + delay, fn: () => { if (c.alive) g.director.clanAttack(c, c.grudge > 60 && g.day >= 12 ? 'siege' : 'raid', 1.1, 'Retribution: '); } });
+    g.director.pending.push({ at: g.tick + delay, act: 'clanAttack', clan: c.id, kind: 'auto', mult: 1.1, pre: 'Retribution: ' });
   }
 }
 
-return { clanTitle, initFactions, liveClans, clanById, onTruce, clanEdge, pickClan, clanPoints, clanExtras, noteRaid, onEnemyKilled, onRaidEnd, dailyFactions, sendEnvoy, updateEnvoys };
+return { clanTitle, chiefName, initFactions, liveClans, clanById, onTruce, clanEdge, pickClan, clanPoints, clanExtras, noteRaid, onEnemyKilled, onRaidEnd, dailyFactions, sendEnvoy, updateEnvoys };
 })();
 
 // ---- src/sim/director.js ----
@@ -2609,7 +2675,7 @@ class Director {
     if (!this.sandbox) this.influence = Math.min(this.maxInfluence, this.influence + 0.03);
     for (let k = this.pending.length - 1; k >= 0; k--) {
       const p = this.pending[k];
-      if (g.tick >= p.at) { this.pending.splice(k, 1); p.fn(); }
+      if (g.tick >= p.at) { this.pending.splice(k, 1); this.runPending(p); }
     }
     if (g.tick % 60 === 0) this.storyteller();
   }
@@ -2641,7 +2707,7 @@ class Director {
       case 'rally': {
         const cl = liveClans(g); if (!cl.length) return false;
         g.say(pre + 'The war horns sound in every valley. All the clans march at once!', 'bad');
-        cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, fn: () => this.clanAttack(c, 'raid', 0.9, '', true) }));
+        cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, act: 'clanAttack', clan: c.id, kind: 'raid', mult: 0.9, force: true }));
         return true;
       }
       case 'bribe': {
@@ -2748,7 +2814,7 @@ class Director {
       case 'storm': {
         for (let k = 0; k < 8; k++) {
           const x = g.colony.cx + g.rng.int(-30, 30), y = g.colony.cy + g.rng.int(-30, 30);
-          this.pending.push({ at: g.tick + k * g.rng.int(20, 90), fn: () => this.lightning(x, y) });
+          this.pending.push({ at: g.tick + k * g.rng.int(20, 90), act: 'lightning', x, y });
         }
         g.say(pre + 'A thunderstorm rolls over the colony.', 'warn'); return true;
       }
@@ -2803,6 +2869,16 @@ class Director {
       out.push(pick); points -= ENEMIES[pick].cost;
     }
     return out;
+  }
+
+  // Delayed events are plain data so that a saved game can hold them.
+  runPending(p) {
+    const g = this.g;
+    switch (p.act) {
+      case 'lightning': return this.lightning(p.x, p.y);
+      case 'meteorImpact': return this.meteorImpact(p.x, p.y);
+      case 'clanAttack': { const c = g.factions.clans.find(k => k.id === p.clan); if (c && c.alive) this.clanAttack(c, p.kind === 'auto' ? (c.grudge > 60 && g.day >= 12 ? 'siege' : 'raid') : p.kind, p.mult, p.pre || '', !!p.force); return; }
+    }
   }
 
   focusedClan() { const f = this.g.factions; const c = f.focus ? f.clans.find(k => k.id === f.focus && k.alive) : null; return c || null; }
@@ -2898,7 +2974,12 @@ class Director {
     x = Math.round(x); y = Math.round(y);
     g.addFx('meteor', x, y, 50);
     g.say('A burning star falls from the sky!', 'warn', { x, y });
-    this.pending.push({ at: g.tick + 50, fn: () => {
+    this.pending.push({ at: g.tick + 50, act: 'meteorImpact', x, y });
+  }
+
+  meteorImpact(x, y) {
+    const g = this.g, w = g.world;
+    {
       const R = 4.5;
       g.addFx('boom', x, y, 50, { r: R + 1 });
       g.addFx('quake', x, y, 40);
@@ -2916,7 +2997,7 @@ class Director {
         else if (d < R && w.terrain[i] !== T.WATER) w.setTerrain(i, T.DIRT);
       }
       for (let k = 0; k < 14; k++) { const a = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R, R + 3); g.fire.ignite(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 200); }
-    } });
+    }
   }
 
   migrants(t, n, auto, pre = '') {
@@ -3218,6 +3299,167 @@ class Fire {
 return { Fire };
 })();
 
+// ---- src/sim/cards.js ----
+__mods["src/sim/cards.js"] = (() => {
+const { DAY_TICKS } = __mods["src/sim/defs.js"];
+const { liveClans, clanTitle, chiefName } = __mods["src/sim/factions.js"];
+
+
+// Event cards: now and then fate offers the Director a choice. A card waits for an answer
+// for most of a day, then resolves itself with its default (free) choice. State lives in
+// g.cards as plain data (card ids and context), so saved games keep pending cards.
+
+const alive = g => g.colonists.filter(c => !c.dead && !c.gone);
+const thought = (g, text, mood, days) => { for (const c of alive(g)) g.addThought(c, text, mood, DAY_TICKS * days); };
+const best = (list, f) => list.reduce((a, b) => (f(b) > f(a) ? b : a), list[0]);
+
+const CARDS = {
+  rainPrayer: {
+    dflt: 1, // what fate picks if the Director stays silent
+    title: 'The people pray for rain',
+    when: g => g.weather.def.dry || g.fire.burning.size > 25,
+    text: g => `Smoke and dust choke ${g.colony.name}. Elders kneel in the square and beg the sky for rain.`,
+    choices: [
+      { label: 'Answer them', cost: 6, fn: g => { g.director.exec('rain', {}, false); thought(g, 'Our prayers were answered', 6, 3); return 'The heavens open. The people weep with joy.'; } },
+      { label: 'Stay silent', cost: 0, fn: g => { thought(g, 'The heavens are silent', -3, 2); return 'The sky stays brass-bright and cruel.'; } },
+    ],
+  },
+  veteran: {
+    dflt: 1, // what fate picks if the Director stays silent
+    title: 'A scarred stranger',
+    when: g => g.day >= 4,
+    text: g => `A veteran of old wars limps toward ${g.colony.name}, sword on their back, asking for a bed and a wall to defend.`,
+    choices: [
+      { label: 'Guide them in', cost: 8, fn: g => {
+        const k = g.keep(); const x = k ? k.x : g.colony.cx, y = k ? k.y : g.colony.cy;
+        const c = g.spawnColonist(x, y, { age: g.rng.range(30, 45) }); g.unstick(c);
+        c.skills.combat = Math.max(c.skills.combat, 14); if (!c.traits.includes('brave')) c.traits = ['brave', ...c.traits.filter(t => t !== 'coward')].slice(0, 2);
+        return `${c.name} joins ${g.colony.name}, and the soldiers stand straighter.`; } },
+      { label: 'Lead them astray', cost: 0, gain: 6, fn: g => 'The stranger wanders into the fog and is not seen again. Their loss is your gain.' },
+    ],
+  },
+  comet: {
+    dflt: 0, // what fate picks if the Director stays silent
+    title: 'A comet in the sky',
+    when: g => g.isNight() && g.day >= 3,
+    text: g => `A burning comet hangs over ${g.colony.name}. Every face turns upward.`,
+    choices: [
+      { label: 'Let it pass', cost: 0, fn: g => { thought(g, 'Saw the great comet', 4, 3); return 'It fades into the dawn, leaving only wonder.'; } },
+      { label: 'Bring it down', cost: 12, fn: g => {
+        const a = g.rng.range(0, Math.PI * 2), r = g.colony.ringR + g.rng.range(6, 14);
+        g.director.meteor(g.colony.cx + Math.cos(a) * r, g.colony.cy + Math.sin(a) * r); return 'The comet bends toward the earth...'; } },
+      { label: 'Make it an omen of doom', cost: 0, gain: 14, fn: g => { thought(g, 'The comet is a curse', -5, 3); return 'Whispers spread that the comet foretells ruin. Fear feeds your power.'; } },
+    ],
+  },
+  clanFeud: {
+    dflt: 2, // what fate picks if the Director stays silent
+    title: 'The clans quarrel',
+    when: g => liveClans(g).length >= 2,
+    setup: g => { const cl = g.rng.shuffle(liveClans(g).slice()); return { a: cl[0].id, b: cl[1].id }; },
+    text: (g, x) => { const [a, b] = [x.a, x.b].map(id => g.factions.clans.find(c => c.id === id)); return `${clanTitle(a)} and ${b.name} come to blows over hunting grounds.`; },
+    choices: [
+      { label: 'Fan the flames', cost: 10, fn: (g, x) => { const cs = [x.a, x.b].map(id => g.factions.clans.find(c => c.id === id)).filter(c => c && c.alive); for (const c of cs) c.strength *= 0.7; return 'Blood flows between the clans, far from the walls.'; } },
+      { label: 'Unite them against the colony', cost: 0, gain: 18, fn: (g, x) => { const cs = [x.a, x.b].map(id => g.factions.clans.find(c => c.id === id)).filter(c => c && c.alive); for (const c of cs) { c.grudge = Math.min(100, c.grudge + 25); c.truceUntil = 0; } return 'A shared enemy makes brothers of rivals. They look toward the colony.'; } },
+      { label: 'Let it be', cost: 0, fn: () => 'The quarrel smoulders on its own.' },
+    ],
+  },
+  feast: {
+    dflt: 2, // what fate picks if the Director stays silent
+    title: 'The harvest is in',
+    when: g => g.seasonIdx === 2 && g.colony.res.food > alive(g).length * 6,
+    text: g => `${g.colony.name}'s granaries are full. The people want a feast.`,
+    choices: [
+      { label: 'Bless the feast', cost: 8, fn: g => { g.director.exec('festival', {}, false); return 'Tables groan under the harvest.'; } },
+      { label: 'Spoil the grain', cost: 0, gain: 12, fn: g => { g.colony.res.food = Math.round(g.colony.res.food * 0.7); thought(g, 'The grain rotted', -4, 2); return 'Mould creeps through the granary overnight.'; } },
+      { label: 'Do nothing', cost: 0, fn: () => 'The harvest is stored without ceremony.' },
+    ],
+  },
+  rats: {
+    dflt: 1, // what fate picks if the Director stays silent
+    title: 'Rats in the stores',
+    when: g => alive(g).length >= 10,
+    text: g => `Rats pour out of a cellar in ${g.colony.name}, fat and bold.`,
+    choices: [
+      { label: 'Purge them', cost: 6, fn: g => 'A hard frost kills them in their nests.' },
+      { label: 'Let them be', cost: 0, fn: g => {
+        g.colony.res.food = Math.round(g.colony.res.food * 0.9);
+        if (g.rng.chance(0.5)) { g.director.exec('plague', {}, true); return 'They bring fever with them.'; }
+        return 'They eat their fill and move on.'; } },
+    ],
+  },
+  duel: {
+    dflt: 1, // what fate picks if the Director stays silent
+    title: 'A challenge at the gates',
+    when: g => liveClans(g).some(c => c.grudge > 45) && alive(g).some(c => c.role === 'soldier'),
+    setup: g => ({ clan: liveClans(g).sort((a, b) => b.grudge - a.grudge)[0].id }),
+    text: (g, x) => { const c = g.factions.clans.find(k => k.id === x.clan); return `${c.chief} of ${c.name} rides to the gates and challenges ${g.colony.name}'s best fighter to single combat.`; },
+    choices: [
+      { label: 'Bless our fighter', cost: 12, fn: (g, x) => duel(g, x, 0.75) },
+      { label: 'Let fate decide', cost: 0, fn: (g, x) => duel(g, x, 0.45) },
+    ],
+  },
+  despair: {
+    dflt: 1, // what fate picks if the Director stays silent
+    title: 'A soldier loses heart',
+    when: g => alive(g).some(c => c.role === 'soldier' && c.mood < 30),
+    setup: g => ({ id: best(alive(g).filter(c => c.role === 'soldier'), c => -c.mood).id }),
+    text: (g, x) => { const c = g.colonists.find(k => k.id === x.id); return `${c ? c.name : 'A soldier'} sits on the wall at night, talking of slipping away with the armoury keys.`; },
+    choices: [
+      { label: 'Send a dream of hope', cost: 5, fn: (g, x) => { const c = g.colonists.find(k => k.id === x.id && !k.dead); if (c) { g.addThought(c, 'A dream of hope', 20, DAY_TICKS * 3); return `${c.name} wakes with new resolve.`; } return 'Too late.'; } },
+      { label: 'Let them go', cost: 0, fn: (g, x) => { const c = g.colonists.find(k => k.id === x.id && !k.dead); if (!c) return 'Too late.'; c.gone = c.dead = true; g.colony.res.weapons = Math.max(0, g.colony.res.weapons - 3); return `${c.name} vanishes before dawn, and three swords with them.`; } },
+    ],
+  },
+};
+
+function duel(g, x, odds) {
+  const clan = g.factions.clans.find(c => c.id === x.clan);
+  const fighters = alive(g).filter(c => c.role === 'soldier');
+  if (!clan || !clan.alive || !fighters.length) return 'The challenge goes unanswered.';
+  const f = best(fighters, c => c.skills.combat + (c.hero ? 10 : 0));
+  if (g.rng.chance(odds + f.skills.combat * 0.01)) {
+    clan.fear = Math.min(100, clan.fear + 30); clan.strength *= 0.75; f.kills++;
+    g.addThought(f, 'Won a duel before the whole colony', 20, DAY_TICKS * 4); thought(g, 'Our champion won the duel', 6, 2);
+    const old = clan.chief; clan.chief = chiefName(g);
+    return `${f.name} cuts down ${old} before both armies! ${clanTitle(clan)} retreat in dismay and raise ${clan.chief} in their place.`;
+  }
+  g.damageUnit(f, 9999, null, `slain in single combat by ${clan.chief}`);
+  clan.grudge = Math.max(0, clan.grudge - 15); thought(g, 'Our fighter fell in the duel', -6, 2);
+  return `${clan.chief} stands over ${f.name}'s body and laughs.`;
+}
+
+function initCards(g) { g.cards = { active: null, next: DAY_TICKS * 3, seen: {} }; }
+
+function updateCards(g) {
+  const st = g.cards; if (!st || g.fallen) return;
+  const a = st.active;
+  if (a) { if (g.tick >= a.expires) resolveCard(g, a.default, true); return; }
+  if (g.tick < st.next || g.tick % 30) return;
+  st.next = g.tick + Math.round(DAY_TICKS * g.rng.range(1.5, 3));
+  const opts = Object.entries(CARDS).filter(([id, c]) => c.when(g) && g.tick - (st.seen[id] || -1e9) > DAY_TICKS * 6);
+  if (!opts.length) return;
+  const [id, def] = g.rng.pick(opts);
+  const ctx = def.setup ? def.setup(g) : {};
+  st.seen[id] = g.tick;
+  const dflt = def.dflt ?? def.choices.findIndex(ch => !ch.cost);
+  st.active = { id, ctx, text: def.text(g, ctx), title: def.title, choices: def.choices.map(ch => ({ label: ch.label, cost: ch.cost, gain: ch.gain || 0 })), expires: g.tick + Math.round(DAY_TICKS * 0.8), default: dflt < 0 ? 0 : dflt, start: g.tick };
+  g.say(`Fate offers a choice: ${def.title}.`, 'story');
+}
+
+function resolveCard(g, k, auto = false) {
+  const st = g.cards, a = st && st.active; if (!a) return false;
+  const def = CARDS[a.id], ch = def.choices[k]; if (!ch) return false;
+  const dir = g.director;
+  if (ch.cost && !dir.sandbox) { if (dir.influence < ch.cost) return false; dir.influence -= ch.cost; }
+  if (ch.gain && !dir.sandbox) dir.influence = Math.min(dir.maxInfluence, dir.influence + ch.gain);
+  st.active = null;
+  const res = ch.fn(g, a.ctx);
+  g.say(`${auto ? 'Unanswered, fate decides' : 'The Director chooses'} — ${ch.label}. ${res || ''}`, 'story');
+  return true;
+}
+
+return { CARDS, initCards, updateCards, resolveCard };
+})();
+
 // ---- src/sim/game.js ----
 __mods["src/sim/game.js"] = (() => {
 const { RNG } = __mods["src/sim/rng.js"];
@@ -3231,8 +3473,10 @@ const { Director } = __mods["src/sim/director.js"];
 const { Weather } = __mods["src/sim/weather.js"];
 const { Fire } = __mods["src/sim/fire.js"];
 const { initFactions, dailyFactions, updateEnvoys, onEnemyKilled, onRaidEnd } = __mods["src/sim/factions.js"];
+const { initCards, updateCards } = __mods["src/sim/cards.js"];
 const { onDeath, ADULT_AGE } = __mods["src/sim/social.js"];
 const { hpMult, garrisonCap, hasTech } = __mods["src/sim/research.js"];
+
 
 
 
@@ -3265,7 +3509,8 @@ class Game {
     this.log = [];
     this.raids = new Map();
     this.fallen = false;
-    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [] };
+    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [], causes: {}, memorial: [], peakPop: 0 };
+    this.annals = []; // every notable chronicle entry, kept for the story export
     const W = this.world.W, H = this.world.H;
     this.hashW = Math.ceil(W / CELL); this.hashH = Math.ceil(H / CELL);
     this.uhash = Array.from({ length: this.hashW * this.hashH }, () => []);
@@ -3286,6 +3531,7 @@ class Game {
     this.planner = new Planner(this);
     this.director = new Director(this, opts);
     initFactions(this);
+    initCards(this);
     this.found();
   }
 
@@ -3302,6 +3548,7 @@ class Game {
   // ---------- chronicle ----------
   say(text, kind = 'info', at = null) {
     this.log.push({ text, kind, day: this.day, time: this.clock(), at, tick: this.tick });
+    if (kind !== 'info' && kind !== 'chat') { this.annals.push({ text, kind, day: this.day, time: this.clock(), tick: this.tick }); if (this.annals.length > 6000) this.annals.splice(0, 1000); }
     if (this.log.length > 400) this.log.splice(0, this.log.length - 400);
   }
 
@@ -3490,6 +3737,10 @@ class Game {
       if (u.inside) leaveBuilding(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
+      this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
+      this.stats.memorial.push({ name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
+      if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
@@ -3550,6 +3801,7 @@ class Game {
     }
     this.updateRaids();
     updateEnvoys(this);
+    updateCards(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     this.planner.update();
     this.director.update();
@@ -3567,7 +3819,11 @@ class Game {
 
   recordHistory() {
     const alive = this.colonists.filter(c => !c.dead && !c.gone);
-    this.stats.history.push({ t: this.tick, pop: alive.length, food: this.colony.res.food, wood: this.colony.res.wood, stone: this.colony.res.stone, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0 });
+    const r = this.colony.res;
+    this.stats.peakPop = Math.max(this.stats.peakPop || 0, alive.length);
+    let built = 0; for (const b of this.buildings.values()) if (b.built && !b.crop) built++;
+    this.stats.history.push({ t: this.tick, pop: alive.length, food: r.food, wood: r.wood, stone: r.stone, iron: r.iron, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0,
+      soldiers: alive.filter(c => c.role === 'soldier').length, buildings: built, killed: this.stats.killed, died: this.stats.died, born: this.stats.born, influence: this.director.influence });
     if (this.stats.history.length > 600) this.stats.history.shift();
   }
 
@@ -4404,7 +4660,7 @@ class UI {
     $('storyteller').onchange = e => { this.g.director.mode = e.target.value; this.g.say(`The storyteller is now ${STORYTELLERS[e.target.value].name}.`, 'story'); };
     $('sandbox').onchange = e => { this.g.director.sandbox = e.target.checked; };
     $('showPlan').onchange = e => { this.showPlan = e.target.checked; };
-    $('newWorld').onclick = () => { $('settings').classList.add('hidden'); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
+    $('newWorld').onclick = () => { $('settings').classList.add('hidden'); this.app.extras.refreshContinue(); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
     $('settingsBtn').onclick = () => $('settings').classList.remove('hidden');
     $('settingsClose').onclick = () => $('settings').classList.add('hidden');
     $('helpBtn').onclick = () => $('help').classList.remove('hidden');
@@ -4670,12 +4926,454 @@ class UI {
 return { UI };
 })();
 
+// ---- src/sim/save.js ----
+__mods["src/sim/save.js"] = (() => {
+const { Game } = __mods["src/sim/game.js"];
+const { World } = __mods["src/sim/world.js"];
+const { Pathfinder } = __mods["src/sim/path.js"];
+const { Planner } = __mods["src/sim/planner.js"];
+const { Director } = __mods["src/sim/director.js"];
+const { Weather, WEATHER } = __mods["src/sim/weather.js"];
+const { Fire } = __mods["src/sim/fire.js"];
+const { RNG } = __mods["src/sim/rng.js"];
+const { TERRAIN, BUILDINGS, ENEMIES, POWERS, TRAITS, TECHS, CLAN_TEMPERS, CLAN_SPECIALS } = __mods["src/sim/defs.js"];
+
+
+
+
+
+
+
+
+
+// Save games: a reference-preserving graph serialiser. Shared objects and cycles survive,
+// Maps/Sets/typed arrays round-trip, class instances get their prototypes back, and the
+// static definition tables (buildings, enemies, ...) are stored as references, not copies.
+// Transient caches (pathfinder scratch, spatial hashes) are rebuilt on load.
+
+const SAVE_VERSION = 1;
+
+const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
+const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
+const SKIP = { Game: ['pf', 'uhash', 'ehash'], World: ['dirtyTiles'] };
+
+let statics = null;
+function staticTable() {
+  if (statics) return statics;
+  const byObj = new Map(), byKey = new Map();
+  const add = (key, o) => { if (o && typeof o === 'object' && !byObj.has(o)) { byObj.set(o, key); byKey.set(key, o); } };
+  const tables = { TERRAIN, BUILDINGS, ENEMIES, POWERS, TRAITS, TECHS, WEATHER, CLAN_TEMPERS, CLAN_SPECIALS };
+  for (const [name, tab] of Object.entries(tables)) {
+    add(name, tab);
+    for (const [k, v] of Object.entries(tab)) { add(`${name}.${k}`, v); if (v && typeof v === 'object') for (const [k2, v2] of Object.entries(v)) add(`${name}.${k}.${k2}`, v2); }
+  }
+  statics = { byObj, byKey };
+  return statics;
+}
+
+function toB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function fromB64(str) {
+  const s = atob(str), u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return u8;
+}
+
+function serialize(game) {
+  const { byObj } = staticTable();
+  const ids = new Map(), objs = [];
+  const enc = v => {
+    if (v === null) return null;
+    const t = typeof v;
+    if (t === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
+    if (t === 'string' || t === 'boolean') return v;
+    if (t === 'undefined') return { $u: 1 };
+    if (t === 'function') return { $u: 1 };
+    if (byObj.has(v)) return { $s: byObj.get(v) };
+    if (ids.has(v)) return { $r: ids.get(v) };
+    const id = objs.length; ids.set(v, id); objs.push(null);
+    let out;
+    if (Array.isArray(v)) out = { t: 'A', d: v.map(enc) };
+    else if (v instanceof Map) out = { t: 'M', d: [...v].map(([k, x]) => [enc(k), enc(x)]) };
+    else if (v instanceof Set) out = { t: 'S', d: [...v].map(enc) };
+    else if (ArrayBuffer.isView(v)) out = { t: 'T', c: v.constructor.name, d: toB64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    else {
+      const proto = Object.getPrototypeOf(v);
+      const cname = proto && proto !== Object.prototype ? proto.constructor.name : null;
+      if (cname && !CLASSES[cname]) throw new Error('save: unregistered class ' + cname);
+      const skip = SKIP[cname] || [], d = {};
+      for (const k of Object.keys(v)) if (!skip.includes(k)) d[k] = enc(v[k]);
+      out = cname ? { t: 'C', c: cname, d } : { t: 'O', d };
+    }
+    objs[id] = out;
+    return { $r: id };
+  };
+  const root = enc(game);
+  const pf = game.pf; // the invaders' current flow field, so a loaded game continues exactly
+  const flow = enc({ dist: pf.dist, extra: pf.extra, hard: pf.hard, hardList: pf.hardList, flowVersion: pf.flowVersion, flowTick: pf.flowTick });
+  return { v: SAVE_VERSION, seed: game.seed, tick: game.tick, colony: game.colony.name, day: game.day, flow, root, objs };
+}
+
+function deserialize(data) {
+  if (!data || data.v !== SAVE_VERSION) throw new Error('Unsupported save version');
+  const { byKey } = staticTable();
+  const live = data.objs.map(o => {
+    switch (o.t) {
+      case 'A': return [];
+      case 'M': return new Map();
+      case 'S': return new Set();
+      case 'T': { const u8 = fromB64(o.d); const C = TYPED[o.c]; return new C(u8.buffer, 0, u8.byteLength / C.BYTES_PER_ELEMENT); }
+      case 'C': return Object.create(CLASSES[o.c].prototype);
+      default: return {};
+    }
+  });
+  const dec = v => {
+    if (v === null || typeof v !== 'object') return v;
+    if ('$r' in v) return live[v.$r];
+    if ('$s' in v) { if (!byKey.has(v.$s)) throw new Error('save: unknown definition ' + v.$s); return byKey.get(v.$s); }
+    if ('$n' in v) return Number(v.$n);
+    if ('$u' in v) return undefined;
+    throw new Error('save: bad value');
+  };
+  data.objs.forEach((o, i) => {
+    const x = live[i];
+    if (o.t === 'A') for (const e of o.d) x.push(dec(e));
+    else if (o.t === 'M') for (const [k, e] of o.d) x.set(dec(k), dec(e));
+    else if (o.t === 'S') for (const e of o.d) x.add(dec(e));
+    else if (o.t === 'C' || o.t === 'O') for (const k in o.d) x[k] = dec(o.d[k]);
+  });
+  const g = dec(data.root), flow = dec(data.flow);
+  // rebuild transient caches
+  g.pf = new Pathfinder(g.world);
+  g.uhash = Array.from({ length: g.hashW * g.hashH }, () => []);
+  g.ehash = Array.from({ length: g.hashW * g.hashH }, () => []);
+  g.world.dirtyTiles = [];
+  g.rebuildHash();
+  Object.assign(g.pf, flow);
+  return g;
+}
+
+const saveString = game => JSON.stringify(serialize(game));
+const loadString = str => deserialize(JSON.parse(str));
+
+return { SAVE_VERSION, serialize, deserialize, saveString, loadString };
+})();
+
+// ---- src/sim/story.js ----
+__mods["src/sim/story.js"] = (() => {
+const { DAYS_PER_SEASON, SEASONS, TECHS } = __mods["src/sim/defs.js"];
+const { STORYTELLERS } = __mods["src/sim/director.js"];
+
+
+// Turn the colony's annals into a readable chronicle (Markdown).
+const MARK = { death: '✝', bad: '⚔', good: '✦', story: '❦', warn: '⚑', build: '⚒' };
+
+function chronicleStory(g) {
+  const col = g.colony, st = g.stats;
+  const out = [];
+  const seasonOf = day => SEASONS[Math.floor((day - 1) / DAYS_PER_SEASON) % 4];
+  const yearOf = day => Math.floor((day - 1) / (DAYS_PER_SEASON * 4)) + 1;
+  const alive = g.colonists.filter(c => !c.dead && !c.gone);
+  out.push(`# The Chronicle of ${col.name}`);
+  out.push('');
+  out.push(`*As witnessed by its Director — world seed ${g.seed}, storyteller ${STORYTELLERS[g.director.mode]?.name || g.director.mode}, ${g.day} days.*`);
+  out.push('');
+  const first = g.annals.length ? g.annals[0].day : 1;
+  if (first > 1) out.push(`*(The earliest pages, before day ${first}, have crumbled away.)*\n`);
+  let lastSeason = null, lastDay = null;
+  for (const e of g.annals) {
+    const key = `${yearOf(e.day)}-${seasonOf(e.day)}`;
+    if (key !== lastSeason) { lastSeason = key; out.push(`\n## ${seasonOf(e.day)} of Year ${yearOf(e.day)}\n`); lastDay = null; }
+    if (e.day !== lastDay) { lastDay = e.day; out.push(`\n**Day ${e.day}**\n`); }
+    out.push(`- ${MARK[e.kind] || '·'} *${e.time}* — ${e.text}`);
+  }
+  out.push('\n## Epilogue\n');
+  out.push(g.fallen ? `${col.name} has fallen. Its walls stand empty.` : `${col.name} endures with ${alive.length} souls behind walls of radius ${col.ringR}.`);
+  out.push('');
+  out.push(`- Greatest population: ${Math.max(st.peakPop || 0, alive.length)}`);
+  out.push(`- Born: ${st.born} · Died: ${st.died} · Invaders slain: ${st.killed} · Attacks survived: ${st.raidsRepelled}`);
+  if (col.tech.done.length) out.push(`- Knowledge won: ${col.tech.done.map(id => TECHS.find(t => t.id === id)?.name || id).join(', ')}`);
+  const causes = Object.entries(st.causes || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (causes.length) out.push(`- What took the dead: ${causes.map(([k, n]) => `${k} (${n})`).join(', ')}`);
+  if (g.factions) {
+    out.push('\n### The clans\n');
+    for (const c of g.factions.clans) out.push(`- **${c.name[0].toUpperCase() + c.name.slice(1)}** (${c.temper}), led by ${c.chief}: ${c.raids} attacks, ${c.losses} warriors lost, ${c.tributes} tributes taken, ${c.refusals} refused. ${c.alive ? (c.truceUntil > g.tick ? 'At truce.' : c.grudge > 60 ? 'Thirsting for revenge.' : 'Watching.') : 'Broken.'}`);
+  }
+  const heroes = [...alive.map(c => ({ name: c.name, kills: c.kills || 0, fate: 'still standing' })), ...(st.memorial || []).map(m => ({ name: m.name, kills: m.kills, fate: `fell on day ${m.day}, ${m.how}` }))]
+    .filter(h => h.kills > 0).sort((a, b) => b.kills - a.kills).slice(0, 8);
+  if (heroes.length) {
+    out.push('\n### Heroes of the walls\n');
+    for (const h of heroes) out.push(`- ${h.name} — ${h.kills} ${h.kills === 1 ? 'foe' : 'foes'} slain; ${h.fate}.`);
+  }
+  const notable = (st.memorial || []).filter(m => m.role === 'champion' || m.role === 'steward' || m.role === 'captain');
+  if (notable.length) {
+    out.push('\n### Remembered\n');
+    for (const m of notable) out.push(`- ${m.name}, ${m.role}, aged ${m.age}: ${m.how}, day ${m.day}.`);
+  }
+  return out.join('\n') + '\n';
+}
+
+return { chronicleStory };
+})();
+
+// ---- src/ui/extras.js ----
+__mods["src/ui/extras.js"] = (() => {
+const { DAY_TICKS } = __mods["src/sim/defs.js"];
+const { saveString, loadString } = __mods["src/sim/save.js"];
+const { chronicleStory } = __mods["src/sim/story.js"];
+const { resolveCard } = __mods["src/sim/cards.js"];
+
+
+
+
+// Phase 6 UI: saving and loading, the chronicle as a story, statistics, fate's cards,
+// and the auto-camera that follows the action.
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const KEY_SAVE = 'bulwark.save', KEY_AUTO = 'bulwark.autosave';
+
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'colony';
+
+function mdToHtml(md) {
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+  return md.split('\n').map(l => {
+    if (l.startsWith('### ')) return `<h3>${inline(l.slice(4))}</h3>`;
+    if (l.startsWith('## ')) return `<h2>${inline(l.slice(3))}</h2>`;
+    if (l.startsWith('# ')) return `<h1>${inline(l.slice(2))}</h1>`;
+    if (l.startsWith('- ')) return `<div style="padding-left:14px;text-indent:-10px">${inline(l.slice(2))}</div>`;
+    return l.trim() ? `<div>${inline(l)}</div>` : '';
+  }).join('');
+}
+
+class Extras {
+  constructor(app) {
+    this.app = app;
+    this.cine = false; this.cineT = null; this.cineUntil = 0;
+    this.lastAutoDay = 0; this.cardShown = null;
+    this.bind();
+    this.refreshContinue();
+  }
+  get g() { return this.app.game; }
+  get r() { return this.app.renderer; }
+
+  msg(t) { $('saveMsg').textContent = t; }
+
+  bind() {
+    const open = id => () => $(id).classList.remove('hidden'), close = id => () => $(id).classList.add('hidden');
+    $('saveBtn').onclick = () => { this.msg(''); open('saves')(); };
+    $('savesClose').onclick = close('saves');
+    $('storyClose').onclick = close('story');
+    $('statsClose').onclick = close('stats');
+    $('statsBtn').onclick = () => { open('stats')(); this.renderStats(); };
+    $('cineBtn').onclick = () => this.setCine(!this.cine);
+    $('saveLocal').onclick = () => { try { localStorage.setItem(KEY_SAVE, saveString(this.g)); this.msg(`Saved ${this.g.colony.name}, day ${this.g.day}.`); this.refreshContinue(); } catch (e) { this.msg('Could not save: ' + e.message); } };
+    $('loadLocal').onclick = () => this.loadFrom(localStorage.getItem(KEY_SAVE), 'No browser save yet.');
+    $('loadAuto').onclick = () => this.loadFrom(localStorage.getItem(KEY_AUTO), 'No autosave yet.');
+    $('saveFile').onclick = () => download(`${slug(this.g.colony.name)}-day${this.g.day}.bulwark.json`, saveString(this.g), 'application/json');
+    $('loadFileBtn').onclick = () => $('loadFile').click();
+    $('loadFile').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      f.text().then(t => this.loadFrom(t, 'Empty file.'));
+      e.target.value = '';
+    };
+    $('storyRead').onclick = () => { $('storyText').innerHTML = mdToHtml(chronicleStory(this.g)); close('saves')(); open('story')(); };
+    $('storyFile').onclick = () => download(`chronicle-of-${slug(this.g.colony.name)}.md`, chronicleStory(this.g), 'text/markdown');
+    $('card').addEventListener('click', e => {
+      const b = e.target.closest('[data-choice]'); if (!b || !this.g) return;
+      if (!resolveCard(this.g, Number(b.dataset.choice))) this.app.ui.hint('Not enough influence.');
+      this.cardShown = null; this.renderCard();
+    });
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !this.g) return;
+      if (e.key.toLowerCase() === 'm') this.setCine(!this.cine);
+    });
+    // any manual camera movement hands control back to the player
+    const stop = () => { if (this.cine) this.setCine(false); };
+    $('view').addEventListener('wheel', stop);
+    $('view').addEventListener('mousedown', e => { this.downAt = [e.clientX, e.clientY]; });
+    window.addEventListener('mousemove', e => { if (this.downAt && e.buttons && Math.abs(e.clientX - this.downAt[0]) + Math.abs(e.clientY - this.downAt[1]) > 6) { this.downAt = null; stop(); } });
+    window.addEventListener('mouseup', () => { this.downAt = null; });
+    $('minimap').addEventListener('mousedown', stop);
+    window.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) stop(); });
+  }
+
+  loadFrom(text, empty) {
+    if (!text) { this.msg(empty); return false; }
+    try {
+      const g = loadString(text);
+      this.app.load(g);
+      ['saves', 'start'].forEach(id => $(id).classList.add('hidden'));
+      g.say(`The chronicle of ${g.colony.name} is opened again.`, 'story');
+      return true;
+    } catch (e) { this.msg('Could not load that save: ' + e.message); console.error(e); return false; }
+  }
+
+  refreshContinue() {
+    const box = $('continueBox'); if (!box) return;
+    box.innerHTML = '';
+    for (const [key, label] of [[KEY_AUTO, 'Continue'], [KEY_SAVE, 'Load saved game']]) {
+      let head = null;
+      try { const s = localStorage.getItem(key); if (s) head = JSON.parse(s.slice(0, 400).replace(/,"flow".*$/, '}')); } catch (e) { head = null; }
+      if (!head) continue;
+      const b = document.createElement('button');
+      b.textContent = `${label}: ${head.colony || 'colony'}, day ${head.day || '?'}`;
+      b.onclick = () => this.loadFrom(localStorage.getItem(key), 'Save missing.');
+      box.appendChild(b);
+    }
+  }
+
+  setCine(on) {
+    this.cine = on; this.cineT = null; this.cineUntil = 0;
+    $('cineBtn').classList.toggle('on', on);
+    if (on) { this.app.ui.follow = false; this.app.ui.hint('Auto-camera on. Move the view to take control.'); setTimeout(() => this.app.ui.hint(''), 2500); }
+  }
+
+  update(now) {
+    const g = this.g; if (!g) return;
+    // autosave once per in-game day
+    if (g.day !== this.lastAutoDay && g.tick % DAY_TICKS > 60) {
+      if (this.lastAutoDay) { try { localStorage.setItem(KEY_AUTO, saveString(g)); } catch (e) { /* storage full or unavailable */ } }
+      this.lastAutoDay = g.day;
+    }
+    this.renderCard();
+    if (this.cine) this.camera(now);
+  }
+
+  renderCard() {
+    const g = this.g, a = g && g.cards && g.cards.active, el = $('card');
+    if (!a) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); this.cardShown = null; return; }
+    const inf = g.director.sandbox ? Infinity : g.director.influence;
+    const sig = a.start + ':' + (inf >= 1e9 ? 'x' : a.choices.map(c => c.cost <= inf ? 1 : 0).join(''));
+    const left = Math.max(0, (a.expires - g.tick) / (a.expires - a.start));
+    if (this.cardShown !== sig) {
+      this.cardShown = sig;
+      el.innerHTML = `<h3>${esc(a.title)}</h3><p>${esc(a.text)}</p><div class="ch">${a.choices.map((c, k) =>
+        `<button data-choice="${k}" ${c.cost > inf ? 'disabled' : ''}>${esc(c.label)}${c.cost ? `<span class="cost">−${c.cost} influence</span>` : c.gain ? `<span class="cost">+${c.gain} influence</span>` : ''}${k === a.default ? '<span class="cost">(if ignored)</span>' : ''}</button>`).join('')}</div><div class="timer"></div>`;
+      el.classList.remove('hidden');
+    }
+    el.querySelector('.timer').style.width = (left * 100).toFixed(1) + '%';
+  }
+
+  // ---------- auto-camera ----------
+  pickTarget() {
+    const g = this.g, col = g.colony, out = [];
+    // battles: centroid of each war host's members near the colony
+    const hosts = new Map();
+    for (const e of g.enemies) {
+      if (e.dead || e.burrowed) continue;
+      const d = Math.hypot(e.x - col.cx, e.y - col.cy);
+      if (d > col.ringR + 30) continue;
+      const h = hosts.get(e.raid) || { x: 0, y: 0, n: 0, boss: false }; h.x += e.x; h.y += e.y; h.n++; if (e.def.boss) { h.boss = true; h.bx = e.x; h.by = e.y; }
+      hosts.set(e.raid, h);
+    }
+    for (const [id, h] of hosts) {
+      const x = h.boss ? h.bx : h.x / h.n, y = h.boss ? h.by : h.y / h.n;
+      const near = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 6 ? 1.6 : 1;
+      out.push({ kind: 'raid', id, x, y, z: h.boss ? 20 : 15, s: (20 + h.n * 2) * near * (h.boss ? 1.6 : 1) });
+    }
+    // fires near the colony
+    if (g.fire.burning.size) {
+      let x = 0, y = 0, n = 0; const W = g.world.W;
+      for (const i of g.fire.burning) { const fx = i % W, fy = (i / W) | 0; if (Math.hypot(fx - col.cx, fy - col.cy) < col.ringR + 15) { x += fx; y += fy; n++; } }
+      if (n) out.push({ kind: 'fire', x: x / n, y: y / n, z: 14, s: 15 + n * 0.8 });
+    }
+    for (const v of g.factions.envoys) out.push({ kind: 'envoy', id: v.id, x: v.x, y: v.y, z: 18, s: v.stage === 'wait' ? 30 : 8 });
+    // recent dramatic chronicle entries with a place
+    for (let k = g.log.length - 1; k >= 0 && k > g.log.length - 15; k--) {
+      const l = g.log[k]; if (!l.at || g.tick - l.tick > 400) continue;
+      const s = { death: 14, bad: 18, good: 12, story: 10, warn: 10 }[l.kind] || 0;
+      if (s) out.push({ kind: 'log', id: l.tick + l.text, x: l.at.x, y: l.at.y, z: 16, s });
+    }
+    // everyday life: a random colonist at work, or the whole town from above
+    const alive = g.colonists.filter(c => !c.dead && !c.inside);
+    if (alive.length && g.rng) { const c = alive[(Math.random() * alive.length) | 0]; out.push({ kind: 'life', unit: c, x: c.x, y: c.y, z: 22, s: 5 }); }
+    out.push({ kind: 'town', x: col.cx, y: col.cy, z: Math.max(5, Math.min(10, 560 / (col.ringR * 2 + 16))), s: 4 + Math.random() * 3 });
+    return out.sort((a, b) => b.s - a.s)[0];
+  }
+
+  camera(now) {
+    const cam = this.r.cam, g = this.g;
+    const cur = this.cineT;
+    if (!cur || now > this.cineUntil) {
+      const t = this.pickTarget();
+      const same = cur && t && t.kind === cur.kind && Math.hypot(t.x - cur.x, t.y - cur.y) < 8;
+      // stay on a fight while it lasts; otherwise move on to the next thing
+      this.cineT = (same || !cur || t.s > (cur.s || 0) * 0.6 || now > this.cineUntil + 4000) ? t : cur;
+      this.cineUntil = now + (this.cineT.kind === 'raid' ? 9000 : this.cineT.kind === 'town' ? 7000 : 6000);
+    } else if (cur.kind === 'raid' && (g.tick % 10 === 0)) {
+      // track the host as it moves
+      let x = 0, y = 0, n = 0; for (const e of g.enemies) if (!e.dead && !e.burrowed && e.raid === cur.id) { x += e.x; y += e.y; n++; }
+      if (n) { cur.x = x / n; cur.y = y / n; } else this.cineUntil = 0;
+    } else if (cur.kind === 'life' && cur.unit) { cur.x = cur.unit.x; cur.y = cur.unit.y; if (cur.unit.dead) this.cineUntil = 0; }
+    const t = this.cineT; if (!t) return;
+    cam.x += (t.x - cam.x) * 0.035; cam.y += (t.y - cam.y) * 0.035;
+    cam.z += (t.z - cam.z) * 0.02;
+    this.r.clampCam();
+  }
+
+  // ---------- statistics ----------
+  renderStats() {
+    const g = this.g, H = g.stats.history, st = g.stats;
+    const charts = [
+      ['People & invaders', [['pop', '#7fd0ff', 'colonists'], ['soldiers', '#4a90d9', 'soldiers'], ['enemies', '#ff6050', 'invaders']]],
+      ['Stores', [['food', '#e8c547', 'food'], ['wood', '#a0703c', 'wood'], ['stone', '#aaa', 'stone'], ['iron', '#d07a40', 'iron']]],
+      ['Mood', [['mood', '#8fdc7a', 'average mood']], 100],
+      ['Life and death', [['born', '#8fdc7a', 'born'], ['died', '#e05a5a', 'died'], ['killed', '#ff9a50', 'invaders slain']]],
+      ['Buildings', [['buildings', '#c8a97e', 'standing']]],
+      ['Your influence', [['influence', '#b48cff', 'influence']], 150],
+    ];
+    const causes = Object.entries(st.causes || {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const alive = g.colonists.filter(c => !c.dead && !c.gone);
+    const heroes = [...alive.map(c => ({ n: c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.name, k: m.kills, d: true }))].filter(h => h.k > 0).sort((a, b) => b.k - a.k).slice(0, 8);
+    $('statsBody').innerHTML = `<div class="charts">${charts.map(([t, series], k) => `<div class="chart"><h4>${t}</h4><canvas id="stc${k}"></canvas><div class="lg">${series.map(s => `<i style="background:${s[1]}"></i>${s[2]}`).join('')}</div></div>`).join('')}</div>
+      <div class="statcols">
+        <div><h3>Totals</h3><ul><li>Day ${g.day}, peak population ${Math.max(st.peakPop || 0, alive.length)}</li><li>Born ${st.born}, died ${st.died}</li><li>Invaders slain ${st.killed}</li><li>Attacks survived ${st.raidsRepelled}</li><li>Techs known ${g.colony.tech.done.length}</li></ul></div>
+        <div><h3>What took the dead</h3>${causes.length ? `<ol>${causes.map(([c, n]) => `<li>${esc(c)} — ${n}</li>`).join('')}</ol>` : '<p class="muted">No one has died yet.</p>'}</div>
+        <div><h3>Heroes of the walls</h3>${heroes.length ? `<ol>${heroes.map(h => `<li>${esc(h.n)} — ${h.k}${h.d ? ' ✝' : ''}</li>`).join('')}</ol>` : '<p class="muted">No kills yet.</p>'}</div>
+      </div>`;
+    charts.forEach(([, series, fixedMax], k) => this.chart($('stc' + k), H, series, fixedMax));
+  }
+
+  chart(cv, H, series, fixedMax) {
+    const dpr = 2; cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
+    const x = cv.getContext('2d'), W = cv.width, Hh = cv.height, padL = 34 * dpr, padB = 14 * dpr;
+    x.clearRect(0, 0, W, Hh);
+    if (H.length < 2) { x.fillStyle = '#888'; x.font = `${11 * dpr}px sans-serif`; x.fillText('Not enough history yet', padL, Hh / 2); return; }
+    let max = fixedMax || 1; if (!fixedMax) for (const h of H) for (const [k] of series) max = Math.max(max, h[k] || 0);
+    const t0 = H[0].t, t1 = H[H.length - 1].t;
+    const px = t => padL + (t - t0) / Math.max(1, t1 - t0) * (W - padL - 4 * dpr), py = v => Hh - padB - v / max * (Hh - padB - 6 * dpr);
+    x.strokeStyle = 'rgba(255,255,255,0.08)'; x.fillStyle = '#888'; x.font = `${9 * dpr}px sans-serif`; x.lineWidth = 1;
+    for (let k = 0; k <= 2; k++) { const v = max * k / 2, y = py(v); x.beginPath(); x.moveTo(padL, y); x.lineTo(W, y); x.stroke(); x.fillText(String(Math.round(v)), 2, y + 3 * dpr); }
+    const d0 = Math.floor(t0 / DAY_TICKS) + 1, d1 = Math.floor(t1 / DAY_TICKS) + 1, step = Math.max(1, Math.ceil((d1 - d0) / 6));
+    for (let d = d0; d <= d1; d += step) x.fillText('d' + d, px((d - 1) * DAY_TICKS) - 4 * dpr, Hh - 2);
+    for (const [k, col] of series) {
+      x.strokeStyle = col; x.lineWidth = 1.5 * dpr; x.beginPath();
+      H.forEach((h, i) => { const X = px(h.t), Y = py(h[k] || 0); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); });
+      x.stroke();
+    }
+  }
+}
+
+return { Extras };
+})();
+
 // ---- src/main.js ----
 __mods["src/main.js"] = (() => {
 const { Game } = __mods["src/sim/game.js"];
 const { TICKS_PER_SEC } = __mods["src/sim/defs.js"];
 const { Renderer } = __mods["src/render/renderer.js"];
 const { UI } = __mods["src/ui/ui.js"];
+const { Extras } = __mods["src/ui/extras.js"];
+
 
 
 
@@ -4690,11 +5388,22 @@ const app = {
     this.game = new Game(opts);
     if (!this.renderer) this.renderer = new Renderer($('view'), this.game); else this.renderer.setGame(this.game);
     this.ui.setGame();
+    if (this.extras) { this.extras.lastAutoDay = 0; this.extras.setCine(false); }
     this.setSpeed(1);
     window.game = this.game; window.app = this; // handy for tinkering in the console
   },
+  load(g) {
+    this.game = g;
+    if (!this.renderer) this.renderer = new Renderer($('view'), g); else this.renderer.setGame(g);
+    this.renderer.cam.x = g.colony.cx; this.renderer.cam.y = g.colony.cy;
+    this.ui.setGame();
+    this.extras.lastAutoDay = g.day; this.extras.setCine(false);
+    this.setSpeed(1);
+    window.game = g;
+  },
 };
 app.ui = new UI(app);
+app.extras = new Extras(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize); resize();
@@ -4718,6 +5427,7 @@ function loop(now) {
     }
     app.renderer.render(app.ui);
     app.ui.update();
+    app.extras.update(now);
     if (++mmFrame % 15 === 0) app.renderer.renderMinimap($('minimap'));
   }
   requestAnimationFrame(loop);

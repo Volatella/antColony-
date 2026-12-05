@@ -87,9 +87,28 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   siege towers dock at a wall and unload 6 warriors inside; wyvern riders fly over everything (`fly`); mountain troll
   boss regenerates. Powers: Sappers, Wyvern Riders, Mountain Troll, Rally the Horde, Bribe a Clan, Curse a Clan, Send
   an Envoy. Colony tab lists clans (click to focus clan powers). Research scoring reacts to the new threats.
-  Known caveat: `director.pending` holds closures (vendettas, rally) — Phase 6 save/load must serialise these as data.
-- [ ] **Phase 6: Persistence & spectating** — save/load (localStorage + file), chronicle export as a story, statistics
-  screen with graphs, cinematic auto-camera that follows the action, event cards with choices for the director.
+- [x] **Phase 6: Persistence & spectating**
+  - **Save/load** — `src/sim/save.js` is a reference-preserving graph serialiser (Maps, Sets, typed arrays as base64,
+    class prototypes, cycles). Static definition objects (`BUILDINGS.x`, `ENEMIES.x`, `WEATHER.x`, …) are stored as
+    references. The pathfinder's scratch space and the spatial hashes are rebuilt on load; the current flow field is
+    saved, so a loaded game continues exactly (verified byte-identical after 4 more days). A save is ~0.9 MB and
+    takes ~10 ms. **Rules for new code:** sim state must be plain data (no closures: `director.pending` entries are now
+    `{ at, act, ... }` handled by `runPending`); a new class kept in game state must be added to `CLASSES` in save.js,
+    and a new static table referenced from state must be added to `staticTable()`. Bump `SAVE_VERSION` when the
+    shape changes incompatibly.
+  - UI (`src/ui/extras.js`): 💾 save/load in the browser (`bulwark.save`), autosave every in-game day
+    (`bulwark.autosave`), download/upload save files, and Continue / Load buttons on the start screen.
+  - **Chronicle as a story** — `src/sim/story.js` turns `g.annals` (every non-trivial log entry, kept separately from
+    the 400-line chronicle) into Markdown: seasons, days, epilogue, clans, heroes, remembered leaders. Read it in-game
+    or download `.md`.
+  - **Statistics** (📊) — six charts from `stats.history` (now also soldiers, iron, buildings, born/died/killed,
+    influence) plus causes of death (`stats.causes`), the memorial (`stats.memorial`) and heroes.
+  - **Auto-camera** (🎥 / M) — picks the most interesting thing (war hosts near the walls, bosses, fires, envoys at
+    the gate, recent dramatic chronicle entries, everyday life, the town from above), tracks it and eases between
+    shots; any manual camera input hands control back.
+  - **Event cards** — `src/sim/cards.js`: every 1.5–3 days fate offers the Director a choice (prayer for rain, a
+    veteran stranger, a comet, a clan feud, the harvest feast, rats, a chieftain's duel challenge, a soldier losing
+    heart). Choices may cost or earn Influence; an ignored card resolves to its `dflt` after ~0.8 days.
 - [ ] **Phase 7: Audio & performance** — WebAudio procedural ambience, combat, alarm bells; move the sim into a Web
   Worker; target 500+ units at 8×.
 - [ ] **Phase 8: Many settlements** — bigger maps, migrants founding daughter colonies, caravans and wars between them.

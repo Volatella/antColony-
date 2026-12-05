@@ -26,6 +26,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 | Space, + / - | Pause, change speed (1×–8×) |
 | F | Follow the selection |
 | P | Show the colony's wall plan |
+| M or 🎥 | Auto-camera: follow the action |
+| 📊 / 💾 | Statistics / saves, loading and the chronicle as a story |
 
 ## What the colony does without you
 
@@ -54,6 +56,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   warrior slain and every refused tribute, crushing defeats breed fear (and gifts), and a broken clan is replaced by a
   new power. Envoys demand tribute and the colony decides whether to pay. Sappers tunnel under walls, trebuchets batter
   towers from afar, siege towers unload warriors over the ramparts, and wyvern riders ignore walls entirely.
+- **Fate's choices**: now and then a card offers the Director a choice — answer a prayer, take in a stranger, bring
+  down a comet, set clans against each other, bless a champion's duel. Ignore it and fate decides.
+- **Saves and spectating**: autosave every day, save/load in the browser or as a file, read or download the whole
+  chronicle as a story, statistics with graphs, and an auto-camera (M) that follows the action.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

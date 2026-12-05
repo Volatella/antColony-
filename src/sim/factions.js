@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cap = s => s[0].toUpperCase() + s.slice(1);
 export const clanTitle = c => cap(c.name);
 
-function chiefName(g) { return `${g.rng.pick(CHIEF_NAMES)} ${g.rng.pick(CHIEF_EPITHETS)}`; }
+export function chiefName(g) { return `${g.rng.pick(CHIEF_NAMES)} ${g.rng.pick(CHIEF_EPITHETS)}`; }
 
 function makeClan(g, used) {
   const free = RAIDER_CLANS.map((n, k) => k).filter(k => !used.includes(k));
@@ -204,6 +204,6 @@ function decide(g, c, v) {
     const dir = g.director, gap = DAY_TICKS * 1.5;
     const delay = Math.max(Math.round(DAY_TICKS * g.rng.range(0.8, 1.6)), (dir.lastAttack || -1e9) + gap - g.tick);
     c.vengeanceAt = g.tick + delay;
-    g.director.pending.push({ at: g.tick + delay, fn: () => { if (c.alive) g.director.clanAttack(c, c.grudge > 60 && g.day >= 12 ? 'siege' : 'raid', 1.1, 'Retribution: '); } });
+    g.director.pending.push({ at: g.tick + delay, act: 'clanAttack', clan: c.id, kind: 'auto', mult: 1.1, pre: 'Retribution: ' });
   }
 }
