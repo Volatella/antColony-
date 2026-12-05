@@ -2,6 +2,7 @@ import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
+import { specMul } from './specs.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -514,7 +515,7 @@ function runTask(g, c) {
         return;
       }
       const skill = t.type === 'chop' ? c.skills.plants * 0.5 + 5 : c.skills.mining;
-      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type);
       if (g.tick % 15 === 0) g.addFx(t.type === 'chop' ? 'chip' : 'spark', t.tx, t.ty, 10);
       if (t.work >= 30) {
         t.work = 0;

@@ -14,6 +14,8 @@ import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
 import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer } from './settlements.js';
 import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentLost } from './legacy.js';
+import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
+import { specMul } from './specs.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 240, MAP_H = 176;
@@ -54,6 +56,7 @@ export class Game {
     this.director = new Director(this, opts);
     this.makeColony(Math.floor(W / 2), Math.floor(H / 2), opts.colonyName || 'Hearthmoor', null);
     initSettlements(this);
+    initDiplomacy(this);
     initLegacy(this);
     initFactions(this);
     initCards(this);
@@ -425,6 +428,7 @@ export class Game {
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); }
     this.use(cap);
     updateSettlements(this);
+    updateDiplomacy(this);
     updateLegacy(this);
     this.use(cap);
     this.director.update();
@@ -519,12 +523,12 @@ export class Game {
 
   updateBuildings() {
     const g = this, season = this.seasonIdx;
-    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow'), cropEra = eraMul(this, 'crops');
+    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow'), cropEra = eraMul(this, 'crops'), cols = this.colonies;
     const sight = this.weather.get('sight');
     for (const b of this.buildings.values()) {
       if (!b.built) continue;
       if (b.crop && b.crop.planted && b.crop.growth < 1) {
-        b.crop.growth = Math.min(1, b.crop.growth + growRate * cropEra * (this.director.harvestBoost > this.tick ? 3 : 1));
+        b.crop.growth = Math.min(1, b.crop.growth + growRate * cropEra * specMul(cols[b.col], 'crops') * (this.director.harvestBoost > this.tick ? 3 : 1));
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
       // armed structures (keep, ballistae, cannons) fire on their own

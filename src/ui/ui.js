@@ -3,7 +3,8 @@ import { garrisonCap } from '../sim/research.js';
 import { CLAN_TEMPERS, CLAN_SPECIALS } from '../sim/defs.js';
 import { STORYTELLERS } from '../sim/director.js';
 import { lifeStage, opinion } from '../sim/social.js';
-import { settlementTitle, relation, warBetween } from '../sim/settlements.js';
+import { settlementTitle, relation, warBetween, bondsOf } from '../sim/settlements.js';
+import { SPECS } from '../sim/specs.js';
 import { ERAS } from '../sim/legacy.js';
 
 const $ = id => document.getElementById(id);
@@ -164,6 +165,9 @@ export class UI {
         found: 'No settlers can go there: pick open land at least 40 tiles from the nearest town (at most 6 towns, one expedition at a time).',
         feud: 'No war: that town needs a raised keep and a neighbour it is not already fighting.',
         sedition: 'Sedition needs more than one settlement.',
+        match: 'No match: the town needs a neighbour at peace with it and an unwed young adult on either side.',
+        banners: 'No one answers: the town has no allies, lord or vassals with soldiers to spare.',
+        betray: 'That town has no alliances or marriages to break.',
       }[p.id] || 'That did not work (not enough influence, or no path from that edge).');
       else if (!g.director.canUse(p.id) || p.target === 'unit' || !(window.event && window.event.shiftKey)) { this.armed = null; this.hint(''); }
       return;
@@ -264,7 +268,7 @@ export class UI {
       if (l.at) { d.dataset.x = l.at.x; d.dataset.y = l.at.y; }
       d.innerHTML = `<span class="d">D${l.day} ${l.time}</span>${l.at ? '⌖ ' : ''}${esc(l.text)}`;
       box.prepend(d);
-      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again|dawns:|reclaim the ruins|raises a monument/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
+      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again|dawns:|reclaim the ruins|raises a monument|swear an alliance|gallop into|Betrayal!/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
     }
     while (box.children.length > 250) box.lastChild.remove();
   }
@@ -301,6 +305,8 @@ export class UI {
         <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>
         <span>Couples</span><span>${alive.filter(c => c.partner).length / 2 | 0}</span>
         <span>Unrest</span><span style="color:${(col.unrest || 0) > 50 ? '#ff7a66' : 'inherit'}">${Math.round(col.unrest || 0)}%</span>
+        ${col.spec ? `<span>Known for</span><span title="${esc(SPECS[col.spec].desc)}">${SPECS[col.spec].icon} ${SPECS[col.spec].name}${col.spec === 'fishery' && col.fishCatch ? ` <span class="muted">(${col.fishCatch} food a day)</span>` : ''}</span>` : ''}
+        ${alive.some(c => c.lentFrom !== undefined) ? `<span>Allied soldiers</span><span>${alive.filter(c => c.lentFrom !== undefined).length} from ${[...new Set(alive.filter(c => c.lentFrom !== undefined).map(c => g.colonies[c.lentFrom].name))].map(esc).join(', ')}</span>` : ''}
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
         <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
@@ -334,10 +340,10 @@ export class UI {
         const war = c !== col && warBetween(g, c, col), rel = c !== col ? Math.round(relation(g, c, col)) : null;
         return `<div data-col="${c.id}" style="cursor:pointer;padding:5px 6px;margin:3px 0;border-radius:6px;border:1px solid ${foc ? '#e2b45a' : 'rgba(255,255,255,0.08)'};${c.alive ? '' : 'opacity:0.5'}">
           <div><i style="display:inline-block;width:10px;height:10px;background:${c.color};border-radius:2px;margin-right:6px"></i><b>${esc(c.name)}</b>
-          <span class="muted"> · ${settlementTitle(g, c)}${war ? ' · <span style="color:#ff7a66">at war with ' + esc(col.name) + '</span>' : ''}</span></div>
+          <span class="muted"> · ${settlementTitle(g, c)}${c.spec ? ' · ' + SPECS[c.spec].icon + ' ' + SPECS[c.spec].name.toLowerCase() : ''}${c !== col ? bondsOf(g, c, col).map(x => x.kind === 'alliance' ? ' · <span style="color:#8fdc7a">allied</span>' : ' · <span style="color:#e2a0c0">in-laws</span>').filter((t, i, a) => a.indexOf(t) === i).join('') : ''}${war ? ' · <span style="color:#ff7a66">at war with ' + esc(col.name) + '</span>' : ''}</span></div>
           <div class="muted" style="font-size:11px">${c.alive ? `${pop} souls · ring ${c.ringR}${lord && lord.alive ? ` · loyalty <span style="color:${c.loyalty < 30 ? '#ff7a66' : 'inherit'}">${Math.round(c.loyalty)}</span>` : ''}${rel !== null ? ` · ${rel >= 40 ? 'friendly' : rel >= 0 ? 'cordial' : rel > -40 ? 'wary' : 'hostile'} to ${esc(col.name)} (${rel})` : ''}` : 'abandoned'}</div>
         </div>`; }).join('')}
-      ${g.caravans.filter(v => !v.done).length ? `<div class="muted">${g.caravans.filter(v => !v.done).map(v => `${v.kind === 'settlers' ? 'Settlers' : v.kind[0].toUpperCase() + v.kind.slice(1)} on the road: ${esc(g.colonies[v.from].name)} → ${esc(g.colonies[v.to].name)}`).join('<br>')}</div>` : ''}` : ''}
+      ${g.caravans.filter(v => !v.done).length ? `<div class="muted">${g.caravans.filter(v => !v.done).map(v => `${({ settlers: 'Settlers', relief: 'Relief riders', return: 'Riders homeward', wedding: 'A wedding party' })[v.kind] || v.kind[0].toUpperCase() + v.kind.slice(1)} on the road: ${esc(g.colonies[v.from].name)} → ${esc(g.colonies[v.to].name)}`).join('<br>')}</div>` : ''}` : ''}
       <h3 class="sec">Clans <span class="muted" style="text-transform:none;letter-spacing:0">(click to target with clan powers)</span></h3>
       ${g.factions.clans.filter(c => c.alive).map(c => {
         const truce = c.truceUntil > g.tick, foc = g.factions.focus === c.id;

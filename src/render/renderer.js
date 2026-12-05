@@ -408,6 +408,18 @@ export class Renderer {
   drawCaravan(ctx, v, z) {
     const x = v.x + 0.5, y = v.y + 0.5, lw = 1 / z;
     if (z < 7) { ctx.fillStyle = v.color; ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2); return; }
+    if (v.kind === 'relief' || v.kind === 'return') { // a knot of riders under their town's banner
+      const n = Math.min(5, v.riders.length);
+      for (let k = 0; k < n; k++) {
+        const ox = (k % 3 - 1) * 0.55, oy = (k / 3 | 0) * 0.55 - 0.2;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + ox + 0.05, y + oy + 0.25, 0.35, 0.15, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(x + ox, y + oy + 0.08, 0.32, 0.16, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2f6fb8'; ctx.beginPath(); ctx.arc(x + ox, y + oy - 0.1, 0.15, 0, 7); ctx.fill();
+      }
+      ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x, y - 0.2); ctx.lineTo(x, y - 1.2); ctx.stroke();
+      ctx.fillStyle = v.color; ctx.fillRect(x, y - 1.2, 0.45, 0.28);
+      return;
+    }
     const n = this.g.world.W, p = v.path[v.pathI], ang = p !== undefined ? Math.atan2(((p / n) | 0) - v.y, (p % n) - v.x) : 0;
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0.05, 0.25, 0.8, 0.35, 0, 0, 7); ctx.fill();
@@ -417,7 +429,7 @@ export class Renderer {
     ctx.fillStyle = v.color; ctx.fillRect(-0.3, -0.3, 0.12, 0.6); ctx.fillRect(0.1, -0.3, 0.12, 0.6);
     ctx.fillStyle = '#7a5a3a'; ctx.beginPath(); ctx.ellipse(0.85, 0, 0.26, 0.13, 0, 0, 7); ctx.fill(); // the ox
     ctx.restore();
-    if (v.kind === 'settlers') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 1.1); ctx.stroke(); ctx.fillStyle = v.color; const wv = Math.sin(this.g.tick * 0.15) * 0.06; ctx.beginPath(); ctx.moveTo(x, y - 1.1); ctx.lineTo(x + 0.5, y - 0.98 + wv); ctx.lineTo(x, y - 0.82); ctx.fill(); }
+    if (v.kind === 'settlers' || v.kind === 'wedding') { ctx.strokeStyle = v.kind === 'wedding' ? '#f4d03f' : '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 1.1); ctx.stroke(); ctx.fillStyle = v.color; const wv = Math.sin(this.g.tick * 0.15) * 0.06; ctx.beginPath(); ctx.moveTo(x, y - 1.1); ctx.lineTo(x + 0.5, y - 0.98 + wv); ctx.lineTo(x, y - 0.82); ctx.fill(); }
     if (v.hp < v.maxHp) this.hpBar(ctx, x, y - 0.6, v.hp / v.maxHp);
   }
 
