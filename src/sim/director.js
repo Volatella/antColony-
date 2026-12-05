@@ -1,6 +1,7 @@
 import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
 import { festival, discord, surname } from './social.js';
 import { completeResearch, pickResearch } from './research.js';
+import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween } from './settlements.js';
 import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
@@ -52,6 +53,9 @@ export class Director {
 
   exec(id, t, auto) {
     const g = this.g;
+    // a power aimed at the map or at a colonist acts on the settlement it touches; others on the one in view
+    const at = t && t.unit && t.unit.kind === 'colonist' ? g.colonies[t.unit.col] : t && t.x !== undefined ? g.nearestColony(t.x, t.y) : null;
+    if (at && at !== g.colony) return g.within(at, () => this.exec(id, t, auto));
     const pre = auto ? 'Fate: ' : 'The Director: ';
     switch (id) {
       case 'raid': return this.raid(t, this.raidPoints(1), 'raid');
@@ -93,12 +97,12 @@ export class Director {
       case 'meteor': this.meteor(t.x, t.y); return true;
       case 'quake': {
         g.addFx('quake', g.colony.cx, g.colony.cy, 90);
-        for (const b of [...g.buildings.values()]) if (b.built && !b.crop) g.damageBuilding(b, b.maxHp * g.rng.range(0.08, 0.4), null);
-        for (const c of g.colonists) if (!c.dead) { g.damageUnit(c, g.rng.range(0, 12), null, 'crushed in the earthquake'); g.addThought(c, 'Survived an earthquake', -6, DAY_TICKS * 2); }
+        for (const b of g.owned()) if (b.built && !b.crop) g.damageBuilding(b, b.maxHp * g.rng.range(0.08, 0.4), null);
+        for (const c of g.members()) if (!c.dead) { g.damageUnit(c, g.rng.range(0, 12), null, 'crushed in the earthquake'); g.addThought(c, 'Survived an earthquake', -6, DAY_TICKS * 2); }
         g.say(pre + 'The earth heaves! Walls crack and towers sway.', 'bad'); return true;
       }
       case 'plague': {
-        const alive = g.colonists.filter(c => !c.dead);
+        const alive = g.members().filter(c => !c.dead);
         const n = Math.max(1, Math.round(alive.length * 0.2));
         for (const c of g.rng.shuffle(alive.slice()).slice(0, n)) c.sick = 1;
         g.colony.plagues = (g.colony.plagues || 0) + 1;
@@ -111,11 +115,11 @@ export class Director {
         return completeResearch(g);
       }
       case 'blight': {
-        let n = 0; for (const b of g.buildings.values()) if (b.crop && b.crop.planted && g.rng.chance(0.75)) { b.crop.planted = false; b.crop.growth = 0; n++; }
+        let n = 0; for (const b of g.owned()) if (b.crop && b.crop.planted && g.rng.chance(0.75)) { b.crop.planted = false; b.crop.growth = 0; n++; }
         g.say(pre + `Blight sweeps the fields. ${n} plots rot.`, 'bad'); return true;
       }
       case 'harvest': {
-        for (const b of g.buildings.values()) if (b.crop) { b.crop.planted = true; b.crop.growth = 1; }
+        for (const b of g.owned()) if (b.crop) { b.crop.planted = true; b.crop.growth = 1; }
         this.harvestBoost = g.tick + DAY_TICKS * 2;
         g.say(pre + 'The fields burst with golden grain!', 'good'); return true;
       }
@@ -126,7 +130,7 @@ export class Director {
         g.say(pre + 'A trade caravan arrives bearing timber, stone, iron and grain.', 'good'); return true;
       }
       case 'heal': {
-        for (const c of g.colonists) if (!c.dead) { c.hp = c.maxHp; c.sick = 0; g.addFx('heal', c.x, c.y, 40); }
+        for (const c of g.members()) if (!c.dead) { c.hp = c.maxHp; c.sick = 0; g.addFx('heal', c.x, c.y, 40); }
         g.say(pre + 'A warm light mends every wound.', 'good'); return true;
       }
       case 'inspire': { g.colony.moodBuff = 25; g.colony.moodBuffUntil = g.tick + DAY_TICKS * 3; g.say(pre + 'Hope blooms in every heart.', 'good'); return true; }
@@ -139,7 +143,7 @@ export class Director {
       }
       case 'fortify': {
         let n = 0;
-        for (const b of g.buildings.values()) if (b.type === 'palisade') {
+        for (const b of g.owned()) if (b.type === 'palisade') {
           b.type = 'wall'; b.def = BUILDINGS.wall; b.maxHp = b.def.hp; b.hp = Math.max(b.hp, b.maxHp * 0.9); b.upgradeTo = null; b.paid = false; n++;
         }
         g.world.version++;
@@ -169,6 +173,39 @@ export class Director {
       }
       case 'drought': { g.weather.set('drought', 3, false); g.say(pre + 'The sun burns without mercy. A drought begins.', 'bad'); return true; }
       case 'blizzard': { g.weather.set('blizzard', 1.2, false); g.say(pre + 'A killing blizzard descends.', 'bad'); return true; }
+      case 'found': {
+        const from = g.colony;
+        if (!from.keepWasBuilt || g.colonies.filter(c => c.alive).length >= 6 || g.caravans.some(v => v.kind === 'settlers' && !v.done)) return false;
+        if (Math.hypot(t.x - from.cx, t.y - from.cy) < 40) return false;
+        const site = findSite(g, from, t);
+        if (!site || !launchSettlers(g, from, site, true)) return false;
+        g.realm.nextFound = Math.max(g.realm.nextFound, g.tick + DAY_TICKS * 5);
+        return true;
+      }
+      case 'sedition': {
+        const col = g.colony, others = g.liveColonies().filter(c => c !== col);
+        if (!others.length) return false;
+        col.loyalty = Math.max(0, col.loyalty - 30);
+        for (const o of others) addRelation(g, col, o, -22);
+        for (const c of g.members()) g.addThought(c, 'Whispers against our neighbours', -3, DAY_TICKS * 2);
+        g.say(pre + `Seditious whispers spread through ${col.name}.`, 'warn', { x: col.cx, y: col.cy }); return true;
+      }
+      case 'feud': {
+        const col = g.colony;
+        const o = g.liveColonies().filter(c => c !== col && c.keepWasBuilt).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+        if (!o || !col.keepWasBuilt || warBetween(g, col, o)) return false;
+        addRelation(g, col, o, -200);
+        if (o.lord === col.id || col.lord === o.id) { const v = o.lord === col.id ? o : col; v.lord = -1; v.loyalty = 0; }
+        const [a, b] = this.strengthOf(col) >= this.strengthOf(o) ? [col, o] : [o, col];
+        declareWar(g, a, b, 'after a bloody quarrel at the border');
+        return true;
+      }
+      case 'peace': {
+        if (!g.realm.wars.length) return false;
+        for (const w of g.realm.wars.slice()) endWar(g, w, null);
+        for (const a of g.liveColonies()) for (const b of g.liveColonies()) if (a.id < b.id) addRelation(g, a, b, 25);
+        g.say(pre + 'Heralds ride between the towns. Every war is ended.', 'good'); return true;
+      }
       case 'storm': {
         for (let k = 0; k < 8; k++) {
           const x = g.colony.cx + g.rng.int(-30, 30), y = g.colony.cy + g.rng.int(-30, 30);
@@ -181,10 +218,11 @@ export class Director {
   }
 
   // ---------------- powers ----------------
+  strengthOf(col) { return this.g.within(col, () => this.strength()); }
   strength() {
     const g = this.g;
-    const alive = g.colonists.filter(c => !c.dead);
-    let towers = 0, walls = 0; for (const b of g.buildings.values()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
+    const alive = g.members().filter(c => !c.dead);
+    let towers = 0, walls = 0; for (const b of g.owned()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
     return alive.filter(c => c.role === 'soldier').length * 14 + alive.length * 4 + towers * 12 + walls * 0.6 + g.day * 3;
   }
   raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult); }
@@ -201,6 +239,7 @@ export class Director {
       ey = s === 2 ? 0 : s === 3 ? w.H - 1 : g.rng.int(0, w.H - 1);
     }
     ex = Math.round(ex); ey = Math.round(ey);
+    g.ensureFlow(g.colony, true); // spawn points must be able to reach this colony
     const i = w.nearest(ex, ey, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 60);
     return i < 0 ? null : { x: i % w.W, y: (i / w.W) | 0 };
   }
@@ -257,6 +296,17 @@ export class Director {
     let clan = t && t.clan ? t.clan : null;
     if (!clan && clanKinds.includes(kind)) clan = this.focusedClan() || pickClan(g, true);
     if (clan) points = clanPoints(clan, points);
+    // a clan falls on the settlement nearest its lands (weighted by size), not always the capital
+    if (clan && !(t && (t.x !== undefined || t.fixed)) && g.liveColonies().length > 1) {
+      const e = clanEdge(g, clan), cols = g.liveColonies();
+      const wts = cols.map(c => Math.pow(Math.max(4, g.popOf(c)), 0.8) / (Math.hypot(c.cx - e.x, c.cy - e.y) + 40));
+      let r = g.rng.next() * wts.reduce((a, b) => a + b, 0), target = cols[0];
+      for (let k = 0; k < cols.length; k++) { r -= wts[k]; if (r <= 0) { target = cols[k]; break; } }
+      if (target !== g.colony) {
+        const scale = (30 + this.strengthOf(target) * 0.36) / (30 + this.strength() * 0.36);
+        return g.within(target, () => this.raid({ ...(t || {}), clan, fixed: true }, Math.round(points * scale), kind, pre));
+      }
+    }
     const sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null);
     if (!sp || room <= 0) return false;
     let list;
@@ -274,7 +324,7 @@ export class Director {
     const cname = clan ? clan.name : g.rng.pick(RAIDER_CLANS);
     const title = cname[0].toUpperCase() + cname.slice(1);
     const name = kind === 'beasts' ? 'The beasts' : kind === 'troll' ? 'The troll and its pack' : kind === 'warlord' ? `The Warlord of ${cname.replace('the ', '')}` : title;
-    const raid = { id: g.nextId++, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' || kind === 'troll' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false, list };
+    const raid = { id: g.nextId++, col: g.colony.id, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' || kind === 'troll' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false, list };
     g.raids.set(raid.id, raid);
     if (clan) noteRaid(g, clan, raid);
     this.spawnGroup(sp, list, raid, clan);
@@ -288,14 +338,15 @@ export class Director {
       : kind === 'warlord' ? `${name} marches from the ${dir} with ${list.length - 1} sworn blades.`
       : `${name} raid from the ${dir} - ${list.length} warriors.`) + extra;
     g.say(what, 'bad', sp);
-    for (const c of g.colonists) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
+    for (const c of g.members()) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
     return true;
   }
 
   horrors(points) {
     const g = this.g, w = g.world, col = g.colony;
     const n = Math.min(60, Math.max(4, Math.round(points / ENEMIES.horror.cost)));
-    const raid = { id: g.nextId++, name: 'The night horrors', kind: 'horrors', size: 0, alive: 0, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS, fleeing: false };
+    g.ensureFlow(col, true);
+    const raid = { id: g.nextId++, col: col.id, name: 'The night horrors', kind: 'horrors', size: 0, alive: 0, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS, fleeing: false };
     g.raids.set(raid.id, raid);
     let spawned = 0;
     for (let tries = 0; tries < n * 40 && spawned < n; tries++) {
@@ -388,10 +439,19 @@ export class Director {
   }
 
   // ---------------- autonomous storyteller ----------------
+  // Each event falls on one settlement, chosen by size: bigger towns draw more of fate's attention.
   storyteller() {
     const g = this.g, st = STORYTELLERS[this.mode];
     if (!st || !st.mult || g.tick < this.nextEvent) return;
-    const day = g.day, pop = g.colonists.filter(c => !c.dead).length;
+    const cols = g.liveColonies(); if (!cols.length) return;
+    const wts = cols.map(c => Math.pow(Math.max(3, g.popOf(c)), 0.8));
+    let r = g.rng.next() * wts.reduce((a, b) => a + b, 0), target = cols[0];
+    for (let k = 0; k < cols.length; k++) { r -= wts[k]; if (r <= 0) { target = cols[k]; break; } }
+    return g.within(target, () => this.storyEvent(st, cols.length));
+  }
+  storyEvent(st, nCols) {
+    const g = this.g;
+    const day = g.day, pop = g.members().filter(c => !c.dead).length;
     const activeRaids = g.enemies.filter(e => !e.dead && !e.fleeing).length;
     if (activeRaids > 20) { this.nextEvent = g.tick + 300; return; }
     const B = st.bad, G = st.good;
@@ -410,12 +470,12 @@ export class Director {
     const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll'];
     // give the colony room to breathe between attacks, more so while it is young
     const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
-    if (attacks.includes(pick) && g.tick - (this.lastAttack || -1e9) < minGap) {
+    if (attacks.includes(pick) && g.tick - (g.colony.lastAttack || this.lastAttack || -1e9) < minGap) {
       this.nextEvent = g.tick + DAY_TICKS * 0.4;
       if (g.rng.chance(0.6)) return;
       pick = g.rng.pick(['caravan', 'migrants', 'storm', 'inspire', 'harvest']);
     }
-    if (attacks.includes(pick)) this.lastAttack = g.tick;
+    if (attacks.includes(pick)) this.lastAttack = g.colony.lastAttack = g.tick;
     let ok;
     switch (pick) {
       case 'raid': case 'siege': case 'warlord': {
@@ -444,6 +504,6 @@ export class Director {
     }
     this.lastStory = pick;
     const bad = attacks.includes(pick);
-    this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)));
+    this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)) / Math.pow(nCols, 0.35));
   }
 }

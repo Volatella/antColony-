@@ -54,6 +54,9 @@ export const ENEMIES = {
   wyvern:  { name: 'Wyvern Rider', hp: 110, speed: 0.085, dmg: 12, cd: 26, range: 1.2, bdmg: 5, cost: 28, color: '#3f7f5f', r: 0.42, flying: true },
   chieftain: { name: 'Clan Chieftain', hp: 1000, speed: 0.05, dmg: 28, cd: 28, range: 1.4, bdmg: 45, cost: 120, color: '#2c1a4a', r: 0.6, boss: true, chief: true },
   troll:   { name: 'Mountain Troll', hp: 1800, speed: 0.04, dmg: 40, cd: 40, range: 1.5, bdmg: 80, cost: 140, color: '#5b6b4a', r: 0.75, boss: true, beast: true, regen: 0.6 },
+  // soldiers of a settlement marching on another (Phase 8): stats are set from the colonist they were
+  levy:    { name: 'Levy Spearman', hp: 100, speed: 0.06, dmg: 11, cd: 26, range: 1.3, bdmg: 16, cost: 12, color: '#3d5a80', r: 0.3 },
+  levybow: { name: 'Levy Archer', hp: 100, speed: 0.06, dmg: 8, cd: 32, range: 7, bdmg: 3, cost: 12, color: '#4f7cac', r: 0.3, ranged: true },
   warlord: { name: 'Warlord', hp: 1400, speed: 0.045, dmg: 35, cd: 30, range: 1.5, bdmg: 60, cost: 150, color: '#4a0e4e', r: 0.7, boss: true },
 };
 
@@ -92,6 +95,10 @@ export const POWERS = [
   { id: 'envoy',     group: 'Mischief', name: 'Send an Envoy',   cost: 12, target: 'none',  key: 'n', desc: 'A clan sends an envoy demanding tribute. Will the colony pay?' },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
+  { id: 'found',     group: 'Realm',    name: 'Lead Settlers',   cost: 30, target: 'point', key: '0', desc: 'Guide settlers from the nearest large town to found a new settlement here.' },
+  { id: 'sedition',  group: 'Realm',    name: 'Whisper Sedition', cost: 15, target: 'point', key: '[', desc: 'The settlement you touch grows restless: loyalty to its lord and goodwill toward its neighbours fall.' },
+  { id: 'feud',      group: 'Realm',    name: 'Stoke a Border War', cost: 25, target: 'point', key: ']', desc: 'The settlement you touch and its nearest neighbour come to hate each other. War follows.' },
+  { id: 'peace',     group: 'Realm',    name: 'Broker Peace',    cost: 18, target: 'none',  key: ';', desc: 'Every war between the settlements ends. Old wounds begin to heal.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
 ];
 
@@ -141,3 +148,7 @@ export const TECHS = [
   { id: 'fortification', name: 'Fortification', cost: 420, needs: ['masonry'], desc: 'Towers hold three defenders and walls grow thicker still.' },
   { id: 'gunpowder', name: 'Gunpowder', cost: 650, needs: ['ballistics', 'armor'], desc: 'Ballista towers can be rebuilt as cannon towers.' },
 ];
+
+// Phase 8: names and banner colours for settlements (the first is the capital)
+export const SETTLEMENT_NAMES = ['Ashford', 'Brightwater', 'Coldharbour', 'Dunmere', 'Elderholt', 'Fernvale', 'Greyhaven', 'Hollin', 'Ironmoor', 'Kestrel Rise', 'Larkspur', 'Millbrook', 'Northwatch', 'Oakenshaw', 'Redcliff', 'Stonegate', 'Thornwick', 'Wyndham'];
+export const SETTLEMENT_COLORS = ['#3d7fd0', '#2fa37a', '#c77d2a', '#a04ab0', '#c8b830', '#d05a7a', '#4fb0c8', '#8a8a3a'];

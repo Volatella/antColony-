@@ -3,6 +3,7 @@ import { garrisonCap } from '../sim/research.js';
 import { CLAN_TEMPERS, CLAN_SPECIALS } from '../sim/defs.js';
 import { STORYTELLERS } from '../sim/director.js';
 import { lifeStage, opinion } from '../sim/social.js';
+import { settlementTitle, relation, warBetween } from '../sim/settlements.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -55,7 +56,7 @@ export class UI {
   pick(p) {
     const g = this.g; if (!g) return;
     if (!g.director.canUse(p.id)) { this.hint('Not enough influence.'); return; }
-    if (p.target === 'none') { g.director.use(p.id, {}); this.armed = null; this.hint(''); return; }
+    if (p.target === 'none') { const ok = g.director.use(p.id, {}); this.armed = null; this.hint(ok || p.id !== 'peace' ? '' : 'There is no war to end.'); return; }
     if (p.target === 'unit' && this.selected && (this.selected.kind === 'colonist' || (this.selected.kind === 'enemy' && p.id === 'smite'))) {
       if (g.director.use(p.id, { unit: this.selected })) return;
     }
@@ -132,6 +133,8 @@ export class UI {
       this.r.cam.x = Number(el.dataset.x); this.r.cam.y = Number(el.dataset.y); this.follow = false;
     });
     $('tab-colony').addEventListener('click', e => {
+      const st = e.target.closest('[data-col]');
+      if (st) { const col = this.g.colonies[Number(st.dataset.col)]; if (col) { this.setFocus(col); this.r.cam.x = col.cx; this.r.cam.y = col.cy; this.follow = false; } return; }
       const el = e.target.closest('[data-clan]'); if (!el) return;
       const f = this.g.factions, id = Number(el.dataset.clan);
       f.focus = f.focus === id ? null : id;
@@ -156,7 +159,11 @@ export class UI {
       let ok = false;
       if (p.target === 'unit') { const u = this.unitAt(w.x, w.y); if (u) ok = g.director.use(p.id, { unit: u }); else { this.hint('No creature there.'); return; } }
       else ok = g.director.use(p.id, { x: tx, y: ty });
-      if (!ok) this.hint('That did not work (not enough influence, or no path from that edge).');
+      if (!ok) this.hint({
+        found: 'No settlers can go there: pick open land at least 40 tiles from the nearest town (at most 6 towns, one expedition at a time).',
+        feud: 'No war: that town needs a raised keep and a neighbour it is not already fighting.',
+        sedition: 'Sedition needs more than one settlement.',
+      }[p.id] || 'That did not work (not enough influence, or no path from that edge).');
       else if (!g.director.canUse(p.id) || p.target === 'unit' || !(window.event && window.event.shiftKey)) { this.armed = null; this.hint(''); }
       return;
     }
@@ -191,6 +198,12 @@ export class UI {
       const s = this.selected; const tx = s.def && s.def.w ? s.x + s.def.w / 2 : s.x, ty = s.def && s.def.w ? s.y + s.def.h / 2 : s.y;
       this.r.cam.x += (tx - this.r.cam.x) * 0.15; this.r.cam.y += (ty - this.r.cam.y) * 0.15;
     }
+    // the settlement in view is the one the panels (and untargeted powers) are about
+    if (this.frame % 15 === 0 && g.colonies.length > 1) {
+      const near = g.nearestColony(this.r.cam.x, this.r.cam.y);
+      const cur = g.colonies[g.focus];
+      if (near && near !== cur && (!cur || !cur.alive || Math.hypot(near.cx - this.r.cam.x, near.cy - this.r.cam.y) + 8 < Math.hypot(cur.cx - this.r.cam.x, cur.cy - this.r.cam.y))) this.setFocus(near);
+    }
     if (this.frame % 6 === 0) this.topbar();
     if (this.frame % 8 === 0) this.updatePowers();
     if (this.frame % 10 === 0) this.updateLog();
@@ -198,12 +211,23 @@ export class UI {
     if (this.frame % 8 === 0 && $('tab-inspect').classList.contains('on')) this.inspectTab();
   }
 
+  setFocus(col) {
+    const g = this.g; if (!col || !col.alive) return;
+    g.focus = col.id; g.use(col);
+    this.topbar();
+    if ($('tab-colony').classList.contains('on')) this.colonyTab();
+  }
+
   topbar() {
     const g = this.g, r = g.colony.res;
+    const multi = g.colonies.length > 1;
+    $('colonyName').textContent = g.colony.name + (multi ? ` · ${settlementTitle(g, g.colony)}` : '');
+    $('colonyName').style.color = multi ? g.colony.color : '';
     $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
-    const alive = g.colonists.filter(c => !c.dead);
+    const alive = g.colonists.filter(c => !c.dead && c.col === g.colony.id);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
-    const html = [`<span class="res" title="Colonists (soldiers)">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)</span></span>`];
+    const realm = multi ? g.colonists.filter(c => !c.dead).length : 0;
+    const html = [`<span class="res" title="Colonists of ${esc(g.colony.name)} (soldiers)${multi ? ' · whole realm' : ''}">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)${multi ? ` · realm ${realm} in ${g.liveColonies().length}` : ''}</span></span>`];
     for (const k of ['food', 'wood', 'stone', 'iron', 'weapons', 'armor']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
     $('resources').innerHTML = html.join('');
     const enemies = g.enemies.filter(e => !e.dead).length;
@@ -253,8 +277,8 @@ export class UI {
 
   colonyTab() {
     const g = this.g, col = g.colony;
-    const alive = g.colonists.filter(c => !c.dead);
-    const bl = [...g.buildings.values()];
+    const alive = g.colonists.filter(c => !c.dead && c.col === col.id);
+    const bl = g.owned();
     const cnt = t => bl.filter(b => b.type === t && b.built).length;
     let beds = 0; for (const b of bl) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
     const mood = alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0;
@@ -285,6 +309,16 @@ export class UI {
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      ${g.colonies.length > 1 ? `<h3 class="sec">Realm <span class="muted" style="text-transform:none;letter-spacing:0">(click to view)</span></h3>
+      ${g.colonies.filter(c => c.alive || c.keepWasBuilt).map(c => {
+        const pop = g.popOf(c), foc = c === col, lord = c.lord >= 0 ? g.colonies[c.lord] : null;
+        const war = c !== col && warBetween(g, c, col), rel = c !== col ? Math.round(relation(g, c, col)) : null;
+        return `<div data-col="${c.id}" style="cursor:pointer;padding:5px 6px;margin:3px 0;border-radius:6px;border:1px solid ${foc ? '#e2b45a' : 'rgba(255,255,255,0.08)'};${c.alive ? '' : 'opacity:0.5'}">
+          <div><i style="display:inline-block;width:10px;height:10px;background:${c.color};border-radius:2px;margin-right:6px"></i><b>${esc(c.name)}</b>
+          <span class="muted"> · ${settlementTitle(g, c)}${war ? ' · <span style="color:#ff7a66">at war with ' + esc(col.name) + '</span>' : ''}</span></div>
+          <div class="muted" style="font-size:11px">${c.alive ? `${pop} souls · ring ${c.ringR}${lord && lord.alive ? ` · loyalty <span style="color:${c.loyalty < 30 ? '#ff7a66' : 'inherit'}">${Math.round(c.loyalty)}</span>` : ''}${rel !== null ? ` · ${rel >= 40 ? 'friendly' : rel >= 0 ? 'cordial' : rel > -40 ? 'wary' : 'hostile'} to ${esc(col.name)} (${rel})` : ''}` : 'abandoned'}</div>
+        </div>`; }).join('')}
+      ${g.caravans.filter(v => !v.done).length ? `<div class="muted">${g.caravans.filter(v => !v.done).map(v => `${v.kind === 'settlers' ? 'Settlers' : v.kind[0].toUpperCase() + v.kind.slice(1)} on the road: ${esc(g.colonies[v.from].name)} → ${esc(g.colonies[v.to].name)}`).join('<br>')}</div>` : ''}` : ''}
       <h3 class="sec">Clans <span class="muted" style="text-transform:none;letter-spacing:0">(click to target with clan powers)</span></h3>
       ${g.factions.clans.filter(c => c.alive).map(c => {
         const truce = c.truceUntil > g.tick, foc = g.factions.focus === c.id;

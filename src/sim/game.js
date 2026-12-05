@@ -1,7 +1,7 @@
 import { RNG } from './rng.js';
 import { World } from './world.js';
 import { Pathfinder } from './path.js';
-import { T, BUILDINGS, ENEMIES, DAY_TICKS, DAYS_PER_SEASON, SEASONS, FIRST_NAMES, LAST_NAMES, TRAITS } from './defs.js';
+import { T, BUILDINGS, ENEMIES, DAY_TICKS, DAYS_PER_SEASON, SEASONS, FIRST_NAMES, LAST_NAMES, TRAITS, SETTLEMENT_COLORS } from './defs.js';
 import { updateColonist, releaseClaims, leaveBuilding } from './colonist.js';
 import { updateEnemy } from './enemy.js';
 import { Planner } from './planner.js';
@@ -12,14 +12,21 @@ import { initFactions, dailyFactions, updateEnvoys, onEnemyKilled, onRaidEnd } f
 import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
+import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer } from './settlements.js';
 
 const CELL = 8; // spatial hash cell size in tiles
+export const MAP_W = 240, MAP_H = 176;
+
+// Many settlements share one world. Every colonist and building belongs to a colony (c.col / b.col, an index
+// into g.colonies). Most of the simulation was written for one colony and reads `g.colony`; the game switches
+// that pointer (use()) to the colony whose people, buildings or invaders are being updated, so the same code
+// runs for each settlement. Invaders march on one colony (e.goal) and each colony has its own flow field.
 
 export class Game {
   constructor(opts = {}) {
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.rng = new RNG(this.seed ^ 0x5bd1e995);
-    this.world = new World(this.seed);
+    this.world = new World(this.seed, opts.mapW || MAP_W, opts.mapH || MAP_H);
     this.world.game = this;
     this.pf = new Pathfinder(this.world);
     this.tick = 0;
@@ -39,21 +46,13 @@ export class Game {
     this.hashW = Math.ceil(W / CELL); this.hashH = Math.ceil(H / CELL);
     this.uhash = Array.from({ length: this.hashW * this.hashH }, () => []);
     this.ehash = Array.from({ length: this.hashW * this.hashH }, () => []);
-    this.colony = {
-      cx: Math.floor(W / 2), cy: Math.floor(H / 2),
-      res: { wood: 160, stone: 60, iron: 0, food: 220, weapons: 0, armor: 0 },
-      ringR: 11, ringPlan: [], oldRings: [],
-      chop: new Set(), mine: new Set(), claims: new Map(),
-      alert: 0, threatMemory: 0, threatDir: null,
-      prio: { build: 1, farm: 1, chop: 1, mine: 1, repair: 1.2, craft: 0.6, forage: 0.2 },
-      tech: { current: null, points: 0, done: [] }, seen: { total: 0 }, plagues: 0, dig: new Set(),
-      moodBuff: 0, moodBuffUntil: 0, unrest: 0, stewardId: 0, captainId: 0, policy: { work: 1, mood: 0, dmg: 1, soldierBias: 0 },
-      name: opts.colonyName || 'Hearthmoor',
-    };
+    this.colonies = [];
+    this.focus = 0; // the colony the Director is looking at (UI)
     this.weather = new Weather(this);
     this.fire = new Fire(this);
-    this.planner = new Planner(this);
     this.director = new Director(this, opts);
+    this.makeColony(Math.floor(W / 2), Math.floor(H / 2), opts.colonyName || 'Hearthmoor', null);
+    initSettlements(this);
     initFactions(this);
     initCards(this);
     this.found();
@@ -74,6 +73,72 @@ export class Game {
     this.log.push({ text, kind, day: this.day, time: this.clock(), at, tick: this.tick });
     if (kind !== 'info' && kind !== 'chat') { this.annals.push({ text, kind, day: this.day, time: this.clock(), tick: this.tick }); if (this.annals.length > 6000) this.annals.splice(0, 1000); }
     if (this.log.length > 400) this.log.splice(0, this.log.length - 400);
+  }
+
+  // ---------- colonies ----------
+  makeColony(cx, cy, name, parent, res) {
+    const id = this.colonies.length;
+    const col = {
+      id, name, cx, cy, parent: parent ? parent.id : -1, founded: this.tick, alive: true,
+      color: SETTLEMENT_COLORS[id % SETTLEMENT_COLORS.length],
+      res: res || { wood: 160, stone: 60, iron: 0, food: 220, weapons: 0, armor: 0 },
+      ringR: 11, ringPlan: [], oldRings: [],
+      chop: new Set(), mine: new Set(), claims: new Map(),
+      alert: 0, threatMemory: 0, threatDir: null,
+      prio: { build: 1, farm: 1, chop: 1, mine: 1, repair: 1.2, craft: 0.6, forage: 0.2 },
+      tech: { current: null, points: 0, done: parent ? parent.tech.done.slice() : [] }, seen: { total: 0 }, plagues: 0, dig: new Set(),
+      moodBuff: 0, moodBuffUntil: 0, unrest: 0, stewardId: 0, captainId: 0, policy: { work: 1, mood: 0, dmg: 1, soldierBias: 0 },
+      keepId: 0, fdist: null, flowVersion: -1, flowTick: -999,
+      // the realm: daughters owe the capital loyalty; below a point they break away
+      lord: parent ? (parent.lord >= 0 ? parent.lord : parent.id) : -1, loyalty: parent ? 75 : 100,
+    };
+    this.colonies.push(col);
+    const prev = this.colony;
+    this.use(col);
+    col.planner = new Planner(this);
+    // the capital is founded by the constructor; daughters by their settlers on arrival (settlements.js)
+    if (prev) this.use(prev);
+    return col;
+  }
+  // Point the colony-scoped simulation at one colony (and its invader flow field).
+  use(col) {
+    this.colony = col;
+    this.pf.dist = (col && col.fdist) || this.noFlow || (this.noFlow = new Float32Array(this.world.N).fill(1e9));
+    return col;
+  }
+  get planner() { return this.colony.planner; }
+  get capital() { return this.colonies.find(c => c.alive) || this.colonies[0]; }
+  liveColonies() { return this.colonies.filter(c => c.alive); }
+  colOf(u) { return this.colonies[u.col] || this.colonies[0]; }
+  // the current colony's people (alive or not) and buildings
+  popOf(col) { let n = 0; for (const c of this.colonists) if (c.col === col.id && !c.dead && !c.gone) n++; return n; }
+  members() { const id = this.colony.id; return this.colonists.filter(c => c.col === id); }
+  owned() { const id = this.colony.id, out = []; for (const b of this.buildings.values()) if (b.col === id) out.push(b); return out; }
+  nearestColony(x, y, pred) {
+    let best = null, bd = 1e9;
+    for (const c of this.colonies) { if (!c.alive || (pred && !pred(c))) continue; const d = Math.hypot(c.cx - x, c.cy - y); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  // run fn with another colony as context, then restore
+  within(col, fn) { const prev = this.colony; this.use(col); try { return fn(); } finally { this.use(prev); } }
+  // Keep a colony's invader flow field current. Rebuilt lazily: only while invaders march on it.
+  ensureFlow(col, force = false) {
+    const w = this.world;
+    if (!col.fdist) { col.fdist = new Float32Array(w.N).fill(1e9); col.flowVersion = -1; force = true; }
+    if (col.flowVersion !== w.version && (force || this.tick - col.flowTick > 30)) {
+      col.flowTick = this.tick;
+      const goals = [];
+      const k = col.keepId ? this.buildings.get(col.keepId) : null;
+      if (k) { for (let yy = k.y; yy < k.y + 3; yy++) for (let xx = k.x; xx < k.x + 3; xx++) goals.push(w.idx(xx, yy)); }
+      else for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
+      if (!goals.length) goals.push(w.idx(col.cx, col.cy));
+      this.pf.dist = col.fdist;
+      this.pf.buildFlow(goals, this);
+      col.flowVersion = w.version;
+      if (this.colony !== col) this.use(this.colony);
+      return true;
+    }
+    return false;
   }
 
   // ---------- setup ----------
@@ -109,7 +174,7 @@ export class Game {
     const age = opts.age ?? r.range(17, 46);
     const maxHp = age < ADULT_AGE ? 60 : tough ? 130 : 100;
     return {
-      id: this.nextId++, kind: 'colonist',
+      id: this.nextId++, kind: 'colonist', col: this.colony.id,
       name: opts.name || this.uniqueName(opts.surname),
       x, y, hp: maxHp, maxHp, hunger: r.range(60, 100), rest: r.range(60, 100), mood: 60, moodTarget: 60,
       role: 'worker', weapon: traits.includes('sharpeye') || r.chance(0.5) ? 'bow' : 'spear', gear: 0,
@@ -135,7 +200,7 @@ export class Game {
   addBuilding(type, x, y, built = false) {
     const def = BUILDINGS[type];
     const mhp = Math.round(def.hp * (this.colony.tech ? hpMult(this, def) : 1));
-    const b = { id: this.nextId++, type, def, x, y, hp: built ? mhp : Math.max(1, mhp * 0.1), maxHp: mhp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
+    const b = { id: this.nextId++, col: this.colony.id, type, def, x, y, hp: built ? mhp : Math.max(1, mhp * 0.1), maxHp: mhp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
     if (def.crop) b.crop = { planted: false, growth: 0 };
     this.buildings.set(b.id, b);
     const w = this.world;
@@ -165,7 +230,8 @@ export class Game {
     }
   }
   onBuilt(b, initial) {
-    if (b.type === 'keep') { this.colony.keepId = b.id; if (!initial) this.say(`The keep of ${this.colony.name} rises again from the ashes.`, 'good', { x: b.x, y: b.y }); }
+    const col = this.colonies[b.col];
+    if (b.type === 'keep' && col) { const again = col.keepWasBuilt; col.keepId = b.id; col.keepWasBuilt = true; if (!initial) this.say(again ? `The keep of ${col.name} rises again from the ashes.` : `The keep of ${col.name} is raised. A new settlement is born.`, 'good', { x: b.x, y: b.y }); }
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`A ${b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -176,6 +242,8 @@ export class Game {
   }
   removeBuilding(b, destroyed = false) {
     if (!this.buildings.has(b.id)) return;
+    const col = this.colonies[b.col];
+    if (col && col !== this.colony) return this.within(col, () => this.removeBuilding(b, destroyed));
     this.buildings.delete(b.id);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
@@ -197,13 +265,23 @@ export class Game {
   }
   damageBuilding(b, dmg, src) {
     if (!b || !this.buildings.has(b.id)) return;
+    const col = this.colonies[b.col];
+    if (col && col !== this.colony) return this.within(col, () => this.damageBuilding(b, dmg, src));
     if (this.director.shieldUntil > this.tick) dmg *= 0.15;
     b.hp -= dmg; b.lastHit = this.tick;
     if (b.def.wall || b.type === 'keep') { this.colony.threatDir = { x: b.x, y: b.y }; }
-    if (b.hp <= 0) this.removeBuilding(b, true);
+    if (b.hp <= 0) {
+      // a rival settlement's host razes the keep: the town submits
+      const raid = b.type === 'keep' ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
+      if (raid) {
+        const att = this.colonies[raid.fromCol];
+        if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
+      }
+      this.removeBuilding(b, true);
+    }
   }
   buildingAt(x, y) { const w = this.world; if (!w.inb(x, y)) return null; const id = w.bgrid[w.idx(x, y)]; return id ? this.buildings.get(id) : null; }
-  storages() { const out = []; for (const b of this.buildings.values()) if (b.built && b.def.storage) out.push(b); return out; }
+  storages() { const out = [], id = this.colony.id; for (const b of this.buildings.values()) if (b.built && b.def.storage && b.col === id) out.push(b); return out; }
   nearestOf(list, x, y) {
     let best = null, bd = 1e9;
     for (const b of list) { const d = Math.abs(b.x + b.def.w / 2 - x) + Math.abs(b.y + b.def.h / 2 - y); if (d < bd) { bd = d; best = b; } }
@@ -235,7 +313,8 @@ export class Game {
   }
   nearestEnemy(x, y, r, filter) {
     let best = null, bd = 1e9;
-    this.near(this.ehash, x, y, r, (e, d2) => { if (d2 < bd && (!filter || filter(e))) { bd = d2; best = e; } });
+    const me = this.colony ? this.colony.id : -1;
+    this.near(this.ehash, x, y, r, (e, d2) => { if (d2 < bd && (e.fromCol === undefined || e.goal === me) && (!filter || filter(e))) { bd = d2; best = e; } });
     return best;
   }
   nearestColonist(x, y, r, filter) {
@@ -249,6 +328,7 @@ export class Game {
 
   damageUnit(u, dmg, src, cause) {
     if (u.dead) return;
+    if (u.kind === 'colonist' && u.col !== this.colony.id && this.colonies[u.col]) return this.within(this.colonies[u.col], () => this.damageUnit(u, dmg, src, cause));
     if (u.kind === 'colonist') {
       if (u.hero) dmg *= 0.5;
       if (u.inside && src && !cause) return; // safe inside
@@ -260,6 +340,7 @@ export class Game {
   }
   killUnit(u, src, cause) {
     if (u.dead) return;
+    if (u.kind === 'colonist' && u.col !== this.colony.id && this.colonies[u.col]) return this.within(this.colonies[u.col], () => this.killUnit(u, src, cause));
     u.dead = true; u.hp = 0;
     this.addFx('death', u.x, u.y, 60, { color: u.kind === 'colonist' ? '#f4d03f' : (u.def?.color || '#900') });
     if (u.kind === 'colonist') {
@@ -267,10 +348,10 @@ export class Game {
       releaseClaims(this, u);
       if (u.inside) leaveBuilding(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
-      this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
-      this.stats.memorial.push({ name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
+      this.stats.memorial.push({ col: this.colony.name, name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
@@ -278,8 +359,8 @@ export class Game {
       this.stats.killed++;
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
-      onEnemyKilled(this, u, src);
-      if (u.def.boss) { if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
+      if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
+      if (u.def.boss) { if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
   }
   addThought(c, text, mood, dur) {
@@ -291,7 +372,7 @@ export class Game {
   spawnEnemy(type, x, y, raidId) {
     const def = ENEMIES[type];
     const seen = this.colony.seen; seen[type] = (seen[type] || 0) + 1; seen.total++;
-    const e = { id: this.nextId++, kind: 'enemy', type, def, x, y, hp: def.hp, maxHp: def.hp, cd: this.rng.int(0, def.cd), raid: raidId, target: null, think: this.rng.int(0, 15), fleeing: false, vx: 0, vy: 0 };
+    const e = { id: this.nextId++, kind: 'enemy', goal: this.colony.id, type, def, x, y, hp: def.hp, maxHp: def.hp, cd: this.rng.int(0, def.cd), raid: raidId, target: null, think: this.rng.int(0, 15), fleeing: false, vx: 0, vy: 0 };
     this.enemies.push(e);
     return e;
   }
@@ -311,30 +392,34 @@ export class Game {
   step() {
     this.tick++;
     this.pf.budget = 30000;
-    const w = this.world;
-    if (this.pf.flowVersion !== w.version && this.tick - this.pf.flowTick > 30) {
-      this.pf.flowTick = this.tick;
-      const k = this.keep(); const goals = [];
-      if (k) { for (let yy = k.y; yy < k.y + 3; yy++) for (let xx = k.x; xx < k.x + 3; xx++) goals.push(w.idx(xx, yy)); }
-      else for (const b of this.buildings.values()) if (b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
-      if (!goals.length) goals.push(w.idx(this.colony.cx, this.colony.cy));
-      this.pf.buildFlow(goals, this);
-    }
+    const cols = this.colonies, cap = this.capital;
     this.rebuildHash();
-    this.updateAlert();
-    for (const c of this.colonists) if (!c.dead) updateColonist(this, c);
-    for (const e of this.enemies) if (!e.dead) updateEnemy(this, e);
+    // flow fields: only colonies with invaders marching on them, at most one rebuild per tick
+    let rebuilt = false;
+    if (this.enemies.length) {
+      const targeted = new Set();
+      for (const e of this.enemies) if (!e.dead && !e.def.flying) targeted.add(e.goal);
+      for (const col of cols) if (targeted.has(col.id) && !rebuilt) rebuilt = this.ensureFlow(col);
+    }
+    for (const col of cols) if (col.alive) { this.use(col); this.updateAlert(); }
+    for (const c of this.colonists) if (!c.dead) { if (c.col !== this.colony.id) this.use(cols[c.col] || cap); updateColonist(this, c); }
+    for (const e of this.enemies) if (!e.dead) { if (e.goal !== this.colony.id) this.use(cols[e.goal] || cap); updateEnemy(this, e); }
+    this.use(cap);
     this.updateBuildings();
     this.updateProjectiles();
     if (this.tick % 30 === 0) {
       this.colonists = this.colonists.filter(c => !c.dead && !c.gone);
       this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     }
+    this.use(cap);
     this.updateRaids();
     updateEnvoys(this);
     updateCards(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
-    this.planner.update();
+    for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); }
+    this.use(cap);
+    updateSettlements(this);
+    this.use(cap);
     this.director.update();
     this.weather.update();
     this.fire.update();
@@ -342,33 +427,52 @@ export class Game {
     for (const f of this.fx) f.life--;
     if (this.tick % 10 === 0) this.fx = this.fx.filter(f => f.life > 0);
     if (this.tick % 300 === 0) this.recordHistory();
-    if (!this.fallen && this.colonists.every(c => c.dead || c.gone)) {
-      this.fallen = true;
-      this.say(`${this.colony.name} has fallen. Nothing stirs within its walls.`, 'death');
-    } else if (this.fallen && this.colonists.some(c => !c.dead && !c.gone)) this.fallen = false;
+    if (this.tick % 30 === 15) this.checkFallen();
+    this.use(this.colonies[this.focus] && this.colonies[this.focus].alive ? this.colonies[this.focus] : this.capital);
+  }
+
+  // A settlement falls when nobody is left in it (settlers on the road still count).
+  checkFallen() {
+    const live = new Set();
+    for (const c of this.colonists) if (!c.dead && !c.gone) live.add(c.col);
+    for (const v of this.caravans || []) for (const r of v.riders) live.add(r.col);
+    for (const col of this.colonies) {
+      if (col.alive && !live.has(col.id)) {
+        col.alive = false; col.fellOn = this.day;
+        this.within(col, () => {
+          for (const b of [...this.buildings.values()]) if (b.col === col.id && !b.built) this.removeBuilding(b);
+          for (const e of this.enemies) if (e.goal === col.id && !e.dead && e.fromCol === undefined) e.fleeing = true;
+        });
+        if (this.colonies.some(c => c.alive)) this.say(`${col.name} has fallen. Its walls stand empty.`, 'death', { x: col.cx, y: col.cy });
+      } else if (!col.alive && live.has(col.id)) col.alive = true;
+    }
+    const anyAlive = this.colonies.some(c => c.alive);
+    if (!this.fallen && !anyAlive) { this.fallen = true; this.say(`${this.colonies[0].name} has fallen. Nothing stirs within its walls.`, 'death'); }
+    else if (this.fallen && anyAlive) this.fallen = false;
   }
 
   recordHistory() {
     const alive = this.colonists.filter(c => !c.dead && !c.gone);
-    const r = this.colony.res;
+    const r = { food: 0, wood: 0, stone: 0, iron: 0 };
+    for (const col of this.colonies) if (col.alive) for (const k in r) r[k] += col.res[k] || 0;
     this.stats.peakPop = Math.max(this.stats.peakPop || 0, alive.length);
     let built = 0; for (const b of this.buildings.values()) if (b.built && !b.crop) built++;
     this.stats.history.push({ t: this.tick, pop: alive.length, food: r.food, wood: r.wood, stone: r.stone, iron: r.iron, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0,
-      soldiers: alive.filter(c => c.role === 'soldier').length, buildings: built, killed: this.stats.killed, died: this.stats.died, born: this.stats.born, influence: this.director.influence });
+      soldiers: alive.filter(c => c.role === 'soldier').length, buildings: built, settlements: this.colonies.filter(c => c.alive).length, killed: this.stats.killed, died: this.stats.died, born: this.stats.born, influence: this.director.influence });
     if (this.stats.history.length > 600) this.stats.history.shift();
   }
 
   updateAlert() {
     if (this.tick % 10) return;
-    const { cx, cy, ringR } = this.colony;
+    const { cx, cy, ringR, id } = this.colony;
     let alert = 0, nearest = null, nd = 1e9;
     for (const e of this.enemies) {
-      if (e.dead || e.fleeing) continue;
+      if (e.dead || e.fleeing || (e.fromCol !== undefined && e.goal !== id)) continue;
       const d = Math.hypot(e.x - cx, e.y - cy);
       if (d < nd) { nd = d; nearest = e; }
     }
     if (nearest) { alert = nd < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
-    if (alert === 2 && this.colony.alert < 2) this.say('Alarm bells! Enemies approach the walls.', 'warn', { x: nearest.x, y: nearest.y });
+    if (alert === 2 && this.colony.alert < 2) this.say(`Alarm bells${this.colonies.length > 1 ? ' in ' + this.colony.name : ''}! Enemies approach the walls.`, 'warn', { x: nearest.x, y: nearest.y });
     if (alert === 0 && this.colony.alert > 0) this.colony.threatDir = null;
     this.colony.alert = alert;
   }
@@ -386,14 +490,15 @@ export class Game {
         if (r.alive > 0) {
           r.fleeing = true;
           for (const e of members) { e.fleeing = true; e.target = null; }
-          this.say(`${r.name} break and flee!`, 'good');
+          this.say(`${r.name} break and flee!`, r.levy ? 'warn' : 'good');
         }
         if (r.alive === 0 || r.fleeing) {
           if (!r.reported) {
             r.reported = true; this.stats.raidsRepelled++;
-            this.colony.threatMemory += r.size / 10;
-            if (r.kind !== 'horrors') for (const c of this.colonists) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
-            onRaidEnd(this, r);
+            const rc = this.colonies[r.col] || this.colony;
+            rc.threatMemory += r.size / 10;
+            if (r.kind !== 'horrors') for (const c of this.colonists) if (c.col === rc.id) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
+            this.within(rc, () => r.levy ? onLevyEnd(this, r) : onRaidEnd(this, r));
           }
           if (r.alive === 0) r.done = true;
         }
@@ -416,6 +521,7 @@ export class Game {
       // armed structures (keep, ballistae, cannons) fire on their own
       const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
       const A = b.def.armed;
+      if ((A || b.def.garrison) && b.col !== this.colony.id && this.colonies[b.col]) this.use(this.colonies[b.col]);
       if (A && (!b.def.garrison || b.garrison.length)) {
         if (b.acd > 0) b.acd--;
         else {
@@ -488,8 +594,7 @@ export class Game {
         if (t === T.ASH && this.rng.chance(0.35)) { w.setTerrain(i, T.GRASS); continue; }
         if ((t === T.GRASS || t === T.FERTILE) && !w.bgrid[i]) {
           const x = i % w.W, y = (i / w.W) | 0;
-          const dc = Math.hypot(x - this.colony.cx, y - this.colony.cy);
-          if (dc < this.colony.ringR + 6) continue;
+          if (this.colonies.some(col => col.alive && Math.hypot(x - col.cx, y - col.cy) < col.ringR + 6)) continue;
           let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.inb(x + dx, y + dy) && w.terrain[w.idx(x + dx, y + dy)] === T.FOREST) n++;
           if (n >= 2 && this.rng.chance(0.25)) w.setTerrain(i, T.FOREST, 8);
         }

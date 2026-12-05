@@ -15,13 +15,13 @@ export function garrisonCap(g, def) { return (def.garrison || 0) + (def.garrison
 
 function available(g) {
   const done = g.colony.tech.done;
-  const hasB = t => [...g.buildings.values()].some(b => b.built && b.type === t);
+  const hasB = t => g.owned().some(b => b.built && b.type === t);
   return TECHS.filter(t => !done.includes(t.id) && (t.needs || []).every(n => done.includes(n) || hasB(n)));
 }
 
 function score(g, t) {
   const s = g.colony.seen, col = g.colony;
-  const pop = g.colonists.filter(c => !c.dead).length || 1;
+  const pop = g.members().filter(c => !c.dead).length || 1;
   switch (t.id) {
     case 'agriculture': return 1 + (col.res.food < pop * 6 ? 1 : 0);
     case 'masonry': return 1 + (s.firearcher || 0) * 0.03 + (s.ram || 0) * 0.05 + (s.trebuchet || 0) * 0.12;
@@ -62,7 +62,7 @@ export function completeResearch(g) {
   if (!t) return false;
   tech.done.push(t.id); tech.current = null; tech.points = 0;
   g.say(`Breakthrough! ${g.colony.name} has mastered ${t.name}: ${t.desc}`, 'good');
-  for (const b of g.buildings.values()) { const m = hpMult(g, b.def); const nm = Math.round(b.def.hp * m); if (b.built && nm > b.maxHp) { b.hp += nm - b.maxHp; b.maxHp = nm; } }
-  for (const c of g.colonists) if (!c.dead) g.addThought(c, 'Proud of our scholars', 4, DAY_TICKS);
+  for (const b of g.owned()) { const m = hpMult(g, b.def); const nm = Math.round(b.def.hp * m); if (b.built && nm > b.maxHp) { b.hp += nm - b.maxHp; b.maxHp = nm; } }
+  for (const c of g.members()) if (!c.dead) g.addThought(c, 'Proud of our scholars', 4, DAY_TICKS);
   return true;
 }

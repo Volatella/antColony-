@@ -5,7 +5,7 @@ import { liveClans, clanTitle, chiefName } from './factions.js';
 // for most of a day, then resolves itself with its default (free) choice. State lives in
 // g.cards as plain data (card ids and context), so saved games keep pending cards.
 
-const alive = g => g.colonists.filter(c => !c.dead && !c.gone);
+const alive = g => g.members().filter(c => !c.dead && !c.gone);
 const thought = (g, text, mood, days) => { for (const c of alive(g)) g.addThought(c, text, mood, DAY_TICKS * days); };
 const best = (list, f) => list.reduce((a, b) => (f(b) > f(a) ? b : a), list[0]);
 
@@ -99,10 +99,10 @@ export const CARDS = {
     title: 'A soldier loses heart',
     when: g => alive(g).some(c => c.role === 'soldier' && c.mood < 30),
     setup: g => ({ id: best(alive(g).filter(c => c.role === 'soldier'), c => -c.mood).id }),
-    text: (g, x) => { const c = g.colonists.find(k => k.id === x.id); return `${c ? c.name : 'A soldier'} sits on the wall at night, talking of slipping away with the armoury keys.`; },
+    text: (g, x) => { const c = g.members().find(k => k.id === x.id); return `${c ? c.name : 'A soldier'} sits on the wall at night, talking of slipping away with the armoury keys.`; },
     choices: [
-      { label: 'Send a dream of hope', cost: 5, fn: (g, x) => { const c = g.colonists.find(k => k.id === x.id && !k.dead); if (c) { g.addThought(c, 'A dream of hope', 20, DAY_TICKS * 3); return `${c.name} wakes with new resolve.`; } return 'Too late.'; } },
-      { label: 'Let them go', cost: 0, fn: (g, x) => { const c = g.colonists.find(k => k.id === x.id && !k.dead); if (!c) return 'Too late.'; c.gone = c.dead = true; g.colony.res.weapons = Math.max(0, g.colony.res.weapons - 3); return `${c.name} vanishes before dawn, and three swords with them.`; } },
+      { label: 'Send a dream of hope', cost: 5, fn: (g, x) => { const c = g.members().find(k => k.id === x.id && !k.dead); if (c) { g.addThought(c, 'A dream of hope', 20, DAY_TICKS * 3); return `${c.name} wakes with new resolve.`; } return 'Too late.'; } },
+      { label: 'Let them go', cost: 0, fn: (g, x) => { const c = g.members().find(k => k.id === x.id && !k.dead); if (!c) return 'Too late.'; c.gone = c.dead = true; g.colony.res.weapons = Math.max(0, g.colony.res.weapons - 3); return `${c.name} vanishes before dawn, and three swords with them.`; } },
     ],
   },
 };
@@ -137,13 +137,15 @@ export function updateCards(g) {
   const ctx = def.setup ? def.setup(g) : {};
   st.seen[id] = g.tick;
   const dflt = def.dflt ?? def.choices.findIndex(ch => !ch.cost);
-  st.active = { id, ctx, text: def.text(g, ctx), title: def.title, choices: def.choices.map(ch => ({ label: ch.label, cost: ch.cost, gain: ch.gain || 0 })), expires: g.tick + Math.round(DAY_TICKS * 0.8), default: dflt < 0 ? 0 : dflt, start: g.tick };
+  st.active = { col: g.colony.id, id, ctx, text: def.text(g, ctx), title: def.title, choices: def.choices.map(ch => ({ label: ch.label, cost: ch.cost, gain: ch.gain || 0 })), expires: g.tick + Math.round(DAY_TICKS * 0.8), default: dflt < 0 ? 0 : dflt, start: g.tick };
   g.say(`Fate offers a choice: ${def.title}.`, 'story');
 }
 
 export function resolveCard(g, k, auto = false) {
   const st = g.cards, a = st && st.active; if (!a) return false;
   const def = CARDS[a.id], ch = def.choices[k]; if (!ch) return false;
+  const col = g.colonies && g.colonies[a.col];
+  if (col && col !== g.colony) return g.within(col, () => resolveCard(g, k, auto)); // a card belongs to the settlement it was drawn for
   const dir = g.director;
   if (ch.cost && !dir.sandbox) { if (dir.influence < ch.cost) return false; dir.influence -= ch.cost; }
   if (ch.gain && !dir.sandbox) dir.influence = Math.min(dir.maxInfluence, dir.influence + ch.gain);

@@ -14,7 +14,8 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   rng.js                     seeded RNG + value noise
   world.js                   tile grid, terrain gen, passability caches (cblock = colonist-blocked)
   path.js                    A* for colonists (budgeted per tick) + Dijkstra flow field for invaders
-  game.js                    Game: entities, buildings, damage, projectiles, raids, time, chronicle log
+  game.js                    Game: entities, buildings, damage, projectiles, raids, time, chronicle log, colonies
+  settlements.js             the realm: daughter towns, caravans, roads, loyalty, secession, wars and levies
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -28,6 +29,14 @@ src/ui/audio.js, skip.js     procedural WebAudio; skip-ahead runner
 src/updater.js               polls version.json on the hosted build and reloads/offers the new deploy
 tools/smoke.mjs              headless test; tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
 ```
+
+Settlements: `g.colonies` holds every town; `g.colony` is the *current context*, not "the" colony. Code written for
+one colony reads `g.colony`, `g.members()` (its people) and `g.owned()` (its buildings); the game switches context with
+`g.use(col)` / `g.within(col, fn)` while it simulates each town's colonists, planner and alerts, and when an event
+touches one (damage to a building or colonist switches to its `col`). Colonists and buildings carry `col`; invaders
+carry `goal` (the town they march on) and levies also `fromCol`. Each town has its own invader flow field
+(`col.fdist`, built lazily by `g.ensureFlow` only while something marches on it). After `step()` the context is the
+focused town (`g.focus`, the one the camera is nearest) so the UI shows it.
 
 Conventions: one tile = 1 unit; a unit at (x, y) stands on tile (round(x), round(y)). `world.version` bumps when
 passability changes (triggers flow-field rebuilds). Jobs are claimed through `colony.claims` and released by
@@ -147,7 +156,50 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Fixes: hotkey clashes — Smite (x) and Stone Gift (c) were unreachable behind Bribe/Curse, now `,` and `.`;
     follow-selection moved to Shift+F so F is Divine Mending again.
   - Ideas left: sprite atlas / WebGL renderer for 2000+ units; per-clan war cries; music.
-- [ ] **Phase 8: Many settlements** — bigger maps, migrants founding daughter colonies, caravans and wars between them.
+- [x] **Phase 8: Many settlements** — bigger maps, migrants founding daughter colonies, caravans and wars between them.
+  - **Bigger map**: 240×176 (was 160×120). The capital starts in the middle; up to 5 living towns share it.
+  - **Multi-colony core**: `g.colonies[]` with per-town resources, ring, planner, research (daughters inherit their
+    parent's techs), steward/captain, unrest, alerts, claims and flow field. The storyteller picks a town to trouble
+    (weighted by population); clans pick a raid target by population and distance and scale the warband to it. A town
+    with no one left is *fallen* (ruins stay on the map); the game ends only when every town has fallen.
+  - **Daughter colonies** (`settlements.js`): a crowded, fed town (≥36 people, its ring near the limit set by its
+    neighbours) sends ~11 settlers (couples with their children, two soldiers, never the steward/captain/champion or
+    a prophet) in a wagon with timber, stone, food and iron to a site 58–110 tiles away with open land, wood and stone.
+    On arrival they raise the keep; the planner takes over. A daughter's ring is capped by the distance to its
+    neighbours (`planner.maxRing`).
+  - **Caravans** are plain data in `g.caravans`, walking an A* path at wagon speed and wearing dirt roads into the
+    grass. Trade wagons take one town's surplus to a neighbour short of it and come back with payment; vassals send
+    tribute every 3 days; a lord sends free grain to a starving vassal (+loyalty). Raiders within 9 tiles fall on
+    passing wagons; a plundered wagon burns and its riders scatter to the nearest town (settlers lost = the new town
+    is abandoned).
+  - **Loyalty & secession**: daughters swear to their founder's lord. Loyalty drifts down as a vassal grows relative
+    to its lord, with distance, unrest, hunger, tribute and a lord at war; firebrands occasionally stir trouble. Below
+    12 it renounces its oath; a stronger former lord usually declares war to bring it to heel.
+  - **Relations & war**: `g.realm.rel` (pairwise, −100…100) — lord/vassal pairs warm, neighbouring free towns chafe
+    (faster within 95 tiles). Below −55 the stronger declares war. Every few days the stronger side raises a **levy**:
+    70% of its healthy soldiers (≥2 stay home) march out as `levy`/`levybow` invaders with their town's banner, their
+    name, skill-scaled damage and armour-scaled hp, plus up to 3 battering rams (100 wood each). Their stored
+    colonists die if they are killed; survivors become colonists again when the host returns. Razing the defender's
+    keep makes it a vassal (loyalty 35) and carries off 30% of its stores. Wars end after 10 days, 3 failed hosts, or
+    conquest. Levies only fight the town they march on (and its people and buildings).
+  - **Realm powers** (new group): Lead Settlers (0, point: send settlers from the nearest town to found a settlement
+    there), Whisper Sedition ([: loyalty −30, relations −22), Stoke a Border War (]: the touched town and its nearest
+    neighbour go to war), Broker Peace (;: end every war, relations +25). Point-targeted powers act on the town nearest
+    the click; untargeted powers on the focused town.
+  - **UI**: the top bar names the focused town and its standing (capital / vassal of X / free town) and its
+    population, with the realm total; the camera picks the focus. The Colony tab gains a Realm list (click to fly to a
+    town) showing population, ring, loyalty, relation and wars, plus caravans on the road. Town names float over each
+    keep in their colours (red ⚔ at war), wagons are drawn with their town's cloth (settlers fly a pennant), and show
+    on the minimap; the ring overlay draws every town. Audio: a war horn when a war starts, a peal when a keep is raised.
+  - **Saves**: version 2. v1 saves are migrated on load (wrapped into a one-town realm). The save header no longer
+    stores a flow field; each town's lives on the colony.
+  - Fixes: crowd separation could push slow units (rams) backwards; the push is now capped below their speed. A
+    town in thick forest could starve while chopping (clearing trees near the ring scored ×3 over distant fields);
+    a town short of food now sows first.
+  - Ideas left: diplomacy cards (marriages between towns, alliances); towns sending soldiers to help a besieged
+    neighbour; specialised towns (mining/fishing) based on site; proper road building; capture of the capital.
+- [ ] **Phase 9: Ages & legacy** — long-run arcs: dynasties of stewards, monuments, a world that remembers fallen
+  towns (ruins to resettle), eras that change the clans and the land (ideas; pick what makes the best next step).
 
 ## Known gaps / ideas backlog
 

@@ -11,7 +11,13 @@ export class Planner {
     this.computeRing(g.colony.ringR);
   }
 
-  get pop() { return this.g.colonists.filter(c => !c.dead && !c.gone).length; }
+  get pop() { return this.g.members().filter(c => !c.dead && !c.gone).length; }
+  // how far this colony's walls may grow before they crowd a neighbour
+  maxRing() {
+    const g = this.g, col = g.colony; let m = col.parent >= 0 ? 34 : 40;
+    for (const o of g.colonies) if (o !== col && (o.alive || o.keepId)) m = Math.min(m, Math.floor((Math.hypot(o.cx - col.cx, o.cy - col.cy) - o.ringR) * 0.6));
+    return Math.max(11, m);
+  }
 
   computeRing(R) {
     const g = this.g, w = g.world, { cx, cy } = g.colony;
@@ -38,16 +44,16 @@ export class Planner {
 
   update() {
     const g = this.g;
-    if (g.fallen) return;
-    const ph = g.tick % 60;
+    if (!g.colony.alive || !g.colony.keepWasBuilt) return;
+    const ph = (g.tick + g.colony.id * 7) % 60; // colonies plan on staggered ticks
     if (ph === 1) this.planWalls();
     else if (ph === 11) this.planInner();
     else if (ph === 21) this.planFarms();
     else if (ph === 31) this.planGathering();
     else if (ph === 41) this.planRoles();
     else if (ph === 51) this.planPriorities();
-    else if (ph === 56 && g.tick % 300 === 56) this.planDefenses();
-    if (g.tick % DAY_TICKS === 30) this.daily();
+    else if (ph === 56 && (g.tick + g.colony.id * 7) % 300 === 56) this.planDefenses();
+    if (g.tick % DAY_TICKS === 30 + g.colony.id) this.daily();
   }
 
   planWalls() {
@@ -61,6 +67,7 @@ export class Planner {
       total++;
       if (ter === T.FOREST) { col.chop.add(i); missing++; continue; }
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+      if (b && b.col !== col.id) continue; // a neighbour's works: leave them be
       if (b) {
         if (b.def.wall) {
           if (!b.built) {
@@ -87,13 +94,13 @@ export class Planner {
     // dismantle old rings once the new ring stands
     if (col.oldRings.length && col.ringComplete > 0.97 && col.alert === 0) {
       const R = col.oldRings.shift();
-      for (const b of g.buildings.values()) if (b.def.wall && Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R) b.decon = true;
+      for (const b of g.owned()) if (b.def.wall && Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R) b.decon = true;
       g.say('The old walls are being dismantled - the new ring stands.', 'build');
     }
     // stone upgrades
     if (res.stone > 140 && col.alert === 0) {
       let n = 0;
-      for (const b of g.buildings.values()) {
+      for (const b of g.owned()) {
         if (n >= 4) break;
         if (b.type === 'palisade' && b.built && !b.upgradeTo && !b.decon) { b.upgradeTo = 'wall'; n++; }
       }
@@ -110,7 +117,7 @@ export class Planner {
         const x = col.cx + dx, y = col.cy + dy;
         if (this.fits(type, x, y, R)) {
           // clear crops in the way
-          for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop) g.removeBuilding(b); }
+          for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop && b.col === col.id) g.removeBuilding(b); }
           return g.addBuilding(type, x, y, false);
         }
       }
@@ -126,7 +133,7 @@ export class Planner {
       const i = w.idx(xx, yy);
       const inner = xx >= x && xx < x + def.w && yy >= y && yy < y + def.h;
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
-      if (b && !b.crop) return false;
+      if (b && (!b.crop || b.col !== col.id)) return false;
       if (inner) {
         const ter = w.terrain[i];
         if (ter === T.FOREST) { col.chop.add(i); return false; }
@@ -139,7 +146,7 @@ export class Planner {
   planInner() {
     const g = this.g, col = g.colony;
     const pop = this.pop;
-    const all = [...g.buildings.values()];
+    const all = g.owned();
     const count = t => all.filter(b => b.type === t).length;
     const pending = t => all.some(b => b.type === t && !b.built);
     let beds = 0; for (const b of all) if (b.def.beds && b.type !== 'infirmary') beds += b.def.beds;
@@ -147,7 +154,7 @@ export class Planner {
     // the keep is the heart of the colony: rebuild it if it falls
     if (!g.keep() && !pending('keep') && col.alert < 2) {
       const kx = col.cx - 1, ky = col.cy - 1;
-      for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const b = g.buildingAt(xx, yy); if (b && (b.crop || !b.built)) g.removeBuilding(b); }
+      for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const b = g.buildingAt(xx, yy); if (b && b.col === col.id && (b.crop || !b.built)) g.removeBuilding(b); }
       if (g.footprintFree('keep', kx, ky)) { const k = g.addBuilding('keep', kx, ky, false); k.prioBoost = 2.5; g.say('The survivors vow to rebuild the keep.', 'story', { x: kx, y: ky }); }
       else { const k = this.placeInner('keep'); if (k) k.prioBoost = 2.5; }
     }
@@ -160,11 +167,12 @@ export class Planner {
     if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
     if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
-    if (pop > col.ringR * col.ringR * 0.3 && col.ringR < 40) this.expand();
+    const maxR = this.maxRing();
+    if (pop > col.ringR * col.ringR * 0.3 && col.ringR + 6 <= maxR) this.expand();
     for (const [type, boost] of wants) {
       const b = this.placeInner(type);
       if (b) b.prioBoost = boost;
-      else if (col.ringR < 40) { this.expand(); break; }
+      else if (col.ringR + 6 <= maxR) { this.expand(); break; }
     }
     // chop every tree inside the walls (space and clear lines of fire)
     const w = g.world, R = col.ringR;
@@ -190,7 +198,7 @@ export class Planner {
       const i = w.idx(x, y);
       if (w.terrain[i] === T.DITCH) w.setTerrain(i, T.DIRT);
       col.dig.delete(i);
-      const b = g.buildingAt(x, y); if (b && b.def.trap) g.removeBuilding(b);
+      const b = g.buildingAt(x, y); if (b && b.def.trap && b.col === col.id) g.removeBuilding(b);
     }
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
   }
@@ -198,7 +206,7 @@ export class Planner {
   planFarms() {
     const g = this.g, w = g.world, col = g.colony;
     const pop = this.pop;
-    let farms = 0; for (const b of g.buildings.values()) if (b.crop) farms++;
+    let farms = 0; for (const b of g.owned()) if (b.crop) farms++;
     const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25)) + 10);
     if (farms >= want) return;
     const R = col.ringR;
@@ -242,7 +250,7 @@ export class Planner {
         }
       }
     };
-    const workers = g.colonists.filter(c => c.role === 'worker' && !c.dead).length;
+    const workers = g.members().filter(c => c.role === 'worker' && !c.dead).length;
     // prune stale orders when stockpiles are full (except clearing inside the walls)
     const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 3.5;
     if (res.wood > woodWant * 1.5) for (const i of col.chop) if (!nearRing(i)) col.chop.delete(i);
@@ -255,7 +263,7 @@ export class Planner {
     if (res.wood < woodWant) scan(i => w.terrain[i] === T.FOREST, Math.min(50, 6 + workers * 0.5), col.chop, R + 2);
     const ringBand = i => { const x = i % w.W, y = (i / w.W) | 0, d = Math.hypot(x - col.cx, y - col.cy); return d < R - 1 || d > R + 3; };
     if (res.stone < stoneWant) scan(i => w.terrain[i] === T.ROCK && ringBand(i) && exposed(i), Math.min(30, 3 + workers * 0.25), col.mine, 4);
-    const smithy = [...g.buildings.values()].some(b => b.def.craft);
+    const smithy = g.owned().some(b => b.def.craft);
     let oreN = 0; for (const i of col.mine) if (w.terrain[i] === T.ORE) oreN++;
     const ironWant = 60 + (hasTech(g, 'ballistics') ? 40 : 0) + (hasTech(g, 'armor') ? 40 : 0) + (hasTech(g, 'gunpowder') ? 60 : 0);
     if (smithy && res.iron < ironWant && oreN < 6) scan(i => w.terrain[i] === T.ORE && ringBand(i) && exposed(i), col.mine.size + 6 - oreN, col.mine, 4);
@@ -263,8 +271,9 @@ export class Planner {
 
   planRoles() {
     const g = this.g, col = g.colony;
-    const alive = g.colonists.filter(c => !c.dead && !c.gone && !isChild(c));
-    for (const c of g.colonists) if (c.role === 'soldier' && (isChild(c) || (isElder(c) && !c.hero))) c.role = 'worker';
+    const mine = g.members();
+    const alive = mine.filter(c => !c.dead && !c.gone && !isChild(c));
+    for (const c of mine) if (c.role === 'soldier' && (isChild(c) || (isElder(c) && !c.hero))) c.role = 'worker';
     const pop = alive.length;
     const ratio = 0.2 + Math.min(0.2, col.threatMemory * 0.025) + (col.policy ? col.policy.soldierBias : 0);
     const target = Math.max(Math.min(2, pop), Math.min(Math.floor(pop * 0.5), Math.round(pop * ratio)));
@@ -279,8 +288,8 @@ export class Planner {
     for (const c of alive) if (c.role === 'soldier' && !c.armor && (col.res.armor || 0) > 0) { c.armor = 1; col.res.armor--; }
     // homes
     const cap = new Map();
-    for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
-    const everyone = g.colonists.filter(c => !c.dead && !c.gone);
+    for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
+    const everyone = mine.filter(c => !c.dead && !c.gone);
     for (const c of everyone) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
     const byId = new Map(everyone.map(c => [c.id, c]));
     for (const c of everyone) {
@@ -309,7 +318,7 @@ export class Planner {
   // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda
   planDefenses() {
     const g = this.g, w = g.world, col = g.colony, res = col.res, R = col.ringR;
-    const all = [...g.buildings.values()];
+    const all = g.owned();
     if (all.some(b => b.built && b.def.research)) pickResearch(g);
     if (col.alert > 0) return;
     // war engines on the towers
@@ -358,10 +367,10 @@ export class Planner {
 
   daily() {
     const g = this.g, col = g.colony;
-    const alive = g.colonists.filter(c => !c.dead && !c.gone);
+    const alive = g.members().filter(c => !c.dead && !c.gone);
     const pop = alive.length;
     if (!pop) return;
-    let beds = 0; for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
+    let beds = 0; for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
     const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
     col.threatMemory *= 0.93;
     dailySocial(g);
@@ -369,7 +378,7 @@ export class Planner {
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
     // traders at the market: surplus timber buys what the colony lacks
-    if ([...g.buildings.values()].some(b => b.built && b.def.market)) {
+    if (g.owned().some(b => b.built && b.def.market)) {
       const res = col.res, woodWant = 220 + pop * 4;
       let lots = 0;
       while (res.wood > woodWant * 1.5 && lots < 12) {

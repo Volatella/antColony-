@@ -17,7 +17,7 @@ for (let d = 0; d < days; d++) {
       for (const p of POWERS) {
         const target = p.target === 'unit' ? { unit: g.colonists.find(c => !c.dead) } : { x: g.colony.cx + 30, y: g.colony.cy + 5 };
         if (p.target === 'unit' && !target.unit) continue;
-        if (!g.director.use(p.id, target)) console.log('power refused:', p.id);
+        if (!g.director.use(p.id, target)) console.log(p.group === 'Realm' ? 'power refused (needs several settlements):' : 'power refused:', p.id);
       }
     }
   }

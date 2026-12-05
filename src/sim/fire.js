@@ -100,18 +100,22 @@ export class Fire {
   report() {
     const g = this.g;
     if (g.tick % 30) return;
-    const col = g.colony, w = g.world;
-    let near = null;
-    for (const i of this.burning) {
-      const x = i % w.W, y = (i / w.W) | 0;
-      if (Math.hypot(x - col.cx, y - col.cy) < col.ringR + 10) { near = { x, y }; break; }
+    const w = g.world, rep = this.reportedCols || (this.reportedCols = {}), last = this.lastCol || (this.lastCol = {});
+    for (const col of g.colonies) {
+      if (!col.alive) continue;
+      let near = null;
+      for (const i of this.burning) {
+        const x = i % w.W, y = (i / w.W) | 0;
+        if (Math.hypot(x - col.cx, y - col.cy) < col.ringR + 10) { near = { x, y }; break; }
+      }
+      const where = g.colonies.length > 1 ? col.name : 'the colony';
+      if (near && !rep[col.id] && g.tick - (last[col.id] || -1e9) > DAY_TICKS / 3) {
+        rep[col.id] = true; last[col.id] = g.tick;
+        g.say(`Fire! Flames are spreading near ${where}. Bucket lines form.`, 'bad', near);
+        for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'Fire in the colony', -4, DAY_TICKS);
+      }
+      if (!near && rep[col.id]) { rep[col.id] = false; g.say(`The fires near ${where} are out.`, 'good'); }
     }
-    if (near && !this.reported && g.tick - this.lastReport > DAY_TICKS / 3) {
-      this.reported = true; this.lastReport = g.tick;
-      g.say('Fire! Flames are spreading near the colony. Bucket lines form.', 'bad', near);
-      for (const c of g.colonists) if (!c.dead) g.addThought(c, 'Fire in the colony', -4, DAY_TICKS);
-    }
-    if (!near && this.reported) { this.reported = false; g.say('The fires near the colony are out.', 'good'); }
   }
 
   // firefighting rate multiplier for a tile: wells and nearby water make bucket lines faster

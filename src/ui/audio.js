@@ -73,7 +73,7 @@ export class Sound {
       this.prevGame = g; this.seen = new WeakSet();
       for (const f of g.fx) this.seen.add(f);
       for (const p of g.projectiles) this.seen.add(p);
-      this.prevAlert = g.colony.alert; this.prevCard = g.cards && g.cards.active; this.prevFallen = g.fallen;
+      this.prevWars = this.prevTowns = undefined; this.prevAlert = g.colony.alert; this.prevCard = g.cards && g.cards.active; this.prevFallen = g.fallen;
     }
     this.ambience(g, r, speed, now);
     if (speed === 0) return; // paused: the world holds its breath
@@ -97,7 +97,13 @@ export class Sound {
     this.prevCard = card;
     if (g.fallen && !this.prevFallen) this.toll(3);
     this.prevFallen = g.fallen;
+    // the realm: a war horn when settlements go to war, a peal when a new town raises its keep
+    const wars = g.realm ? g.realm.wars.length : 0, towns = g.colonies ? g.colonies.filter(c => c.keepWasBuilt).length : 1;
+    if (this.prevWars !== undefined && wars > this.prevWars) this.horn();
+    if (this.prevTowns !== undefined && towns > this.prevTowns) this.chime([523, 659, 784, 1047, 1319], 0.16);
+    this.prevWars = wars; this.prevTowns = towns;
   }
+  horn() { if (!this.gate('horn', 3000)) return; [0, 0.9].forEach((at, k) => this.tone(k ? 146.8 : 110, 1.4, { type: 'sawtooth', vol: 0.09, at, attack: 0.15 })); }
 
   // Where the ear is: the centre of the view; how far it hears depends on the zoom.
   listener(r) {

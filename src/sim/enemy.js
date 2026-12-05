@@ -1,3 +1,4 @@
+import { caravanNear, hitCaravan } from './settlements.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
 export function updateEnemy(g, e) {
@@ -22,11 +23,19 @@ export function updateEnemy(g, e) {
   if (--e.think <= 0) {
     e.think = 12;
     const aggro = def.beast ? 10 : def.siege ? 0 : def.ranged ? def.range + 1 : 6;
-    const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => !c.inside || isTowerGarrison(g, c)) : null;
+    const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => (e.fromCol === undefined || c.col === e.goal) && (!c.inside || isTowerGarrison(g, c))) : null;
     e.target = t ? t.id : null;
     // trample crops
     const b = g.buildingAt(Math.round(e.x), Math.round(e.y));
     if (b && b.crop && b.crop.planted) { b.crop.planted = false; b.crop.growth = 0; }
+    // raiders fall on wagons passing nearby
+    if (!t && e.fromCol === undefined && !def.siege && g.caravans.length) { const v = caravanNear(g, e.x, e.y, 9); e.prey = v ? v.id : 0; }
+  }
+  if (e.prey) {
+    const v = g.caravans.find(k => k.id === e.prey && !k.done);
+    if (!v) e.prey = 0;
+    else if (Math.hypot(v.x - e.x, v.y - e.y) <= Math.max(1.2, def.range)) { if (e.cd <= 0) { hitCaravan(g, v, def.dmg * 0.6); e.cd = def.cd; } return; }
+    else if (stepToward(g, e, v.x, v.y)) return;
   }
 
   // engage a colonist
@@ -41,8 +50,8 @@ export function updateEnemy(g, e) {
             const tw = g.buildings.get(c.inside);
             if (def.ranged) g.shoot(e, c, def.dmg * 0.5, { miss: g.rng.chance(0.45) });
             else if (tw) g.damageBuilding(tw, def.bdmg, e);
-          } else if (def.ranged) g.shoot(e, c, def.dmg, { miss: g.rng.chance(0.3) });
-          else { g.damageUnit(c, def.dmg * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
+          } else if (def.ranged) g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.3) });
+          else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
           e.cd = def.cd;
         }
         return;
@@ -79,8 +88,8 @@ export function updateEnemy(g, e) {
     if (b && b.built && b.def.eblock) {
       if (def.carrier && !e.unloaded && b.def.wall) unload(g, e, b);
       if (def.ranged) { // archers stand off and shoot defenders or the obstacle
-        const c = g.nearestColonist(e.x, e.y, def.range, k => !k.inside || isTowerGarrison(g, k));
-        if (c && e.cd <= 0) { g.shoot(e, c, def.dmg, { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
+        const c = g.nearestColonist(e.x, e.y, def.range, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)));
+        if (c && e.cd <= 0) { g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
       }
       hitBuilding(g, e, b); return;
     }
@@ -104,7 +113,7 @@ function fly(g, e) {
   }
   if (--e.think <= 0) {
     e.think = 15;
-    const c = g.nearestColonist(e.x, e.y, 30, k => !k.inside || isTowerGarrison(g, k));
+    const c = g.nearestColonist(e.x, e.y, 30, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)));
     e.target = c ? c.id : null;
     if (!c && !e.aimB) e.aimB = g.nearestOf([...g.buildings.values()].filter(b => b.built && !b.crop && !b.def.trap), col.cx + g.rng.range(-8, 8), col.cy + g.rng.range(-8, 8));
   }
@@ -170,7 +179,7 @@ function siegeTarget(g, e, r) {
   const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
   for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
     const b = g.buildingAt(x, y);
-    if (!b || !b.built || b.crop || b.def.trap) continue;
+    if (!b || !b.built || b.crop || b.def.trap || (e.fromCol !== undefined && b.col !== e.goal)) continue;
     const d = Math.hypot(x - e.x, y - e.y); if (d > r) continue;
     const s = (b.def.garrison ? 30 : b.def.wall ? 18 : 8) - d;
     if (s > bs) { bs = s; best = b; }
@@ -193,7 +202,7 @@ function nearestStructure(g, e, r) {
   const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const b = g.buildingAt(x, y);
-    if (!b || !b.built || b.crop || b.def.trap) continue;
+    if (!b || !b.built || b.crop || b.def.trap || (e.fromCol !== undefined && b.col !== e.goal)) continue;
     const d = Math.hypot(x - e.x, y - e.y);
     if (d < bd) { bd = d; best = b; }
   }
@@ -225,6 +234,9 @@ function moveTo(g, e, tx, ty) {
     }
   }
   if (d < 0.01) return;
+  // a crowd can jostle but never push a slow unit (a ram) backwards
+  const sm = Math.hypot(sx, sy) * 0.02, cap = sp * 0.7;
+  if (sm > cap) { sx *= cap / sm; sy *= cap / sm; }
   let mx = dx / d * Math.min(sp, d) + sx * 0.02, my = dy / d * Math.min(sp, d) + sy * 0.02;
   const w = g.world, ni = w.idx(clampI(e.x + mx, w.W), clampI(e.y + my, w.H));
   if (!w.tpass[ni] || g.pf.isHard(ni)) { mx = dx / d * Math.min(sp, d); my = dy / d * Math.min(sp, d); }

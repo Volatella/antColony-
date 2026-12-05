@@ -191,7 +191,8 @@ export class Renderer {
     // ring plan
     if (ui && ui.showPlan) {
       ctx.strokeStyle = 'rgba(120,200,255,0.4)'; ctx.lineWidth = 2 / z; ctx.setLineDash([4 / z, 4 / z]);
-      ctx.beginPath(); ctx.arc(g.colony.cx + 0.5, g.colony.cy + 0.5, g.colony.ringR, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      for (const col of g.colonies) if (col.alive) { ctx.beginPath(); ctx.arc(col.cx + 0.5, col.cy + 0.5, col.ringR, 0, 7); ctx.stroke(); }
+      ctx.setLineDash([]);
     }
     this.useLayer = z <= LAYER_Z;
     if (this.useLayer) {
@@ -208,6 +209,7 @@ export class Renderer {
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
+    for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
@@ -216,6 +218,7 @@ export class Renderer {
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (g.colonies.length > 1) this.drawLabels(ctx, z, ox, oy);
     const flash = g.fx.find(f => f.type === 'lightning' && f.life > f.max - 4);
     if (flash) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, cv.width, cv.height); }
   }
@@ -358,7 +361,7 @@ export class Renderer {
     if (c.sick) ctx.fillStyle = '#9ccf6a';
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
-    const col = this.g.colony;
+    const col = this.g.colonies[c.col] || this.g.colony;
     if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }
     if (c.prophet) { ctx.strokeStyle = c.prophet === 'hope' ? 'rgba(255,240,150,0.8)' : 'rgba(170,90,220,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.12, 0, 7); ctx.stroke(); }
     if (c.role === 'soldier' && z > 12) {
@@ -391,6 +394,39 @@ export class Renderer {
     ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.25, y + 0.1); ctx.lineTo(x + 0.25, y - 0.9); ctx.stroke();
     ctx.fillStyle = '#fff'; const wv = Math.sin(this.g.tick * 0.15) * 0.05; ctx.beginPath(); ctx.moveTo(x + 0.25, y - 0.9); ctx.lineTo(x + 0.7, y - 0.78 + wv); ctx.lineTo(x + 0.25, y - 0.6); ctx.fill();
     if (v.stage === 'wait' && z > 8) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '0.55px sans-serif'; ctx.fillText('?', x - 0.1, y - 1.05); }
+  }
+
+  // A covered wagon in its town's colours; settlers' wagons fly a pennant.
+  drawCaravan(ctx, v, z) {
+    const x = v.x + 0.5, y = v.y + 0.5, lw = 1 / z;
+    if (z < 7) { ctx.fillStyle = v.color; ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2); return; }
+    const n = this.g.world.W, p = v.path[v.pathI], ang = p !== undefined ? Math.atan2(((p / n) | 0) - v.y, (p % n) - v.x) : 0;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0.05, 0.25, 0.8, 0.35, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.35]) for (const oy of [-0.36, 0.36]) { ctx.beginPath(); ctx.arc(ox, oy, 0.12, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-0.6, -0.3, 1.1, 0.6);
+    ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.ellipse(-0.08, 0, 0.5, 0.3, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = v.color; ctx.fillRect(-0.3, -0.3, 0.12, 0.6); ctx.fillRect(0.1, -0.3, 0.12, 0.6);
+    ctx.fillStyle = '#7a5a3a'; ctx.beginPath(); ctx.ellipse(0.85, 0, 0.26, 0.13, 0, 0, 7); ctx.fill(); // the ox
+    ctx.restore();
+    if (v.kind === 'settlers') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 1.1); ctx.stroke(); ctx.fillStyle = v.color; const wv = Math.sin(this.g.tick * 0.15) * 0.06; ctx.beginPath(); ctx.moveTo(x, y - 1.1); ctx.lineTo(x + 0.5, y - 0.98 + wv); ctx.lineTo(x, y - 0.82); ctx.fill(); }
+    if (v.hp < v.maxHp) this.hpBar(ctx, x, y - 0.6, v.hp / v.maxHp);
+  }
+
+  // Each settlement's name over its keep, in its colours; wars in red.
+  drawLabels(ctx, z, ox, oy) {
+    const g = this.g, cv = this.canvas;
+    ctx.font = `bold ${Math.round(Math.max(11, Math.min(16, z * 1.2)))}px sans-serif`; ctx.textAlign = 'center';
+    for (const col of g.colonies) {
+      if (!col.alive && !col.keepWasBuilt) continue;
+      const sx = (col.cx + 0.5) * z + ox, sy = (col.cy - (z > 12 ? 2.4 : 3)) * z + oy;
+      if (sx < -100 || sy < -30 || sx > cv.width + 100 || sy > cv.height + 30) continue;
+      const war = g.realm.wars.some(w => w.a === col.id || w.b === col.id);
+      const text = col.alive ? col.name + (war ? ' ⚔' : '') : `${col.name} (ruins)`;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, sx, sy);
+      ctx.fillStyle = !col.alive ? '#999' : war ? '#ff8a7a' : col.color; ctx.fillText(text, sx, sy);
+    }
+    ctx.textAlign = 'start';
   }
 
   drawEnemy(ctx, e, z, ui) {
@@ -657,6 +693,7 @@ export class Renderer {
     }
     mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
+    for (const v of g.caravans) if (!v.done) { mc.fillStyle = v.color; mc.fillRect((v.x | 0) - 1, (v.y | 0) - 1, 3, 3); }
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;
     m.clearRect(0, 0, mcanvas.width, mcanvas.height);

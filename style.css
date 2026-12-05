@@ -28,7 +28,7 @@ select, input { font: inherit; color: var(--fg); background: #1c1e25; border: 1p
 .pbtn { display: flex; width: 100%; justify-content: space-between; align-items: center; margin-bottom: 2px; text-align: left; padding: 3px 8px; font-size: 12.5px; }
 .pbtn .k { color: var(--muted); font-size: 11px; margin-right: 6px; min-width: 10px; display: inline-block; }
 .pbtn .c { color: #c9a6ff; font-variant-numeric: tabular-nums; }
-.pbtn.Wrath { border-left: 3px solid #c0392b; } .pbtn.Nature { border-left: 3px solid #3d8fd1; } .pbtn.Grace { border-left: 3px solid #6fbf4a; } .pbtn.Mischief { border-left: 3px solid #a057d0; }
+.pbtn.Wrath { border-left: 3px solid #c0392b; } .pbtn.Nature { border-left: 3px solid #3d8fd1; } .pbtn.Grace { border-left: 3px solid #6fbf4a; } .pbtn.Mischief { border-left: 3px solid #a057d0; } .pbtn.Realm { border-left: 3px solid #e2b45a; }
 .settings { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; display: grid; gap: 6px; }
 .settings label { display: grid; gap: 3px; color: var(--muted); }
 .settings label.check, .form label.check { display: flex; align-items: center; gap: 6px; color: var(--fg); }

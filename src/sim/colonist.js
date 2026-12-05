@@ -227,7 +227,7 @@ function chooseTask(g, c) {
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
     const job = findWork(g, c, true, false);
     if (job) return setTask(g, c, job);
-    const bar = [...g.buildings.values()].find(b => b.built && b.def.train);
+    const bar = [...g.buildings.values()].find(b => b.built && b.def.train && b.col === col.id);
     if (bar && r < 0.75) return setTask(g, c, { type: 'train', bid: bar.id });
     return setTask(g, c, { type: 'patrol' });
   }
@@ -246,9 +246,9 @@ function chooseChild(g, c) {
 
 function freeTower(g, c, nearThreat) {
   let best = null, bs = 1e9;
-  const td = g.colony.threatDir;
+  const td = g.colony.threatDir, me = g.colony.id;
   for (const b of g.buildings.values()) {
-    if (!b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
+    if (b.col !== me || !b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
     let s = distTo(c, b.x, b.y);
     if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
     if (s < bs) { bs = s; best = b; }
@@ -279,8 +279,12 @@ function findWork(g, c, defensiveOnly, insideOnly) {
   let best = null, bs = 0;
   const consider = (score, job) => { score *= 0.85 + g.rng.next() * 0.3; if (score > bs) { bs = score; best = job; } };
   const unreach = col.unreach || (col.unreach = new Map());
+  // a town short of food sows before it clears the forest (cached per tick)
+  if (col.hungryT !== g.tick) { col.hungryT = g.tick; col.hungry = res.food < g.popOf(col) * 5; }
+  const hungry = col.hungry;
   const ok = key => { const u = unreach.get(key); return !u || u < g.tick; };
   for (const b of g.buildings.values()) {
+    if (b.col !== col.id) continue;
     const key = 'b' + b.id;
     if (!ok(key)) continue;
     const ctr = bCenter(b);
@@ -301,7 +305,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       consider(P.build * 0.7 / (1 + d / 14), { type: 'decon', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     } else if (b.crop) {
       if (defensiveOnly) continue;
-      if (!b.crop.planted && !winter) consider(P.farm * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
+      if (!b.crop.planted && !winter) consider(P.farm * (hungry ? 2.5 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
       else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
     } else if (b.hp < b.maxHp * 0.8 && g.tick - (b.lastHit || -999) > 60) {
       consider(P.repair * (b.def.wall ? 1.3 : 1) * (1.2 - b.hp / b.maxHp) / (1 + d / 14), { type: 'repair', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
@@ -335,7 +339,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
       const x = i % W, y = (i / W) | 0;
       if (insideOnly && !insideRing(g, x, y, 0.5)) continue;
-      const clear = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 3.5 ? 3 : 1;
+      const clear = !hungry && Math.hypot(x - col.cx, y - col.cy) < col.ringR + 3.5 ? 3 : 1;
       consider(Math.max(P.chop, 0.6) * clear * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 14), { type: 'chop', i, key, cap: 1, tx: x, ty: y });
     }
     if (col.forage && (P.forage || 0) > 0.05) {
@@ -398,7 +402,7 @@ function runTask(g, c) {
     case 'sleep': {
       if (t.stage === 'go') {
         let bed = c.home ? g.buildings.get(c.home) : null;
-        if (t.heal) { const inf = g.nearestOf([...g.buildings.values()].filter(b => b.built && b.def.heal && b.occupants.length < b.def.beds), c.x, c.y); if (inf) bed = inf; }
+        if (t.heal) { const inf = g.nearestOf([...g.buildings.values()].filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); if (inf) bed = inf; }
         if (!bed || !bed.built) { t.stage = 'sleeping'; t.ground = true; g.addThought(c, 'Slept on the ground', -5, DAY_TICKS); return; }
         const r = goTo(g, c, rectB(bed), 'b' + bed.id);
         if (r === 'arrived') { enterBuilding(g, c, bed, false); t.stage = 'sleeping'; }

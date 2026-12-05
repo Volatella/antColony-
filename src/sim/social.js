@@ -66,7 +66,7 @@ export function onDeath(g, u) {
     else if (c.parents.includes(u.id)) g.addThought(c, `My parent ${u.name.split(' ')[0]} died`, -14, DAY_TICKS * 4);
     else if (opinion(c, u) >= 40) g.addThought(c, `My friend ${u.name.split(' ')[0]} died`, -9, DAY_TICKS * 3);
     else if (opinion(c, u) <= -40) g.addThought(c, `My rival ${u.name.split(' ')[0]} died`, 3, DAY_TICKS);
-    else g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
+    else if (c.col === u.col) g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
   }
   const col = g.colony;
   if (col.stewardId === u.id) { col.stewardId = 0; g.say(`The colony mourns its steward, ${u.name}.`, 'death'); }
@@ -75,8 +75,8 @@ export function onDeath(g, u) {
 
 export function updatePolicy(g) {
   const col = g.colony, p = { work: 1, mood: 0, dmg: 1, soldierBias: 0 };
-  const st = g.colonists.find(c => c.id === col.stewardId && !c.dead);
-  const cap = g.colonists.find(c => c.id === col.captainId && !c.dead);
+  const st = g.members().find(c => c.id === col.stewardId && !c.dead);
+  const cap = g.members().find(c => c.id === col.captainId && !c.dead);
   if (st) {
     const T = st.traits;
     if (T.includes('industrious')) p.work += 0.08; if (T.includes('lazy')) p.work -= 0.06;
@@ -103,7 +103,7 @@ function elect(g, alive) {
     if (s > bs) { bs = s; best = cand; }
   }
   if (best && best.id !== col.stewardId) {
-    const old = g.colonists.find(c => c.id === col.stewardId && !c.dead);
+    const old = g.members().find(c => c.id === col.stewardId && !c.dead);
     col.stewardId = best.id;
     g.say(old ? `${best.name} replaces ${old.name} as steward of ${col.name}.` : `${best.name} is chosen as steward of ${col.name}.`, 'story', { x: best.x, y: best.y });
   }
@@ -119,10 +119,10 @@ function elect(g, alive) {
 // Once per day: aging, weddings, births, old age, elections, unrest.
 export function dailySocial(g) {
   const col = g.colony;
-  const alive = g.colonists.filter(c => !c.dead && !c.gone);
+  const alive = g.members().filter(c => !c.dead && !c.gone);
   const pop = alive.length;
   if (!pop) return;
-  let beds = 0; for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
+  let beds = 0; for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
   const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
   for (const c of alive) {
     const before = c.age;
@@ -176,7 +176,7 @@ function riot(g, alive) {
   const col = g.colony;
   const angry = alive.filter(c => !isChild(c) && c.mood < 30 && !c.inside).sort((a, b) => a.mood - b.mood).slice(0, Math.max(2, Math.round(alive.length * 0.15)));
   if (angry.length < 2) return;
-  const targets = [...g.buildings.values()].filter(b => b.built && !b.def.wall && !b.crop && b.type !== 'keep');
+  const targets = g.owned().filter(b => b.built && !b.def.wall && !b.crop && b.type !== 'keep');
   if (!targets.length) return;
   const tgt = g.rng.pick(targets);
   for (const c of angry) {
@@ -186,18 +186,18 @@ function riot(g, alive) {
   }
   col.unrest -= 45;
   g.say(`Riot! ${angry.length} furious colonists turn on the ${tgt.def.name.toLowerCase()}.`, 'bad', { x: tgt.x, y: tgt.y });
-  const st = g.colonists.find(c => c.id === col.stewardId);
+  const st = g.members().find(c => c.id === col.stewardId);
   if (st && g.rng.chance(0.5)) { col.stewardId = 0; g.say(`The crowd demands a new steward. ${st.name} steps down.`, 'warn'); }
 }
 
 export function festival(g) {
-  const col = g.colony, alive = g.colonists.filter(c => !c.dead);
+  const col = g.colony, alive = g.members().filter(c => !c.dead);
   col.festivalUntil = g.tick + DAY_TICKS * 2;
   for (let k = 0; k < Math.min(400, alive.length * 4); k++) { const a = g.rng.pick(alive), b = g.rng.pick(alive); if (a !== b) { addOpinion(a, b, 8); addOpinion(b, a, 8); } }
   for (const c of alive) g.addThought(c, 'A joyous festival', 14, DAY_TICKS * 2);
 }
 export function discord(g) {
-  const alive = g.colonists.filter(c => !c.dead);
+  const alive = g.members().filter(c => !c.dead);
   for (let k = 0; k < Math.min(400, alive.length * 4); k++) { const a = g.rng.pick(alive), b = g.rng.pick(alive); if (a !== b) { addOpinion(a, b, -18); addOpinion(b, a, -14); } }
   for (const c of alive) g.addThought(c, 'Bitter quarrels', -7, DAY_TICKS * 2);
 }
