@@ -1,5 +1,6 @@
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
+import { hasTech, pickResearch } from './research.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -45,6 +46,7 @@ export class Planner {
     else if (ph === 31) this.planGathering();
     else if (ph === 41) this.planRoles();
     else if (ph === 51) this.planPriorities();
+    else if (ph === 56 && g.tick % 300 === 56) this.planDefenses();
     if (g.tick % DAY_TICKS === 30) this.daily();
   }
 
@@ -155,7 +157,10 @@ export class Planner {
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
     if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
+    if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
+    if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
+    if (pop > col.ringR * col.ringR * 0.3 && col.ringR < 40) this.expand();
     for (const [type, boost] of wants) {
       const b = this.placeInner(type);
       if (b) b.prioBoost = boost;
@@ -178,6 +183,15 @@ export class Planner {
     col.oldRings.push(col.ringR);
     col.ringR += 6;
     this.computeRing(col.ringR);
+    // old outer works now lie inside the walls: fill the ditch, lift the traps
+    const w = g.world, R2 = col.ringR + 1;
+    for (let y = col.cy - R2; y <= col.cy + R2; y++) for (let x = col.cx - R2; x <= col.cx + R2; x++) {
+      if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R2) continue;
+      const i = w.idx(x, y);
+      if (w.terrain[i] === T.DITCH) w.setTerrain(i, T.DIRT);
+      col.dig.delete(i);
+      const b = g.buildingAt(x, y); if (b && b.def.trap) g.removeBuilding(b);
+    }
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
   }
 
@@ -195,7 +209,7 @@ export class Planner {
       let ok = 0, fert = 0;
       for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + 4; xx++) {
         if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy))) continue;
-        if (Math.hypot(xx - col.cx, yy - col.cy) < R + 2) continue;
+        if (Math.hypot(xx - col.cx, yy - col.cy) < R + 4) continue;
         ok++; if (w.terrain[w.idx(xx, yy)] === T.FERTILE) fert++;
       }
       const s = ok + fert * 0.8 - rr * 0.15;
@@ -203,7 +217,7 @@ export class Planner {
     }
     if (!best) return;
     for (let yy = best.y; yy < best.y + 4; yy++) for (let xx = best.x; xx < best.x + 4; xx++) {
-      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || Math.hypot(xx - col.cx, yy - col.cy) < R + 2) continue;
+      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || Math.hypot(xx - col.cx, yy - col.cy) < R + 4) continue;
       g.addBuilding('farm', xx, yy, true);
     }
   }
@@ -233,7 +247,7 @@ export class Planner {
     const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 3.5;
     if (res.wood > woodWant * 1.5) for (const i of col.chop) if (!nearRing(i)) col.chop.delete(i);
     if (res.stone > stoneWant * 1.5) for (const i of col.mine) if (w.terrain[i] === T.ROCK) col.mine.delete(i);
-    if (res.iron > 120) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
+    if (res.iron > 240) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
     // foraging grounds: berries, game and mushrooms in nearby woods
     col.forage = col.forage || new Set();
     for (const i of col.forage) if (w.terrain[i] !== T.FOREST || nearRing(i)) col.forage.delete(i);
@@ -243,7 +257,8 @@ export class Planner {
     if (res.stone < stoneWant) scan(i => w.terrain[i] === T.ROCK && ringBand(i) && exposed(i), Math.min(30, 3 + workers * 0.25), col.mine, 4);
     const smithy = [...g.buildings.values()].some(b => b.def.craft);
     let oreN = 0; for (const i of col.mine) if (w.terrain[i] === T.ORE) oreN++;
-    if (smithy && res.iron < 60 && oreN < 6) scan(i => w.terrain[i] === T.ORE && ringBand(i) && exposed(i), col.mine.size + 6 - oreN, col.mine, 4);
+    const ironWant = 60 + (hasTech(g, 'ballistics') ? 40 : 0) + (hasTech(g, 'armor') ? 40 : 0) + (hasTech(g, 'gunpowder') ? 60 : 0);
+    if (smithy && res.iron < ironWant && oreN < 6) scan(i => w.terrain[i] === T.ORE && ringBand(i) && exposed(i), col.mine.size + 6 - oreN, col.mine, 4);
   }
 
   planRoles() {
@@ -261,6 +276,7 @@ export class Planner {
       soldiers.sort((a, b) => a.skills.combat - b.skills.combat)[0].role = 'worker';
     }
     for (const c of alive) if (c.role === 'soldier' && !c.gear && col.res.weapons > 0) { c.gear = 1; col.res.weapons--; }
+    for (const c of alive) if (c.role === 'soldier' && !c.armor && (col.res.armor || 0) > 0) { c.armor = 1; col.res.armor--; }
     // homes
     const cap = new Map();
     for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
@@ -290,6 +306,56 @@ export class Planner {
     if (g.seasonIdx === 3) P.farm *= 0.5;
   }
 
+  // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda
+  planDefenses() {
+    const g = this.g, w = g.world, col = g.colony, res = col.res, R = col.ringR;
+    const all = [...g.buildings.values()];
+    if (all.some(b => b.built && b.def.research)) pickResearch(g);
+    if (col.alert > 0) return;
+    // war engines on the towers
+    const pendingUp = all.filter(b => b.upgradeTo === 'ballista' || b.upgradeTo === 'cannon').length;
+    if (pendingUp < 2) {
+      const towers = all.filter(b => b.built && !b.upgradeTo && !b.decon && Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R).sort((a, b) => Math.atan2(a.y - col.cy, a.x - col.cx) - Math.atan2(b.y - col.cy, b.x - col.cx));
+      let n = pendingUp;
+      const engines = all.filter(b => b.type === 'ballista' || b.type === 'cannon').length, cannons = all.filter(b => b.type === 'cannon' || b.upgradeTo === 'cannon').length;
+      if (hasTech(g, 'gunpowder') && res.iron >= 30 && res.stone >= 40 && cannons < Math.ceil(engines / 2)) for (const b of towers) { if (n >= 2) break; if (b.type === 'ballista') { b.upgradeTo = 'cannon'; n++; break; } }
+      if (hasTech(g, 'ballistics') && res.iron >= 12 && res.wood >= 40) {
+        const tw = towers.filter(b => b.type === 'tower');
+        if (engines < Math.ceil((tw.length + engines) / 2)) for (let k = 0; k < tw.length && n < 2; k += 2) { tw[k].upgradeTo = 'ballista'; n++; }
+      }
+    }
+    const gates = col.ringPlan.filter(t => t.type === 'gate').map(t => t.a);
+    const angDiff = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
+    const gateGap = a => Math.min(...gates.map(ga => angDiff(a, ga)));
+    const okTile = (x, y) => { if (!w.inb(x, y)) return false; const i = w.idx(x, y); const t = w.terrain[i]; return !w.bgrid[i] && w.tpass[i] && t !== T.FOREST && t !== T.DITCH && t !== T.WATER; };
+    // spike traps on the approaches, densest at the gates
+    if (hasTech(g, 'traps') && res.iron >= 4 && res.wood >= 20) {
+      const traps = all.filter(b => b.def.trap).length;
+      const want = 6 + col.ringPlan.filter(t => t.type === 'tower').length + gates.length * 2;
+      if (traps < want) {
+        const cands = [];
+        for (let y = col.cy - R - 4; y <= col.cy + R + 4; y++) for (let x = col.cx - R - 4; x <= col.cx + R + 4; x++) {
+          const d = Math.hypot(x - col.cx, y - col.cy);
+          if (d < R + 1.5 || d > R + 2.6 || !okTile(x, y)) continue;
+          cands.push({ x, y, s: gateGap(Math.atan2(y - col.cy, x - col.cx)) * R + g.rng.range(0, 3) });
+        }
+        cands.sort((a, b) => a.s - b.s);
+        for (const c of cands.slice(0, Math.min(6, want - traps))) g.addBuilding('trap', c.x, c.y, false);
+      }
+    }
+    // the ditch: a moat of churned earth that slows every attacker
+    if (hasTech(g, 'earthworks') && col.dig.size < 40) {
+      const win = 2.5 / (R + 3);
+      for (let y = col.cy - R - 5; y <= col.cy + R + 5 && col.dig.size < 60; y++) for (let x = col.cx - R - 5; x <= col.cx + R + 5; x++) {
+        const d = Math.round(Math.hypot(x - col.cx, y - col.cy));
+        if (d !== R + 3 && d !== R + 4) continue;
+        if (gateGap(Math.atan2(y - col.cy, x - col.cx)) < win || !okTile(x, y)) continue;
+        const i = w.idx(x, y);
+        if (!col.dig.has(i)) col.dig.add(i);
+      }
+    }
+  }
+
   daily() {
     const g = this.g, col = g.colony;
     const alive = g.colonists.filter(c => !c.dead && !c.gone);
@@ -302,6 +368,19 @@ export class Planner {
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
+    // traders at the market: surplus timber buys what the colony lacks
+    if ([...g.buildings.values()].some(b => b.built && b.def.market)) {
+      const res = col.res, woodWant = 220 + pop * 4;
+      let lots = 0;
+      while (res.wood > woodWant * 1.5 && lots < 12) {
+        res.wood -= 40; lots++;
+        if (res.food < pop * 6) res.food += 30;
+        else if (res.iron < 80) res.iron += 10;
+        else if (res.stone < 200 + pop * 3) res.stone += 25;
+        else { res.food += 30; }
+      }
+      if (lots && g.rng.chance(0.25)) g.say(`Merchants leave the market with ${lots * 40} timber, trading goods in return.`, 'info');
+    }
     if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
   }
 }

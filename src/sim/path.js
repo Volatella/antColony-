@@ -42,7 +42,7 @@ export class Pathfinder {
     this.seen = new Uint32Array(N); this.closed = new Uint32Array(N); this.stamp = 0;
     this.heap = new MinHeap(4096);
     this.budget = 0; // node expansions allowed this tick
-    this.dist = new Float32Array(N); this.fheap = new MinHeap(4096);
+    this.dist = new Float32Array(N); this.fheap = new MinHeap(4096); this.fdone = new Uint8Array(N);
     this.extra = new Float32Array(N); this.hard = new Uint8Array(N); this.hardList = [];
     this.flowVersion = -1; this.flowTick = -999;
   }
@@ -93,6 +93,7 @@ export class Pathfinder {
   buildFlow(goals, game) {
     const w = this.world, W = w.W, H = w.H, N = w.N, dist = this.dist, tp = w.tpass, bg = w.bgrid;
     dist.fill(1e9);
+    const done = this.fdone; done.fill(0);
     const heap = this.fheap; heap.clear();
     const extra = this.extra, hard = this.hard;
     for (const i of this.hardList) { extra[i] = 0; hard[i] = 0; }
@@ -108,13 +109,14 @@ export class Pathfinder {
     for (const gi of goals) { dist[gi] = 0; heap.push(gi, 0); }
     while (heap.n > 0) {
       const k = heap.topKey(); const cur = heap.pop();
-      if (k > dist[cur]) continue;
+      if (k > dist[cur] || done[cur]) continue;
+      done[cur] = 1; // settled: float32 rounding must not reopen it
       const cx = cur % W, cy = (cur - cx) / W;
       for (let d = 0; d < 8; d++) {
         const nx = cx + DX[d], ny = cy + DY[d];
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const ni = ny * W + nx;
-        if (!tp[ni]) continue;
+        if (!tp[ni] || done[ni]) continue;
         if (d >= 4) { const a = cy * W + nx, b2 = ny * W + cx; if (!tp[a] || !tp[b2] || hard[a] || hard[b2]) continue; }
         // cost of moving from ni into cur
         const nd = k + DC[d] * tc[ter[cur]] + extra[cur];

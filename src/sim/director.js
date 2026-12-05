@@ -1,5 +1,6 @@
 import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
 import { festival, discord, surname } from './social.js';
+import { completeResearch, pickResearch } from './research.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -70,7 +71,14 @@ export class Director {
         const alive = g.colonists.filter(c => !c.dead);
         const n = Math.max(1, Math.round(alive.length * 0.2));
         for (const c of g.rng.shuffle(alive.slice()).slice(0, n)) c.sick = 1;
+        g.colony.plagues = (g.colony.plagues || 0) + 1;
         g.say(pre + `A wasting plague takes hold. ${n} colonists fall ill.`, 'bad'); return true;
+      }
+      case 'revelation': {
+        if (!g.colony.tech.current) pickResearch(g);
+        if (!g.colony.tech.current) return false;
+        g.say(pre + 'A vision descends upon the scholars.', 'good');
+        return completeResearch(g);
       }
       case 'blight': {
         let n = 0; for (const b of g.buildings.values()) if (b.crop && b.crop.planted && g.rng.chance(0.75)) { b.crop.planted = false; b.crop.growth = 0; n++; }

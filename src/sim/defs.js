@@ -4,7 +4,7 @@ export const DAY_TICKS = 1800;          // 90 real seconds at 1x
 export const DAYS_PER_SEASON = 6;
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8 };
+export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8, DITCH: 9 };
 export const TERRAIN = [
   { name: 'Grass', pass: true, cost: 1, build: true },
   { name: 'Forest', pass: true, cost: 2.2, build: false },
@@ -15,6 +15,7 @@ export const TERRAIN = [
   { name: 'Fertile soil', pass: true, cost: 1, build: true },
   { name: 'Dirt', pass: true, cost: 1, build: true },
   { name: 'Scorched earth', pass: true, cost: 1, build: true },
+  { name: 'Ditch', pass: true, cost: 4.5, build: false },
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
@@ -30,6 +31,11 @@ export const BUILDINGS = {
   infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true , flammable: 0.6 },
   smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true , flammable: 0.3 },
   well:      { name: 'Well', w: 1, h: 1, hp: 300, cost: { stone: 8, wood: 2 }, work: 50, blocks: true, eblock: true, inside: true, water: true },
+  ballista:  { name: 'Ballista Tower', w: 1, h: 1, hp: 800, cost: { wood: 30, iron: 8 }, work: 120, blocks: true, eblock: true, wall: true, garrison: 2, range: 10, flammable: 0.25, armed: { range: 13, dmg: 38, cd: 70, kind: 'bolt' } },
+  cannon:    { name: 'Cannon Tower', w: 1, h: 1, hp: 1100, cost: { stone: 30, iron: 20 }, work: 160, blocks: true, eblock: true, wall: true, garrison: 2, range: 10, armed: { range: 12, dmg: 55, cd: 110, splash: 1.8, kind: 'ball' } },
+  trap:      { name: 'Spike Trap', w: 1, h: 1, hp: 31, cost: { wood: 4, iron: 1 }, work: 20, blocks: false, eblock: false, trap: true },
+  library:   { name: 'Library', w: 2, h: 2, hp: 350, cost: { wood: 30, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, research: true, flammable: 0.8 },
+  market:    { name: 'Market', w: 2, h: 2, hp: 300, cost: { wood: 25, stone: 10 }, work: 110, blocks: true, eblock: true, inside: true, market: true, flammable: 0.7 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 
@@ -70,6 +76,7 @@ export const POWERS = [
   { id: 'fertility', group: 'Grace',    name: 'Fertile Season',  cost: 14, target: 'none',  key: 'k', desc: 'For four days, couples are far more likely to have children.' },
   { id: 'discord',   group: 'Mischief', name: 'Sow Discord',     cost: 15, target: 'none',  key: 'v', desc: 'Old grudges flare. Opinions sour and fists fly.' },
   { id: 'prophet',   group: 'Mischief', name: 'Send a Prophet',  cost: 20, target: 'edge',  key: 'b', desc: 'A wandering prophet joins, preaching hope... or doom.' },
+  { id: 'revelation', group: 'Grace',   name: 'Revelation',      cost: 25, target: 'none',  key: 'l', desc: "The scholars' current research is completed in a flash of insight." },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
@@ -90,3 +97,16 @@ export const TRAITS = [
   { id: 'nightowl', name: 'Night owl', desc: 'Needs less rest.' },
 ];
 export const RAIDER_CLANS = ['the Ashen Hand', 'the Red Fang', 'the Hollow Crown', 'the Iron Wolves', 'the Pale Riders', 'the Thornborn', 'the Grim Tide', 'the Ninth Banner'];
+
+// Technologies researched at libraries. The governor picks the order based on what it has faced.
+export const TECHS = [
+  { id: 'agriculture', name: 'Crop Rotation', cost: 220, desc: 'Fields yield 30% more food.' },
+  { id: 'masonry', name: 'Dressed Stone', cost: 260, desc: 'Stone walls, gates and towers are 40% sturdier.' },
+  { id: 'traps', name: 'Spike Traps', cost: 260, desc: 'Traps are laid on the approaches to the walls.' },
+  { id: 'medicine', name: 'Herbal Medicine', cost: 240, desc: 'Infirmaries heal twice as fast; sickness passes sooner.' },
+  { id: 'ballistics', name: 'Ballistics', cost: 340, desc: 'Towers can be refitted as ballista towers.' },
+  { id: 'earthworks', name: 'Earthworks', cost: 320, desc: 'A ditch is dug around the walls to slow attackers.' },
+  { id: 'armor', name: 'Plate Armor', cost: 360, needs: ['smithy'], desc: 'Smithies forge armor: soldiers take 35% less damage.' },
+  { id: 'fortification', name: 'Fortification', cost: 420, needs: ['masonry'], desc: 'Towers hold three defenders and walls grow thicker still.' },
+  { id: 'gunpowder', name: 'Gunpowder', cost: 650, needs: ['ballistics', 'armor'], desc: 'Ballista towers can be rebuilt as cannon towers.' },
+];

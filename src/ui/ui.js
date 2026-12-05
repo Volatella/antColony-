@@ -1,10 +1,11 @@
-import { POWERS, BUILDINGS, TRAITS, DAY_TICKS } from '../sim/defs.js';
+import { POWERS, BUILDINGS, TRAITS, DAY_TICKS, TECHS } from '../sim/defs.js';
+import { garrisonCap } from '../sim/research.js';
 import { STORYTELLERS } from '../sim/director.js';
 import { lifeStage, opinion } from '../sim/social.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const RES_COLORS = { wood: '#8b5a2b', stone: '#aaa', iron: '#b5652e', food: '#e8c547', weapons: '#7fb0e0' };
+const RES_COLORS = { wood: '#8b5a2b', stone: '#aaa', iron: '#b5652e', food: '#e8c547', weapons: '#7fb0e0', armor: '#9aa7b8' };
 
 export class UI {
   constructor(app) {
@@ -194,7 +195,7 @@ export class UI {
     const alive = g.colonists.filter(c => !c.dead);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const html = [`<span class="res" title="Colonists (soldiers)">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)</span></span>`];
-    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
+    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons', 'armor']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
     $('resources').innerHTML = html.join('');
     const enemies = g.enemies.filter(e => !e.dead).length;
     const a = $('alert');
@@ -268,11 +269,17 @@ export class UI {
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
         <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
         <span>Barracks / infirmary / smithy</span><span>${cnt('barracks')} / ${cnt('infirmary')} / ${cnt('smithy')}</span>
+        <span>Ballistae / cannons / traps</span><span>${cnt('ballista')} / ${cnt('cannon')} / ${cnt('trap')}</span>
+        <span>Libraries / markets</span><span>${cnt('library')} / ${cnt('market')}</span>
         <span>Fields</span><span>${bl.filter(b => b.crop).length}</span>
         <span>Born / died</span><span>${g.stats.born} / ${g.stats.died}</span>
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      <h3 class="sec">Research</h3>
+      ${(() => { const T = col.tech; const cur = TECHS.find(t => t.id === T.current);
+        const bar = cur ? this.bars([[esc(cur.name), T.points / cur.cost * 100, '#b48cff']]) + `<div class="muted">${esc(cur.desc)}</div>` : `<div class="muted">${cnt('library') ? (T.done.length >= TECHS.length ? 'All knowledge mastered.' : 'Choosing a new subject…') : 'No library yet — scholars need one (pop 20+).'}</div>`;
+        return bar + (T.done.length ? `<div class="muted" style="margin-top:4px">Known: ${T.done.map(id => esc(TECHS.find(t => t.id === id).name)).join(', ')}</div>` : ''); })()}
       <h3 class="sec">Population</h3><canvas class="spark" id="spPop"></canvas>
       <h3 class="sec">Food</h3><canvas class="spark" id="spFood"></canvas>
       <h3 class="sec">Mood</h3><canvas class="spark" id="spMood"></canvas>
@@ -343,7 +350,9 @@ export class UI {
       ${g.tick - (b.burning || -99) < 20 ? '<p style="color:#ff9a2a"><b>On fire!</b></p>' : ''}
       ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
       <div class="kv">
-        ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${b.def.garrison}</span>` : ''}
+        ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${garrisonCap(g, b.def)}</span>` : ''}
+        ${b.def.armed ? `<span>Engine</span><span>${b.def.armed.dmg} dmg, range ${b.def.armed.range}${b.def.armed.splash ? ', splash' : ''}${b.def.garrison && !b.garrison.length ? ' (unmanned)' : ''}</span>` : ''}
+        ${b.def.trap ? `<span>Status</span><span>${b.hp > 1 ? 'armed' : 'sprung — awaiting repair'}</span>` : ''}
         ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
         ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
         ${b.crop ? `<span>Crop</span><span>${b.crop.planted ? Math.round(b.crop.growth * 100) + '%' : 'fallow'}</span>` : ''}
