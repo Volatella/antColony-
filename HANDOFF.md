@@ -19,15 +19,21 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
   director.js                player powers (Influence) + autonomous storyteller
-src/render/renderer.js       Canvas2D renderer: cached terrain, buildings, units, fx, night lighting, minimap
+  save.js, story.js, cards.js save/load serialiser, chronicle-as-story, fate's event cards
+  worker.js                  fast-forward (Web Worker entry + fastForward() usable anywhere)
+src/render/renderer.js       Canvas2D renderer: cached terrain + building layer, sprites, fx, night overlay, minimap
 src/ui/ui.js                 DOM panels: powers, chronicle, colony stats, inspector, input
+src/ui/extras.js             saves, story reader, stats, cards, auto-camera, sound controls
+src/ui/audio.js, skip.js     procedural WebAudio; skip-ahead runner
 tools/smoke.mjs              headless test; tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
 ```
 
 Conventions: one tile = 1 unit; a unit at (x, y) stands on tile (round(x), round(y)). `world.version` bumps when
 passability changes (triggers flow-field rebuilds). Jobs are claimed through `colony.claims` and released by
 `endTask`. Every sim change must keep `src/sim` DOM-free. The bundler only understands single-line
-`import { a, b } from './x.js';` and `export function|class|const|let` / `export { a }` forms.
+`import { a, b } from './x.js';` and `export function|class|const|let` / `export { a }` forms; it builds the page
+bundle from `src/main.js` and a separate worker bundle from `src/sim/worker.js`. Renderer: anything that changes how
+a finished building looks must be part of `bodyVariant` (or drawn live in `drawBuilding`), or the layer goes stale.
 
 ## Phases
 
@@ -109,8 +115,37 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   - **Event cards** — `src/sim/cards.js`: every 1.5–3 days fate offers the Director a choice (prayer for rain, a
     veteran stranger, a comet, a clan feud, the harvest feast, rats, a chieftain's duel challenge, a soldier losing
     heart). Choices may cost or earn Influence; an ignored card resolves to its `dflt` after ~0.8 days.
-- [ ] **Phase 7: Audio & performance** — WebAudio procedural ambience, combat, alarm bells; move the sim into a Web
-  Worker; target 500+ units at 8×.
+- [x] **Phase 7: Audio & performance**
+  - **Sound** — `src/ui/audio.js` (`Sound`), all synthesised with WebAudio, no files. Ambience follows the weather
+    and hour: drifting wind (stronger in snow/blizzards/storms and when zoomed out), rain, a town murmur by day, birds
+    on fair days, crickets on warm nights. Effects come from watching the sim, which knows nothing about sound: each new
+    `g.fx` entry or projectile is voiced once (`seen` WeakSet): clangs (slash), thuds (hits on buildings), arrow
+    twangs, ballista thunks, trebuchet whooshes, booms scaled by blast radius, building collapses, deaths (colonists
+    lower and sadder), thunder, meteors, quakes, trap snaps, chimes for gifts/healing/fate's cards, alarm bells when
+    `colony.alert` reaches 2, a slow toll when the colony falls. Volume and stereo pan come from distance to the view
+    centre; per-sound throttles and a 28-voice cap keep 8× sieges from turning into noise. The context starts on the
+    first click/key (browser rule). 🔊 / Shift+M mutes; volume slider in ⚙; both persist in `bulwark.audio`.
+  - **Performance** (measured with ~500 units in a 3-clan siege at 8×, 1600×900, headless software rendering):
+    sim 1.7 → ~1.1 ms/tick (`cIdx`/`eIdx` id→unit Maps instead of `find`, `colonistById`/`enemyById`, trebuchets
+    rescan targets every 30 ticks, separation scan inlined over hash cells). Renderer: finished building bodies live
+    in a building layer (`blayer`, 16 px/tile) repainted only where a building appeared, changed look
+    (`bodyVariant`: crop growth, trap armed) or vanished (`syncBuildingLayer`) and used up to zoom 20; walking
+    invaders are stamped from cached sprites up to zoom 16 (vectors above it, where few are on screen); the night is a
+    separate low-res canvas over the view, scaled by the compositor instead of `drawImage`; light pools stamp one
+    cached glow image instead of building a radial gradient each; full-screen terrain blits are nearest-neighbour
+    (from a half-res mip below zoom 8) — smoothing those blits cost 5–8 ms. Render went from 13–16 ms to 4–8 ms in
+    wide and mid views; JS per frame at 8× is ~10 ms. Headless Chromium tops out near 50 fps even when paused
+    (software compositing), so measure on real hardware for absolute numbers.
+  - **Web Worker** — decided against moving the live sim into a worker: the renderer and UI read game state
+    directly every frame, so it would mean copying or diffing hundreds of entities per frame for a ~3 ms gain at 8×.
+    Instead the worker does what the main thread can't: **Skip ahead** (⏩) — `src/sim/worker.js` `fastForward` loads
+    a save, plays 1/3/6/24 days as fast as possible, reports progress and sends the save back (byte-identical to
+    playing those days live). Optionally wakes you when enemies reach the walls or fate offers a choice; cancel leaves
+    the game untouched. `src/ui/skip.js` runs it; without workers it runs on the page in 12 ms slices. The dist build
+    embeds a second bundle (`window.__WORKER_SRC`, started from a Blob URL) so it works from file:// too.
+  - Fixes: hotkey clashes — Smite (x) and Stone Gift (c) were unreachable behind Bribe/Curse, now `,` and `.`;
+    follow-selection moved to Shift+F so F is Divine Mending again.
+  - Ideas left: sprite atlas / WebGL renderer for 2000+ units; per-clan war cries; music.
 - [ ] **Phase 8: Many settlements** — bigger maps, migrants founding daughter colonies, caravans and wars between them.
 
 ## Known gaps / ideas backlog

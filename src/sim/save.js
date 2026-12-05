@@ -17,7 +17,7 @@ export const SAVE_VERSION = 1;
 
 const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
 const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
-const SKIP = { Game: ['pf', 'uhash', 'ehash'], World: ['dirtyTiles'] };
+const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx'], World: ['dirtyTiles'] };
 
 let statics = null;
 function staticTable() {

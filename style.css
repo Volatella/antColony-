@@ -87,3 +87,8 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
 #card .ch .cost { opacity: 0.75; font-size: 11px; margin-left: 4px; }
 #card .timer { height: 3px; background: #8f73c9; border-radius: 2px; margin-top: 10px; }
 #cineBtn.on { background: var(--accent); color: #1a1408; }
+canvas.lightLayer { position: fixed; left: 0; top: 0; pointer-events: none; image-rendering: auto; }
+.skipbar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 10px 0 4px; }
+#skipBar { height: 100%; width: 0; background: linear-gradient(90deg, #8b6cff, #e8c547); transition: width 0.2s; }
+#skip label.check { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+#volume { accent-color: #e2b45a; }

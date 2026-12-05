@@ -24,9 +24,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
 | Click | Inspect a colonist, invader or building |
 | Power button or hotkey, then click the map | Use a director power (Esc / right-click cancels) |
 | Space, + / - | Pause, change speed (1×–8×) |
-| F | Follow the selection |
+| Shift+F | Follow the selection |
 | P | Show the colony's wall plan |
 | M or 🎥 | Auto-camera: follow the action |
+| 🔊 or Shift+M | Sound on/off (volume in ⚙ World settings) |
+| ⏩ | Skip ahead: let days pass in the background |
 | 📊 / 💾 | Statistics / saves, loading and the chronicle as a story |
 
 ## What the colony does without you
@@ -60,6 +62,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   down a comet, set clans against each other, bless a champion's duel. Ignore it and fate decides.
 - **Saves and spectating**: autosave every day, save/load in the browser or as a file, read or download the whole
   chronicle as a story, statistics with graphs, and an auto-camera (M) that follows the action.
+- **Skip ahead** (⏩): look away for a day, a season or a year. The days are simulated in a background worker, and
+  it can wake you when enemies reach the walls or fate offers a choice.
+- **Sound**, all synthesised on the fly: wind, rain, birdsong and crickets, the clash of blades, arrow volleys,
+  cannon booms, collapsing walls and the alarm bell.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

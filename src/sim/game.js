@@ -35,6 +35,7 @@ export class Game {
     this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [], causes: {}, memorial: [], peakPop: 0 };
     this.annals = []; // every notable chronicle entry, kept for the story export
     const W = this.world.W, H = this.world.H;
+    this.hashCell = CELL;
     this.hashW = Math.ceil(W / CELL); this.hashH = Math.ceil(H / CELL);
     this.uhash = Array.from({ length: this.hashW * this.hashH }, () => []);
     this.ehash = Array.from({ length: this.hashW * this.hashH }, () => []);
@@ -212,6 +213,11 @@ export class Game {
 
   // ---------- units ----------
   rebuildHash() {
+    // id lookups, rebuilt every tick (cheaper than scanning the unit lists)
+    const ci = this.cIdx || (this.cIdx = new Map()), ei = this.eIdx || (this.eIdx = new Map());
+    ci.clear(); ei.clear();
+    for (const c of this.colonists) ci.set(c.id, c);
+    for (const e of this.enemies) ei.set(e.id, e);
     for (const a of this.uhash) a.length = 0;
     for (const a of this.ehash) a.length = 0;
     const hw = this.hashW;
@@ -237,7 +243,9 @@ export class Game {
     this.near(this.uhash, x, y, r, (c, d2) => { if (d2 < bd && (!filter || filter(c))) { bd = d2; best = c; } });
     return best;
   }
-  unitById(id) { return this.colonists.find(c => c.id === id) || this.enemies.find(e => e.id === id) || null; }
+  colonistById(id) { return (this.cIdx && this.cIdx.get(id)) || this.colonists.find(c => c.id === id) || null; }
+  enemyById(id) { return (this.eIdx && this.eIdx.get(id)) || this.enemies.find(e => e.id === id) || null; }
+  unitById(id) { return this.colonistById(id) || this.enemyById(id); }
 
   damageUnit(u, dmg, src, cause) {
     if (u.dead) return;
@@ -423,7 +431,7 @@ export class Game {
         if (!t) continue;
         {
           let total = 0, best = null;
-          for (const id of b.garrison) { const c = g.colonists.find(k => k.id === id); if (c && !c.dead) { total++; best = c; } }
+          for (const id of b.garrison) { const c = g.colonistById(id); if (c && !c.dead) { total++; best = c; } }
           if (!best) continue;
           const c = best; const sk = 0.6 + c.skills.combat / 20;
           const dmg = (c.weapon === 'bow' ? 8 : 6) * sk * (c.gear ? 1.5 : 1) * (c.hero ? 2.5 : 1) * (c.traits.includes('sharpeye') ? 1.25 : 1);

@@ -31,7 +31,7 @@ export function updateEnemy(g, e) {
 
   // engage a colonist
   if (e.target) {
-    const c = g.colonists.find(k => k.id === e.target);
+    const c = g.colonistById(e.target);
     if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; }
     else {
       const d = Math.hypot(c.x - e.x, c.y - e.y);
@@ -58,7 +58,8 @@ export function updateEnemy(g, e) {
   }
   // trebuchets stop at range and hurl stones at the walls
   if (def.artillery) {
-    if (!(--e.aimT > 0) || !e.aimB || !g.buildings.has(e.aimB.id)) { e.aimT = 30; e.aimB = siegeTarget(g, e, def.range); }
+    if (e.aimB && !g.buildings.has(e.aimB.id)) { e.aimB = null; e.aimT = 0; }
+    if (!(--e.aimT > 0)) { e.aimT = 30; e.aimB = siegeTarget(g, e, def.range); }
     if (e.aimB) {
       if (e.cd <= 0) { g.shoot(e, e.aimB, def.bdmg, { kind: 'stone', splash: 1.3, speed: 0.32, miss: g.rng.chance(0.25) }); e.cd = def.cd; }
       return;
@@ -108,7 +109,7 @@ function fly(g, e) {
     if (!c && !e.aimB) e.aimB = g.nearestOf([...g.buildings.values()].filter(b => b.built && !b.crop && !b.def.trap), col.cx + g.rng.range(-8, 8), col.cy + g.rng.range(-8, 8));
   }
   let tx, ty, c = null;
-  if (e.target) { c = g.colonists.find(k => k.id === e.target); if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; c = null; } }
+  if (e.target) { c = g.colonistById(e.target); if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; c = null; } }
   if (c) { tx = c.x; ty = c.y; }
   else if (e.aimB && g.buildings.has(e.aimB.id)) { tx = e.aimB.x + e.aimB.def.w / 2 - 0.5; ty = e.aimB.y + e.aimB.def.h / 2 - 0.5; }
   else { e.aimB = null; tx = col.cx; ty = col.cy; }
@@ -210,7 +211,18 @@ function moveTo(g, e, tx, ty) {
   // light separation so hordes spread out
   let sx = 0, sy = 0;
   if ((g.tick + e.id) % 3 === 0) {
-    g.near(g.ehash, e.x, e.y, 0.7, o => { if (o !== e) { const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy) || 0.01; sx += ox / od; sy += oy / od; } });
+    // inline neighbour scan (hot path: no closures)
+    const H = g.ehash, hw = g.hashW, C = g.hashCell || 8, cx0 = Math.max(0, ((e.x - 0.7) / C) | 0), cx1 = Math.min(hw - 1, ((e.x + 0.7) / C) | 0);
+    const cy0 = Math.max(0, ((e.y - 0.7) / C) | 0), cy1 = Math.min(g.hashH - 1, ((e.y + 0.7) / C) | 0);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const cell = H[cy * hw + cx];
+      for (let k = 0; k < cell.length; k++) {
+        const o = cell[k]; if (o === e || o.dead) continue;
+        const ox = e.x - o.x, oy = e.y - o.y, d2 = ox * ox + oy * oy;
+        if (d2 > 0.49) continue;
+        const od = Math.sqrt(d2) || 0.01; sx += ox / od; sy += oy / od;
+      }
+    }
   }
   if (d < 0.01) return;
   let mx = dx / d * Math.min(sp, d) + sx * 0.02, my = dy / d * Math.min(sp, d) + sy * 0.02;

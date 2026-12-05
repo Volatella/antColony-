@@ -49,6 +49,12 @@ export class Extras {
     $('statsClose').onclick = close('stats');
     $('statsBtn').onclick = () => { open('stats')(); this.renderStats(); };
     $('cineBtn').onclick = () => this.setCine(!this.cine);
+    // sound: button, Shift+M, and the volume slider in World settings
+    const snd = () => this.app.sound, showSound = () => { const s = snd(); $('soundBtn').textContent = s.muted || !s.volume ? '🔇' : '🔊'; $('soundBtn').classList.toggle('on', !s.muted); $('volume').value = Math.round(s.volume * 100); };
+    $('soundBtn').onclick = () => { snd().toggleMute(); showSound(); };
+    $('volume').oninput = e => { snd().setVolume(e.target.value / 100); showSound(); };
+    window.addEventListener('keydown', e => { if (e.key === 'M' && e.target.tagName !== 'INPUT') { snd().toggleMute(); showSound(); } });
+    setTimeout(showSound, 0);
     $('saveLocal').onclick = () => { try { localStorage.setItem(KEY_SAVE, saveString(this.g)); this.msg(`Saved ${this.g.colony.name}, day ${this.g.day}.`); this.refreshContinue(); } catch (e) { this.msg('Could not save: ' + e.message); } };
     $('loadLocal').onclick = () => this.loadFrom(localStorage.getItem(KEY_SAVE), 'No browser save yet.');
     $('loadAuto').onclick = () => this.loadFrom(localStorage.getItem(KEY_AUTO), 'No autosave yet.');
@@ -68,7 +74,7 @@ export class Extras {
     });
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !this.g) return;
-      if (e.key.toLowerCase() === 'm') this.setCine(!this.cine);
+      if (e.key === 'm') this.setCine(!this.cine);
     });
     // any manual camera movement hands control back to the player
     const stop = () => { if (this.cine) this.setCine(false); };

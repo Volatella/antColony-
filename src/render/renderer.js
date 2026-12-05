@@ -7,15 +7,25 @@ const TERRAIN_COLORS = {
   [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46],
 };
 
+// What distinguishes one look of a finished building from another (crop growth, armed trap).
+const bodyVariant = b => b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : '';
+const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
+const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
+
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    // Night falls on its own low-res canvas laid over the view; the browser's compositor
+    // scales it up (smoothly, on the GPU), which is far cheaper than blitting it ourselves.
     this.light = document.createElement('canvas');
+    this.light.className = 'lightLayer';
+    if (canvas.parentNode) canvas.parentNode.insertBefore(this.light, canvas.nextSibling);
     this.lctx = this.light.getContext('2d');
     this.cam = { x: 0, y: 0, z: 18 };
     this.shake = 0;
     this.hover = null;
+    this.sprites = new Map(); // pre-rendered static looks of buildings and units
     this.setGame(game);
   }
 
@@ -32,6 +42,16 @@ export class Renderer {
     this.miniImg = this.mctx.createImageData(w.W, w.H);
     for (let i = 0; i < w.N; i++) this.drawTile(i);
     w.dirtyTiles.length = 0;
+    // half-resolution copy for zoomed-out views (nearest-neighbour blits stay cheap and calm)
+    this.mip = document.createElement('canvas');
+    this.mip.width = w.W * TS / 2; this.mip.height = w.H * TS / 2;
+    this.mipctx = this.mip.getContext('2d');
+    this.mipctx.drawImage(this.cache, 0, 0, this.mip.width, this.mip.height);
+    // building layer: finished building bodies, redrawn only where something changed
+    this.blayer = document.createElement('canvas');
+    this.blayer.width = w.W * TS; this.blayer.height = w.H * TS;
+    this.bctx = this.blayer.getContext('2d');
+    this.bseen = new Map(); this.bframe = 0;
   }
 
   drawTile(i) {
@@ -89,9 +109,57 @@ export class Renderer {
     this.cam.z = Math.max(3, Math.min(48, this.cam.z));
   }
 
+  // Cache a static drawing in an offscreen canvas: (w x h) tiles plus a pad on every side,
+  // drawn with the tile's top-left at local (0,0). A crowd of identical goblins then
+  // costs one drawImage each instead of a dozen path fills.
+  sprite(key, w, h, pad, draw) {
+    let s = this.sprites.get(key);
+    if (!s) {
+      const P = 32; s = document.createElement('canvas');
+      s.width = Math.ceil((w + pad * 2) * P); s.height = Math.ceil((h + pad * 2) * P);
+      const c = s.getContext('2d'); c.setTransform(P, 0, 0, P, pad * P, pad * P);
+      draw(c, 1.4 / P); this.sprites.set(key, s);
+    }
+    return s;
+  }
+
+  // Keep the building layer in step with the colony: find buildings that appeared, changed
+  // look or vanished, and repaint just their patches (clipped, so neighbours stay intact).
+  syncBuildingLayer() {
+    const g = this.g, seen = this.bseen, f = ++this.bframe, dirty = [];
+    for (const b of g.buildings.values()) {
+      const key = b.built ? b.type + bodyVariant(b) : null;
+      let o = seen.get(b.id);
+      if (o) { o.f = f; if (o.key === key) continue; dirty.push(o); seen.delete(b.id); }
+      if (key === null) continue;
+      o = { key, f, x0: b.x - 1, y0: b.y - 1, x1: b.x + b.def.w + 1, y1: b.y + b.def.h + 1 };
+      seen.set(b.id, o); dirty.push(o);
+    }
+    for (const [id, o] of seen) if (o.f !== f) { dirty.push(o); seen.delete(id); }
+    if (!dirty.length) return;
+    const L = this.bctx, S = TS, W = g.world.W, H = g.world.H;
+    const paint = (x0, y0, x1, y1) => {
+      L.setTransform(S, 0, 0, S, 0, 0);
+      L.clearRect(x0, y0, x1 - x0, y1 - y0);
+      L.save(); L.beginPath(); L.rect(x0, y0, x1 - x0, y1 - y0); L.clip();
+      for (const b of g.buildings.values()) {
+        if (!b.built || b.x + b.def.w + 1 < x0 || b.x - 1 > x1 || b.y + b.def.h + 1 < y0 || b.y - 1 > y1) continue;
+        L.setTransform(S, 0, 0, S, b.x * S, b.y * S);
+        this.drawBody(L, b.type, b.def.w, b.def.h, bodyVariant(b), 1.4 / S);
+      }
+      L.restore();
+    };
+    if (dirty.length > 40) paint(0, 0, W, H);
+    else for (const o of dirty) paint(Math.max(0, o.x0), Math.max(0, o.y0), Math.min(W, o.x1), Math.min(H, o.y1));
+  }
+
   render(ui) {
     const g = this.g, w = g.world, ctx = this.ctx, cv = this.canvas;
-    while (w.dirtyTiles.length) this.drawTile(w.dirtyTiles.pop());
+    while (w.dirtyTiles.length) {
+      const i = w.dirtyTiles.pop(), tx = i % w.W, ty = (i / w.W) | 0, H = TS / 2;
+      this.drawTile(i);
+      this.mipctx.drawImage(this.cache, tx * TS, ty * TS, TS, TS, tx * H, ty * H, H, H);
+    }
     const { z } = this.cam;
     let shx = 0, shy = 0;
     const quake = g.fx.find(f => f.type === 'quake' && f.life > 0);
@@ -100,9 +168,10 @@ export class Renderer {
     const ox = cv.width / 2 - (this.cam.x + 0.5) * z + shx, oy = cv.height / 2 - (this.cam.y + 0.5) * z + shy;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.imageSmoothingEnabled = z < TS;
-    ctx.setTransform(z / TS, 0, 0, z / TS, ox, oy);
-    ctx.drawImage(this.cache, 0, 0);
+    ctx.imageSmoothingEnabled = false; // smoothing a full-screen blit costs ~5x more
+    if (z < 8) { ctx.setTransform(z * 2 / TS, 0, 0, z * 2 / TS, ox, oy); ctx.drawImage(this.mip, 0, 0); }
+    else { ctx.setTransform(z / TS, 0, 0, z / TS, ox, oy); ctx.drawImage(this.cache, 0, 0); }
+    ctx.imageSmoothingEnabled = true;
     ctx.setTransform(z, 0, 0, z, ox, oy);
     const v = this.view = {
       x0: Math.max(0, Math.floor(this.cam.x - cv.width / 2 / z) - 2), x1: Math.min(w.W - 1, Math.ceil(this.cam.x + cv.width / 2 / z) + 2),
@@ -123,6 +192,13 @@ export class Renderer {
     if (ui && ui.showPlan) {
       ctx.strokeStyle = 'rgba(120,200,255,0.4)'; ctx.lineWidth = 2 / z; ctx.setLineDash([4 / z, 4 / z]);
       ctx.beginPath(); ctx.arc(g.colony.cx + 0.5, g.colony.cy + 0.5, g.colony.ringR, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    this.useLayer = z <= LAYER_Z;
+    if (this.useLayer) {
+      this.syncBuildingLayer();
+      ctx.setTransform(z / TS, 0, 0, z / TS, ox, oy);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(this.blayer, 0, 0); ctx.imageSmoothingEnabled = true;
+      ctx.setTransform(z, 0, 0, z, ox, oy);
     }
     for (const b of g.buildings.values()) {
       if (b.x + b.def.w < v.x0 || b.x > v.x1 || b.y + b.def.h < v.y0 || b.y > v.y1) continue;
@@ -154,12 +230,56 @@ export class Renderer {
       if (p > 0) { ctx.fillStyle = 'rgba(140,200,255,0.55)'; ctx.fillRect(x, y + h - 0.12, w * p, 0.12); }
       return;
     }
+    // static body: already in the building layer when zoomed out, else from the sprite cache
+    if (!this.useLayer) { ctx.translate(x, y); this.drawBody(ctx, b.type, w, h, bodyVariant(b), lw); ctx.translate(-x, -y); }
+    if (b.type === 'trap') return;
+    // live parts
     switch (b.type) {
+      case 'ballista': case 'cannon': {
+        const cn = b.type === 'cannon', a = b.aim ?? -Math.PI / 2;
+        ctx.save(); ctx.translate(x + 0.5, y + 0.5); ctx.rotate(a);
+        if (cn) { ctx.fillStyle = '#222'; ctx.fillRect(-0.1, -0.14, 0.62, 0.28); ctx.beginPath(); ctx.arc(0, 0, 0.2, 0, 7); ctx.fill(); }
+        else { ctx.strokeStyle = '#3a2614'; ctx.lineWidth = lw * 2.2; ctx.beginPath(); ctx.moveTo(-0.15, 0); ctx.lineTo(0.5, 0); ctx.moveTo(0.25, -0.38); ctx.quadraticCurveTo(0.45, 0, 0.25, 0.38); ctx.stroke(); }
+        ctx.restore();
+        if (b.garrison.length) { ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.arc(x + 0.2, y + 0.8, 0.12, 0, 7); ctx.fill(); }
+        if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,200,120,0.3)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.armed.range, 0, 7); ctx.stroke(); }
+        break;
+      }
+      case 'tower': {
+        if (b.garrison.length) {
+          ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.16, 0, 7); ctx.fill();
+          ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.75, y + 0.2); ctx.lineTo(x + 0.75, y - 0.45); ctx.stroke();
+          ctx.fillStyle = '#3d7fd0'; ctx.fillRect(x + 0.75, y - 0.45, 0.35, 0.22);
+        }
+        if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.range, 0, 7); ctx.stroke(); }
+        break;
+      }
+      case 'keep': {
+        ctx.fillStyle = '#b03a2e'; const wave = Math.sin(g.tick * 0.1) * 0.06; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 0.6); ctx.lineTo(x + 2.3, y - 0.45 + wave); ctx.lineTo(x + 1.5, y - 0.25); ctx.fill();
+        break;
+      }
+      case 'smithy': ctx.fillStyle = `rgba(255,${120 + Math.random() * 60 | 0},30,0.8)`; ctx.fillRect(x + 1.37, y + 0.2, 0.2, 0.15); break;
+    }
+    if (b.upgradeTo) { ctx.strokeStyle = 'rgba(140,200,255,0.8)'; ctx.lineWidth = lw; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2); }
+    if (b.decon) { ctx.strokeStyle = 'rgba(255,80,60,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.2); ctx.lineTo(x + w - 0.2, y + h - 0.2); ctx.moveTo(x + w - 0.2, y + 0.2); ctx.lineTo(x + 0.2, y + h - 0.2); ctx.stroke(); }
+    if (b.hp < b.maxHp * 0.98 && !b.crop) {
+      const p = Math.max(0, b.hp / b.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y - 0.22, w, 0.14);
+      ctx.fillStyle = p > 0.5 ? '#7bd06b' : p > 0.25 ? '#e6c040' : '#e04a3a'; ctx.fillRect(x, y - 0.22, w * p, 0.14);
+      if (p < 0.5) { ctx.strokeStyle = 'rgba(20,20,20,0.6)'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.3); ctx.lineTo(x + 0.45, y + 0.55); ctx.lineTo(x + 0.35, y + 0.8); ctx.stroke(); }
+    }
+    if (ui && ui.selected === b) { ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.strokeRect(x - 0.05, y - 0.05, w + 0.1, h + 0.1); }
+  }
+
+  // The unchanging look of a finished building, drawn at local (0,0) into a sprite.
+  drawBody(ctx, type, w, h, va, lw) {
+    const x = 0, y = 0;
+    switch (type) {
       case 'farm': {
         ctx.fillStyle = '#6b4f2a'; ctx.fillRect(x, y, 1, 1);
         ctx.fillStyle = 'rgba(0,0,0,0.18)'; for (let k = 0; k < 4; k++) ctx.fillRect(x, y + 0.12 + k * 0.25, 1, 0.06);
-        if (b.crop.planted) {
-          const gr = b.crop.growth, ripe = gr >= 1;
+        if (va !== null) {
+          const gr = va, ripe = gr >= 1;
           ctx.fillStyle = ripe ? '#e8c547' : `rgb(${70 + gr * 60 | 0},${140 + gr * 40 | 0},50)`;
           const s = 0.06 + gr * 0.1;
           for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) ctx.fillRect(x + 0.14 + j * 0.3, y + 0.08 + k * 0.25, s * 1.4, s);
@@ -185,36 +305,23 @@ export class Renderer {
         break;
       }
       case 'ballista': case 'cannon': {
-        const cn = b.type === 'cannon';
+        const cn = type === 'cannon';
         ctx.fillStyle = cn ? '#4a4a4a' : '#5c4a36'; ctx.fillRect(x - 0.1, y - 0.1, 1.2, 1.2);
         ctx.fillStyle = cn ? '#8c8c8c' : '#9a7a52'; ctx.fillRect(x + 0.02, y + 0.02, 0.96, 0.96);
         ctx.fillStyle = cn ? '#6c6c6c' : '#7a5c3a'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.1 + k * 0.38, y - 0.1, 0.18, 0.18);
-        const a = b.aim ?? -Math.PI / 2;
-        ctx.save(); ctx.translate(x + 0.5, y + 0.5); ctx.rotate(a);
-        if (cn) { ctx.fillStyle = '#222'; ctx.fillRect(-0.1, -0.14, 0.62, 0.28); ctx.beginPath(); ctx.arc(0, 0, 0.2, 0, 7); ctx.fill(); }
-        else { ctx.strokeStyle = '#3a2614'; ctx.lineWidth = lw * 2.2; ctx.beginPath(); ctx.moveTo(-0.15, 0); ctx.lineTo(0.5, 0); ctx.moveTo(0.25, -0.38); ctx.quadraticCurveTo(0.45, 0, 0.25, 0.38); ctx.stroke(); }
-        ctx.restore();
-        if (b.garrison.length) { ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.arc(x + 0.2, y + 0.8, 0.12, 0, 7); ctx.fill(); }
-        if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,200,120,0.3)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.armed.range, 0, 7); ctx.stroke(); }
         break;
       }
       case 'trap': {
-        const armed = b.hp > 1;
+        const armed = va;
         ctx.fillStyle = 'rgba(60,40,24,0.55)'; ctx.fillRect(x + 0.12, y + 0.12, 0.76, 0.76);
         ctx.fillStyle = armed ? '#c9c9c9' : '#6a5a4a';
         for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const px = x + 0.24 + j * 0.26, py = y + 0.24 + k * 0.26; ctx.beginPath(); ctx.moveTo(px - 0.07, py + 0.06); ctx.lineTo(px, py - (armed ? 0.1 : 0.02)); ctx.lineTo(px + 0.07, py + 0.06); ctx.fill(); }
-        return;
+        break;
       }
       case 'tower': {
         ctx.fillStyle = '#5f5f5f'; ctx.fillRect(x - 0.08, y - 0.08, 1.16, 1.16);
         ctx.fillStyle = '#a3a3a3'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.5, 0, 7); ctx.fill();
         ctx.fillStyle = '#7a7a7a'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.3, 0, 7); ctx.fill();
-        if (b.garrison.length) {
-          ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.16, 0, 7); ctx.fill();
-          ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.75, y + 0.2); ctx.lineTo(x + 0.75, y - 0.45); ctx.stroke();
-          ctx.fillStyle = '#3d7fd0'; ctx.fillRect(x + 0.75, y - 0.45, 0.35, 0.22);
-        }
-        if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.range, 0, 7); ctx.stroke(); }
         break;
       }
       case 'keep': {
@@ -223,32 +330,22 @@ export class Renderer {
         ctx.fillStyle = '#6d6d6d'; for (let k = 0; k < 5; k++) { ctx.fillRect(x + 0.2 + k * 0.56, y + 0.2, 0.3, 0.3); ctx.fillRect(x + 0.2 + k * 0.56, y + 2.5, 0.3, 0.3); }
         ctx.fillStyle = '#a8a8a8'; ctx.fillRect(x + 0.9, y + 0.9, 1.2, 1.2);
         ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 1.5); ctx.lineTo(x + 1.5, y - 0.6); ctx.stroke();
-        ctx.fillStyle = '#b03a2e'; const wave = Math.sin(g.tick * 0.1) * 0.06; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 0.6); ctx.lineTo(x + 2.3, y - 0.45 + wave); ctx.lineTo(x + 1.5, y - 0.25); ctx.fill();
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[b.type] || '#777';
+        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[type] || '#777';
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
         ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h / 2 - 0.14);
-        if (b.type === 'infirmary') { ctx.fillStyle = '#c0392b'; ctx.fillRect(x + w / 2 - 0.12, y + 0.4, 0.24, 1.2); ctx.fillRect(x + w / 2 - 0.6, y + h / 2 - 0.12, 1.2, 0.24); }
-        if (b.type === 'smithy') { ctx.fillStyle = '#555'; ctx.fillRect(x + 1.3, y + 0.15, 0.35, 0.5); ctx.fillStyle = `rgba(255,${120 + Math.random() * 60 | 0},30,0.8)`; ctx.fillRect(x + 1.37, y + 0.2, 0.2, 0.15); }
-        if (b.type === 'storehouse') { ctx.fillStyle = '#a77b4a'; ctx.fillRect(x + 0.35, y + 1.15, 0.5, 0.5); ctx.fillRect(x + 1.05, y + 1.15, 0.5, 0.5); }
-        if (b.type === 'library') { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x + 0.45, y + 0.5, 0.45, 0.6); ctx.fillRect(x + 1.1, y + 0.5, 0.45, 0.6); ctx.fillStyle = '#7a5c3a'; ctx.fillRect(x + 0.97, y + 0.45, 0.06, 0.7); }
-        if (b.type === 'market') { for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#e8e0d0' : '#c0392b'; ctx.fillRect(x + 0.15 + k * 0.42, y + 0.15, 0.42, 0.55); } ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.4, y + 1.2, 0.3, 0.3); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 1.1, y + 1.2, 0.4, 0.3); }
-        if (b.type === 'barracks') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.2, y + 0.5); ctx.lineTo(x + 1.8, y + 1.5); ctx.moveTo(x + 1.8, y + 0.5); ctx.lineTo(x + 1.2, y + 1.5); ctx.stroke(); }
+        if (type === 'infirmary') { ctx.fillStyle = '#c0392b'; ctx.fillRect(x + w / 2 - 0.12, y + 0.4, 0.24, 1.2); ctx.fillRect(x + w / 2 - 0.6, y + h / 2 - 0.12, 1.2, 0.24); }
+        if (type === 'smithy') { ctx.fillStyle = '#555'; ctx.fillRect(x + 1.3, y + 0.15, 0.35, 0.5); }
+        if (type === 'storehouse') { ctx.fillStyle = '#a77b4a'; ctx.fillRect(x + 0.35, y + 1.15, 0.5, 0.5); ctx.fillRect(x + 1.05, y + 1.15, 0.5, 0.5); }
+        if (type === 'library') { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x + 0.45, y + 0.5, 0.45, 0.6); ctx.fillRect(x + 1.1, y + 0.5, 0.45, 0.6); ctx.fillStyle = '#7a5c3a'; ctx.fillRect(x + 0.97, y + 0.45, 0.06, 0.7); }
+        if (type === 'market') { for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#e8e0d0' : '#c0392b'; ctx.fillRect(x + 0.15 + k * 0.42, y + 0.15, 0.42, 0.55); } ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.4, y + 1.2, 0.3, 0.3); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 1.1, y + 1.2, 0.4, 0.3); }
+        if (type === 'barracks') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.2, y + 0.5); ctx.lineTo(x + 1.8, y + 1.5); ctx.moveTo(x + 1.8, y + 0.5); ctx.lineTo(x + 1.2, y + 1.5); ctx.stroke(); }
       }
     }
-    if (b.upgradeTo) { ctx.strokeStyle = 'rgba(140,200,255,0.8)'; ctx.lineWidth = lw; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2); }
-    if (b.decon) { ctx.strokeStyle = 'rgba(255,80,60,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.2); ctx.lineTo(x + w - 0.2, y + h - 0.2); ctx.moveTo(x + w - 0.2, y + 0.2); ctx.lineTo(x + 0.2, y + h - 0.2); ctx.stroke(); }
-    if (b.hp < b.maxHp * 0.98 && !b.crop) {
-      const p = Math.max(0, b.hp / b.maxHp);
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y - 0.22, w, 0.14);
-      ctx.fillStyle = p > 0.5 ? '#7bd06b' : p > 0.25 ? '#e6c040' : '#e04a3a'; ctx.fillRect(x, y - 0.22, w * p, 0.14);
-      if (p < 0.5) { ctx.strokeStyle = 'rgba(20,20,20,0.6)'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.3); ctx.lineTo(x + 0.45, y + 0.55); ctx.lineTo(x + 0.35, y + 0.8); ctx.stroke(); }
-    }
-    if (ui && ui.selected === b) { ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.strokeRect(x - 0.05, y - 0.05, w + 0.1, h + 0.1); }
   }
 
   drawColonist(ctx, c, z, ui) {
@@ -318,15 +415,36 @@ export class Renderer {
       if (ui && ui.selected === e) { ctx.strokeStyle = '#ff8080'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, fy, d.r + 0.15, 0, 7); ctx.stroke(); }
       return;
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + d.r * 0.7, d.r, d.r * 0.5, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = e.fleeing ? 0.6 : 1;
-    if (e.type === 'trebuchet') {
+    if (e.type === 'trebuchet') { // its throwing arm moves, so it is drawn live
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + d.r * 0.7, d.r, d.r * 0.5, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#4e3622'; ctx.fillRect(x - 0.6, y - 0.4, 1.2, 0.8);
       ctx.fillStyle = '#222'; for (const ox of [-0.45, 0.45]) for (const oy of [-0.42, 0.42]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 0.11, 0, 7); ctx.fill(); }
       const sw = e.cd > d.cd - 25 ? -1.2 : 0.6;
       ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = lw * 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(sw) * 0.5, y + Math.sin(sw) * 0.5 - 0.3); ctx.lineTo(x + Math.cos(sw) * 0.8, y - Math.sin(sw) * 0.8 - 0.3); ctx.stroke();
       ctx.fillStyle = '#555'; ctx.fillRect(x - Math.cos(sw) * 0.5 - 0.12, y + Math.sin(sw) * 0.5 - 0.42, 0.24, 0.24);
-    } else if (e.type === 'siegetower') {
+    } else {
+      const det = z > 12;
+      if (z > SPRITE_Z) { ctx.translate(x, y); this.drawEnemyBody(ctx, e, d, lw, det); ctx.translate(-x, -y); } // few on screen: crisp vectors
+      else { // crowds: one cached image each
+        const key = e.type === 'siegetower' ? `E:siegetower:${e.unloaded ? '' : e.banner || '#c0392b'}` : `E:${e.type}:${det}`;
+        ctx.drawImage(this.sprite(key, 0, 0, 1.5, (c, slw) => this.drawEnemyBody(c, e, d, slw, det)), x - 1.5, y - 1.5, 3, 3);
+      }
+    }
+    if (e.banner && z > 9 && !d.siege) {
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - d.r * 0.7, y); ctx.lineTo(x - d.r * 0.7, y - d.r - 0.35); ctx.stroke();
+      ctx.fillStyle = e.banner; ctx.fillRect(x - d.r * 0.7, y - d.r - 0.35, 0.22, 0.14);
+    }
+    ctx.globalAlpha = 1;
+    if (e.hp < e.maxHp) this.hpBar(ctx, x, y - d.r - 0.12, e.hp / e.maxHp, true);
+    if (ui && ui.selected === e) { ctx.strokeStyle = '#ff8080'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, d.r + 0.15, 0, 7); ctx.stroke(); }
+  }
+
+  // Shadow and body of a walking invader, centred on local (0,0), for the sprite cache.
+  drawEnemyBody(ctx, e, d, lw, det) {
+    const x = 0, y = 0, z = det ? 99 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + d.r * 0.7, d.r, d.r * 0.5, 0, 0, 7); ctx.fill();
+    if (e.type === 'siegetower') {
       ctx.fillStyle = '#4e3622'; ctx.fillRect(x - 0.55, y - 1.1, 1.1, 1.5);
       ctx.fillStyle = d.color; ctx.fillRect(x - 0.45, y - 1.0, 0.9, 1.3);
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.45, y - 0.9 + k * 0.32, 0.9, 0.05);
@@ -347,13 +465,6 @@ export class Renderer {
       if (d.ranged && z > 12) { ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.arc(x - 0.18, y, 0.2, 2, 4.3); ctx.stroke(); }
       if (e.type === 'brute' && z > 12) { ctx.fillStyle = '#ddd'; ctx.fillRect(x + 0.25, y - 0.35, 0.12, 0.5); }
     }
-    if (e.banner && z > 9 && !d.siege) {
-      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - d.r * 0.7, y); ctx.lineTo(x - d.r * 0.7, y - d.r - 0.35); ctx.stroke();
-      ctx.fillStyle = e.banner; ctx.fillRect(x - d.r * 0.7, y - d.r - 0.35, 0.22, 0.14);
-    }
-    ctx.globalAlpha = 1;
-    if (e.hp < e.maxHp) this.hpBar(ctx, x, y - d.r - 0.12, e.hp / e.maxHp, true);
-    if (ui && ui.selected === e) { ctx.strokeStyle = '#ff8080'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, d.r + 0.15, 0, 7); ctx.stroke(); }
   }
 
   hpBar(ctx, x, y, p, enemy) {
@@ -473,9 +584,14 @@ export class Renderer {
     else if (f >= 0.72 && f < 0.96) dark = 1;
     else if (f >= 0.96) dark = 1 - (f - 0.96) / 0.08;
     else if (f < 0.04) dark = 0.5 - (f / 0.04) * 0.5;
-    if (dark <= 0.01) return;
-    const cv = this.canvas, L = this.light, l = this.lctx, S = 4;
-    if (L.width !== Math.ceil(cv.width / S) || L.height !== Math.ceil(cv.height / S)) { L.width = Math.ceil(cv.width / S); L.height = Math.ceil(cv.height / S); }
+    const L = this.light;
+    if (dark <= 0.01) { if (L.style.display !== 'none') L.style.display = 'none'; return; }
+    if (L.style.display === 'none') L.style.display = '';
+    const cv = this.canvas, l = this.lctx, S = 4;
+    if (L.width !== Math.ceil(cv.width / S) || L.height !== Math.ceil(cv.height / S)) {
+      L.width = Math.ceil(cv.width / S); L.height = Math.ceil(cv.height / S);
+      L.style.width = L.width * S + 'px'; L.style.height = L.height * S + 'px';
+    }
     l.globalCompositeOperation = 'source-over';
     l.setTransform(1, 0, 0, 1, 0, 0);
     l.clearRect(0, 0, L.width, L.height);
@@ -483,11 +599,15 @@ export class Renderer {
     l.globalCompositeOperation = 'destination-out';
     l.setTransform(z / S, 0, 0, z / S, ox / S, oy / S);
     const v = this.view;
+    if (!this.glowImg) { // one soft radial falloff, stamped (scaled, faded) for every light
+      const gc = this.glowImg = document.createElement('canvas'); gc.width = gc.height = 64;
+      const c2 = gc.getContext('2d'), gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
+    }
+    const gi = this.glowImg;
     const glow = (x, y, r, a) => {
       if (x < v.x0 - r || x > v.x1 + r || y < v.y0 - r || y > v.y1 + r) return;
-      const gr = l.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      l.fillStyle = gr; l.fillRect(x - r, y - r, r * 2, r * 2);
+      l.globalAlpha = a; l.drawImage(gi, x - r, y - r, r * 2, r * 2);
     };
     for (const b of g.buildings.values()) {
       if (!b.built) continue;
@@ -500,10 +620,7 @@ export class Renderer {
     let nf = 0;
     for (const i of g.fire.burning) { if (++nf > 260) break; const W = g.world.W; glow(i % W + 0.5, ((i / W) | 0) + 0.5, 3, 0.6); }
     for (const f2 of g.fx) if ((f2.type === 'boom' || f2.type === 'lightning') && f2.life > 0) glow(f2.x + 0.5, f2.y + 0.5, 6, f2.life / f2.max);
-    const ctx = this.ctx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(L, 0, 0, L.width * S, L.height * S);
+    l.globalAlpha = 1;
   }
 
   drawOverlay(ctx, z, ui) {
