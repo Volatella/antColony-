@@ -257,6 +257,14 @@ export class Renderer {
         if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.range, 0, 7); ctx.stroke(); }
         break;
       }
+      case 'monument': { // a plinth and an obelisk with a gilded cap
+        ctx.fillStyle = '#6f6a60'; ctx.fillRect(x + 0.15, y + 0.15, w - 0.3, h - 0.3);
+        ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 0.35, y + 0.35, w - 0.7, h - 0.7);
+        ctx.fillStyle = '#d8d2c4'; ctx.beginPath(); ctx.moveTo(x + 0.75, y + 1.55); ctx.lineTo(x + 0.82, y + 0.45); ctx.lineTo(x + 1.0, y + 0.2); ctx.lineTo(x + 1.18, y + 0.45); ctx.lineTo(x + 1.25, y + 1.55); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x + 1.0, y + 0.45, 0.25, 1.1);
+        ctx.fillStyle = '#e2b45a'; ctx.beginPath(); ctx.moveTo(x + 0.88, y + 0.42); ctx.lineTo(x + 1.0, y + 0.2); ctx.lineTo(x + 1.12, y + 0.42); ctx.fill();
+        break;
+      }
       case 'keep': {
         ctx.fillStyle = '#b03a2e'; const wave = Math.sin(g.tick * 0.1) * 0.06; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 0.6); ctx.lineTo(x + 2.3, y - 0.45 + wave); ctx.lineTo(x + 1.5, y - 0.25); ctx.fill();
         break;
@@ -418,7 +426,7 @@ export class Renderer {
     const g = this.g, cv = this.canvas;
     ctx.font = `bold ${Math.round(Math.max(11, Math.min(16, z * 1.2)))}px sans-serif`; ctx.textAlign = 'center';
     for (const col of g.colonies) {
-      if (!col.alive && !col.keepWasBuilt) continue;
+      if ((!col.alive && !col.keepWasBuilt) || col.resettled !== undefined) continue;
       const sx = (col.cx + 0.5) * z + ox, sy = (col.cy - (z > 12 ? 2.4 : 3)) * z + oy;
       if (sx < -100 || sy < -30 || sx > cv.width + 100 || sy > cv.height + 30) continue;
       const war = g.realm.wars.some(w => w.a === col.id || w.b === col.id);

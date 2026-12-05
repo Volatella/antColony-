@@ -4,6 +4,7 @@ import { CLAN_TEMPERS, CLAN_SPECIALS } from '../sim/defs.js';
 import { STORYTELLERS } from '../sim/director.js';
 import { lifeStage, opinion } from '../sim/social.js';
 import { settlementTitle, relation, warBetween } from '../sim/settlements.js';
+import { ERAS } from '../sim/legacy.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -223,7 +224,9 @@ export class UI {
     const multi = g.colonies.length > 1;
     $('colonyName').textContent = g.colony.name + (multi ? ` · ${settlementTitle(g, g.colony)}` : '');
     $('colonyName').style.color = multi ? g.colony.color : '';
-    $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
+    const age = g.legacy && ERAS[g.legacy.era];
+    $('date').title = age ? `${age.name[0].toUpperCase() + age.name.slice(1)}: ${age.desc}` : '';
+    $('date').textContent = `${g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
     const alive = g.colonists.filter(c => !c.dead && c.col === g.colony.id);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const realm = multi ? g.colonists.filter(c => !c.dead).length : 0;
@@ -261,7 +264,7 @@ export class UI {
       if (l.at) { d.dataset.x = l.at.x; d.dataset.y = l.at.y; }
       d.innerHTML = `<span class="d">D${l.day} ${l.time}</span>${l.at ? '⌖ ' : ''}${esc(l.text)}`;
       box.prepend(d);
-      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
+      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again|dawns:|reclaim the ruins|raises a monument/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
     }
     while (box.children.length > 250) box.lastChild.remove();
   }
@@ -309,8 +312,24 @@ export class UI {
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      <h3 class="sec">Legacy</h3>
+      ${(() => {
+        const age = g.legacy && ERAS[g.legacy.era], rulers = col.rulers || [], mons = bl.filter(b => b.type === 'monument' && b.built);
+        const reign = r => `${esc(r.name)} <span class="muted">(D${r.from}${r.to ? '–' + r.to + (r.end ? ', ' + r.end : '') : '–'})</span>`;
+        return `<div class="kv">
+          ${age ? `<span>Age</span><span title="${esc(age.desc)}">${esc(age.name[0].toUpperCase() + age.name.slice(1))} <span class="muted">since Year ${g.legacy.eraSince}</span></span>` : ''}
+          <span>Ruling house</span><span>${col.house ? 'House ' + esc(col.house) + ` <span class="muted">(${col.houseRulers || 1} steward${(col.houseRulers || 1) > 1 ? 's' : ''})</span>` : 'none'}</span>
+          <span>Stewards so far</span><span>${rulers.length}</span>
+          ${col.past ? `<span>Built on</span><span>the ruins of ${esc(col.name)}${col.past.house ? ', once ruled by House ' + esc(col.past.house) : ''}</span>` : ''}
+          <span>Monuments</span><span>${mons.length}${mons.length ? ' <span class="muted">(+' + Math.min(8, mons.length * 2) + ' mood)</span>' : ''}</span>
+        </div>
+        ${rulers.length ? `<div class="muted" style="font-size:11px;margin:4px 0">${rulers.slice(-5).reverse().map(reign).join('<br>')}</div>` : ''}
+        ${mons.map(b => `<div style="font-size:11px;margin:2px 0">🗿 <i>"${esc(b.inscription || 'To those who came before')}"</i></div>`).join('')}
+        ${(col.deeds || []).length ? `<div class="muted" style="font-size:11px">Deeds awaiting a monument: ${(col.deeds || []).map(d => esc(d.text)).join('; ')}</div>` : ''}
+        ${g.legacy && g.legacy.ages.length > 1 ? `<div class="muted" style="font-size:11px;margin-top:4px">Ages: ${g.legacy.ages.map(a => `Y${a.year} ${esc(ERAS[a.era].name.replace(/^the /, ''))}`).join(' → ')}</div>` : ''}`;
+      })()}
       ${g.colonies.length > 1 ? `<h3 class="sec">Realm <span class="muted" style="text-transform:none;letter-spacing:0">(click to view)</span></h3>
-      ${g.colonies.filter(c => c.alive || c.keepWasBuilt).map(c => {
+      ${g.colonies.filter(c => (c.alive || c.keepWasBuilt) && c.resettled === undefined).map(c => {
         const pop = g.popOf(c), foc = c === col, lord = c.lord >= 0 ? g.colonies[c.lord] : null;
         const war = c !== col && warBetween(g, c, col), rel = c !== col ? Math.round(relation(g, c, col)) : null;
         return `<div data-col="${c.id}" style="cursor:pointer;padding:5px 6px;margin:3px 0;border-radius:6px;border:1px solid ${foc ? '#e2b45a' : 'rgba(255,255,255,0.08)'};${c.alive ? '' : 'opacity:0.5'}">
@@ -409,6 +428,7 @@ export class UI {
         ${b.def.trap ? `<span>Status</span><span>${b.hp > 1 ? 'armed' : 'sprung — awaiting repair'}</span>` : ''}
         ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
         ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
+        ${b.inscription ? `<span>Inscription</span><span><i>"${esc(b.inscription)}"</i></span>` : ''}
         ${b.crop ? `<span>Crop</span><span>${b.crop.planted ? Math.round(b.crop.growth * 100) + '%' : 'fallow'}</span>` : ''}
         ${!b.built ? `<span>Materials</span><span>${Object.entries(b.def.cost).map(([k, v]) => v + ' ' + k).join(', ') || 'none'}${b.paid ? ' ✓' : ''}</span>` : ''}
         ${b.upgradeTo ? `<span>Upgrading to</span><span>${BUILDINGS[b.upgradeTo].name}</span>` : ''}

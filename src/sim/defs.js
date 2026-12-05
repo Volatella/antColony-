@@ -34,6 +34,7 @@ export const BUILDINGS = {
   ballista:  { name: 'Ballista Tower', w: 1, h: 1, hp: 800, cost: { wood: 30, iron: 8 }, work: 120, blocks: true, eblock: true, wall: true, garrison: 2, range: 10, flammable: 0.25, armed: { range: 13, dmg: 38, cd: 70, kind: 'bolt' } },
   cannon:    { name: 'Cannon Tower', w: 1, h: 1, hp: 1100, cost: { stone: 30, iron: 20 }, work: 160, blocks: true, eblock: true, wall: true, garrison: 2, range: 10, armed: { range: 12, dmg: 55, cd: 110, splash: 1.8, kind: 'ball' } },
   trap:      { name: 'Spike Trap', w: 1, h: 1, hp: 31, cost: { wood: 4, iron: 1 }, work: 20, blocks: false, eblock: false, trap: true },
+  monument:  { name: 'Monument', w: 2, h: 2, hp: 900, cost: { stone: 120, wood: 10 }, work: 260, blocks: true, eblock: true, inside: true },
   library:   { name: 'Library', w: 2, h: 2, hp: 350, cost: { wood: 30, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, research: true, flammable: 0.8 },
   market:    { name: 'Market', w: 2, h: 2, hp: 300, cost: { wood: 25, stone: 10 }, work: 110, blocks: true, eblock: true, inside: true, market: true, flammable: 0.7 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },

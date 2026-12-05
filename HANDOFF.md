@@ -16,6 +16,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   path.js                    A* for colonists (budgeted per tick) + Dijkstra flow field for invaders
   game.js                    Game: entities, buildings, damage, projectiles, raids, time, chronicle log, colonies
   settlements.js             the realm: daughter towns, caravans, roads, loyalty, secession, wars and levies
+  legacy.js                  ages (yearly eras), ruling houses & succession, deeds and monuments
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -198,8 +199,41 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     a town short of food now sows first.
   - Ideas left: diplomacy cards (marriages between towns, alliances); towns sending soldiers to help a besieged
     neighbour; specialised towns (mining/fishing) based on site; proper road building; capture of the capital.
-- [ ] **Phase 9: Ages & legacy** — long-run arcs: dynasties of stewards, monuments, a world that remembers fallen
-  towns (ruins to resettle), eras that change the clans and the land (ideas; pick what makes the best next step).
+- [x] **Phase 9: Ages & legacy** — long-run arcs: dynasties of stewards, monuments, ruins to resettle, eras.
+  - **Ages** (`legacy.js`, `ERAS`): every year (24 days) begins a new age, never one of the last two: Plenty
+    (crops ×1.4, births ×1.4, weaker clans), Iron (clans grow ×1.3, more sieges and warlords, mining ×1.3, towns
+    chafe), Wolves (beasts ×3, trolls), Ash (droughts, wildfire, crops ×0.85), Kings (loyalty and relations rise,
+    caravans), Omens (fate acts ×1.35 as often, horrors, plague, quakes, blessings), the Long Winter (snow and
+    blizzards, crops ×0.8). Year 2 is never Iron, Omens or Winter. Hooks are `eraMul` / `eraAdd` / `eraEvent` /
+    `eraWeather`, read by crops (game), births (social), mood (colonist), mining (colonist), weather tables,
+    storyteller event weights and pace (director), raid size (director), clan growth (factions), loyalty and
+    relations (settlements). State: `g.legacy = { era, eraSince, ages[] }` (ids only; `ERAS` is never saved).
+  - **Ruling houses**: every steward change goes through `setSteward` (social.js elections, riots, deaths), which
+    keeps `col.rulers` and the ruling `col.house` (the steward's surname). When a steward dies, their eldest grown
+    child succeeds unless the town hates them (`succession`); elections favour the ruling house. A new surname in
+    the seat announces "House X rises"; three distinct stewards of one house is a deed.
+  - **Deeds & monuments**: `addDeed` queues up to 4 deeds per town: a siege, warlord or big raid held off, a rival
+    town's host thrown back, a boss slain by a colonist (named), a champion's death, a conquest, settlers sent out, a
+    town reborn, three generations of a house. A town of ≥32 with 320+ stone, a finished ring, food and no alarm
+    raises a **monument** (2×2, 120 stone) inscribed with the oldest deed. Each monument gives +2 mood to its town (max
+    +8); building one cheers everyone, losing one grieves them. Inspect shows the inscription.
+  - **Ruins**: fallen towns stay on the map with their buildings and memory. A crowded town prefers to send its
+    settlers to a ruin 40–150 tiles away (75%) with no living town within 40. The new town keeps the old name and
+    colours and takes over everything still standing (keep, walls, houses, monuments), the ring, half the stores
+    left, the techs and unfinished deeds, plus a deed of its own. Ambushed settlers free the ruin again.
+  - **UI**: the top bar shows the age (hover for its description). The Colony tab has a Legacy section: age, ruling
+    house, past stewards, monuments with inscriptions, deeds waiting, the ages so far. Banners for a new age,
+    reclaimed ruins and new monuments. The exported story opens each year with its age and ends with a "Towns and
+    their houses" section.
+  - Balance check: 8 seeds × 60 days against `main` (Fateweaver): all towns survive in both; the new version ends
+    with more people in 6 of 8 seeds, 2–6 monuments each.
+  - Saves: no version bump: all new state is plain data and initialised lazily (Phase 8 saves load and gain the
+    legacy fields as they play).
+  - Ideas left: heirs as a power target (Anoint an heir); monuments to the Director's own miracles; ages chosen by
+    the Director (a power to end an age early); rival claimants and civil strife inside a house.
+- [ ] **Phase 10: Diplomacy & alliances** — marriages between ruling houses, alliances that send soldiers to a
+  besieged friend, envoys between towns, specialised towns by site (mines, fisheries, timber camps), Director
+  powers to arrange marriages or break alliances (ideas; pick what makes the best next step).
 
 ## Known gaps / ideas backlog
 

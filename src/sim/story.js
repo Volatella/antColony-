@@ -1,5 +1,6 @@
 import { DAYS_PER_SEASON, SEASONS, TECHS } from './defs.js';
 import { STORYTELLERS } from './director.js';
+import { ERAS } from './legacy.js';
 
 // Turn the colony's annals into a readable chronicle (Markdown).
 const MARK = { death: '✝', bad: '⚔', good: '✦', story: '❦', warn: '⚑', build: '⚒' };
@@ -16,9 +17,11 @@ export function chronicleStory(g) {
   out.push('');
   const first = g.annals.length ? g.annals[0].day : 1;
   if (first > 1) out.push(`*(The earliest pages, before day ${first}, have crumbled away.)*\n`);
-  let lastSeason = null, lastDay = null;
+  let lastSeason = null, lastDay = null, lastYear = null;
+  const ageOf = y => { const a = g.legacy ? g.legacy.ages.filter(x => x.year <= y).pop() : null; return a ? ERAS[a.era] : null; };
   for (const e of g.annals) {
     const key = `${yearOf(e.day)}-${seasonOf(e.day)}`;
+    if (yearOf(e.day) !== lastYear) { lastYear = yearOf(e.day); const a = ageOf(lastYear); if (a) out.push(`\n# Year ${lastYear}: ${a.name[0].toUpperCase() + a.name.slice(1)}\n\n*${a.desc}*\n`); }
     if (key !== lastSeason) { lastSeason = key; out.push(`\n## ${seasonOf(e.day)} of Year ${yearOf(e.day)}\n`); lastDay = null; }
     if (e.day !== lastDay) { lastDay = e.day; out.push(`\n**Day ${e.day}**\n`); }
     out.push(`- ${MARK[e.kind] || '·'} *${e.time}* — ${e.text}`);
@@ -34,6 +37,15 @@ export function chronicleStory(g) {
   if (g.factions) {
     out.push('\n### The clans\n');
     for (const c of g.factions.clans) out.push(`- **${c.name[0].toUpperCase() + c.name.slice(1)}** (${c.temper}), led by ${c.chief}: ${c.raids} attacks, ${c.losses} warriors lost, ${c.tributes} tributes taken, ${c.refusals} refused. ${c.alive ? (c.truceUntil > g.tick ? 'At truce.' : c.grudge > 60 ? 'Thirsting for revenge.' : 'Watching.') : 'Broken.'}`);
+  }
+  if (g.colonies && g.colonies.length) {
+    out.push('\n### Towns and their houses\n');
+    for (const c of g.colonies) {
+      if (!c.keepWasBuilt && !c.alive) continue;
+      const mons = [...g.buildings.values()].filter(b => b.col === c.id && b.type === 'monument' && b.built).map(b => `"${b.inscription}"`);
+      const houses = [...new Set((c.rulers || []).map(r => r.house))];
+      out.push(`- **${c.name}**${c.alive ? '' : c.resettled !== undefined ? ' (fell, later resettled)' : ' (fallen)'}: ${(c.rulers || []).length} stewards${houses.length ? ` of House ${houses.join(', House ')}` : ''}.${mons.length ? ' Monuments: ' + mons.join('; ') + '.' : ''}`);
+    }
   }
   const heroes = [...alive.map(c => ({ name: c.name, kills: c.kills || 0, fate: 'still standing' })), ...(st.memorial || []).map(m => ({ name: m.name, kills: m.kills, fate: `fell on day ${m.day}, ${m.how}` }))]
     .filter(h => h.kills > 0).sort((a, b) => b.kills - a.kills).slice(0, 8);

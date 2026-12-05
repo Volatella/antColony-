@@ -75,6 +75,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
   ambush them. Daughters owe their lord loyalty and may break away; towns that come to hate each other go to war,
   marching their own soldiers and battering rams on each other's walls — razing a keep makes its town a vassal. The
   Realm powers let you lead settlers, whisper sedition, stoke a border war or broker peace.
+- **Ages & legacy**: each year the world turns to a new age (Plenty, Iron, Wolves, Ash, Kings, Omens, the Long
+  Winter) that tilts harvests, weather, the clans and fate. Stewards found ruling houses and pass the seat to their
+  children; great deeds are carved into monuments; fallen towns leave ruins that later settlers reclaim.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
 export const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
@@ -69,7 +70,7 @@ export function onDeath(g, u) {
     else if (c.col === u.col) g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
   }
   const col = g.colony;
-  if (col.stewardId === u.id) { col.stewardId = 0; g.say(`The colony mourns its steward, ${u.name}.`, 'death'); }
+  if (col.stewardId === u.id) { g.say(`${col.name} mourns its steward, ${u.name}${col.house ? ' of House ' + col.house : ''}.`, 'death'); succession(g, col, u, g.members()); }
   if (col.captainId === u.id) { col.captainId = 0; g.say(`Captain ${u.name} has fallen. The soldiers need a new leader.`, 'death'); }
 }
 
@@ -100,11 +101,12 @@ function elect(g, alive) {
   for (const cand of adults) {
     let s = cand.mood * 0.2;
     for (const o of alive) if (o !== cand) s += opinion(o, cand);
+    if (col.house && houseOf(cand) === col.house) s += alive.length * 3; // the ruling house has the advantage
     if (s > bs) { bs = s; best = cand; }
   }
   if (best && best.id !== col.stewardId) {
     const old = g.members().find(c => c.id === col.stewardId && !c.dead);
-    col.stewardId = best.id;
+    setSteward(g, col, best, old ? 'replaced' : 'vacant');
     g.say(old ? `${best.name} replaces ${old.name} as steward of ${col.name}.` : `${best.name} is chosen as steward of ${col.name}.`, 'story', { x: best.x, y: best.y });
   }
   const soldiers = alive.filter(c => c.role === 'soldier' && !isChild(c));
@@ -155,7 +157,7 @@ export function dailySocial(g) {
     const p = alive.find(o => o.id === c.partner);
     if (!p || p.sex !== 'm') continue;
     if (col.res.food < pop * 2.5 || mood < 38) continue;
-    if (g.rng.chance(0.12 * fert)) {
+    if (g.rng.chance(0.12 * fert * eraMul(g, 'births'))) {
       const fam = g.rng.chance(0.5) ? surname(p) : surname(c);
       const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
       baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
@@ -187,7 +189,7 @@ function riot(g, alive) {
   col.unrest -= 45;
   g.say(`Riot! ${angry.length} furious colonists turn on the ${tgt.def.name.toLowerCase()}.`, 'bad', { x: tgt.x, y: tgt.y });
   const st = g.members().find(c => c.id === col.stewardId);
-  if (st && g.rng.chance(0.5)) { col.stewardId = 0; g.say(`The crowd demands a new steward. ${st.name} steps down.`, 'warn'); }
+  if (st && g.rng.chance(0.5)) { setSteward(g, col, null, 'deposed'); g.say(`The crowd demands a new steward. ${st.name} steps down.`, 'warn'); }
 }
 
 export function festival(g) {

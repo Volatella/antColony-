@@ -13,6 +13,7 @@ import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
 import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer } from './settlements.js';
+import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentLost } from './legacy.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 240, MAP_H = 176;
@@ -53,6 +54,7 @@ export class Game {
     this.director = new Director(this, opts);
     this.makeColony(Math.floor(W / 2), Math.floor(H / 2), opts.colonyName || 'Hearthmoor', null);
     initSettlements(this);
+    initLegacy(this);
     initFactions(this);
     initCards(this);
     this.found();
@@ -232,6 +234,7 @@ export class Game {
   onBuilt(b, initial) {
     const col = this.colonies[b.col];
     if (b.type === 'keep' && col) { const again = col.keepWasBuilt; col.keepId = b.id; col.keepWasBuilt = true; if (!initial) this.say(again ? `The keep of ${col.name} rises again from the ashes.` : `The keep of ${col.name} is raised. A new settlement is born.`, 'good', { x: b.x, y: b.y }); }
+    if (b.type === 'monument' && !initial) onMonumentBuilt(this, b);
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`A ${b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -245,6 +248,7 @@ export class Game {
     const col = this.colonies[b.col];
     if (col && col !== this.colony) return this.within(col, () => this.removeBuilding(b, destroyed));
     this.buildings.delete(b.id);
+    if (b.type === 'monument' && b.built) onMonumentLost(this, b);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
       const i = w.idx(xx, yy); if (w.bgrid[i] === b.id) { w.bgrid[i] = 0; w.refreshTile(i); }
@@ -354,12 +358,14 @@ export class Game {
       this.stats.memorial.push({ col: this.colony.name, name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
+      if (u.hero) addDeed(this, this.colony, `In memory of ${u.name}, Champion of ${this.colony.name}`);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
       this.stats.killed++;
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
+      if (u.def.boss && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
       if (u.def.boss) { if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
   }
@@ -419,6 +425,7 @@ export class Game {
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); }
     this.use(cap);
     updateSettlements(this);
+    updateLegacy(this);
     this.use(cap);
     this.director.update();
     this.weather.update();
@@ -499,6 +506,8 @@ export class Game {
             rc.threatMemory += r.size / 10;
             if (r.kind !== 'horrors') for (const c of this.colonists) if (c.col === rc.id) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
             this.within(rc, () => r.levy ? onLevyEnd(this, r) : onRaidEnd(this, r));
+            if (!r.levy && rc.alive && (r.kind === 'siege' || r.kind === 'warlord' || r.size >= 45)) addDeed(this, rc, `${rc.name} held against ${r.name.replace(/^The /, 'the ')} in Year ${this.year}`);
+            if (r.levy && !r.won && rc.alive) addDeed(this, rc, `${rc.name} threw back the host of ${(this.colonies[r.fromCol] || rc).name} in Year ${this.year}`);
           }
           if (r.alive === 0) r.done = true;
         }
@@ -510,12 +519,12 @@ export class Game {
 
   updateBuildings() {
     const g = this, season = this.seasonIdx;
-    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow');
+    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow'), cropEra = eraMul(this, 'crops');
     const sight = this.weather.get('sight');
     for (const b of this.buildings.values()) {
       if (!b.built) continue;
       if (b.crop && b.crop.planted && b.crop.growth < 1) {
-        b.crop.growth = Math.min(1, b.crop.growth + growRate * (this.director.harvestBoost > this.tick ? 3 : 1));
+        b.crop.growth = Math.min(1, b.crop.growth + growRate * cropEra * (this.director.harvestBoost > this.tick ? 3 : 1));
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
       // armed structures (keep, ballistae, cannons) fire on their own

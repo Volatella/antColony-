@@ -1,4 +1,5 @@
 import { DAY_TICKS, ENEMIES, RAIDER_CLANS, CLAN_COLORS, CLAN_TEMPERS, CLAN_SPECIALS, CHIEF_NAMES, CHIEF_EPITHETS } from './defs.js';
+import { eraMul } from './legacy.js';
 
 // Raider clans: persistent factions that remember. Each has a home side of the map,
 // a war strength that grows back over time, a grudge (rises when its warriors die or
@@ -115,7 +116,7 @@ export function dailyFactions(g) {
   for (const c of liveClans(g)) {
     const fighting = g.enemies.some(e => !e.dead && g.raids.get(e.raid)?.clan === c.id);
     if (c.strength <= 0 && !fighting) { shatter(g, c); continue; }
-    c.strength = Math.min(220 + g.day * 6, c.strength + 10 + g.day * 0.4);
+    c.strength = Math.min((220 + g.day * 6) * eraMul(g, 'clans'), c.strength + (10 + g.day * 0.4) * eraMul(g, 'clans'));
     c.grudge = clamp(c.grudge * 0.97 - 0.3, 0, 100);
     c.fear = clamp(c.fear * 0.9 - 1, 0, 100);
     // a cowed clan sends gifts to buy peace
