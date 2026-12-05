@@ -21,6 +21,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   director.js                player powers (Influence) + autonomous storyteller
 src/render/renderer.js       Canvas2D renderer: cached terrain, buildings, units, fx, night lighting, minimap
 src/ui/ui.js                 DOM panels: powers, chronicle, colony stats, inspector, input
+src/updater.js               polls version.json on the hosted build and reloads/offers the new deploy
 tools/smoke.mjs              headless test; tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
 ```
 

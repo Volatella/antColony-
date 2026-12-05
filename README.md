@@ -9,7 +9,10 @@ meteors, earthquakes, wildfires, droughts and blizzards, or grant harvests, refu
 
 ## Play
 
-- **Online:** https://volatella.github.io/antColony-/ (deployed from `main` by GitHub Pages)
+- **Online (auto-updating):** https://volatella.github.io/antColony-/ (deployed from `main` by GitHub Pages). Every
+  merge to `main` redeploys; an open tab checks for a new build every 2 minutes (and when you come back to it),
+  reloads by itself on the title screen and offers *Reload now / Later* mid-game (Reload now autosaves; pick *Continue* to resume). Bookmark it or install it to your
+  home screen. One-time setup: *Settings → Pages → Source: GitHub Actions*.
 - **Offline, single file:** open `dist/bulwark.html` in any modern browser by double-clicking it.
 - **From source:** `node tools/serve.mjs` then open http://localhost:8080
 

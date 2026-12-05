@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="dev">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bulwark: The Director</title>
 <link rel="stylesheet" href="style.css">
@@ -52,6 +53,7 @@
 <canvas id="minimap" width="240" height="180"></canvas>
 <div id="banner"></div>
 <div id="hint"></div>
+<div id="update" class="hidden"><span class="msg"></span><button class="go">Reload now</button><button class="later">Later</button></div>
 <div id="card" class="hidden"></div>
 
 <div id="start" class="modal">
@@ -73,6 +75,7 @@
       <label class="check"><input type="checkbox" id="sandboxIn"> Unlimited influence (god mode)</label>
     </div>
     <button id="begin" class="big">Begin</button>
+    <div id="buildTag" class="muted buildtag"></div>
     <div id="continueBox"></div>
   </div>
 </div>

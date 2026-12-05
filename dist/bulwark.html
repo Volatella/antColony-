@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="dev">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bulwark: The Director</title>
 <style>
@@ -70,6 +71,10 @@ canvas.spark { width: 100%; height: 60px; background: rgba(255,255,255,0.03); bo
 .form label { display: grid; gap: 4px; color: var(--muted); }
 button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; background: var(--accent); color: #1a1408; border: none; }
 .card ul { padding-left: 18px; }
+#update { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #1c1e25; border: 1px solid var(--accent); max-width: 520px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
+#update.hidden { display: none; }
+#update .msg { flex: 1; font-size: 13px; }
+.buildtag { margin-top: 10px; font-size: 11px; text-align: center; opacity: 0.6; }
 
 /* Phase 6: saves, stats, story, event cards */
 .card.wide { width: min(980px, 92vw); max-height: 88vh; overflow: auto; }
@@ -142,6 +147,7 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
 <canvas id="minimap" width="240" height="180"></canvas>
 <div id="banner"></div>
 <div id="hint"></div>
+<div id="update" class="hidden"><span class="msg"></span><button class="go">Reload now</button><button class="later">Later</button></div>
 <div id="card" class="hidden"></div>
 
 <div id="start" class="modal">
@@ -163,6 +169,7 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
       <label class="check"><input type="checkbox" id="sandboxIn"> Unlimited influence (god mode)</label>
     </div>
     <button id="begin" class="big">Begin</button>
+    <div id="buildTag" class="muted buildtag"></div>
     <div id="continueBox"></div>
   </div>
 </div>
@@ -5062,6 +5069,52 @@ const loadString = str => deserialize(JSON.parse(str));
 return { SAVE_VERSION, serialize, deserialize, saveString, loadString };
 })();
 
+// ---- src/updater.js ----
+__mods["src/updater.js"] = (() => {
+const { saveString } = __mods["src/sim/save.js"];
+// Auto-update for the hosted build. The deploy workflow stamps <meta name="build"> with the commit and publishes a
+// matching version.json; this polls it and picks up new deploys. With no game running it reloads straight away;
+// mid-game it offers a reload that autosaves first, so the world can be continued from the start screen. Local/offline builds ("dev") never check.
+
+const CHECK_MS = 2 * 60 * 1000;
+
+function startUpdater(app) {
+  const build = document.querySelector('meta[name="build"]')?.content || 'dev';
+  const tag = document.getElementById('buildTag');
+  if (tag) tag.textContent = build === 'dev' ? 'dev build' : `build ${build}`;
+  if (build === 'dev' || !/^https?:$/.test(location.protocol)) return;
+
+  let offered = null;
+  const reloadTo = next => location.replace(`${location.pathname}?v=${encodeURIComponent(next)}`);
+  async function check() {
+    try {
+      const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const { build: next } = await res.json();
+      if (!next || next === build) return;
+      // Reload on our own only once per build: if the page we got back is still stale (CDN cache), offer instead.
+      const tried = new URLSearchParams(location.search).get('v') === next;
+      if (!app.game && !tried) return reloadTo(next);
+      if (offered === next) return;
+      offered = next;
+      const bar = document.getElementById('update');
+      bar.querySelector('.msg').textContent = `A new version of Bulwark is out (${next}). Your world is saved on reload: pick Continue to resume it.`;
+      bar.querySelector('.go').onclick = () => {
+        try { if (app.game) localStorage.setItem('bulwark.autosave', saveString(app.game)); } catch { /* storage full: reload anyway */ }
+        reloadTo(next);
+      };
+      bar.querySelector('.later').onclick = () => bar.classList.add('hidden');
+      bar.classList.remove('hidden');
+    } catch { /* offline or mid-deploy: try again later */ }
+  }
+  setInterval(check, CHECK_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  check();
+}
+
+return { startUpdater };
+})();
+
 // ---- src/sim/story.js ----
 __mods["src/sim/story.js"] = (() => {
 const { DAYS_PER_SEASON, SEASONS, TECHS } = __mods["src/sim/defs.js"];
@@ -5372,7 +5425,9 @@ const { Game } = __mods["src/sim/game.js"];
 const { TICKS_PER_SEC } = __mods["src/sim/defs.js"];
 const { Renderer } = __mods["src/render/renderer.js"];
 const { UI } = __mods["src/ui/ui.js"];
+const { startUpdater } = __mods["src/updater.js"];
 const { Extras } = __mods["src/ui/extras.js"];
+
 
 
 
@@ -5403,6 +5458,7 @@ const app = {
   },
 };
 app.ui = new UI(app);
+startUpdater(app);
 app.extras = new Extras(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
