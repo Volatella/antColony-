@@ -1,0 +1,35 @@
+// Auto-update for the hosted build. The deploy workflow stamps <meta name="build"> with the commit and publishes a
+// matching version.json; this polls it and picks up new deploys. With no game running it reloads straight away;
+// mid-game it offers a reload instead of throwing the world away. Local/offline builds ("dev") never check.
+const CHECK_MS = 2 * 60 * 1000;
+
+export function startUpdater(app) {
+  const build = document.querySelector('meta[name="build"]')?.content || 'dev';
+  const tag = document.getElementById('buildTag');
+  if (tag) tag.textContent = build === 'dev' ? 'dev build' : `build ${build}`;
+  if (build === 'dev' || !/^https?:$/.test(location.protocol)) return;
+
+  let offered = null;
+  const reloadTo = next => location.replace(`${location.pathname}?v=${encodeURIComponent(next)}`);
+  async function check() {
+    try {
+      const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const { build: next } = await res.json();
+      if (!next || next === build) return;
+      // Reload on our own only once per build: if the page we got back is still stale (CDN cache), offer instead.
+      const tried = new URLSearchParams(location.search).get('v') === next;
+      if (!app.game && !tried) return reloadTo(next);
+      if (offered === next) return;
+      offered = next;
+      const bar = document.getElementById('update');
+      bar.querySelector('.msg').textContent = `A new version of Bulwark is out (${next}).${app.game ? ' Reloading starts a new world.' : ''}`;
+      bar.querySelector('.go').onclick = () => reloadTo(next);
+      bar.querySelector('.later').onclick = () => bar.classList.add('hidden');
+      bar.classList.remove('hidden');
+    } catch { /* offline or mid-deploy: try again later */ }
+  }
+  setInterval(check, CHECK_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  check();
+}

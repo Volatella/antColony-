@@ -2,6 +2,7 @@ import { Game } from './sim/game.js';
 import { TICKS_PER_SEC } from './sim/defs.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
+import { startUpdater } from './updater.js';
 
 const $ = id => document.getElementById(id);
 
@@ -18,6 +19,7 @@ const app = {
   },
 };
 app.ui = new UI(app);
+startUpdater(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize); resize();
