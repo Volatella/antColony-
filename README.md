@@ -50,6 +50,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   Ballistics and gunpowder turn towers into ballista and cannon towers; spike traps line the approaches; earthworks
   dig a ditch that slows attackers; plate armor, dressed stone, fortification, crop rotation and herbal medicine
   strengthen the town. A market sells surplus timber.
+- **Raider clans** remember. Each has its own lands, temper, specialties and chieftain; grudges grow with every
+  warrior slain and every refused tribute, crushing defeats breed fear (and gifts), and a broken clan is replaced by a
+  new power. Envoys demand tribute and the colony decides whether to pay. Sappers tunnel under walls, trebuchets batter
+  towers from afar, siege towers unload warriors over the ramparts, and wyvern riders ignore walls entirely.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

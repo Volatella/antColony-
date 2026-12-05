@@ -1,5 +1,6 @@
 import { POWERS, BUILDINGS, TRAITS, DAY_TICKS, TECHS } from '../sim/defs.js';
 import { garrisonCap } from '../sim/research.js';
+import { CLAN_TEMPERS, CLAN_SPECIALS } from '../sim/defs.js';
 import { STORYTELLERS } from '../sim/director.js';
 import { lifeStage, opinion } from '../sim/social.js';
 
@@ -129,6 +130,14 @@ export class UI {
     $('log').addEventListener('click', e => {
       const el = e.target.closest('.e.at'); if (!el) return;
       this.r.cam.x = Number(el.dataset.x); this.r.cam.y = Number(el.dataset.y); this.follow = false;
+    });
+    $('tab-colony').addEventListener('click', e => {
+      const el = e.target.closest('[data-clan]'); if (!el) return;
+      const f = this.g.factions, id = Number(el.dataset.clan);
+      f.focus = f.focus === id ? null : id;
+      const c = f.clans.find(k => k.id === id);
+      this.hint(f.focus ? `Clan powers now target ${c.name}.` : 'Clan powers target the most fitting clan.');
+      this.colonyTab();
     });
     $('tab-inspect').addEventListener('click', e => {
       const a = e.target.closest('[data-act]'); if (!a) return;
@@ -276,6 +285,17 @@ export class UI {
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      <h3 class="sec">Clans <span class="muted" style="text-transform:none;letter-spacing:0">(click to target with clan powers)</span></h3>
+      ${g.factions.clans.filter(c => c.alive).map(c => {
+        const truce = c.truceUntil > g.tick, foc = g.factions.focus === c.id;
+        const bar = (v, col) => `<span style="display:inline-block;width:32px;height:6px;margin-right:4px;background:#333;border-radius:3px;vertical-align:middle"><span style="display:block;height:6px;width:${Math.max(0, Math.min(100, v))}%;background:${col};border-radius:3px"></span></span>`;
+        return `<div data-clan="${c.id}" class="clan${foc ? ' foc' : ''}" style="cursor:pointer;padding:5px 6px;margin:3px 0;border-radius:6px;border:1px solid ${foc ? '#e2b45a' : 'rgba(255,255,255,0.08)'}">
+          <div><i style="display:inline-block;width:10px;height:10px;background:${c.color};border-radius:2px;margin-right:6px"></i><b>${esc(c.name[0].toUpperCase() + c.name.slice(1))}</b>
+          <span class="muted"> · ${CLAN_TEMPERS[c.temper].name}${truce ? ' · <span style="color:#8fdc7a">truce</span>' : ''}</span></div>
+          <div class="muted" style="font-size:11px">Chief ${esc(c.chief)} · ${c.specials.map(k => CLAN_SPECIALS[k].name).join(', ')} · ${c.raids} attacks</div>
+          <div style="font-size:11px;white-space:nowrap">Might ${bar(c.strength / 5, '#c0603a')} Grudge ${bar(c.grudge, '#e04a3a')} Fear ${bar(c.fear, '#7fb0e0')}</div>
+        </div>`; }).join('')}
+      ${g.factions.envoys.length ? `<div class="muted">An envoy is ${g.factions.envoys.some(v => v.stage === 'wait') ? 'at the gates' : 'on the road'}.</div>` : ''}
       <h3 class="sec">Research</h3>
       ${(() => { const T = col.tech; const cur = TECHS.find(t => t.id === T.current);
         const bar = cur ? this.bars([[esc(cur.name), T.points / cur.cost * 100, '#b48cff']]) + `<div class="muted">${esc(cur.desc)}</div>` : `<div class="muted">${cnt('library') ? (T.done.length >= TECHS.length ? 'All knowledge mastered.' : 'Choosing a new subject…') : 'No library yet — scholars need one (pop 20+).'}</div>`;
@@ -340,7 +360,7 @@ export class UI {
       <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
     } else if (s.kind === 'enemy') {
       const raid = g.raids.get(s.raid);
-      h = `<h3 class="sec">${esc(s.def.name)}</h3><div class="muted">${raid ? esc(raid.name) : ''}${s.fleeing ? ' · fleeing' : ''}</div>
+      h = `<h3 class="sec">${esc(s.name ? s.name + ', ' + s.def.name : s.def.name)}</h3><div class="muted">${raid ? esc(raid.name) : ''}${s.burrowed ? ' · tunnelling' : ''}${s.fleeing ? ' · fleeing' : ''}</div>
       ${this.bars([['Health', s.hp / s.maxHp * 100, '#e85a4a']])}
       <div class="kv"><span>Damage</span><span>${s.def.dmg}</span><span>vs structures</span><span>${s.def.bdmg}</span><span>Speed</span><span>${s.def.speed}</span></div>
       <div class="row" style="display:flex;gap:6px"><button data-act="follow">Follow</button><button data-act="smite">Smite (3)</button></div>`;

@@ -72,9 +72,22 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   cram 110 people into r=17), and the flow-field Dijkstra got a settled-node marker — float32 rounding was reopening
   settled tiles, making some maps' rebuilds 60 ms instead of 5 ms.
   Not done (ideas for later): catapults, double walls/bastions, armor tiers beyond one, lumber camps/quarries.
-- [ ] **Phase 5: Enemy factions** — persistent raider clans with memory and grudges, envoys demanding tribute
-  (the colony decides), trebuchets and siege towers, sappers that tunnel under walls, flying monsters that ignore walls,
-  more bosses. Powers: Bribe a clan, Curse a clan, Rally the horde.
+- [x] **Phase 5: Enemy factions** — `src/sim/factions.js`, state in `g.factions` (`clans`, `envoys`, `focus`).
+  Four clans at a time, each with a home side of the map (`side` angle → `clanEdge`), temper (bloodthirsty, greedy,
+  cunning, proud), two specialties (`CLAN_SPECIALS`: sappers, trebuchets, siege towers, wyvern riders, fire archers,
+  brutes) and a named chieftain. Strength regrows daily and is spent by losses (`onEnemyKilled`); grudge rises with
+  kills and refused tribute; fear rises when war hosts are crushed (`onRaidEnd`) — feared clans send gifts and a truce.
+  A clan at ≤0 strength is shattered and a new clan rises 4–7 days later. The storyteller's raid/siege/warlord picks a
+  clan by grudge × strength × (1 − fear) (`pickClan`); war hosts scale with `clanPoints` and add specialty troops
+  (`clanExtras`), plus the chieftain (boss; killing him guts the clan) when grudge ≥ 70 in a siege. Envoys ride in
+  under a white flag and demand food/wood/iron; the colony pays if the clan looks stronger than it (`decide`,
+  brave captains are prouder) and can spare it, otherwise one vendetta raid is scheduled (respects a 1.5-day gap).
+  New invaders in `enemy.js`: sappers burrow at R+5 (hidden from `ehash`, untargetable), tunnel to R−4 and emerge;
+  trebuchets stop at range 15 and lob splash stones at towers/walls (enemy splash now hits buildings and colonists);
+  siege towers dock at a wall and unload 6 warriors inside; wyvern riders fly over everything (`fly`); mountain troll
+  boss regenerates. Powers: Sappers, Wyvern Riders, Mountain Troll, Rally the Horde, Bribe a Clan, Curse a Clan, Send
+  an Envoy. Colony tab lists clans (click to focus clan powers). Research scoring reacts to the new threats.
+  Known caveat: `director.pending` holds closures (vendettas, rally) — Phase 6 save/load must serialise these as data.
 - [ ] **Phase 6: Persistence & spectating** — save/load (localStorage + file), chronicle export as a story, statistics
   screen with graphs, cinematic auto-camera that follows the action, event cards with choices for the director.
 - [ ] **Phase 7: Audio & performance** — WebAudio procedural ambience, combat, alarm bells; move the sim into a Web

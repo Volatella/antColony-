@@ -129,7 +129,9 @@ export class Renderer {
       this.drawBuilding(ctx, b, z, ui);
     }
     for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
-    for (const e of g.enemies) if (!e.dead && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
+    for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
@@ -283,12 +285,54 @@ export class Renderer {
     }
   }
 
+  drawEnvoy(ctx, v, z) {
+    const x = v.x + 0.5, y = v.y + 0.5, lw = 1 / z;
+    const c = this.g.factions.clans.find(k => k.id === v.clan);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 0.3, 0.45, 0.2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(x, y + 0.05, 0.42, 0.22, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = c ? c.color : '#ccc'; ctx.beginPath(); ctx.arc(x, y - 0.2, 0.22, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.25, y + 0.1); ctx.lineTo(x + 0.25, y - 0.9); ctx.stroke();
+    ctx.fillStyle = '#fff'; const wv = Math.sin(this.g.tick * 0.15) * 0.05; ctx.beginPath(); ctx.moveTo(x + 0.25, y - 0.9); ctx.lineTo(x + 0.7, y - 0.78 + wv); ctx.lineTo(x + 0.25, y - 0.6); ctx.fill();
+    if (v.stage === 'wait' && z > 8) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '0.55px sans-serif'; ctx.fillText('?', x - 0.1, y - 1.05); }
+  }
+
   drawEnemy(ctx, e, z, ui) {
     const x = e.x + 0.5, y = e.y + 0.5, d = e.def, lw = 1 / z;
+    if (e.burrowed) { // a moving mound of earth
+      ctx.fillStyle = 'rgba(90,64,40,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, 0.42, 0.26, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(60,42,26,0.9)'; ctx.fillRect(x - 0.1, y - 0.06, 0.2, 0.08);
+      return;
+    }
     if (z < 7) { ctx.fillStyle = d.color; ctx.fillRect(x - 0.45, y - 0.45, 0.9, 0.9); return; }
+    if (d.flying) {
+      const lift = 0.7, flap = Math.sin((this.g.tick + e.id * 7) * 0.4) * 0.25;
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x + 0.2, y + 0.4, d.r * 1.4, d.r * 0.5, 0, 0, 7); ctx.fill();
+      const fy = y - lift;
+      ctx.globalAlpha = e.fleeing ? 0.6 : 1;
+      ctx.fillStyle = '#2f5f45';
+      for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x + sgn * 0.95, fy - 0.25 - flap); ctx.lineTo(x + sgn * 0.6, fy + 0.15); ctx.fill(); }
+      ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x, fy, d.r * 0.6, d.r, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = e.banner || '#c0392b'; ctx.beginPath(); ctx.arc(x, fy - 0.05, 0.13, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (e.hp < e.maxHp) this.hpBar(ctx, x, fy - d.r - 0.12, e.hp / e.maxHp, true);
+      if (ui && ui.selected === e) { ctx.strokeStyle = '#ff8080'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, fy, d.r + 0.15, 0, 7); ctx.stroke(); }
+      return;
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + d.r * 0.7, d.r, d.r * 0.5, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = e.fleeing ? 0.6 : 1;
-    if (d.siege) {
+    if (e.type === 'trebuchet') {
+      ctx.fillStyle = '#4e3622'; ctx.fillRect(x - 0.6, y - 0.4, 1.2, 0.8);
+      ctx.fillStyle = '#222'; for (const ox of [-0.45, 0.45]) for (const oy of [-0.42, 0.42]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 0.11, 0, 7); ctx.fill(); }
+      const sw = e.cd > d.cd - 25 ? -1.2 : 0.6;
+      ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = lw * 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(sw) * 0.5, y + Math.sin(sw) * 0.5 - 0.3); ctx.lineTo(x + Math.cos(sw) * 0.8, y - Math.sin(sw) * 0.8 - 0.3); ctx.stroke();
+      ctx.fillStyle = '#555'; ctx.fillRect(x - Math.cos(sw) * 0.5 - 0.12, y + Math.sin(sw) * 0.5 - 0.42, 0.24, 0.24);
+    } else if (e.type === 'siegetower') {
+      ctx.fillStyle = '#4e3622'; ctx.fillRect(x - 0.55, y - 1.1, 1.1, 1.5);
+      ctx.fillStyle = d.color; ctx.fillRect(x - 0.45, y - 1.0, 0.9, 1.3);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.45, y - 0.9 + k * 0.32, 0.9, 0.05);
+      ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) { ctx.beginPath(); ctx.arc(x + ox, y + 0.4, 0.13, 0, 7); ctx.fill(); }
+      if (!e.unloaded) { ctx.fillStyle = e.banner || '#c0392b'; ctx.fillRect(x - 0.3, y - 1.25, 0.6, 0.18); }
+    } else if (d.siege) {
       ctx.fillStyle = d.color; ctx.fillRect(x - 0.55, y - 0.35, 1.1, 0.7);
       ctx.fillStyle = '#3e2a1e'; ctx.fillRect(x - 0.7, y - 0.08, 1.4, 0.16);
       ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) for (const oy of [-0.38, 0.38]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 0.12, 0, 7); ctx.fill(); }
@@ -302,6 +346,10 @@ export class Renderer {
       if (d.boss) { ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.moveTo(x - 0.35, y - 0.55); ctx.lineTo(x - 0.35, y - 0.85); ctx.lineTo(x - 0.15, y - 0.7); ctx.lineTo(x, y - 0.9); ctx.lineTo(x + 0.15, y - 0.7); ctx.lineTo(x + 0.35, y - 0.85); ctx.lineTo(x + 0.35, y - 0.55); ctx.fill(); }
       if (d.ranged && z > 12) { ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.arc(x - 0.18, y, 0.2, 2, 4.3); ctx.stroke(); }
       if (e.type === 'brute' && z > 12) { ctx.fillStyle = '#ddd'; ctx.fillRect(x + 0.25, y - 0.35, 0.12, 0.5); }
+    }
+    if (e.banner && z > 9 && !d.siege) {
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - d.r * 0.7, y); ctx.lineTo(x - d.r * 0.7, y - d.r - 0.35); ctx.stroke();
+      ctx.fillStyle = e.banner; ctx.fillRect(x - d.r * 0.7, y - d.r - 0.35, 0.22, 0.14);
     }
     ctx.globalAlpha = 1;
     if (e.hp < e.maxHp) this.hpBar(ctx, x, y - d.r - 0.12, e.hp / e.maxHp, true);
@@ -364,6 +412,7 @@ export class Renderer {
     ctx.lineWidth = 1.5 / z;
     for (const p of this.g.projectiles) {
       const a = p.ang || 0, x = p.x + 0.5, y = p.y + 0.5;
+      if (p.kind === 'stone') { ctx.fillStyle = '#8a8070'; ctx.beginPath(); ctx.arc(x, y - Math.sin(Math.min(1, p.life / 120) * Math.PI) * 0.6, 0.24, 0, 7); ctx.fill(); continue; }
       if (p.kind === 'ball') { ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(x, y, 0.18, 0, 7); ctx.fill(); continue; }
       ctx.strokeStyle = p.fire ? '#ff9a2a' : p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
       const L = p.kind === 'bolt' ? 0.8 : 0.4;
@@ -491,7 +540,7 @@ export class Renderer {
     }
     mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
-    mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
+    mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;
     m.clearRect(0, 0, mcanvas.width, mcanvas.height);
     m.drawImage(this.mini, 0, 0, mcanvas.width, mcanvas.height);
