@@ -4,7 +4,7 @@ import { RNG } from '../sim/rng.js';
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50],
 };
 
 export class Renderer {
@@ -60,6 +60,9 @@ export class Renderer {
       if (t === T.ORE) { c.fillStyle = '#b5652e'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(1, 13), py + r.int(1, 13), 2, 2); }
     } else if (t === T.WATER) {
       c.fillStyle = 'rgba(160,200,255,0.18)'; c.fillRect(px + r.int(0, 10), py + r.int(2, 14), r.int(3, 6), 1);
+    } else if (t === T.ASH) {
+      c.fillStyle = 'rgba(20,18,16,0.5)'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
+      if (r.chance(0.4)) { c.fillStyle = 'rgba(30,24,18,0.9)'; c.fillRect(px + r.int(3, 10), py + r.int(3, 10), 3, 1); }
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
     }
@@ -101,6 +104,12 @@ export class Renderer {
       x0: Math.max(0, Math.floor(this.cam.x - cv.width / 2 / z) - 2), x1: Math.min(w.W - 1, Math.ceil(this.cam.x + cv.width / 2 / z) + 2),
       y0: Math.max(0, Math.floor(this.cam.y - cv.height / 2 / z) - 2), y1: Math.min(w.H - 1, Math.ceil(this.cam.y + cv.height / 2 / z) + 2),
     };
+    // seasonal ground tint
+    const wx = g.weather.def;
+    const snowCover = g.seasonIdx === 3 ? (wx.snow ? 0.42 : 0.3) : 0;
+    if (snowCover) { ctx.fillStyle = `rgba(235,242,255,${snowCover})`; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1); }
+    else if (wx.dry) { ctx.fillStyle = 'rgba(200,160,60,0.16)'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1); }
+    else if (g.seasonIdx === 2) { ctx.fillStyle = 'rgba(190,110,30,0.1)'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1); }
     // blood
     for (let y = v.y0; y <= v.y1; y++) for (let x = v.x0; x <= v.x1; x++) {
       const b = w.blood[w.idx(x, y)];
@@ -117,8 +126,10 @@ export class Renderer {
     }
     for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
+    this.drawWeather(ctx, z);
     this.drawLighting(ox, oy, z);
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
@@ -272,11 +283,58 @@ export class Renderer {
     ctx.fillStyle = enemy ? '#e85a4a' : p > 0.5 ? '#7bd06b' : '#e6c040'; ctx.fillRect(x - 0.35, y - 0.1, 0.7 * Math.max(0, p), 0.1);
   }
 
+  drawFire(ctx, z) {
+    const g = this.g, w = g.world, v = this.view, heat = g.fire.heat, t = g.tick;
+    if (!g.fire.burning.size) return;
+    for (const i of g.fire.burning) {
+      const x = i % w.W, y = (i / w.W) | 0;
+      if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+      const h = heat[i] / 255, f = Math.sin(t * 0.4 + i) * 0.5 + 0.5;
+      ctx.fillStyle = `rgba(255,${80 + f * 80 | 0},20,${0.35 + h * 0.4})`;
+      ctx.fillRect(x + 0.05, y + 0.05, 0.9, 0.9);
+      ctx.fillStyle = `rgba(255,${200 + f * 55 | 0},90,${0.5 + h * 0.4})`;
+      const fl = 0.25 + h * 0.35 + f * 0.1;
+      ctx.beginPath(); ctx.moveTo(x + 0.5 - fl * 0.6, y + 0.85); ctx.quadraticCurveTo(x + 0.5 + (f - 0.5) * 0.3, y + 0.85 - fl * 1.6, x + 0.5 + fl * 0.6, y + 0.85); ctx.fill();
+      if (z > 6) { // smoke drifting with the wind
+        const ph = ((t * 0.02 + i * 0.37) % 1), wd = g.weather.wind;
+        ctx.fillStyle = `rgba(60,60,60,${0.35 * (1 - ph)})`;
+        ctx.beginPath(); ctx.arc(x + 0.5 + wd.x * ph * 2.5, y + 0.3 - ph * 1.5 + wd.y * ph * 2.5, 0.3 + ph * 0.7, 0, 7); ctx.fill();
+      }
+    }
+  }
+
+  drawWeather(ctx, z) {
+    const g = this.g, wx = g.weather.def, v = this.view, t = g.tick;
+    const W = v.x1 - v.x0 + 1, H = v.y1 - v.y0 + 1, area = W * H;
+    if (wx.wet) {
+      const n = Math.min(900, area * (g.weather.type === 'storm' ? 0.5 : 0.3)) | 0;
+      ctx.strokeStyle = 'rgba(170,190,230,0.45)'; ctx.lineWidth = 1 / z; ctx.beginPath();
+      const wd = g.weather.wind.x * 0.25;
+      for (let k = 0; k < n; k++) {
+        const x = v.x0 + ((k * 7.31 + t * wd * 0.3) % W + W) % W, y = v.y0 + ((k * 3.77 + t * 0.9) % H);
+        ctx.moveTo(x, y); ctx.lineTo(x + wd, y + 0.6);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(40,50,80,0.12)'; ctx.fillRect(v.x0, v.y0, W, H);
+    } else if (wx.snow) {
+      const n = Math.min(1100, area * (g.weather.type === 'blizzard' ? 0.7 : 0.3)) | 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      const drift = g.weather.type === 'blizzard' ? 0.5 : 0.05;
+      for (let k = 0; k < n; k++) {
+        const x = v.x0 + ((k * 5.13 + t * drift + Math.sin(t * 0.03 + k) * 0.5) % W + W) % W, y = v.y0 + ((k * 2.91 + t * 0.12) % H);
+        ctx.fillRect(x, y, 0.12, 0.12);
+      }
+      if (g.weather.type === 'blizzard') { ctx.fillStyle = 'rgba(220,230,245,0.28)'; ctx.fillRect(v.x0, v.y0, W, H); }
+    } else if (g.weather.type === 'fog') {
+      ctx.fillStyle = 'rgba(200,205,210,0.32)'; ctx.fillRect(v.x0, v.y0, W, H);
+    }
+  }
+
   drawProjectiles(ctx, z) {
     ctx.lineWidth = 1.5 / z;
     for (const p of this.g.projectiles) {
       const a = p.ang || 0, x = p.x + 0.5, y = p.y + 0.5;
-      ctx.strokeStyle = p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
+      ctx.strokeStyle = p.fire ? '#ff9a2a' : p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
       ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 0.4, y - Math.sin(a) * 0.4); ctx.lineTo(x, y); ctx.stroke();
     }
   }
@@ -293,6 +351,7 @@ export class Renderer {
         case 'chip': ctx.fillStyle = `rgba(180,130,70,${1 - p})`; ctx.fillRect(x + p * 0.5, y - p * 0.6, 0.12, 0.12); ctx.fillRect(x - p * 0.4, y - p * 0.5, 0.1, 0.1); break;
         case 'spark': ctx.fillStyle = `rgba(255,220,120,${1 - p})`; ctx.fillRect(x + p * 0.4, y - p * 0.5, 0.1, 0.1); ctx.fillRect(x - p * 0.5, y - p * 0.3, 0.08, 0.08); break;
         case 'debris': ctx.fillStyle = `rgba(120,90,60,${1 - p})`; for (let k = 0; k < 6; k++) { const a = k * 1.1; ctx.fillRect(x + Math.cos(a) * p * f.size, y + Math.sin(a) * p * f.size, 0.2, 0.2); } break;
+        case 'splash': ctx.fillStyle = `rgba(120,180,255,${0.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p * 0.3, 0.12 + p * 0.3, 0, 7); ctx.fill(); break;
         case 'heal': ctx.fillStyle = `rgba(140,255,160,${1 - p})`; ctx.fillRect(x - 0.05, y - p * 1.2, 0.1, 0.3); ctx.fillRect(x - 0.15, y - p * 1.2 + 0.1, 0.3, 0.1); break;
         case 'gift': ctx.strokeStyle = `rgba(255,215,80,${1 - p})`; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.arc(x, y, p * 6, 0, 7); ctx.stroke(); break;
         case 'burn': ctx.fillStyle = `rgba(150,60,200,${0.6 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p, 0.3 + p * 0.5, 0, 7); ctx.fill(); break;
@@ -353,6 +412,8 @@ export class Renderer {
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);
     }
+    let nf = 0;
+    for (const i of g.fire.burning) { if (++nf > 260) break; const W = g.world.W; glow(i % W + 0.5, ((i / W) | 0) + 0.5, 3, 0.6); }
     for (const f2 of g.fx) if ((f2.type === 'boom' || f2.type === 'lightning') && f2.life > 0) glow(f2.x + 0.5, f2.y + 0.5, 6, f2.life / f2.max);
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -392,6 +453,7 @@ export class Renderer {
       mc.fillStyle = !b.built ? '#6aa0ff' : b.crop ? '#c9a040' : b.def.wall ? '#ddd' : '#e0b080';
       mc.fillRect(b.x, b.y, b.def.w, b.def.h);
     }
+    mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;

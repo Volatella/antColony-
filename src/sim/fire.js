@@ -1,0 +1,124 @@
+import { T, DAY_TICKS } from './defs.js';
+
+// Fire: tile heat that grows on fuel, spreads with the wind, burns buildings,
+// forests and crops, and is beaten down by rain and bucket lines.
+const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+export class Fire {
+  constructor(g) {
+    this.g = g;
+    this.heat = new Uint8Array(g.world.N);
+    this.burning = new Set();
+    this.reported = false;
+    this.lastReport = -1e9;
+  }
+
+  fuel(i) {
+    const g = this.g, w = g.world;
+    const bid = w.bgrid[i];
+    if (bid) {
+      const b = g.buildings.get(bid);
+      if (b) {
+        if (b.crop) return b.crop.planted ? (g.weather.def.dry ? 0.9 : 0.55) : 0.02;
+        if (b.def.flammable) return b.built ? b.def.flammable : b.def.flammable * 0.5;
+        return 0;
+      }
+    }
+    const t = w.terrain[i];
+    if (t === T.FOREST) return 0.9;
+    if (t === T.GRASS || t === T.FERTILE) return g.weather.def.dry ? 0.12 : g.seasonIdx === 1 ? 0.05 : 0.025;
+    return 0;
+  }
+
+  ignite(x, y, power = 140) {
+    const w = this.g.world;
+    if (!w.inb(x, y)) return false;
+    const i = w.idx(x, y);
+    if (this.fuel(i) <= 0.01) return false;
+    this.heat[i] = Math.max(this.heat[i], power);
+    this.burning.add(i);
+    return true;
+  }
+  igniteArea(x, y, r, power = 160, chance = 1) {
+    let n = 0;
+    for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++)
+      if (Math.hypot(xx - x, yy - y) <= r && this.g.rng.chance(chance) && this.ignite(xx, yy, power)) n++;
+    return n;
+  }
+  douse(i, amount) {
+    const h = Math.max(0, this.heat[i] - amount);
+    this.heat[i] = h;
+    if (h <= 0) this.burning.delete(i);
+  }
+
+  update() {
+    const g = this.g;
+    if (g.tick % 4 || !this.burning.size) { this.report(); return; }
+    const w = g.world, heat = this.heat, wx = g.weather;
+    const spreadMult = wx.get('fire'), douse = wx.get('douse', 0);
+    const wind = wx.wind;
+    const list = [...this.burning];
+    const col = g.colony;
+    for (const i of list) {
+      let h = heat[i];
+      const f = this.fuel(i);
+      if (f <= 0.01) { this.douse(i, 255); continue; }
+      h = Math.min(255, h + 12 * f - 3 - douse);
+      if (h <= 0) { heat[i] = 0; this.burning.delete(i); continue; }
+      heat[i] = h;
+      const x = i % w.W, y = (i / w.W) | 0;
+      // consume fuel
+      const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+      if (b) {
+        if (b.crop) { if (h > 120 && g.rng.chance(0.2)) { b.crop.planted = false; b.crop.growth = 0; } }
+        else { b.burning = g.tick; g.damageBuilding(b, 1 + h / 45, null); }
+      } else if (w.terrain[i] === T.FOREST) {
+        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); } }
+      } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
+      // scorch anyone standing in it
+      if (h > 90) {
+        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) g.damageUnit(c, 1.5, null, 'burned alive'); });
+        g.near(g.ehash, x, y, 0.7, e => g.damageUnit(e, 1.5, null));
+      }
+      // spread
+      if (h > 70) {
+        for (const [dx, dy] of N8) {
+          const nx = x + dx, ny = y + dy;
+          if (!w.inb(nx, ny)) continue;
+          const j = w.idx(nx, ny);
+          if (heat[j] > 0) continue;
+          const fj = this.fuel(j); if (fj <= 0.01) continue;
+          const windBias = 1 + 1.6 * Math.max(0, dx * wind.x + dy * wind.y) / Math.hypot(dx, dy);
+          const p = fj * 0.07 * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1);
+          if (g.rng.chance(p)) { heat[j] = 60; this.burning.add(j); }
+        }
+      }
+    }
+    this.report();
+  }
+
+  report() {
+    const g = this.g;
+    if (g.tick % 30) return;
+    const col = g.colony, w = g.world;
+    let near = null;
+    for (const i of this.burning) {
+      const x = i % w.W, y = (i / w.W) | 0;
+      if (Math.hypot(x - col.cx, y - col.cy) < col.ringR + 10) { near = { x, y }; break; }
+    }
+    if (near && !this.reported && g.tick - this.lastReport > DAY_TICKS / 3) {
+      this.reported = true; this.lastReport = g.tick;
+      g.say('Fire! Flames are spreading near the colony. Bucket lines form.', 'bad', near);
+      for (const c of g.colonists) if (!c.dead) g.addThought(c, 'Fire in the colony', -4, DAY_TICKS);
+    }
+    if (!near && this.reported) { this.reported = false; g.say('The fires near the colony are out.', 'good'); }
+  }
+
+  // firefighting rate multiplier for a tile: wells and nearby water make bucket lines faster
+  waterBonus(x, y) {
+    const g = this.g, w = g.world;
+    for (const b of g.buildings.values()) if (b.built && b.def.water && Math.hypot(b.x - x, b.y - y) < 16) return 2;
+    for (let r = 1; r <= 6; r++) for (const [dx, dy] of N8) { const xx = x + dx * r, yy = y + dy * r; if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.WATER) return 1.8; }
+    return 1;
+  }
+}

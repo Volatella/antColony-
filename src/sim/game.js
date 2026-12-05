@@ -6,6 +6,8 @@ import { updateColonist, releaseClaims, leaveBuilding } from './colonist.js';
 import { updateEnemy } from './enemy.js';
 import { Planner } from './planner.js';
 import { Director } from './director.js';
+import { Weather } from './weather.js';
+import { Fire } from './fire.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 
@@ -41,6 +43,8 @@ export class Game {
       moodBuff: 0, moodBuffUntil: 0,
       name: opts.colonyName || 'Hearthmoor',
     };
+    this.weather = new Weather(this);
+    this.fire = new Fire(this);
     this.planner = new Planner(this);
     this.director = new Director(this, opts);
     this.found();
@@ -58,7 +62,7 @@ export class Game {
 
   // ---------- chronicle ----------
   say(text, kind = 'info', at = null) {
-    this.log.push({ text, kind, day: this.day, time: this.clock(), at });
+    this.log.push({ text, kind, day: this.day, time: this.clock(), at, tick: this.tick });
     if (this.log.length > 400) this.log.splice(0, this.log.length - 400);
   }
 
@@ -136,6 +140,7 @@ export class Game {
     }
   }
   onBuilt(b, initial) {
+    if (b.type === 'keep') { this.colony.keepId = b.id; if (!initial) this.say(`The keep of ${this.colony.name} rises again from the ashes.`, 'good', { x: b.x, y: b.y }); }
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`A ${b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -161,7 +166,8 @@ export class Game {
     if (destroyed) {
       this.addFx('debris', b.x + b.def.w / 2 - 0.5, b.y + b.def.h / 2 - 0.5, 40, { size: Math.max(b.def.w, b.def.h) });
       if (b.type === 'keep') { this.say(`The Keep of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
-      else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} was destroyed.`, 'bad', { x: b.x, y: b.y });
+      else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
+      if (b.type === 'storehouse' && this.tick - (b.burning || -99) < 30) { const r = this.colony.res; const lw = Math.floor(r.wood * 0.15), lf = Math.floor(r.food * 0.1); r.wood -= lw; r.food -= lf; this.say(`The flames consumed ${lw} wood and ${lf} food.`, 'bad'); }
     }
   }
   damageBuilding(b, dmg, src) {
@@ -252,7 +258,7 @@ export class Game {
   }
 
   shoot(from, target, dmg, opts = {}) {
-    const p = { x: from.x, y: from.y, target, dmg, src: from, speed: opts.speed || 0.55, kind: opts.kind || 'arrow', team: from.kind === 'enemy' ? 'enemy' : 'colony', life: 120, miss: opts.miss || false, splash: opts.splash || 0 };
+    const p = { x: from.x, y: from.y, target, dmg, src: from, speed: opts.speed || 0.55, kind: opts.kind || 'arrow', team: from.kind === 'enemy' ? 'enemy' : 'colony', life: 120, miss: opts.miss || false, splash: opts.splash || 0, fire: !!opts.fire };
     if (p.miss) { p.tx = target.x + this.rng.range(-1.5, 1.5); p.ty = target.y + this.rng.range(-1.5, 1.5); }
     this.projectiles.push(p);
   }
@@ -288,6 +294,8 @@ export class Game {
     this.updateRaids();
     this.planner.update();
     this.director.update();
+    this.weather.update();
+    this.fire.update();
     this.updateWorld();
     for (const f of this.fx) f.life--;
     if (this.tick % 10 === 0) this.fx = this.fx.filter(f => f.life > 0);
@@ -350,7 +358,8 @@ export class Game {
 
   updateBuildings() {
     const g = this, season = this.seasonIdx;
-    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5);
+    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow');
+    const sight = this.weather.get('sight');
     for (const b of this.buildings.values()) {
       if (!b.built) continue;
       if (b.crop && b.crop.planted && b.crop.growth < 1) {
@@ -361,7 +370,7 @@ export class Game {
       if (b.def.armed || (b.def.garrison && b.garrison.length)) {
         if (b.cd > 0) { b.cd--; continue; }
         const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
-        const range = b.def.armed ? b.def.armed.range : b.def.range;
+        const range = (b.def.armed ? b.def.armed.range : b.def.range) * sight;
         const t = this.nearestEnemy(cxB, cyB, range);
         if (!t) continue;
         if (b.def.armed) { this.shoot({ x: cxB, y: cyB, kind: 'building' }, t, b.def.armed.dmg); b.cd = b.def.armed.cd; }
@@ -392,6 +401,7 @@ export class Game {
           const src = p.src && p.src.ref ? p.src.ref : p.src;
           if (tgt.kind === 'colonist' || tgt.kind === 'enemy') { if (!tgt.dead) this.damageUnit(tgt, p.dmg, src); }
           else this.damageBuilding(tgt, p.dmg, src);
+          if (p.fire && this.rng.chance(tgt.def && tgt.def.w ? 0.4 : 0.15)) this.fire.ignite(Math.round(tx), Math.round(ty), 120);
           if (p.splash) {
             this.addFx('boom', tx, ty, 20, { r: p.splash });
             this.near(this.ehash, tx, ty, p.splash, e => { if (e !== tgt) this.damageUnit(e, p.dmg * 0.5, src); });
@@ -413,6 +423,7 @@ export class Game {
         const i = this.rng.int(0, w.N - 1);
         const t = w.terrain[i];
         if (w.terrain[i] === T.FOREST && w.amount[i] < 40) { w.amount[i]++; continue; }
+        if (t === T.ASH && this.rng.chance(0.35)) { w.setTerrain(i, T.GRASS); continue; }
         if ((t === T.GRASS || t === T.FERTILE) && !w.bgrid[i]) {
           const x = i % w.W, y = (i / w.W) | 0;
           const dc = Math.hypot(x - this.colony.cx, y - this.colony.cy);

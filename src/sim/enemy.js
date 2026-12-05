@@ -37,6 +37,11 @@ export function updateEnemy(g, e) {
     }
   }
 
+  // fire archers loose burning arrows at anything wooden in range
+  if (def.fire && e.cd <= 0 && (g.tick + e.id) % 6 === 0) {
+    const b = flammableNear(g, e, def.range);
+    if (b) { g.shoot(e, b, def.bdmg, { fire: true }); e.cd = def.cd; return; }
+  }
   // ranged units shoot at walls/towers in range when nothing else to do
   const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
   const n = g.pf.flowNext(i);
@@ -84,7 +89,7 @@ function nearestStructure(g, e, r) {
 
 function speedOf(g, e) {
   const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
-  return e.def.speed / w.moveCost(i);
+  return e.def.speed / w.moveCost(i) * g.weather.get('move');
 }
 
 function moveTo(g, e, tx, ty) {
@@ -139,4 +144,16 @@ function flee(g, e) {
     }
     if (best >= 0) moveTo(g, e, best % W, (best / W) | 0); else e.gone = e.dead = true;
   }
+}
+
+function flammableNear(g, e, r) {
+  let best = null, bd = r;
+  const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
+  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+    const b = g.buildingAt(x, y);
+    if (!b || !b.built || !b.def.flammable || g.fire.heat[g.world.idx(x, y)]) continue;
+    const d = Math.hypot(x - e.x, y - e.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
 }

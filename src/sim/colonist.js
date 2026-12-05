@@ -84,7 +84,7 @@ function goTo(g, c, rect, key) {
   if (w.cblock[n]) { c.path = null; return 'moving'; }
   const nx = n % w.W, ny = (n - nx) / w.W;
   const dx = nx - c.x, dy = ny - c.y, d = Math.hypot(dx, dy);
-  let sp = 0.085 / w.moveCost(here);
+  let sp = 0.085 / w.moveCost(here) * g.weather.get('move');
   if (c.hero) sp *= 1.3;
   if (c.hp < c.maxHp * 0.4) sp *= 0.7;
   if (c.carry) sp *= 0.9;
@@ -156,6 +156,8 @@ function updateNeeds(g, c) {
     if (c.sick) m -= 10;
     if (c.hero) m += 15;
     if (c.hp < c.maxHp * 0.5) m -= 8;
+    const cold = g.weather.get('cold', 0);
+    if (cold && !c.inside) { m -= cold; if (g.tick % 600 === c.id % 600) g.addThought(c, 'Freezing outdoors', -cold / 2, DAY_TICKS / 3); }
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
     c.thoughts = c.thoughts.filter(t => t.until > g.tick);
     for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
@@ -289,6 +291,22 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       consider(P.craft * skillF(c.skills.craft) / (1 + d / 14), { type: 'craft', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     }
   }
+  // fires near the colony draw everyone with a bucket
+  if (g.fire.burning.size) {
+    const W = g.world.W; let n = 0;
+    for (const i of g.fire.burning) {
+      if (++n > 500) break;
+      const x = i % W, y = (i / W) | 0;
+      const dc = Math.hypot(x - col.cx, y - col.cy);
+      const bld = g.world.bgrid[i] ? g.buildings.get(g.world.bgrid[i]) : null;
+      if (dc > col.ringR + 14 && !(bld && !bld.crop)) continue;
+      if (insideOnly && !insideRing(g, x, y, 0)) continue;
+      const key = 'x' + i;
+      if ((col.claims.get(key) || []).length >= 2 || !ok(key)) continue;
+      const urgency = bld && !bld.crop ? 4 : dc < col.ringR + 3 ? 3 : 1.6;
+      consider(urgency * (0.6 + c.skills.build / 40) / (1 + distTo(c, x, y) / 14), { type: 'extinguish', i, key, cap: 2, tx: x, ty: y });
+    }
+  }
   if (!defensiveOnly) {
     const W = g.world.W;
     let n = 0;
@@ -297,7 +315,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
       const x = i % W, y = (i / W) | 0;
       if (insideOnly && !insideRing(g, x, y, 0.5)) continue;
-      const clear = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 1.5 ? 4 : 1;
+      const clear = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 3.5 ? 3 : 1;
       consider(Math.max(P.chop, 0.6) * clear * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 14), { type: 'chop', i, key, cap: 1, tx: x, ty: y });
     }
     if (col.forage && (P.forage || 0) > 0.05) {
@@ -334,7 +352,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -476,6 +494,28 @@ function runTask(g, c) {
       }
       return;
     }
+    case 'extinguish': {
+      if (!g.fire.heat[t.i]) {
+        // look for another flame right next to this one before going home
+        const W = w.W, x = t.tx, y = t.ty;
+        for (let dy = -2; dy <= 2 && t.stage !== 'done'; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx, yy = y + dy; if (!w.inb(xx, yy)) continue;
+          const j = w.idx(xx, yy);
+          if (g.fire.heat[j]) { t.i = j; t.tx = xx; t.ty = yy; t.stage = 'go'; c.path = null; return; }
+        }
+        return endTask(g, c);
+      }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'x' + t.i);
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r === 'arrived') { t.stage = 'work'; t.bonus = g.fire.waterBonus(t.tx, t.ty); }
+        return;
+      }
+      g.fire.douse(t.i, 3.2 * t.bonus * workSpeed(c));
+      if (g.tick % 10 === 0) g.addFx('splash', t.tx + g.rng.range(-0.3, 0.3), t.ty + g.rng.range(-0.3, 0.3), 12);
+      if (t.t > 900) endTask(g, c);
+      return;
+    }
     case 'forage': {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
       if (t.stage === 'go') {
@@ -487,7 +527,7 @@ function runTask(g, c) {
       t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants);
       if (g.tick % 20 === 0) g.addFx('chip', t.tx, t.ty, 10);
       if (t.work >= 90) {
-        const n = g.seasonIdx === 3 ? 2 : 4;
+        const n = Math.max(1, Math.round((g.seasonIdx === 3 ? 2 : 4) * g.weather.get('forage')));
         c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n }; t.work = 0;
         if (c.carry.n >= 8) { t.stage = 'carry'; releaseClaims(g, c); }
       }

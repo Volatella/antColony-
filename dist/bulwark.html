@@ -18,7 +18,7 @@ select, input { font: inherit; color: var(--fg); background: #1c1e25; border: 1p
 #topbar { position: fixed; top: 8px; left: 8px; right: 8px; height: 44px; display: flex; align-items: center; gap: 18px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px); }
 .brand { font-weight: 800; letter-spacing: 2px; color: var(--accent); white-space: nowrap; }
 .brand span { color: var(--fg); letter-spacing: 0; font-weight: 600; margin-left: 6px; }
-#date { color: var(--muted); white-space: nowrap; min-width: 210px; }
+#date { color: var(--muted); white-space: nowrap; min-width: 300px; }
 #resources { display: flex; gap: 12px; flex: 1; flex-wrap: nowrap; overflow: hidden; }
 .res { white-space: nowrap; } .res b { font-variant-numeric: tabular-nums; }
 .res i { font-style: normal; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
@@ -171,6 +171,8 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
       <li>Influence regenerates over time. The storyteller acts on its own unless set to Silent.</li>
       <li>Click a chronicle entry with a ⌖ marker to jump to where it happened.</li>
     </ul>
+    <h3>Fire &amp; weather</h3>
+    <p>Weather follows the seasons: rain, thunderstorms (lightning starts fires), fog that blinds the towers, snow and blizzards in winter, droughts in summer. Fire spreads with the wind through forests, fields and anything wooden. Colonists form bucket lines, faster near wells and water. Stone does not burn, and fire archers know it.</p>
     <h3>The colony thinks for itself</h3>
     <p>Its governor plans rings of walls (palisades first, stone later), towers, gates, houses, storehouses, barracks, an infirmary and a smithy, and widens its walls as it grows. Fields go outside the walls. Soldiers man towers, hold the walls and sally out; workers flee into the keep. Morale, hunger, rest, sickness, traits and skills drive every colonist.</p>
     <button id="helpClose" class="big">Close</button>
@@ -235,7 +237,7 @@ const DAY_TICKS = 1800;          // 90 real seconds at 1x
 const DAYS_PER_SEASON = 6;
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7 };
+const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8 };
 const TERRAIN = [
   { name: 'Grass', pass: true, cost: 1, build: true },
   { name: 'Forest', pass: true, cost: 2.2, build: false },
@@ -245,20 +247,22 @@ const TERRAIN = [
   { name: 'Iron vein', pass: false, cost: 0, build: false },
   { name: 'Fertile soil', pass: true, cost: 1, build: true },
   { name: 'Dirt', pass: true, cost: 1, build: true },
+  { name: 'Scorched earth', pass: true, cost: 1, build: true },
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
 const BUILDINGS = {
-  keep:      { name: 'Keep', w: 3, h: 3, hp: 4000, cost: {}, work: 1, blocks: true, eblock: true, storage: true, beds: 6, inside: true, armed: { range: 8, dmg: 9, cd: 26 } },
-  palisade:  { name: 'Palisade', w: 1, h: 1, hp: 220, cost: { wood: 3 }, work: 30, blocks: true, eblock: true, wall: true },
+  keep:      { name: 'Keep', w: 3, h: 3, hp: 4000, cost: { wood: 60, stone: 40 }, work: 400, blocks: true, eblock: true, storage: true, beds: 6, inside: true, armed: { range: 8, dmg: 9, cd: 26 } },
+  palisade:  { name: 'Palisade', w: 1, h: 1, hp: 220, cost: { wood: 3 }, work: 30, blocks: true, eblock: true, wall: true , flammable: 0.8 },
   wall:      { name: 'Stone Wall', w: 1, h: 1, hp: 650, cost: { stone: 4 }, work: 55, blocks: true, eblock: true, wall: true },
-  gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true },
-  tower:     { name: 'Watchtower', w: 1, h: 1, hp: 700, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 },
-  house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true },
-  storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true },
-  barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true },
-  infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true },
-  smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true },
+  gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true , flammable: 0.5 },
+  tower:     { name: 'Watchtower', w: 1, h: 1, hp: 700, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 , flammable: 0.3 },
+  house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true , flammable: 0.7 },
+  storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true , flammable: 0.8 },
+  barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true , flammable: 0.4 },
+  infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true , flammable: 0.6 },
+  smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true , flammable: 0.3 },
+  well:      { name: 'Well', w: 1, h: 1, hp: 300, cost: { stone: 8, wood: 2 }, work: 50, blocks: true, eblock: true, inside: true, water: true },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 
@@ -267,6 +271,7 @@ const ENEMIES = {
   archer:  { name: 'Raider Archer', hp: 50, speed: 0.055, dmg: 7, cd: 40, range: 7, bdmg: 2, cost: 12, color: '#e67e22', r: 0.3, ranged: true },
   brute:   { name: 'Brute', hp: 200, speed: 0.042, dmg: 14, cd: 34, range: 1.3, bdmg: 20, cost: 30, color: '#8e2a1f', r: 0.45 },
   ram:     { name: 'Battering Ram', hp: 600, speed: 0.03, dmg: 0, cd: 40, range: 1.3, bdmg: 120, cost: 60, color: '#5d4037', r: 0.55, siege: true },
+  firearcher: { name: 'Fire Archer', hp: 50, speed: 0.055, dmg: 6, cd: 50, range: 7, bdmg: 2, cost: 16, color: '#ff8c2a', r: 0.3, ranged: true, fire: true },
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
@@ -281,6 +286,10 @@ const POWERS = [
   { id: 'horrors',   group: 'Wrath',    name: 'Night Horrors',   cost: 35, target: 'none',  key: '5', desc: 'Shadows crawl out of the forests.' },
   { id: 'lightning', group: 'Nature',   name: 'Lightning',       cost: 4,  target: 'point', key: 'q', radius: 1.5, desc: 'Strike a point with lightning.' },
   { id: 'meteor',    group: 'Nature',   name: 'Meteor',          cost: 30, target: 'point', key: 'w', radius: 4, desc: 'Devastating impact. Leaves an iron-rich crater.' },
+  { id: 'wildfire',  group: 'Nature',   name: 'Wildfire',        cost: 12, target: 'point', key: 'y', radius: 2, desc: 'Set the land ablaze. Spreads through forests, fields and wood.' },
+  { id: 'rain',      group: 'Nature',   name: 'Rainstorm',       cost: 10, target: 'none',  key: 'u', desc: 'Heavy rain: douses fires, waters crops.' },
+  { id: 'drought',   group: 'Nature',   name: 'Drought',         cost: 20, target: 'none',  key: 'i', desc: 'Days of scorching heat. Crops wither, fires rage.' },
+  { id: 'blizzard',  group: 'Nature',   name: 'Blizzard',        cost: 28, target: 'none',  key: 'o', desc: 'A howling blizzard. Everyone outdoors suffers.' },
   { id: 'quake',     group: 'Nature',   name: 'Earthquake',      cost: 45, target: 'none',  key: 'e', desc: 'Every structure shakes and cracks.' },
   { id: 'plague',    group: 'Nature',   name: 'Plague',          cost: 30, target: 'none',  key: 'r', desc: 'A contagious sickness spreads through the colony.' },
   { id: 'blight',    group: 'Nature',   name: 'Blight',          cost: 18, target: 'none',  key: 't', desc: 'Crops wither in the fields.' },
@@ -673,7 +682,7 @@ function goTo(g, c, rect, key) {
   if (w.cblock[n]) { c.path = null; return 'moving'; }
   const nx = n % w.W, ny = (n - nx) / w.W;
   const dx = nx - c.x, dy = ny - c.y, d = Math.hypot(dx, dy);
-  let sp = 0.085 / w.moveCost(here);
+  let sp = 0.085 / w.moveCost(here) * g.weather.get('move');
   if (c.hero) sp *= 1.3;
   if (c.hp < c.maxHp * 0.4) sp *= 0.7;
   if (c.carry) sp *= 0.9;
@@ -745,6 +754,8 @@ function updateNeeds(g, c) {
     if (c.sick) m -= 10;
     if (c.hero) m += 15;
     if (c.hp < c.maxHp * 0.5) m -= 8;
+    const cold = g.weather.get('cold', 0);
+    if (cold && !c.inside) { m -= cold; if (g.tick % 600 === c.id % 600) g.addThought(c, 'Freezing outdoors', -cold / 2, DAY_TICKS / 3); }
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
     c.thoughts = c.thoughts.filter(t => t.until > g.tick);
     for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
@@ -878,6 +889,22 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       consider(P.craft * skillF(c.skills.craft) / (1 + d / 14), { type: 'craft', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     }
   }
+  // fires near the colony draw everyone with a bucket
+  if (g.fire.burning.size) {
+    const W = g.world.W; let n = 0;
+    for (const i of g.fire.burning) {
+      if (++n > 500) break;
+      const x = i % W, y = (i / W) | 0;
+      const dc = Math.hypot(x - col.cx, y - col.cy);
+      const bld = g.world.bgrid[i] ? g.buildings.get(g.world.bgrid[i]) : null;
+      if (dc > col.ringR + 14 && !(bld && !bld.crop)) continue;
+      if (insideOnly && !insideRing(g, x, y, 0)) continue;
+      const key = 'x' + i;
+      if ((col.claims.get(key) || []).length >= 2 || !ok(key)) continue;
+      const urgency = bld && !bld.crop ? 4 : dc < col.ringR + 3 ? 3 : 1.6;
+      consider(urgency * (0.6 + c.skills.build / 40) / (1 + distTo(c, x, y) / 14), { type: 'extinguish', i, key, cap: 2, tx: x, ty: y });
+    }
+  }
   if (!defensiveOnly) {
     const W = g.world.W;
     let n = 0;
@@ -886,7 +913,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
       const x = i % W, y = (i / W) | 0;
       if (insideOnly && !insideRing(g, x, y, 0.5)) continue;
-      const clear = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 1.5 ? 4 : 1;
+      const clear = Math.hypot(x - col.cx, y - col.cy) < col.ringR + 3.5 ? 3 : 1;
       consider(Math.max(P.chop, 0.6) * clear * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 14), { type: 'chop', i, key, cap: 1, tx: x, ty: y });
     }
     if (col.forage && (P.forage || 0) > 0.05) {
@@ -923,7 +950,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -1065,6 +1092,28 @@ function runTask(g, c) {
       }
       return;
     }
+    case 'extinguish': {
+      if (!g.fire.heat[t.i]) {
+        // look for another flame right next to this one before going home
+        const W = w.W, x = t.tx, y = t.ty;
+        for (let dy = -2; dy <= 2 && t.stage !== 'done'; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx, yy = y + dy; if (!w.inb(xx, yy)) continue;
+          const j = w.idx(xx, yy);
+          if (g.fire.heat[j]) { t.i = j; t.tx = xx; t.ty = yy; t.stage = 'go'; c.path = null; return; }
+        }
+        return endTask(g, c);
+      }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'x' + t.i);
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r === 'arrived') { t.stage = 'work'; t.bonus = g.fire.waterBonus(t.tx, t.ty); }
+        return;
+      }
+      g.fire.douse(t.i, 3.2 * t.bonus * workSpeed(c));
+      if (g.tick % 10 === 0) g.addFx('splash', t.tx + g.rng.range(-0.3, 0.3), t.ty + g.rng.range(-0.3, 0.3), 12);
+      if (t.t > 900) endTask(g, c);
+      return;
+    }
     case 'forage': {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
       if (t.stage === 'go') {
@@ -1076,7 +1125,7 @@ function runTask(g, c) {
       t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants);
       if (g.tick % 20 === 0) g.addFx('chip', t.tx, t.ty, 10);
       if (t.work >= 90) {
-        const n = g.seasonIdx === 3 ? 2 : 4;
+        const n = Math.max(1, Math.round((g.seasonIdx === 3 ? 2 : 4) * g.weather.get('forage')));
         c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n }; t.work = 0;
         if (c.carry.n >= 8) { t.stage = 'carry'; releaseClaims(g, c); }
       }
@@ -1248,6 +1297,11 @@ function updateEnemy(g, e) {
     }
   }
 
+  // fire archers loose burning arrows at anything wooden in range
+  if (def.fire && e.cd <= 0 && (g.tick + e.id) % 6 === 0) {
+    const b = flammableNear(g, e, def.range);
+    if (b) { g.shoot(e, b, def.bdmg, { fire: true }); e.cd = def.cd; return; }
+  }
   // ranged units shoot at walls/towers in range when nothing else to do
   const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
   const n = g.pf.flowNext(i);
@@ -1295,7 +1349,7 @@ function nearestStructure(g, e, r) {
 
 function speedOf(g, e) {
   const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
-  return e.def.speed / w.moveCost(i);
+  return e.def.speed / w.moveCost(i) * g.weather.get('move');
 }
 
 function moveTo(g, e, tx, ty) {
@@ -1350,6 +1404,18 @@ function flee(g, e) {
     }
     if (best >= 0) moveTo(g, e, best % W, (best / W) | 0); else e.gone = e.dead = true;
   }
+}
+
+function flammableNear(g, e, r) {
+  let best = null, bd = r;
+  const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
+  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+    const b = g.buildingAt(x, y);
+    if (!b || !b.built || !b.def.flammable || g.fire.heat[g.world.idx(x, y)]) continue;
+    const d = Math.hypot(x - e.x, y - e.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
 }
 
 return { updateEnemy };
@@ -1500,10 +1566,18 @@ class Planner {
     const pending = t => all.some(b => b.type === t && !b.built);
     let beds = 0; for (const b of all) if (b.def.beds && b.type !== 'infirmary') beds += b.def.beds;
     const wants = [];
+    // the keep is the heart of the colony: rebuild it if it falls
+    if (!g.keep() && !pending('keep') && col.alert < 2) {
+      const kx = col.cx - 1, ky = col.cy - 1;
+      for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const b = g.buildingAt(xx, yy); if (b && (b.crop || !b.built)) g.removeBuilding(b); }
+      if (g.footprintFree('keep', kx, ky)) { const k = g.addBuilding('keep', kx, ky, false); k.prioBoost = 2.5; g.say('The survivors vow to rebuild the keep.', 'story', { x: kx, y: ky }); }
+      else { const k = this.placeInner('keep'); if (k) k.prioBoost = 2.5; }
+    }
     if (beds < pop + 3 && !pending('house')) wants.push(['house', 1.6]);
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
+    if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
     for (const [type, boost] of wants) {
@@ -1514,8 +1588,8 @@ class Planner {
     // chop every tree inside the walls (space and clear lines of fire)
     const w = g.world, R = col.ringR;
     if (g.tick % 600 === 11) {
-      for (let y = col.cy - R; y <= col.cy + R; y++) for (let x = col.cx - R; x <= col.cx + R; x++) {
-        if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R + 1) continue;
+      for (let y = col.cy - R - 3; y <= col.cy + R + 3; y++) for (let x = col.cx - R - 3; x <= col.cx + R + 3; x++) {
+        if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R + 3) continue;
         const i = w.idx(x, y); if (w.terrain[i] === T.FOREST) col.chop.add(i);
       }
     }
@@ -1580,7 +1654,7 @@ class Planner {
     };
     const workers = g.colonists.filter(c => c.role === 'worker' && !c.dead).length;
     // prune stale orders when stockpiles are full (except clearing inside the walls)
-    const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 1.5;
+    const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 3.5;
     if (res.wood > woodWant * 1.5) for (const i of col.chop) if (!nearRing(i)) col.chop.delete(i);
     if (res.stone > stoneWant * 1.5) for (const i of col.mine) if (w.terrain[i] === T.ROCK) col.mine.delete(i);
     if (res.iron > 120) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
@@ -1657,7 +1731,7 @@ class Planner {
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
-    if (g.seasonIdx === 2 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
+    if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
   }
 }
 
@@ -1774,6 +1848,19 @@ class Director {
         g.world.version++;
         g.say(pre + `Overnight, ${n} wooden palisades turn to stone.`, 'good'); return true;
       }
+      case 'wildfire': {
+        const n = g.fire.igniteArea(t.x, t.y, 2, 200);
+        g.addFx('boom', t.x, t.y, 30, { r: 2 });
+        if (!n) return false;
+        g.say(pre + 'Flames leap from the earth!', 'bad', { x: t.x, y: t.y }); return true;
+      }
+      case 'rain': {
+        g.weather.set('storm', 0.8, false);
+        for (const i of [...g.fire.burning]) g.fire.douse(i, 120);
+        g.say(pre + 'The heavens open. Rain hammers the land.', 'good'); return true;
+      }
+      case 'drought': { g.weather.set('drought', 3, false); g.say(pre + 'The sun burns without mercy. A drought begins.', 'bad'); return true; }
+      case 'blizzard': { g.weather.set('blizzard', 1.2, false); g.say(pre + 'A killing blizzard descends.', 'bad'); return true; }
       case 'storm': {
         for (let k = 0; k < 8; k++) {
           const x = g.colony.cx + g.rng.int(-30, 30), y = g.colony.cy + g.rng.int(-30, 30);
@@ -1839,10 +1926,11 @@ class Director {
     const sp = this.edgeSpawn(t);
     if (!sp || room <= 0) return false;
     let list;
+    const fireA = g.day >= 8 ? 14 : 0;
     if (kind === 'beasts') list = this.compose(points, [['wolf', 70], ['bear', 30]]);
-    else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
+    else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25], ['firearcher', fireA * 1.5]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
     else if (kind === 'warlord') { list = ['warlord', ...this.compose(points * 0.5, [['raider', 40], ['brute', 30], ['archer', 30]])]; }
-    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18]] : [['raider', 60], ['archer', 40]]);
+    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18], ['firearcher', fireA]] : [['raider', 60], ['archer', 40], ['firearcher', fireA / 2]]);
     list = list.slice(0, room);
     const clan = g.rng.pick(RAIDER_CLANS);
     const name = kind === 'beasts' ? 'The beasts' : kind === 'warlord' ? `The Warlord of ${clan.replace('the ', '')}` : clan[0].toUpperCase() + clan.slice(1);
@@ -1881,9 +1969,10 @@ class Director {
     return true;
   }
 
-  lightning(x, y, r = 1.5) {
+  lightning(x, y, r = 1.5, natural = false) {
     const g = this.g, w = g.world;
     g.addFx('lightning', x, y, 24);
+    if (g.rng.chance(natural ? 0.45 : 0.6)) g.fire.igniteArea(x, y, 0.9, 180);
     g.near(g.uhash, x, y, r, c => g.damageUnit(c, 70, null, 'struck by lightning'));
     g.near(g.ehash, x, y, r, e => g.damageUnit(e, 70, null));
     for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) {
@@ -1915,6 +2004,7 @@ class Director {
         if (d < 1.6) w.setTerrain(i, T.ORE, 40);
         else if (d < R && w.terrain[i] !== T.WATER) w.setTerrain(i, T.DIRT);
       }
+      for (let k = 0; k < 14; k++) { const a = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R, R + 3); g.fire.ignite(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 200); }
     } });
   }
 
@@ -1947,6 +2037,8 @@ class Director {
       ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
       ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
+      ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     const total = table.reduce((s, r) => s + r[1], 0);
@@ -1960,6 +2052,17 @@ class Director {
       case 'siege': ok = this.raid(null, Math.round(this.raidPoints(2.2) * scale), 'siege'); break;
       case 'warlord': ok = this.raid(null, Math.round(this.raidPoints(1.3) * scale), 'warlord'); break;
       case 'horrors': ok = this.horrors(this.raidPoints(0.8) * scale); break;
+      case 'wildfire': {
+        // a fire starts somewhere in the woods around the colony
+        const w = g.world, col = g.colony; ok = false;
+        for (let k = 0; k < 60 && !ok; k++) {
+          const a = g.rng.range(0, Math.PI * 2), r = g.rng.range(col.ringR + 8, col.ringR + 30);
+          const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+          if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST) ok = g.fire.igniteArea(x, y, 1.5, 200) > 0;
+          if (ok) g.say('Fate: Smoke on the horizon. A wildfire has started in the woods.', 'bad', { x, y });
+        }
+        break;
+      }
       case 'migrants': ok = this.migrants(null, g.rng.int(2, 5), true); break;
       default: ok = this.exec(pick, {}, true);
     }
@@ -1972,6 +2075,212 @@ class Director {
 return { STORYTELLERS, Director };
 })();
 
+// ---- src/sim/weather.js ----
+__mods["src/sim/weather.js"] = (() => {
+const { DAY_TICKS } = __mods["src/sim/defs.js"];
+
+// Weather: each type modifies movement, fire, crops, sight and comfort.
+const WEATHER = {
+  clear:    { name: 'Clear', icon: '☀' },
+  rain:     { name: 'Rain', icon: '🌧', move: 0.92, fire: 0.15, grow: 1.25, douse: 6, wet: true },
+  storm:    { name: 'Thunderstorm', icon: '⛈', move: 0.88, fire: 0.1, grow: 1.2, douse: 8, wet: true, lightning: true },
+  snow:     { name: 'Snow', icon: '🌨', move: 0.8, fire: 0.35, douse: 4, cold: 4, snow: true },
+  blizzard: { name: 'Blizzard', icon: '❄', move: 0.6, fire: 0.2, douse: 6, cold: 10, sight: 0.6, snow: true },
+  drought:  { name: 'Drought', icon: '🔥', fire: 2.6, grow: 0.3, forage: 0.5, dry: true },
+  fog:      { name: 'Fog', icon: '🌫', sight: 0.55 },
+};
+const TABLE = [
+  [['clear', 50], ['rain', 30], ['storm', 8], ['fog', 12]],                    // spring
+  [['clear', 55], ['rain', 14], ['storm', 13], ['drought', 14], ['fog', 4]],   // summer
+  [['clear', 42], ['rain', 28], ['storm', 8], ['fog', 22]],                    // autumn
+  [['clear', 32], ['snow', 45], ['blizzard', 13], ['fog', 10]],                // winter
+];
+
+class Weather {
+  constructor(g) {
+    this.g = g;
+    this.type = 'clear';
+    this.until = DAY_TICKS;
+    this.wind = { x: 1, y: 0 };
+    this.forced = false;
+  }
+  get def() { return WEATHER[this.type]; }
+  get(k, dflt = 1) { const v = this.def[k]; return v === undefined ? dflt : v; }
+
+  set(type, days, announce = true) {
+    const g = this.g;
+    this.type = type; this.until = g.tick + Math.round(DAY_TICKS * days); this.forced = true;
+    const a = g.rng.range(0, Math.PI * 2); this.wind = { x: Math.cos(a), y: Math.sin(a) };
+    if (announce) this.announce();
+  }
+
+  announce() {
+    const g = this.g, t = this.type;
+    const msg = {
+      storm: ['A thunderstorm rolls in.', 'warn'], blizzard: ['A blizzard howls over the land. Those outdoors freeze.', 'bad'],
+      drought: ['A drought begins. The fields crack and the woods turn to tinder.', 'bad'], snow: ['Snow begins to fall.', 'info'],
+      fog: ['A thick fog creeps in. The watchtowers can barely see.', 'info'], rain: ['Rain begins to fall.', 'info'],
+      clear: [g.seasonIdx === 3 ? 'The skies clear. Cold sunlight on the snow.' : 'The skies clear.', 'info'],
+    }[t];
+    if (msg) g.say(msg[0], msg[1]);
+  }
+
+  update() {
+    const g = this.g;
+    if (g.tick >= this.until) {
+      const tbl = TABLE[g.seasonIdx];
+      const total = tbl.reduce((s, r) => s + r[1], 0);
+      let r = g.rng.next() * total, pick = 'clear';
+      for (const [t, w] of tbl) { r -= w; if (r <= 0) { pick = t; break; } }
+      // winter weather does not survive spring
+      const prev = this.type;
+      this.type = pick; this.forced = false;
+      const days = pick === 'drought' ? g.rng.range(2, 3.5) : pick === 'clear' ? g.rng.range(0.6, 1.6) : g.rng.range(0.3, 1.1);
+      this.until = g.tick + Math.round(DAY_TICKS * days);
+      if (g.rng.chance(0.5)) { const a = g.rng.range(0, Math.PI * 2); this.wind = { x: Math.cos(a), y: Math.sin(a) }; }
+      if (pick !== prev && (pick !== 'clear' || ['storm', 'blizzard', 'drought'].includes(prev))) this.announce();
+    }
+    if (this.def.lightning && g.tick % 90 === 0 && g.rng.chance(0.35)) {
+      const col = g.colony, w = g.world;
+      const x = col.cx + g.rng.int(-45, 45), y = col.cy + g.rng.int(-35, 35);
+      if (w.inb(x, y)) g.director.lightning(x, y, 1.2, true);
+    }
+  }
+}
+
+return { WEATHER, Weather };
+})();
+
+// ---- src/sim/fire.js ----
+__mods["src/sim/fire.js"] = (() => {
+const { T, DAY_TICKS } = __mods["src/sim/defs.js"];
+
+// Fire: tile heat that grows on fuel, spreads with the wind, burns buildings,
+// forests and crops, and is beaten down by rain and bucket lines.
+const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+class Fire {
+  constructor(g) {
+    this.g = g;
+    this.heat = new Uint8Array(g.world.N);
+    this.burning = new Set();
+    this.reported = false;
+    this.lastReport = -1e9;
+  }
+
+  fuel(i) {
+    const g = this.g, w = g.world;
+    const bid = w.bgrid[i];
+    if (bid) {
+      const b = g.buildings.get(bid);
+      if (b) {
+        if (b.crop) return b.crop.planted ? (g.weather.def.dry ? 0.9 : 0.55) : 0.02;
+        if (b.def.flammable) return b.built ? b.def.flammable : b.def.flammable * 0.5;
+        return 0;
+      }
+    }
+    const t = w.terrain[i];
+    if (t === T.FOREST) return 0.9;
+    if (t === T.GRASS || t === T.FERTILE) return g.weather.def.dry ? 0.12 : g.seasonIdx === 1 ? 0.05 : 0.025;
+    return 0;
+  }
+
+  ignite(x, y, power = 140) {
+    const w = this.g.world;
+    if (!w.inb(x, y)) return false;
+    const i = w.idx(x, y);
+    if (this.fuel(i) <= 0.01) return false;
+    this.heat[i] = Math.max(this.heat[i], power);
+    this.burning.add(i);
+    return true;
+  }
+  igniteArea(x, y, r, power = 160, chance = 1) {
+    let n = 0;
+    for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++)
+      if (Math.hypot(xx - x, yy - y) <= r && this.g.rng.chance(chance) && this.ignite(xx, yy, power)) n++;
+    return n;
+  }
+  douse(i, amount) {
+    const h = Math.max(0, this.heat[i] - amount);
+    this.heat[i] = h;
+    if (h <= 0) this.burning.delete(i);
+  }
+
+  update() {
+    const g = this.g;
+    if (g.tick % 4 || !this.burning.size) { this.report(); return; }
+    const w = g.world, heat = this.heat, wx = g.weather;
+    const spreadMult = wx.get('fire'), douse = wx.get('douse', 0);
+    const wind = wx.wind;
+    const list = [...this.burning];
+    const col = g.colony;
+    for (const i of list) {
+      let h = heat[i];
+      const f = this.fuel(i);
+      if (f <= 0.01) { this.douse(i, 255); continue; }
+      h = Math.min(255, h + 12 * f - 3 - douse);
+      if (h <= 0) { heat[i] = 0; this.burning.delete(i); continue; }
+      heat[i] = h;
+      const x = i % w.W, y = (i / w.W) | 0;
+      // consume fuel
+      const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+      if (b) {
+        if (b.crop) { if (h > 120 && g.rng.chance(0.2)) { b.crop.planted = false; b.crop.growth = 0; } }
+        else { b.burning = g.tick; g.damageBuilding(b, 1 + h / 45, null); }
+      } else if (w.terrain[i] === T.FOREST) {
+        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); } }
+      } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
+      // scorch anyone standing in it
+      if (h > 90) {
+        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) g.damageUnit(c, 1.5, null, 'burned alive'); });
+        g.near(g.ehash, x, y, 0.7, e => g.damageUnit(e, 1.5, null));
+      }
+      // spread
+      if (h > 70) {
+        for (const [dx, dy] of N8) {
+          const nx = x + dx, ny = y + dy;
+          if (!w.inb(nx, ny)) continue;
+          const j = w.idx(nx, ny);
+          if (heat[j] > 0) continue;
+          const fj = this.fuel(j); if (fj <= 0.01) continue;
+          const windBias = 1 + 1.6 * Math.max(0, dx * wind.x + dy * wind.y) / Math.hypot(dx, dy);
+          const p = fj * 0.07 * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1);
+          if (g.rng.chance(p)) { heat[j] = 60; this.burning.add(j); }
+        }
+      }
+    }
+    this.report();
+  }
+
+  report() {
+    const g = this.g;
+    if (g.tick % 30) return;
+    const col = g.colony, w = g.world;
+    let near = null;
+    for (const i of this.burning) {
+      const x = i % w.W, y = (i / w.W) | 0;
+      if (Math.hypot(x - col.cx, y - col.cy) < col.ringR + 10) { near = { x, y }; break; }
+    }
+    if (near && !this.reported && g.tick - this.lastReport > DAY_TICKS / 3) {
+      this.reported = true; this.lastReport = g.tick;
+      g.say('Fire! Flames are spreading near the colony. Bucket lines form.', 'bad', near);
+      for (const c of g.colonists) if (!c.dead) g.addThought(c, 'Fire in the colony', -4, DAY_TICKS);
+    }
+    if (!near && this.reported) { this.reported = false; g.say('The fires near the colony are out.', 'good'); }
+  }
+
+  // firefighting rate multiplier for a tile: wells and nearby water make bucket lines faster
+  waterBonus(x, y) {
+    const g = this.g, w = g.world;
+    for (const b of g.buildings.values()) if (b.built && b.def.water && Math.hypot(b.x - x, b.y - y) < 16) return 2;
+    for (let r = 1; r <= 6; r++) for (const [dx, dy] of N8) { const xx = x + dx * r, yy = y + dy * r; if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.WATER) return 1.8; }
+    return 1;
+  }
+}
+
+return { Fire };
+})();
+
 // ---- src/sim/game.js ----
 __mods["src/sim/game.js"] = (() => {
 const { RNG } = __mods["src/sim/rng.js"];
@@ -1982,6 +2291,10 @@ const { updateColonist, releaseClaims, leaveBuilding } = __mods["src/sim/colonis
 const { updateEnemy } = __mods["src/sim/enemy.js"];
 const { Planner } = __mods["src/sim/planner.js"];
 const { Director } = __mods["src/sim/director.js"];
+const { Weather } = __mods["src/sim/weather.js"];
+const { Fire } = __mods["src/sim/fire.js"];
+
+
 
 
 
@@ -2024,6 +2337,8 @@ class Game {
       moodBuff: 0, moodBuffUntil: 0,
       name: opts.colonyName || 'Hearthmoor',
     };
+    this.weather = new Weather(this);
+    this.fire = new Fire(this);
     this.planner = new Planner(this);
     this.director = new Director(this, opts);
     this.found();
@@ -2041,7 +2356,7 @@ class Game {
 
   // ---------- chronicle ----------
   say(text, kind = 'info', at = null) {
-    this.log.push({ text, kind, day: this.day, time: this.clock(), at });
+    this.log.push({ text, kind, day: this.day, time: this.clock(), at, tick: this.tick });
     if (this.log.length > 400) this.log.splice(0, this.log.length - 400);
   }
 
@@ -2119,6 +2434,7 @@ class Game {
     }
   }
   onBuilt(b, initial) {
+    if (b.type === 'keep') { this.colony.keepId = b.id; if (!initial) this.say(`The keep of ${this.colony.name} rises again from the ashes.`, 'good', { x: b.x, y: b.y }); }
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`A ${b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -2144,7 +2460,8 @@ class Game {
     if (destroyed) {
       this.addFx('debris', b.x + b.def.w / 2 - 0.5, b.y + b.def.h / 2 - 0.5, 40, { size: Math.max(b.def.w, b.def.h) });
       if (b.type === 'keep') { this.say(`The Keep of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
-      else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} was destroyed.`, 'bad', { x: b.x, y: b.y });
+      else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
+      if (b.type === 'storehouse' && this.tick - (b.burning || -99) < 30) { const r = this.colony.res; const lw = Math.floor(r.wood * 0.15), lf = Math.floor(r.food * 0.1); r.wood -= lw; r.food -= lf; this.say(`The flames consumed ${lw} wood and ${lf} food.`, 'bad'); }
     }
   }
   damageBuilding(b, dmg, src) {
@@ -2235,7 +2552,7 @@ class Game {
   }
 
   shoot(from, target, dmg, opts = {}) {
-    const p = { x: from.x, y: from.y, target, dmg, src: from, speed: opts.speed || 0.55, kind: opts.kind || 'arrow', team: from.kind === 'enemy' ? 'enemy' : 'colony', life: 120, miss: opts.miss || false, splash: opts.splash || 0 };
+    const p = { x: from.x, y: from.y, target, dmg, src: from, speed: opts.speed || 0.55, kind: opts.kind || 'arrow', team: from.kind === 'enemy' ? 'enemy' : 'colony', life: 120, miss: opts.miss || false, splash: opts.splash || 0, fire: !!opts.fire };
     if (p.miss) { p.tx = target.x + this.rng.range(-1.5, 1.5); p.ty = target.y + this.rng.range(-1.5, 1.5); }
     this.projectiles.push(p);
   }
@@ -2271,6 +2588,8 @@ class Game {
     this.updateRaids();
     this.planner.update();
     this.director.update();
+    this.weather.update();
+    this.fire.update();
     this.updateWorld();
     for (const f of this.fx) f.life--;
     if (this.tick % 10 === 0) this.fx = this.fx.filter(f => f.life > 0);
@@ -2333,7 +2652,8 @@ class Game {
 
   updateBuildings() {
     const g = this, season = this.seasonIdx;
-    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5);
+    const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow');
+    const sight = this.weather.get('sight');
     for (const b of this.buildings.values()) {
       if (!b.built) continue;
       if (b.crop && b.crop.planted && b.crop.growth < 1) {
@@ -2344,7 +2664,7 @@ class Game {
       if (b.def.armed || (b.def.garrison && b.garrison.length)) {
         if (b.cd > 0) { b.cd--; continue; }
         const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
-        const range = b.def.armed ? b.def.armed.range : b.def.range;
+        const range = (b.def.armed ? b.def.armed.range : b.def.range) * sight;
         const t = this.nearestEnemy(cxB, cyB, range);
         if (!t) continue;
         if (b.def.armed) { this.shoot({ x: cxB, y: cyB, kind: 'building' }, t, b.def.armed.dmg); b.cd = b.def.armed.cd; }
@@ -2375,6 +2695,7 @@ class Game {
           const src = p.src && p.src.ref ? p.src.ref : p.src;
           if (tgt.kind === 'colonist' || tgt.kind === 'enemy') { if (!tgt.dead) this.damageUnit(tgt, p.dmg, src); }
           else this.damageBuilding(tgt, p.dmg, src);
+          if (p.fire && this.rng.chance(tgt.def && tgt.def.w ? 0.4 : 0.15)) this.fire.ignite(Math.round(tx), Math.round(ty), 120);
           if (p.splash) {
             this.addFx('boom', tx, ty, 20, { r: p.splash });
             this.near(this.ehash, tx, ty, p.splash, e => { if (e !== tgt) this.damageUnit(e, p.dmg * 0.5, src); });
@@ -2396,6 +2717,7 @@ class Game {
         const i = this.rng.int(0, w.N - 1);
         const t = w.terrain[i];
         if (w.terrain[i] === T.FOREST && w.amount[i] < 40) { w.amount[i]++; continue; }
+        if (t === T.ASH && this.rng.chance(0.35)) { w.setTerrain(i, T.GRASS); continue; }
         if ((t === T.GRASS || t === T.FERTILE) && !w.bgrid[i]) {
           const x = i % w.W, y = (i / w.W) | 0;
           const dc = Math.hypot(x - this.colony.cx, y - this.colony.cy);
@@ -2421,7 +2743,7 @@ const { RNG } = __mods["src/sim/rng.js"];
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50],
 };
 
 class Renderer {
@@ -2477,6 +2799,9 @@ class Renderer {
       if (t === T.ORE) { c.fillStyle = '#b5652e'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(1, 13), py + r.int(1, 13), 2, 2); }
     } else if (t === T.WATER) {
       c.fillStyle = 'rgba(160,200,255,0.18)'; c.fillRect(px + r.int(0, 10), py + r.int(2, 14), r.int(3, 6), 1);
+    } else if (t === T.ASH) {
+      c.fillStyle = 'rgba(20,18,16,0.5)'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
+      if (r.chance(0.4)) { c.fillStyle = 'rgba(30,24,18,0.9)'; c.fillRect(px + r.int(3, 10), py + r.int(3, 10), 3, 1); }
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
     }
@@ -2518,6 +2843,12 @@ class Renderer {
       x0: Math.max(0, Math.floor(this.cam.x - cv.width / 2 / z) - 2), x1: Math.min(w.W - 1, Math.ceil(this.cam.x + cv.width / 2 / z) + 2),
       y0: Math.max(0, Math.floor(this.cam.y - cv.height / 2 / z) - 2), y1: Math.min(w.H - 1, Math.ceil(this.cam.y + cv.height / 2 / z) + 2),
     };
+    // seasonal ground tint
+    const wx = g.weather.def;
+    const snowCover = g.seasonIdx === 3 ? (wx.snow ? 0.42 : 0.3) : 0;
+    if (snowCover) { ctx.fillStyle = `rgba(235,242,255,${snowCover})`; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1); }
+    else if (wx.dry) { ctx.fillStyle = 'rgba(200,160,60,0.16)'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1); }
+    else if (g.seasonIdx === 2) { ctx.fillStyle = 'rgba(190,110,30,0.1)'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1); }
     // blood
     for (let y = v.y0; y <= v.y1; y++) for (let x = v.x0; x <= v.x1; x++) {
       const b = w.blood[w.idx(x, y)];
@@ -2534,8 +2865,10 @@ class Renderer {
     }
     for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
+    this.drawWeather(ctx, z);
     this.drawLighting(ox, oy, z);
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
@@ -2689,11 +3022,58 @@ class Renderer {
     ctx.fillStyle = enemy ? '#e85a4a' : p > 0.5 ? '#7bd06b' : '#e6c040'; ctx.fillRect(x - 0.35, y - 0.1, 0.7 * Math.max(0, p), 0.1);
   }
 
+  drawFire(ctx, z) {
+    const g = this.g, w = g.world, v = this.view, heat = g.fire.heat, t = g.tick;
+    if (!g.fire.burning.size) return;
+    for (const i of g.fire.burning) {
+      const x = i % w.W, y = (i / w.W) | 0;
+      if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+      const h = heat[i] / 255, f = Math.sin(t * 0.4 + i) * 0.5 + 0.5;
+      ctx.fillStyle = `rgba(255,${80 + f * 80 | 0},20,${0.35 + h * 0.4})`;
+      ctx.fillRect(x + 0.05, y + 0.05, 0.9, 0.9);
+      ctx.fillStyle = `rgba(255,${200 + f * 55 | 0},90,${0.5 + h * 0.4})`;
+      const fl = 0.25 + h * 0.35 + f * 0.1;
+      ctx.beginPath(); ctx.moveTo(x + 0.5 - fl * 0.6, y + 0.85); ctx.quadraticCurveTo(x + 0.5 + (f - 0.5) * 0.3, y + 0.85 - fl * 1.6, x + 0.5 + fl * 0.6, y + 0.85); ctx.fill();
+      if (z > 6) { // smoke drifting with the wind
+        const ph = ((t * 0.02 + i * 0.37) % 1), wd = g.weather.wind;
+        ctx.fillStyle = `rgba(60,60,60,${0.35 * (1 - ph)})`;
+        ctx.beginPath(); ctx.arc(x + 0.5 + wd.x * ph * 2.5, y + 0.3 - ph * 1.5 + wd.y * ph * 2.5, 0.3 + ph * 0.7, 0, 7); ctx.fill();
+      }
+    }
+  }
+
+  drawWeather(ctx, z) {
+    const g = this.g, wx = g.weather.def, v = this.view, t = g.tick;
+    const W = v.x1 - v.x0 + 1, H = v.y1 - v.y0 + 1, area = W * H;
+    if (wx.wet) {
+      const n = Math.min(900, area * (g.weather.type === 'storm' ? 0.5 : 0.3)) | 0;
+      ctx.strokeStyle = 'rgba(170,190,230,0.45)'; ctx.lineWidth = 1 / z; ctx.beginPath();
+      const wd = g.weather.wind.x * 0.25;
+      for (let k = 0; k < n; k++) {
+        const x = v.x0 + ((k * 7.31 + t * wd * 0.3) % W + W) % W, y = v.y0 + ((k * 3.77 + t * 0.9) % H);
+        ctx.moveTo(x, y); ctx.lineTo(x + wd, y + 0.6);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(40,50,80,0.12)'; ctx.fillRect(v.x0, v.y0, W, H);
+    } else if (wx.snow) {
+      const n = Math.min(1100, area * (g.weather.type === 'blizzard' ? 0.7 : 0.3)) | 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      const drift = g.weather.type === 'blizzard' ? 0.5 : 0.05;
+      for (let k = 0; k < n; k++) {
+        const x = v.x0 + ((k * 5.13 + t * drift + Math.sin(t * 0.03 + k) * 0.5) % W + W) % W, y = v.y0 + ((k * 2.91 + t * 0.12) % H);
+        ctx.fillRect(x, y, 0.12, 0.12);
+      }
+      if (g.weather.type === 'blizzard') { ctx.fillStyle = 'rgba(220,230,245,0.28)'; ctx.fillRect(v.x0, v.y0, W, H); }
+    } else if (g.weather.type === 'fog') {
+      ctx.fillStyle = 'rgba(200,205,210,0.32)'; ctx.fillRect(v.x0, v.y0, W, H);
+    }
+  }
+
   drawProjectiles(ctx, z) {
     ctx.lineWidth = 1.5 / z;
     for (const p of this.g.projectiles) {
       const a = p.ang || 0, x = p.x + 0.5, y = p.y + 0.5;
-      ctx.strokeStyle = p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
+      ctx.strokeStyle = p.fire ? '#ff9a2a' : p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
       ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 0.4, y - Math.sin(a) * 0.4); ctx.lineTo(x, y); ctx.stroke();
     }
   }
@@ -2710,6 +3090,7 @@ class Renderer {
         case 'chip': ctx.fillStyle = `rgba(180,130,70,${1 - p})`; ctx.fillRect(x + p * 0.5, y - p * 0.6, 0.12, 0.12); ctx.fillRect(x - p * 0.4, y - p * 0.5, 0.1, 0.1); break;
         case 'spark': ctx.fillStyle = `rgba(255,220,120,${1 - p})`; ctx.fillRect(x + p * 0.4, y - p * 0.5, 0.1, 0.1); ctx.fillRect(x - p * 0.5, y - p * 0.3, 0.08, 0.08); break;
         case 'debris': ctx.fillStyle = `rgba(120,90,60,${1 - p})`; for (let k = 0; k < 6; k++) { const a = k * 1.1; ctx.fillRect(x + Math.cos(a) * p * f.size, y + Math.sin(a) * p * f.size, 0.2, 0.2); } break;
+        case 'splash': ctx.fillStyle = `rgba(120,180,255,${0.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p * 0.3, 0.12 + p * 0.3, 0, 7); ctx.fill(); break;
         case 'heal': ctx.fillStyle = `rgba(140,255,160,${1 - p})`; ctx.fillRect(x - 0.05, y - p * 1.2, 0.1, 0.3); ctx.fillRect(x - 0.15, y - p * 1.2 + 0.1, 0.3, 0.1); break;
         case 'gift': ctx.strokeStyle = `rgba(255,215,80,${1 - p})`; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.arc(x, y, p * 6, 0, 7); ctx.stroke(); break;
         case 'burn': ctx.fillStyle = `rgba(150,60,200,${0.6 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p, 0.3 + p * 0.5, 0, 7); ctx.fill(); break;
@@ -2770,6 +3151,8 @@ class Renderer {
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);
     }
+    let nf = 0;
+    for (const i of g.fire.burning) { if (++nf > 260) break; const W = g.world.W; glow(i % W + 0.5, ((i / W) | 0) + 0.5, 3, 0.6); }
     for (const f2 of g.fx) if ((f2.type === 'boom' || f2.type === 'lightning') && f2.life > 0) glow(f2.x + 0.5, f2.y + 0.5, 6, f2.life / f2.max);
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2809,6 +3192,7 @@ class Renderer {
       mc.fillStyle = !b.built ? '#6aa0ff' : b.crop ? '#c9a040' : b.def.wall ? '#ddd' : '#e0b080';
       mc.fillRect(b.x, b.y, b.def.w, b.def.h);
     }
+    mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;
@@ -3017,7 +3401,7 @@ class UI {
 
   topbar() {
     const g = this.g, r = g.colony.res;
-    $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''}`;
+    $('date').textContent = `${g.dateStr()} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
     const alive = g.colonists.filter(c => !c.dead);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const html = [`<span class="res" title="Colonists (soldiers)">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)</span></span>`];
@@ -3054,7 +3438,7 @@ class UI {
       if (l.at) { d.dataset.x = l.at.x; d.dataset.y = l.at.y; }
       d.innerHTML = `<span class="d">D${l.day} ${l.time}</span>${l.at ? '⌖ ' : ''}${esc(l.text)}`;
       box.prepend(d);
-      if (/SIEGE|Warlord|has fallen|Keep of/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
+      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
     }
     while (box.children.length > 250) box.lastChild.remove();
   }
@@ -3147,6 +3531,7 @@ class UI {
     } else {
       const b = s;
       h = `<h3 class="sec">${esc(b.def.name)}</h3>
+      ${g.tick - (b.burning || -99) < 20 ? '<p style="color:#ff9a2a"><b>On fire!</b></p>' : ''}
       ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
       <div class="kv">
         ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${b.def.garrison}</span>` : ''}
