@@ -8,6 +8,7 @@ import { Planner } from './planner.js';
 import { Director } from './director.js';
 import { Weather } from './weather.js';
 import { Fire } from './fire.js';
+import { onDeath, ADULT_AGE } from './social.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 
@@ -40,7 +41,7 @@ export class Game {
       chop: new Set(), mine: new Set(), claims: new Map(),
       alert: 0, threatMemory: 0, threatDir: null,
       prio: { build: 1, farm: 1, chop: 1, mine: 1, repair: 1.2, craft: 0.6, forage: 0.2 },
-      moodBuff: 0, moodBuffUntil: 0,
+      moodBuff: 0, moodBuffUntil: 0, unrest: 0, stewardId: 0, captainId: 0, policy: { work: 1, mood: 0, dmg: 1, soldierBias: 0 },
       name: opts.colonyName || 'Hearthmoor',
     };
     this.weather = new Weather(this);
@@ -76,6 +77,18 @@ export class Game {
       const x = i % this.world.W, y = (i / this.world.W) | 0;
       this.spawnColonist(x, y);
     }
+    // a few founding families
+    const cs = this.colonists;
+    for (let k = 0; k + 1 < 6; k += 2) {
+      const a = cs[k], b = cs[k + 1]; a.sex = 'f'; b.sex = 'm';
+      b.name = b.name.split(' ')[0] + ' ' + a.name.split(' ').slice(1).join(' ');
+      a.partner = b.id; b.partner = a.id; a.married = b.married = true; a.rel[b.id] = b.rel[a.id] = 70;
+    }
+    for (let k = 0; k < 3; k++) {
+      const m = cs[k * 2 === 4 ? 0 : k * 2], f = cs[k * 2 + 1 === 5 ? 1 : k * 2 + 1];
+      const kid = this.spawnColonist(m.x, m.y, { surname: m.name.split(' ').slice(1).join(' '), age: this.rng.range(3, 12), parents: [m.id, f.id] });
+      this.unstick(kid);
+    }
     this.say(`The settlers of ${this.colony.name} raise their keep. The Director watches.`, 'story');
   }
 
@@ -84,7 +97,8 @@ export class Game {
     const traits = [];
     while (traits.length < r.int(1, 2)) { const t = r.pick(TRAITS).id; if (!traits.includes(t)) traits.push(t); }
     const tough = traits.includes('tough');
-    const maxHp = tough ? 130 : 100;
+    const age = opts.age ?? r.range(17, 46);
+    const maxHp = age < ADULT_AGE ? 60 : tough ? 130 : 100;
     return {
       id: this.nextId++, kind: 'colonist',
       name: opts.name || this.uniqueName(opts.surname),
@@ -94,6 +108,7 @@ export class Game {
       traits, task: null, path: null, pathKey: null, pathI: 0, carry: null, cd: 0,
       home: 0, inside: 0, sick: 0, hero: false, thoughts: [], kills: 0, arrived: this.day,
       think: r.int(0, 10), dead: false, status: 'Idle', breakUntil: 0,
+      age, sex: r.chance(0.5) ? 'f' : 'm', parents: opts.parents || [], partner: 0, rel: {}, temper: r.range(-1.5, 1.5), prophet: opts.prophet || null,
     };
   }
   uniqueName(surname) {
@@ -235,7 +250,7 @@ export class Game {
       if (u.inside) leaveBuilding(this, u);
       const how = cause || (src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
-      for (const c of this.colonists) if (!c.dead && c !== u) this.addThought(c, u.hero ? 'Our champion fell' : 'A friend died', u.hero ? -14 : -6, DAY_TICKS * 2);
+      onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
       this.stats.killed++;
@@ -433,6 +448,7 @@ export class Game {
         }
       }
     }
+    if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, T.GRASS); }
     if (this.tick % 40 === 0) for (let k = 0; k < 200; k++) { const i = this.rng.int(0, w.N - 1); if (w.blood[i]) w.blood[i] = Math.max(0, w.blood[i] - 8); }
   }
 }

@@ -37,6 +37,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Colonists** have hunger, rest, mood, health, sickness, traits and skills that improve with use. They pick jobs
   (build, repair, sow, harvest, chop, mine, forage, forge), eat and sleep in their homes, have thoughts and mental breaks,
   and may desert. Births and wanderers grow the town when it is fed, housed and happy.
+- **Social life**: colonists age, make friends and rivals, brawl, fall in love, marry and raise children who grow up
+  into workers and soldiers. They grieve their dead, elect a steward and a captain whose traits shape the colony, and
+  riot when morale collapses.
 - **Defense**: a share of the population (rising after attacks) serves as soldiers: archers man towers and hold the walls,
   spearmen intercept and sally out, the keep shoots back, workers flee into the keep, and brave folk join as militia.
 - **Invaders** follow a flow field toward the keep, weighing a detour against bashing through a wall, trample crops,

@@ -224,14 +224,17 @@ export class Renderer {
 
   drawColonist(ctx, c, z, ui) {
     const x = c.x + 0.5, y = c.y + 0.5, lw = 1 / z;
-    const r = c.hero ? 0.36 : 0.27;
+    const r = c.hero ? 0.36 : c.age < 14 ? 0.17 + c.age * 0.007 : 0.27;
     if (z < 7) { ctx.fillStyle = c.role === 'soldier' ? '#5aa0ef' : '#f0d0a8'; ctx.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); return; }
     if (c.hero) { ctx.fillStyle = 'rgba(255,215,80,0.25)'; ctx.beginPath(); ctx.arc(x, y, 0.6, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + 0.2, r, r * 0.5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = c.hero ? '#f5c542' : c.role === 'soldier' ? (c.weapon === 'bow' ? '#5aa0ef' : '#2f6fb8') : c.militia ? '#c9a36a' : '#f0d0a8';
     if (c.sick) ctx.fillStyle = '#9ccf6a';
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
+    ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
+    const col = this.g.colony;
+    if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }
+    if (c.prophet) { ctx.strokeStyle = c.prophet === 'hope' ? 'rgba(255,240,150,0.8)' : 'rgba(170,90,220,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.12, 0, 7); ctx.stroke(); }
     if (c.role === 'soldier' && z > 12) {
       ctx.strokeStyle = c.weapon === 'bow' ? '#8a5a2a' : '#ccc'; ctx.lineWidth = lw * 1.5; ctx.beginPath();
       if (c.weapon === 'bow') ctx.arc(x + 0.2, y, 0.22, -1.2, 1.2); else { ctx.moveTo(x + 0.25, y + 0.25); ctx.lineTo(x + 0.25, y - 0.45); }
@@ -351,6 +354,7 @@ export class Renderer {
         case 'chip': ctx.fillStyle = `rgba(180,130,70,${1 - p})`; ctx.fillRect(x + p * 0.5, y - p * 0.6, 0.12, 0.12); ctx.fillRect(x - p * 0.4, y - p * 0.5, 0.1, 0.1); break;
         case 'spark': ctx.fillStyle = `rgba(255,220,120,${1 - p})`; ctx.fillRect(x + p * 0.4, y - p * 0.5, 0.1, 0.1); ctx.fillRect(x - p * 0.5, y - p * 0.3, 0.08, 0.08); break;
         case 'debris': ctx.fillStyle = `rgba(120,90,60,${1 - p})`; for (let k = 0; k < 6; k++) { const a = k * 1.1; ctx.fillRect(x + Math.cos(a) * p * f.size, y + Math.sin(a) * p * f.size, 0.2, 0.2); } break;
+        case 'chat': if (z > 9) { ctx.fillStyle = f.bad ? `rgba(255,140,120,${0.9 * (1 - p)})` : `rgba(255,255,255,${0.9 * (1 - p)})`; ctx.beginPath(); ctx.ellipse(x + 0.3, y - 0.6 - p * 0.2, 0.22, 0.14, 0, 0, 7); ctx.fill(); ctx.fillRect(x + 0.18, y - 0.52 - p * 0.2, 0.06, 0.1); } break;
         case 'splash': ctx.fillStyle = `rgba(120,180,255,${0.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p * 0.3, 0.12 + p * 0.3, 0, 7); ctx.fill(); break;
         case 'heal': ctx.fillStyle = `rgba(140,255,160,${1 - p})`; ctx.fillRect(x - 0.05, y - p * 1.2, 0.1, 0.3); ctx.fillRect(x - 0.15, y - p * 1.2 + 0.1, 0.3, 0.1); break;
         case 'gift': ctx.strokeStyle = `rgba(255,215,80,${1 - p})`; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.arc(x, y, p * 6, 0, 7); ctx.stroke(); break;

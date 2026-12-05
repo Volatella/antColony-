@@ -1,4 +1,5 @@
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
+import { dailySocial, isChild, isElder } from './social.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -247,13 +248,14 @@ export class Planner {
 
   planRoles() {
     const g = this.g, col = g.colony;
-    const alive = g.colonists.filter(c => !c.dead && !c.gone);
+    const alive = g.colonists.filter(c => !c.dead && !c.gone && !isChild(c));
+    for (const c of g.colonists) if (c.role === 'soldier' && (isChild(c) || (isElder(c) && !c.hero))) c.role = 'worker';
     const pop = alive.length;
-    const ratio = 0.2 + Math.min(0.2, col.threatMemory * 0.025);
+    const ratio = 0.2 + Math.min(0.2, col.threatMemory * 0.025) + (col.policy ? col.policy.soldierBias : 0);
     const target = Math.max(Math.min(2, pop), Math.min(Math.floor(pop * 0.5), Math.round(pop * ratio)));
     const soldiers = alive.filter(c => c.role === 'soldier');
     if (soldiers.length < target) {
-      const cand = alive.filter(c => c.role === 'worker' && !c.sick && c.hp > c.maxHp * 0.6 && !c.traits.includes('coward')).sort((a, b) => b.skills.combat - a.skills.combat);
+      const cand = alive.filter(c => c.role === 'worker' && !isElder(c) && !c.sick && c.hp > c.maxHp * 0.6 && !c.traits.includes('coward')).sort((a, b) => b.skills.combat - a.skills.combat);
       for (const c of cand.slice(0, target - soldiers.length)) { c.role = 'soldier'; }
     } else if (soldiers.length > target + 1) {
       soldiers.sort((a, b) => a.skills.combat - b.skills.combat)[0].role = 'worker';
@@ -262,11 +264,16 @@ export class Planner {
     // homes
     const cap = new Map();
     for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
-    for (const c of alive) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
-    for (const c of alive) {
+    const everyone = g.colonists.filter(c => !c.dead && !c.gone);
+    for (const c of everyone) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
+    const byId = new Map(everyone.map(c => [c.id, c]));
+    for (const c of everyone) {
       if (c.home) continue;
-      let pick = 0;
-      for (const [id, n] of cap) { if (n <= 0) continue; const b = g.buildings.get(id); if (c.role === 'soldier' && b.type === 'barracks') { pick = id; break; } if (!pick) pick = id; }
+      // families live together: partner's or parent's home first
+      const kin = [c.partner, ...c.parents].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
+      let pick = kin.length ? kin[0].home : 0;
+      if (!pick) for (const [id, n] of cap) { if (n <= 0) continue; const b = g.buildings.get(id); if (c.role === 'soldier' && b.type === 'barracks') { pick = id; break; } if (!pick && !(c.role !== 'soldier' && b.type === 'barracks' && everyone.length > 30)) pick = id; }
+      if (!pick) for (const [id, n] of cap) if (n > 0) { pick = id; break; }
       if (pick) { c.home = pick; cap.set(pick, cap.get(pick) - 1); }
     }
   }
@@ -291,18 +298,7 @@ export class Planner {
     let beds = 0; for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
     const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
     col.threatMemory *= 0.93;
-    if (pop >= 2 && col.res.food > pop * 6 && beds > pop && mood > 40) {
-      let births = 0; for (let k = 0; k < pop; k++) if (g.rng.chance(0.03)) births++;
-      births = Math.min(births, beds - pop);
-      for (let k = 0; k < births; k++) {
-        const parent = g.rng.pick(alive);
-        const k2 = g.keep() || g.nearestOf(g.storages(), col.cx, col.cy);
-        const c = g.spawnColonist(k2 ? k2.x + 1 : col.cx, k2 ? k2.y + 3 : col.cy + 2, { surname: parent.name.split(' ')[1] });
-        g.unstick(c);
-        g.stats.born++;
-        g.say(`${c.name} has come of age in the ${parent.name.split(' ')[1]} household.`, 'good', { x: c.x, y: c.y });
-      }
-    }
+    dailySocial(g);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);

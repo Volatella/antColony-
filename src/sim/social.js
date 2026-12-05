@@ -1,0 +1,203 @@
+import { DAY_TICKS } from './defs.js';
+
+// Social life: aging, relationships, romance, families, grief, leaders and unrest.
+export const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
+export const ADULT_AGE = 14, ELDER_AGE = 60;
+
+export const isChild = c => c.age < ADULT_AGE;
+export const isElder = c => c.age >= ELDER_AGE;
+export const surname = c => c.name.split(' ').slice(1).join(' ');
+export function lifeStage(c) { return c.age < 4 ? 'Infant' : c.age < ADULT_AGE ? 'Child' : c.age < 20 ? 'Youth' : c.age < ELDER_AGE ? 'Adult' : 'Elder'; }
+
+export function opinion(c, o) { return (c.rel && c.rel[o.id]) || 0; }
+function addOpinion(c, o, d) {
+  c.rel = c.rel || {};
+  c.rel[o.id] = Math.max(-100, Math.min(100, (c.rel[o.id] || 0) + d));
+}
+function family(a, b) { return a.parents.includes(b.id) || b.parents.includes(a.id) || (a.parents.length && a.parents.some(p => b.parents.includes(p))); }
+function compat(a, b) {
+  let k = 0;
+  const A = a.traits, B = b.traits;
+  if (A.includes('optimist') && B.includes('optimist')) k += 1;
+  if ((A.includes('optimist') && B.includes('gloomy')) || (A.includes('gloomy') && B.includes('optimist'))) k -= 1.2;
+  if ((A.includes('brave') && B.includes('coward')) || (A.includes('coward') && B.includes('brave'))) k -= 1;
+  if ((A.includes('industrious') && B.includes('lazy')) || (A.includes('lazy') && B.includes('industrious'))) k -= 1;
+  if (family(a, b)) k += 1.5;
+  if (a.partner === b.id) k += 2;
+  return k;
+}
+
+// Called every few ticks per colonist: chat with someone nearby.
+export function socialTick(g, c) {
+  if (c.inside || (g.tick + c.id) % 30) return;
+  const t = c.task ? c.task.type : null;
+  if (t === 'fight' || t === 'flee' || t === 'garrison' || t === 'desert') return;
+  let other = null;
+  g.near(g.uhash, c.x, c.y, 3, o => { if (o !== c && !o.inside && !other && g.rng.chance(0.5)) other = o; });
+  if (!other) return;
+  const o = other;
+  const clash = Math.abs((c.temper || 0) - (o.temper || 0)) > 1.6 ? -2.2 : 0;
+  const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0);
+  addOpinion(c, o, d); addOpinion(o, c, d * 0.8);
+  if (g.rng.chance(0.25)) g.addFx('chat', c.x, c.y, 30, { bad: d < 0 });
+  const oc = opinion(c, o), oo = opinion(o, c);
+  // quarrels
+  if (oc < -45 && c.mood < 45 && !isChild(c) && !isChild(o) && g.rng.chance(0.12)) {
+    g.damageUnit(c, g.rng.range(3, 10), null, 'beaten in a brawl'); g.damageUnit(o, g.rng.range(3, 10), null, 'beaten in a brawl');
+    g.addThought(c, 'Got into a fight', -6, DAY_TICKS); g.addThought(o, 'Got into a fight', -6, DAY_TICKS);
+    g.addFx('slash', o.x, o.y, 10);
+    if (g.tick - (g.colony.lastBrawl || -1e9) > DAY_TICKS / 2) { g.colony.lastBrawl = g.tick; g.say(`${c.name} and ${o.name} came to blows.`, 'warn', { x: c.x, y: c.y }); }
+  }
+  // romance
+  if (!c.partner && !o.partner && c.age >= 18 && o.age >= 18 && c.age < 65 && o.age < 65 && !family(c, o) && oc > 40 && oo > 40 && g.rng.chance(0.15)) {
+    c.partner = o.id; o.partner = c.id;
+    c.wedDay = o.wedDay = g.day + g.rng.int(1, 3);
+    g.addThought(c, 'In love', 12, DAY_TICKS * 3); g.addThought(o, 'In love', 12, DAY_TICKS * 3);
+    g.say(`${c.name} and ${o.name} have fallen in love.`, 'good', { x: c.x, y: c.y });
+  }
+}
+
+// Grief and loss: thoughts scale with how close the survivor was.
+export function onDeath(g, u) {
+  for (const c of g.colonists) {
+    if (c.dead || c === u) continue;
+    if (c.partner === u.id) { c.partner = 0; g.addThought(c, `Lost my beloved ${u.name.split(' ')[0]}`, -22, DAY_TICKS * 6); }
+    else if (u.parents.includes(c.id)) g.addThought(c, `My child ${u.name.split(' ')[0]} died`, -20, DAY_TICKS * 6);
+    else if (c.parents.includes(u.id)) g.addThought(c, `My parent ${u.name.split(' ')[0]} died`, -14, DAY_TICKS * 4);
+    else if (opinion(c, u) >= 40) g.addThought(c, `My friend ${u.name.split(' ')[0]} died`, -9, DAY_TICKS * 3);
+    else if (opinion(c, u) <= -40) g.addThought(c, `My rival ${u.name.split(' ')[0]} died`, 3, DAY_TICKS);
+    else g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
+  }
+  const col = g.colony;
+  if (col.stewardId === u.id) { col.stewardId = 0; g.say(`The colony mourns its steward, ${u.name}.`, 'death'); }
+  if (col.captainId === u.id) { col.captainId = 0; g.say(`Captain ${u.name} has fallen. The soldiers need a new leader.`, 'death'); }
+}
+
+export function updatePolicy(g) {
+  const col = g.colony, p = { work: 1, mood: 0, dmg: 1, soldierBias: 0 };
+  const st = g.colonists.find(c => c.id === col.stewardId && !c.dead);
+  const cap = g.colonists.find(c => c.id === col.captainId && !c.dead);
+  if (st) {
+    const T = st.traits;
+    if (T.includes('industrious')) p.work += 0.08; if (T.includes('lazy')) p.work -= 0.06;
+    if (T.includes('optimist')) p.mood += 5; if (T.includes('gloomy')) p.mood -= 4;
+    if (T.includes('brave')) p.soldierBias += 0.04; if (T.includes('coward')) p.soldierBias -= 0.04;
+  }
+  if (cap) {
+    p.dmg += 0.05 + cap.skills.combat / 200;
+    if (cap.traits.includes('brave')) p.dmg += 0.08;
+    if (cap.traits.includes('coward')) p.dmg -= 0.06;
+  }
+  col.policy = p;
+}
+
+function elect(g, alive) {
+  const col = g.colony;
+  const adults = alive.filter(c => c.age >= 20);
+  if (!adults.length) return;
+  // steward: the most liked adult
+  let best = null, bs = -1e9;
+  for (const cand of adults) {
+    let s = cand.mood * 0.2;
+    for (const o of alive) if (o !== cand) s += opinion(o, cand);
+    if (s > bs) { bs = s; best = cand; }
+  }
+  if (best && best.id !== col.stewardId) {
+    const old = g.colonists.find(c => c.id === col.stewardId && !c.dead);
+    col.stewardId = best.id;
+    g.say(old ? `${best.name} replaces ${old.name} as steward of ${col.name}.` : `${best.name} is chosen as steward of ${col.name}.`, 'story', { x: best.x, y: best.y });
+  }
+  const soldiers = alive.filter(c => c.role === 'soldier' && !isChild(c));
+  let cap = null, cs = -1;
+  for (const s of soldiers) { const v = s.skills.combat + s.kills * 0.3 + (s.hero ? 10 : 0); if (v > cs) { cs = v; cap = s; } }
+  if (cap && cap.id !== col.captainId && (!col.captainId || g.rng.chance(0.3) || !alive.some(c => c.id === col.captainId))) {
+    col.captainId = cap.id;
+    g.say(`${cap.name} is named captain of the guard.`, 'story', { x: cap.x, y: cap.y });
+  }
+}
+
+// Once per day: aging, weddings, births, old age, elections, unrest.
+export function dailySocial(g) {
+  const col = g.colony;
+  const alive = g.colonists.filter(c => !c.dead && !c.gone);
+  const pop = alive.length;
+  if (!pop) return;
+  let beds = 0; for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
+  const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
+  for (const c of alive) {
+    const before = c.age;
+    c.age += 1 / AGE_DAYS;
+    if (before < ADULT_AGE && c.age >= ADULT_AGE) {
+      c.maxHp = c.traits.includes('tough') ? 130 : 100; c.hp = Math.max(c.hp, c.maxHp * 0.8);
+      g.say(`${c.name} has come of age and joins the work of the colony.`, 'good', { x: c.x, y: c.y });
+    }
+    if (c.age >= 58 && g.rng.chance((c.age - 56) * 0.004)) {
+      g.killUnit(c, null, `old age at ${Math.floor(c.age)}`);
+      continue;
+    }
+    if (c.wedDay && g.day >= c.wedDay) {
+      const p = alive.find(o => o.id === c.partner);
+      c.wedDay = 0;
+      if (p) {
+        p.wedDay = 0; c.married = p.married = true;
+        g.say(`${c.name} and ${p.name} are wed. ${col.name} celebrates.`, 'good', { x: c.x, y: c.y });
+        for (const o of alive) g.addThought(o, 'Attended a wedding', 5, DAY_TICKS);
+        g.addThought(c, 'Just married', 15, DAY_TICKS * 4); g.addThought(p, 'Just married', 15, DAY_TICKS * 4);
+      }
+    }
+  }
+  // births: couples with room and food
+  const fert = col.fertilityUntil > g.tick ? 4 : 1;
+  let room = beds - pop;
+  for (const c of alive) {
+    if (room <= 0) break;
+    if (c.sex !== 'f' || !c.partner || c.age < 18 || c.age > 46 || isChild(c) || g.day - (c.lastBirth || -99) < 4) continue;
+    const p = alive.find(o => o.id === c.partner);
+    if (!p || p.sex !== 'm') continue;
+    if (col.res.food < pop * 2.5 || mood < 38) continue;
+    if (g.rng.chance(0.12 * fert)) {
+      const fam = g.rng.chance(0.5) ? surname(p) : surname(c);
+      const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
+      baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
+      g.stats.born++; room--;
+      g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}.`, 'good', { x: c.x, y: c.y });
+      g.addThought(c, 'A new child!', 14, DAY_TICKS * 3); g.addThought(p, 'A new child!', 14, DAY_TICKS * 3);
+    }
+  }
+  // seasonal elections, or when a post is empty
+  if ((g.day - 1) % 6 === 0 || !col.stewardId || !col.captainId) elect(g, alive);
+  updatePolicy(g);
+  // unrest
+  col.unrest = Math.max(0, Math.min(100, (col.unrest || 0) + (mood < 33 ? (33 - mood) * 1.6 : -12)));
+  if (col.unrest > 60 && g.rng.chance(0.5)) riot(g, alive);
+}
+
+function riot(g, alive) {
+  const col = g.colony;
+  const angry = alive.filter(c => !isChild(c) && c.mood < 30 && !c.inside).sort((a, b) => a.mood - b.mood).slice(0, Math.max(2, Math.round(alive.length * 0.15)));
+  if (angry.length < 2) return;
+  const targets = [...g.buildings.values()].filter(b => b.built && !b.def.wall && !b.crop && b.type !== 'keep');
+  if (!targets.length) return;
+  const tgt = g.rng.pick(targets);
+  for (const c of angry) {
+    c.breakUntil = 0;
+    c.riot = { bid: tgt.id, until: g.tick + g.rng.int(400, 800) };
+    if (c.task) { c.task = null; c.path = null; }
+  }
+  col.unrest -= 45;
+  g.say(`Riot! ${angry.length} furious colonists turn on the ${tgt.def.name.toLowerCase()}.`, 'bad', { x: tgt.x, y: tgt.y });
+  const st = g.colonists.find(c => c.id === col.stewardId);
+  if (st && g.rng.chance(0.5)) { col.stewardId = 0; g.say(`The crowd demands a new steward. ${st.name} steps down.`, 'warn'); }
+}
+
+export function festival(g) {
+  const col = g.colony, alive = g.colonists.filter(c => !c.dead);
+  col.festivalUntil = g.tick + DAY_TICKS * 2;
+  for (let k = 0; k < Math.min(400, alive.length * 4); k++) { const a = g.rng.pick(alive), b = g.rng.pick(alive); if (a !== b) { addOpinion(a, b, 8); addOpinion(b, a, 8); } }
+  for (const c of alive) g.addThought(c, 'A joyous festival', 14, DAY_TICKS * 2);
+}
+export function discord(g) {
+  const alive = g.colonists.filter(c => !c.dead);
+  for (let k = 0; k < Math.min(400, alive.length * 4); k++) { const a = g.rng.pick(alive), b = g.rng.pick(alive); if (a !== b) { addOpinion(a, b, -18); addOpinion(b, a, -14); } }
+  for (const c of alive) g.addThought(c, 'Bitter quarrels', -7, DAY_TICKS * 2);
+}
