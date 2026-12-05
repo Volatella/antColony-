@@ -26,10 +26,15 @@ jobs:
       - name: Build single-file version
         run: node tools/build.mjs
       - name: Assemble site
+        # Serve the single-file bundle so a reload with ?v=<build> fetches all new code at once, and stamp it with
+        # the commit so open tabs can spot (via version.json) that a newer deploy is live.
         run: |
+          BUILD="${GITHUB_SHA::7}"
           mkdir -p _site
-          cp -r index.html style.css src _site/
-          cp dist/bulwark.html _site/bulwark.html
+          sed "s/<meta name=\"build\" content=\"dev\">/<meta name=\"build\" content=\"$BUILD\">/" dist/bulwark.html > _site/index.html
+          grep -q "content=\"$BUILD\"" _site/index.html
+          cp _site/index.html _site/bulwark.html
+          printf '{"build":"%s"}\n' "$BUILD" > _site/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

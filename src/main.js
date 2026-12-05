@@ -2,6 +2,7 @@ import { Game } from './sim/game.js';
 import { TICKS_PER_SEC } from './sim/defs.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
+import { startUpdater } from './updater.js';
 import { Extras } from './ui/extras.js';
 import { Sound } from './ui/audio.js';
 import { Skip } from './ui/skip.js';
@@ -31,6 +32,7 @@ const app = {
   },
 };
 app.ui = new UI(app);
+startUpdater(app);
 app.extras = new Extras(app);
 app.sound = new Sound();
 app.skip = new Skip(app);

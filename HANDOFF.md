@@ -25,6 +25,7 @@ src/render/renderer.js       Canvas2D renderer: cached terrain + building layer,
 src/ui/ui.js                 DOM panels: powers, chronicle, colony stats, inspector, input
 src/ui/extras.js             saves, story reader, stats, cards, auto-camera, sound controls
 src/ui/audio.js, skip.js     procedural WebAudio; skip-ahead runner
+src/updater.js               polls version.json on the hosted build and reloads/offers the new deploy
 tools/smoke.mjs              headless test; tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
 ```
 
