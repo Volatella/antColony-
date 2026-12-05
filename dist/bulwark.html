@@ -173,6 +173,8 @@ button.big { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; back
     </ul>
     <h3>Fire &amp; weather</h3>
     <p>Weather follows the seasons: rain, thunderstorms (lightning starts fires), fog that blinds the towers, snow and blizzards in winter, droughts in summer. Fire spreads with the wind through forests, fields and anything wooden. Colonists form bucket lines, faster near wells and water. Stone does not burn, and fire archers know it.</p>
+    <h3>Research &amp; war engines</h3>
+    <p>Once the colony builds a library, its scholars study technologies chosen by the threats they have faced: crop rotation, dressed stone, spike traps, herbal medicine, ballistics, earthworks, plate armor, fortification and finally gunpowder. Ballistics turns watchtowers into ballistae and gunpowder into cannon towers; engines need a crew to fire. Spike traps line the approaches (thickest at the gates), and earthworks dig a ditch beyond the walls that slows every attacker. A market trades surplus timber for food, iron and stone. The <b>Revelation</b> power completes the current study at once.</p>
     <h3>The colony thinks for itself</h3>
     <p>Its governor plans rings of walls (palisades first, stone later), towers, gates, houses, storehouses, barracks, an infirmary and a smithy, and widens its walls as it grows. Fields go outside the walls. Soldiers man towers, hold the walls and sally out; workers flee into the keep. Morale, hunger, rest, sickness, traits and skills drive every colonist.</p>
     <button id="helpClose" class="big">Close</button>
@@ -237,7 +239,7 @@ const DAY_TICKS = 1800;          // 90 real seconds at 1x
 const DAYS_PER_SEASON = 6;
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8 };
+const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8, DITCH: 9 };
 const TERRAIN = [
   { name: 'Grass', pass: true, cost: 1, build: true },
   { name: 'Forest', pass: true, cost: 2.2, build: false },
@@ -248,6 +250,7 @@ const TERRAIN = [
   { name: 'Fertile soil', pass: true, cost: 1, build: true },
   { name: 'Dirt', pass: true, cost: 1, build: true },
   { name: 'Scorched earth', pass: true, cost: 1, build: true },
+  { name: 'Ditch', pass: true, cost: 4.5, build: false },
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
@@ -263,6 +266,11 @@ const BUILDINGS = {
   infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true , flammable: 0.6 },
   smithy:    { name: 'Smithy', w: 2, h: 2, hp: 450, cost: { wood: 20, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, craft: true , flammable: 0.3 },
   well:      { name: 'Well', w: 1, h: 1, hp: 300, cost: { stone: 8, wood: 2 }, work: 50, blocks: true, eblock: true, inside: true, water: true },
+  ballista:  { name: 'Ballista Tower', w: 1, h: 1, hp: 800, cost: { wood: 30, iron: 8 }, work: 120, blocks: true, eblock: true, wall: true, garrison: 2, range: 10, flammable: 0.25, armed: { range: 13, dmg: 38, cd: 70, kind: 'bolt' } },
+  cannon:    { name: 'Cannon Tower', w: 1, h: 1, hp: 1100, cost: { stone: 30, iron: 20 }, work: 160, blocks: true, eblock: true, wall: true, garrison: 2, range: 10, armed: { range: 12, dmg: 55, cd: 110, splash: 1.8, kind: 'ball' } },
+  trap:      { name: 'Spike Trap', w: 1, h: 1, hp: 31, cost: { wood: 4, iron: 1 }, work: 20, blocks: false, eblock: false, trap: true },
+  library:   { name: 'Library', w: 2, h: 2, hp: 350, cost: { wood: 30, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, research: true, flammable: 0.8 },
+  market:    { name: 'Market', w: 2, h: 2, hp: 300, cost: { wood: 25, stone: 10 }, work: 110, blocks: true, eblock: true, inside: true, market: true, flammable: 0.7 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 
@@ -303,6 +311,7 @@ const POWERS = [
   { id: 'fertility', group: 'Grace',    name: 'Fertile Season',  cost: 14, target: 'none',  key: 'k', desc: 'For four days, couples are far more likely to have children.' },
   { id: 'discord',   group: 'Mischief', name: 'Sow Discord',     cost: 15, target: 'none',  key: 'v', desc: 'Old grudges flare. Opinions sour and fists fly.' },
   { id: 'prophet',   group: 'Mischief', name: 'Send a Prophet',  cost: 20, target: 'edge',  key: 'b', desc: 'A wandering prophet joins, preaching hope... or doom.' },
+  { id: 'revelation', group: 'Grace',   name: 'Revelation',      cost: 25, target: 'none',  key: 'l', desc: "The scholars' current research is completed in a flash of insight." },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
@@ -324,7 +333,20 @@ const TRAITS = [
 ];
 const RAIDER_CLANS = ['the Ashen Hand', 'the Red Fang', 'the Hollow Crown', 'the Iron Wolves', 'the Pale Riders', 'the Thornborn', 'the Grim Tide', 'the Ninth Banner'];
 
-return { TICKS_PER_SEC, DAY_TICKS, DAYS_PER_SEASON, SEASONS, T, TERRAIN, BUILDINGS, ENEMIES, POWERS, FIRST_NAMES, LAST_NAMES, TRAITS, RAIDER_CLANS };
+// Technologies researched at libraries. The governor picks the order based on what it has faced.
+const TECHS = [
+  { id: 'agriculture', name: 'Crop Rotation', cost: 220, desc: 'Fields yield 30% more food.' },
+  { id: 'masonry', name: 'Dressed Stone', cost: 260, desc: 'Stone walls, gates and towers are 40% sturdier.' },
+  { id: 'traps', name: 'Spike Traps', cost: 260, desc: 'Traps are laid on the approaches to the walls.' },
+  { id: 'medicine', name: 'Herbal Medicine', cost: 240, desc: 'Infirmaries heal twice as fast; sickness passes sooner.' },
+  { id: 'ballistics', name: 'Ballistics', cost: 340, desc: 'Towers can be refitted as ballista towers.' },
+  { id: 'earthworks', name: 'Earthworks', cost: 320, desc: 'A ditch is dug around the walls to slow attackers.' },
+  { id: 'armor', name: 'Plate Armor', cost: 360, needs: ['smithy'], desc: 'Smithies forge armor: soldiers take 35% less damage.' },
+  { id: 'fortification', name: 'Fortification', cost: 420, needs: ['masonry'], desc: 'Towers hold three defenders and walls grow thicker still.' },
+  { id: 'gunpowder', name: 'Gunpowder', cost: 650, needs: ['ballistics', 'armor'], desc: 'Ballista towers can be rebuilt as cannon towers.' },
+];
+
+return { TICKS_PER_SEC, DAY_TICKS, DAYS_PER_SEASON, SEASONS, T, TERRAIN, BUILDINGS, ENEMIES, POWERS, FIRST_NAMES, LAST_NAMES, TRAITS, RAIDER_CLANS, TECHS };
 })();
 
 // ---- src/sim/world.js ----
@@ -491,7 +513,7 @@ class Pathfinder {
     this.seen = new Uint32Array(N); this.closed = new Uint32Array(N); this.stamp = 0;
     this.heap = new MinHeap(4096);
     this.budget = 0; // node expansions allowed this tick
-    this.dist = new Float32Array(N); this.fheap = new MinHeap(4096);
+    this.dist = new Float32Array(N); this.fheap = new MinHeap(4096); this.fdone = new Uint8Array(N);
     this.extra = new Float32Array(N); this.hard = new Uint8Array(N); this.hardList = [];
     this.flowVersion = -1; this.flowTick = -999;
   }
@@ -542,6 +564,7 @@ class Pathfinder {
   buildFlow(goals, game) {
     const w = this.world, W = w.W, H = w.H, N = w.N, dist = this.dist, tp = w.tpass, bg = w.bgrid;
     dist.fill(1e9);
+    const done = this.fdone; done.fill(0);
     const heap = this.fheap; heap.clear();
     const extra = this.extra, hard = this.hard;
     for (const i of this.hardList) { extra[i] = 0; hard[i] = 0; }
@@ -557,13 +580,14 @@ class Pathfinder {
     for (const gi of goals) { dist[gi] = 0; heap.push(gi, 0); }
     while (heap.n > 0) {
       const k = heap.topKey(); const cur = heap.pop();
-      if (k > dist[cur]) continue;
+      if (k > dist[cur] || done[cur]) continue;
+      done[cur] = 1; // settled: float32 rounding must not reopen it
       const cx = cur % W, cy = (cur - cx) / W;
       for (let d = 0; d < 8; d++) {
         const nx = cx + DX[d], ny = cy + DY[d];
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const ni = ny * W + nx;
-        if (!tp[ni]) continue;
+        if (!tp[ni] || done[ni]) continue;
         if (d >= 4) { const a = cy * W + nx, b2 = ny * W + cx; if (!tp[a] || !tp[b2] || hard[a] || hard[b2]) continue; }
         // cost of moving from ni into cur
         const nd = k + DC[d] * tc[ter[cur]] + extra[cur];
@@ -807,10 +831,86 @@ function discord(g) {
 return { AGE_DAYS, ADULT_AGE, isChild, isElder, surname, lifeStage, opinion, socialTick, onDeath, updatePolicy, dailySocial, festival, discord };
 })();
 
+// ---- src/sim/research.js ----
+__mods["src/sim/research.js"] = (() => {
+const { TECHS, DAY_TICKS } = __mods["src/sim/defs.js"];
+
+// Research: scholars at libraries add points to the current technology. The governor
+// chooses what to study next according to the threats the colony has seen.
+function hasTech(g, id) { return g.colony.tech.done.includes(id); }
+
+function hpMult(g, def) {
+  let m = 1;
+  if (def.wall && !def.flammable && hasTech(g, 'masonry')) m *= 1.4;
+  if (def.wall && hasTech(g, 'fortification')) m *= 1.25;
+  if (def.garrison && hasTech(g, 'fortification')) m *= 1.2;
+  return m;
+}
+function garrisonCap(g, def) { return (def.garrison || 0) + (def.garrison && hasTech(g, 'fortification') ? 1 : 0); }
+
+function available(g) {
+  const done = g.colony.tech.done;
+  const hasB = t => [...g.buildings.values()].some(b => b.built && b.type === t);
+  return TECHS.filter(t => !done.includes(t.id) && (t.needs || []).every(n => done.includes(n) || hasB(n)));
+}
+
+function score(g, t) {
+  const s = g.colony.seen, col = g.colony;
+  const pop = g.colonists.filter(c => !c.dead).length || 1;
+  switch (t.id) {
+    case 'agriculture': return 1 + (col.res.food < pop * 6 ? 1 : 0);
+    case 'masonry': return 1 + (s.firearcher || 0) * 0.03 + (s.ram || 0) * 0.05;
+    case 'traps': return 1 + (s.total || 0) * 0.004 + (s.wolf || 0) * 0.01;
+    case 'medicine': return 0.8 + (col.plagues || 0) * 0.5;
+    case 'ballistics': return 1.2 + (s.brute || 0) * 0.03 + (s.ram || 0) * 0.08 + (s.warlord || 0) * 0.3;
+    case 'earthworks': return 0.9 + (s.ram || 0) * 0.1 + (s.brute || 0) * 0.02;
+    case 'armor': return 1 + (s.archer || 0) * 0.015 + (s.firearcher || 0) * 0.015;
+    case 'fortification': return 1;
+    case 'gunpowder': return 1.3;
+  }
+  return 1;
+}
+
+function pickResearch(g) {
+  const tech = g.colony.tech;
+  if (tech.current) return;
+  const av = available(g);
+  if (!av.length) return;
+  let best = null, bs = -1;
+  for (const t of av) { const s = score(g, t) * g.rng.range(0.85, 1.15); if (s > bs) { bs = s; best = t; } }
+  tech.current = best.id; tech.points = 0;
+  g.say(`The scholars of ${g.colony.name} begin studying ${best.name}.`, 'build');
+}
+
+function addResearch(g, pts) {
+  const tech = g.colony.tech;
+  if (!tech.current) pickResearch(g);
+  if (!tech.current) return;
+  tech.points += pts;
+  const t = TECHS.find(x => x.id === tech.current);
+  if (tech.points >= t.cost) completeResearch(g);
+}
+
+function completeResearch(g) {
+  const tech = g.colony.tech;
+  const t = TECHS.find(x => x.id === tech.current);
+  if (!t) return false;
+  tech.done.push(t.id); tech.current = null; tech.points = 0;
+  g.say(`Breakthrough! ${g.colony.name} has mastered ${t.name}: ${t.desc}`, 'good');
+  for (const b of g.buildings.values()) { const m = hpMult(g, b.def); const nm = Math.round(b.def.hp * m); if (b.built && nm > b.maxHp) { b.hp += nm - b.maxHp; b.maxHp = nm; } }
+  for (const c of g.colonists) if (!c.dead) g.addThought(c, 'Proud of our scholars', 4, DAY_TICKS);
+  return true;
+}
+
+return { hasTech, hpMult, garrisonCap, pickResearch, addResearch, completeResearch };
+})();
+
 // ---- src/sim/colonist.js ----
 __mods["src/sim/colonist.js"] = (() => {
 const { T, BUILDINGS, DAY_TICKS } = __mods["src/sim/defs.js"];
 const { socialTick, isChild, isElder } = __mods["src/sim/social.js"];
+const { hasTech, hpMult, garrisonCap, addResearch } = __mods["src/sim/research.js"];
+
 
 
 // ---------------------------------------------------------------------------
@@ -950,7 +1050,7 @@ function updateNeeds(g, c) {
   if (!sleeping) c.rest = Math.max(0, c.rest - (c.traits.includes('nightowl') ? 0.028 : 0.038));
   if (c.hunger <= 0) { c.hp -= 0.025; if (g.tick % 600 === 0) g.addThought(c, 'Starving', -20, DAY_TICKS); if (c.hp <= 0) g.killUnit(c, null, 'starvation'); }
   if (c.sick > 0) {
-    c.sick -= c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005;
+    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1);
     c.hp -= 0.012 * c.sick;
     if (c.hp <= 0) { g.killUnit(c, null, 'plague'); return; }
     if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08)) o.sick = 0.6 + g.rng.next() * 0.4; });
@@ -961,7 +1061,7 @@ function updateNeeds(g, c) {
   // regen
   if (c.hp < c.maxHp && c.hunger > 10 && !c.sick) {
     const inB = c.inside ? g.buildings.get(c.inside) : null;
-    c.hp = Math.min(c.maxHp, c.hp + (inB ? (inB.def.heal ? 0.06 : 0.03) : 0.008));
+    c.hp = Math.min(c.maxHp, c.hp + (inB ? (inB.def.heal ? (hasTech(g, 'medicine') ? 0.12 : 0.06) : 0.03) : 0.008));
   }
   if (g.tick % 20 === c.id % 20) {
     let m = 60;
@@ -1059,7 +1159,7 @@ function freeTower(g, c, nearThreat) {
   let best = null, bs = 1e9;
   const td = g.colony.threatDir;
   for (const b of g.buildings.values()) {
-    if (!b.built || !b.def.garrison || b.garrison.length >= b.def.garrison) continue;
+    if (!b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
     let s = distTo(c, b.x, b.y);
     if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
     if (s < bs) { bs = s; best = b; }
@@ -1116,7 +1216,9 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
     } else if (b.hp < b.maxHp * 0.8 && g.tick - (b.lastHit || -999) > 60) {
       consider(P.repair * (b.def.wall ? 1.3 : 1) * (1.2 - b.hp / b.maxHp) / (1 + d / 14), { type: 'repair', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
-    } else if (b.def.craft && !defensiveOnly && res.iron >= 2 && res.wood >= 2 && res.weapons < 30) {
+    } else if (b.def.research && !defensiveOnly && col.tech.done.length < 9) {
+      consider((P.research || 0.7) * skillF(c.skills.craft) / (1 + d / 14), { type: 'research', bid: b.id, key, cap: 2, tx: ctr.x, ty: ctr.y });
+    } else if (b.def.craft && !defensiveOnly && res.iron >= 3 && res.wood >= 2 && (res.weapons < 30 || (hasTech(g, 'armor') && res.armor < 20))) {
       consider(P.craft * skillF(c.skills.craft) / (1 + d / 14), { type: 'craft', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     }
   }
@@ -1156,6 +1258,13 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       }
     }
     n = 0;
+    for (const i of col.dig) {
+      if (++n > 200) break;
+      const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
+      const x = i % W, y = (i / W) | 0;
+      consider(0.9 / (1 + distTo(c, x, y) / 14), { type: 'dig', i, key, cap: 1, tx: x, ty: y });
+    }
+    n = 0;
     for (const i of col.mine) {
       if (++n > 400) break;
       const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
@@ -1181,7 +1290,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -1243,7 +1352,7 @@ function runTask(g, c) {
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
         if (b.upProgress >= BUILDINGS[b.upgradeTo].work) {
           const frac = b.hp / b.maxHp;
-          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; b.maxHp = b.def.hp; b.hp = Math.max(frac, 0.8) * b.maxHp;
+          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; b.maxHp = Math.round(b.def.hp * hpMult(g, b.def)); b.hp = Math.max(frac, 0.8) * b.maxHp;
           b.upgradeTo = null; b.paid = false; b.upProgress = 0; g.world.version++;
           endTask(g, c);
         }
@@ -1263,11 +1372,16 @@ function runTask(g, c) {
           g.removeBuilding(b); endTask(g, c);
         }
       } else if (t.type === 'craft') {
-        if (t.t === 1 || !t.started) { if (col.res.iron < 2 || col.res.wood < 2) return endTask(g, c); col.res.iron -= 2; col.res.wood -= 2; t.started = true; }
+        if (t.t === 1 || !t.started) {
+          t.armor = hasTech(g, 'armor') && (col.res.armor || 0) < 20 && ((col.res.armor || 0) < col.res.weapons || col.res.weapons >= 30);
+          const iron = t.armor ? 3 : 2;
+          if (col.res.iron < iron || col.res.wood < 2) return endTask(g, c);
+          col.res.iron -= iron; col.res.wood -= 2; t.started = true;
+        }
         t.work = (t.work || 0) + sp;
         c.skills.craft = Math.min(20, c.skills.craft + 0.002);
         if (g.tick % 20 === 0) g.addFx('spark', b.x + 1, b.y + 1, 10);
-        if (t.work >= 160) { col.res.weapons++; endTask(g, c); }
+        if (t.work >= 160) { if (t.armor) col.res.armor = (col.res.armor || 0) + 1; else col.res.weapons++; endTask(g, c); }
       }
       return;
     }
@@ -1287,7 +1401,7 @@ function runTask(g, c) {
       if (t.type === 'harvest' && t.work > 28) {
         if (!b.crop.planted || b.crop.growth < 1) return endTask(g, c);
         const fert = w.terrain[w.idx(b.x, b.y)] === T.FERTILE;
-        const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40));
+        const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40) * (hasTech(g, 'agriculture') ? 1.3 : 1));
         b.crop.planted = false; b.crop.growth = 0;
         c.carry = { type: 'food', n }; t.stage = 'carry';
         releaseClaims(g, c);
@@ -1343,6 +1457,27 @@ function runTask(g, c) {
       g.fire.douse(t.i, 3.2 * t.bonus * workSpeed(c));
       if (g.tick % 10 === 0) g.addFx('splash', t.tx + g.rng.range(-0.3, 0.3), t.ty + g.rng.range(-0.3, 0.3), 12);
       if (t.t > 900) endTask(g, c);
+      return;
+    }
+    case 'research': {
+      const b = g.buildings.get(t.bid);
+      if (!b || !b.built) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') { enterBuilding(g, c, b, false); t.stage = 'work'; } else if (r === 'fail') markUnreachable(g, c, t.key); return; }
+      addResearch(g, 0.028 * workSpeed(c) * skillF(c.skills.craft));
+      c.skills.craft = Math.min(20, c.skills.craft + 0.002);
+      if (t.t > 700 || c.hunger < 25 || c.rest < 15) { leaveBuilding(g, c); endTask(g, c); }
+      return;
+    }
+    case 'dig': {
+      if (!col.dig.has(t.i)) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.dig.delete(t.i); return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.mining);
+      if (g.tick % 15 === 0) g.addFx('dust', t.tx, t.ty, 12);
+      if (t.work >= 70) {
+        col.dig.delete(t.i);
+        if (!w.bgrid[t.i] && w.tpass[t.i]) { w.setTerrain(t.i, T.DITCH); col.res.stone += 1; }
+        endTask(g, c);
+      }
       return;
     }
     case 'forage': {
@@ -1419,7 +1554,7 @@ function runTask(g, c) {
       const b = g.buildings.get(t.bid);
       if (!b || !b.built) { if (c.inside) leaveBuilding(g, c); return endTask(g, c); }
       if (t.stage === 'go') {
-        if (b.garrison.length >= b.def.garrison) return endTask(g, c);
+        if (b.garrison.length >= garrisonCap(g, b.def)) return endTask(g, c);
         const r = goTo(g, c, rectB(b), 'b' + b.id);
         if (r === 'arrived') { enterBuilding(g, c, b, true); t.stage = 'in'; }
         else if (r === 'fail') markUnreachable(g, c, 'b' + b.id);
@@ -1523,6 +1658,17 @@ function updateEnemy(g, e) {
   const w = g.world, def = e.def;
   if (e.cd > 0) e.cd--;
   if (e.fleeing) return flee(g, e);
+  if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
+    const tb = g.buildingAt(Math.round(e.x), Math.round(e.y));
+    if (tb && tb.def.trap && tb.built && tb.hp > 1) {
+      e.trapCd = g.tick + 50;
+      tb.hp = Math.max(1, tb.hp - 10);
+      e.slowUntil = g.tick + 60;
+      g.addFx('spike', tb.x, tb.y, 18);
+      g.damageUnit(e, def.siege ? 12 : 30, null);
+    }
+  }
+  if (e.dead) return;
 
   if (--e.think <= 0) {
     e.think = 12;
@@ -1599,7 +1745,7 @@ function nearestStructure(g, e, r) {
   const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const b = g.buildingAt(x, y);
-    if (!b || !b.built || b.crop) continue;
+    if (!b || !b.built || b.crop || b.def.trap) continue;
     const d = Math.hypot(x - e.x, y - e.y);
     if (d < bd) { bd = d; best = b; }
   }
@@ -1608,7 +1754,7 @@ function nearestStructure(g, e, r) {
 
 function speedOf(g, e) {
   const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
-  return e.def.speed / w.moveCost(i) * g.weather.get('move');
+  return e.def.speed / w.moveCost(i) * g.weather.get('move') * (e.slowUntil > g.tick ? 0.5 : 1);
 }
 
 function moveTo(g, e, tx, ty) {
@@ -1684,6 +1830,8 @@ return { updateEnemy };
 __mods["src/sim/planner.js"] = (() => {
 const { T, BUILDINGS, DAY_TICKS, TERRAIN } = __mods["src/sim/defs.js"];
 const { dailySocial, isChild, isElder } = __mods["src/sim/social.js"];
+const { hasTech, pickResearch } = __mods["src/sim/research.js"];
+
 
 
 // The colony governor. It decides what to build, where walls go, how many
@@ -1730,6 +1878,7 @@ class Planner {
     else if (ph === 31) this.planGathering();
     else if (ph === 41) this.planRoles();
     else if (ph === 51) this.planPriorities();
+    else if (ph === 56 && g.tick % 300 === 56) this.planDefenses();
     if (g.tick % DAY_TICKS === 30) this.daily();
   }
 
@@ -1840,7 +1989,10 @@ class Planner {
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
     if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
+    if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
+    if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
+    if (pop > col.ringR * col.ringR * 0.3 && col.ringR < 40) this.expand();
     for (const [type, boost] of wants) {
       const b = this.placeInner(type);
       if (b) b.prioBoost = boost;
@@ -1863,6 +2015,15 @@ class Planner {
     col.oldRings.push(col.ringR);
     col.ringR += 6;
     this.computeRing(col.ringR);
+    // old outer works now lie inside the walls: fill the ditch, lift the traps
+    const w = g.world, R2 = col.ringR + 1;
+    for (let y = col.cy - R2; y <= col.cy + R2; y++) for (let x = col.cx - R2; x <= col.cx + R2; x++) {
+      if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R2) continue;
+      const i = w.idx(x, y);
+      if (w.terrain[i] === T.DITCH) w.setTerrain(i, T.DIRT);
+      col.dig.delete(i);
+      const b = g.buildingAt(x, y); if (b && b.def.trap) g.removeBuilding(b);
+    }
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
   }
 
@@ -1880,7 +2041,7 @@ class Planner {
       let ok = 0, fert = 0;
       for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + 4; xx++) {
         if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy))) continue;
-        if (Math.hypot(xx - col.cx, yy - col.cy) < R + 2) continue;
+        if (Math.hypot(xx - col.cx, yy - col.cy) < R + 4) continue;
         ok++; if (w.terrain[w.idx(xx, yy)] === T.FERTILE) fert++;
       }
       const s = ok + fert * 0.8 - rr * 0.15;
@@ -1888,7 +2049,7 @@ class Planner {
     }
     if (!best) return;
     for (let yy = best.y; yy < best.y + 4; yy++) for (let xx = best.x; xx < best.x + 4; xx++) {
-      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || Math.hypot(xx - col.cx, yy - col.cy) < R + 2) continue;
+      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || Math.hypot(xx - col.cx, yy - col.cy) < R + 4) continue;
       g.addBuilding('farm', xx, yy, true);
     }
   }
@@ -1918,7 +2079,7 @@ class Planner {
     const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 3.5;
     if (res.wood > woodWant * 1.5) for (const i of col.chop) if (!nearRing(i)) col.chop.delete(i);
     if (res.stone > stoneWant * 1.5) for (const i of col.mine) if (w.terrain[i] === T.ROCK) col.mine.delete(i);
-    if (res.iron > 120) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
+    if (res.iron > 240) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
     // foraging grounds: berries, game and mushrooms in nearby woods
     col.forage = col.forage || new Set();
     for (const i of col.forage) if (w.terrain[i] !== T.FOREST || nearRing(i)) col.forage.delete(i);
@@ -1928,7 +2089,8 @@ class Planner {
     if (res.stone < stoneWant) scan(i => w.terrain[i] === T.ROCK && ringBand(i) && exposed(i), Math.min(30, 3 + workers * 0.25), col.mine, 4);
     const smithy = [...g.buildings.values()].some(b => b.def.craft);
     let oreN = 0; for (const i of col.mine) if (w.terrain[i] === T.ORE) oreN++;
-    if (smithy && res.iron < 60 && oreN < 6) scan(i => w.terrain[i] === T.ORE && ringBand(i) && exposed(i), col.mine.size + 6 - oreN, col.mine, 4);
+    const ironWant = 60 + (hasTech(g, 'ballistics') ? 40 : 0) + (hasTech(g, 'armor') ? 40 : 0) + (hasTech(g, 'gunpowder') ? 60 : 0);
+    if (smithy && res.iron < ironWant && oreN < 6) scan(i => w.terrain[i] === T.ORE && ringBand(i) && exposed(i), col.mine.size + 6 - oreN, col.mine, 4);
   }
 
   planRoles() {
@@ -1946,6 +2108,7 @@ class Planner {
       soldiers.sort((a, b) => a.skills.combat - b.skills.combat)[0].role = 'worker';
     }
     for (const c of alive) if (c.role === 'soldier' && !c.gear && col.res.weapons > 0) { c.gear = 1; col.res.weapons--; }
+    for (const c of alive) if (c.role === 'soldier' && !c.armor && (col.res.armor || 0) > 0) { c.armor = 1; col.res.armor--; }
     // homes
     const cap = new Map();
     for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
@@ -1975,6 +2138,56 @@ class Planner {
     if (g.seasonIdx === 3) P.farm *= 0.5;
   }
 
+  // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda
+  planDefenses() {
+    const g = this.g, w = g.world, col = g.colony, res = col.res, R = col.ringR;
+    const all = [...g.buildings.values()];
+    if (all.some(b => b.built && b.def.research)) pickResearch(g);
+    if (col.alert > 0) return;
+    // war engines on the towers
+    const pendingUp = all.filter(b => b.upgradeTo === 'ballista' || b.upgradeTo === 'cannon').length;
+    if (pendingUp < 2) {
+      const towers = all.filter(b => b.built && !b.upgradeTo && !b.decon && Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R).sort((a, b) => Math.atan2(a.y - col.cy, a.x - col.cx) - Math.atan2(b.y - col.cy, b.x - col.cx));
+      let n = pendingUp;
+      const engines = all.filter(b => b.type === 'ballista' || b.type === 'cannon').length, cannons = all.filter(b => b.type === 'cannon' || b.upgradeTo === 'cannon').length;
+      if (hasTech(g, 'gunpowder') && res.iron >= 30 && res.stone >= 40 && cannons < Math.ceil(engines / 2)) for (const b of towers) { if (n >= 2) break; if (b.type === 'ballista') { b.upgradeTo = 'cannon'; n++; break; } }
+      if (hasTech(g, 'ballistics') && res.iron >= 12 && res.wood >= 40) {
+        const tw = towers.filter(b => b.type === 'tower');
+        if (engines < Math.ceil((tw.length + engines) / 2)) for (let k = 0; k < tw.length && n < 2; k += 2) { tw[k].upgradeTo = 'ballista'; n++; }
+      }
+    }
+    const gates = col.ringPlan.filter(t => t.type === 'gate').map(t => t.a);
+    const angDiff = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
+    const gateGap = a => Math.min(...gates.map(ga => angDiff(a, ga)));
+    const okTile = (x, y) => { if (!w.inb(x, y)) return false; const i = w.idx(x, y); const t = w.terrain[i]; return !w.bgrid[i] && w.tpass[i] && t !== T.FOREST && t !== T.DITCH && t !== T.WATER; };
+    // spike traps on the approaches, densest at the gates
+    if (hasTech(g, 'traps') && res.iron >= 4 && res.wood >= 20) {
+      const traps = all.filter(b => b.def.trap).length;
+      const want = 6 + col.ringPlan.filter(t => t.type === 'tower').length + gates.length * 2;
+      if (traps < want) {
+        const cands = [];
+        for (let y = col.cy - R - 4; y <= col.cy + R + 4; y++) for (let x = col.cx - R - 4; x <= col.cx + R + 4; x++) {
+          const d = Math.hypot(x - col.cx, y - col.cy);
+          if (d < R + 1.5 || d > R + 2.6 || !okTile(x, y)) continue;
+          cands.push({ x, y, s: gateGap(Math.atan2(y - col.cy, x - col.cx)) * R + g.rng.range(0, 3) });
+        }
+        cands.sort((a, b) => a.s - b.s);
+        for (const c of cands.slice(0, Math.min(6, want - traps))) g.addBuilding('trap', c.x, c.y, false);
+      }
+    }
+    // the ditch: a moat of churned earth that slows every attacker
+    if (hasTech(g, 'earthworks') && col.dig.size < 40) {
+      const win = 2.5 / (R + 3);
+      for (let y = col.cy - R - 5; y <= col.cy + R + 5 && col.dig.size < 60; y++) for (let x = col.cx - R - 5; x <= col.cx + R + 5; x++) {
+        const d = Math.round(Math.hypot(x - col.cx, y - col.cy));
+        if (d !== R + 3 && d !== R + 4) continue;
+        if (gateGap(Math.atan2(y - col.cy, x - col.cx)) < win || !okTile(x, y)) continue;
+        const i = w.idx(x, y);
+        if (!col.dig.has(i)) col.dig.add(i);
+      }
+    }
+  }
+
   daily() {
     const g = this.g, col = g.colony;
     const alive = g.colonists.filter(c => !c.dead && !c.gone);
@@ -1987,6 +2200,19 @@ class Planner {
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
+    // traders at the market: surplus timber buys what the colony lacks
+    if ([...g.buildings.values()].some(b => b.built && b.def.market)) {
+      const res = col.res, woodWant = 220 + pop * 4;
+      let lots = 0;
+      while (res.wood > woodWant * 1.5 && lots < 12) {
+        res.wood -= 40; lots++;
+        if (res.food < pop * 6) res.food += 30;
+        else if (res.iron < 80) res.iron += 10;
+        else if (res.stone < 200 + pop * 3) res.stone += 25;
+        else { res.food += 30; }
+      }
+      if (lots && g.rng.chance(0.25)) g.say(`Merchants leave the market with ${lots * 40} timber, trading goods in return.`, 'info');
+    }
     if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
   }
 }
@@ -1998,6 +2224,8 @@ return { Planner };
 __mods["src/sim/director.js"] = (() => {
 const { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } = __mods["src/sim/defs.js"];
 const { festival, discord, surname } = __mods["src/sim/social.js"];
+const { completeResearch, pickResearch } = __mods["src/sim/research.js"];
+
 
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
@@ -2069,7 +2297,14 @@ class Director {
         const alive = g.colonists.filter(c => !c.dead);
         const n = Math.max(1, Math.round(alive.length * 0.2));
         for (const c of g.rng.shuffle(alive.slice()).slice(0, n)) c.sick = 1;
+        g.colony.plagues = (g.colony.plagues || 0) + 1;
         g.say(pre + `A wasting plague takes hold. ${n} colonists fall ill.`, 'bad'); return true;
+      }
+      case 'revelation': {
+        if (!g.colony.tech.current) pickResearch(g);
+        if (!g.colony.tech.current) return false;
+        g.say(pre + 'A vision descends upon the scholars.', 'good');
+        return completeResearch(g);
       }
       case 'blight': {
         let n = 0; for (const b of g.buildings.values()) if (b.crop && b.crop.planted && g.rng.chance(0.75)) { b.crop.planted = false; b.crop.growth = 0; n++; }
@@ -2584,6 +2819,8 @@ const { Director } = __mods["src/sim/director.js"];
 const { Weather } = __mods["src/sim/weather.js"];
 const { Fire } = __mods["src/sim/fire.js"];
 const { onDeath, ADULT_AGE } = __mods["src/sim/social.js"];
+const { hpMult, garrisonCap, hasTech } = __mods["src/sim/research.js"];
+
 
 
 
@@ -2621,11 +2858,12 @@ class Game {
     this.ehash = Array.from({ length: this.hashW * this.hashH }, () => []);
     this.colony = {
       cx: Math.floor(W / 2), cy: Math.floor(H / 2),
-      res: { wood: 160, stone: 60, iron: 0, food: 220, weapons: 0 },
+      res: { wood: 160, stone: 60, iron: 0, food: 220, weapons: 0, armor: 0 },
       ringR: 11, ringPlan: [], oldRings: [],
       chop: new Set(), mine: new Set(), claims: new Map(),
       alert: 0, threatMemory: 0, threatDir: null,
       prio: { build: 1, farm: 1, chop: 1, mine: 1, repair: 1.2, craft: 0.6, forage: 0.2 },
+      tech: { current: null, points: 0, done: [] }, seen: { total: 0 }, plagues: 0, dig: new Set(),
       moodBuff: 0, moodBuffUntil: 0, unrest: 0, stewardId: 0, captainId: 0, policy: { work: 1, mood: 0, dmg: 1, soldierBias: 0 },
       name: opts.colonyName || 'Hearthmoor',
     };
@@ -2710,7 +2948,8 @@ class Game {
   // ---------- buildings ----------
   addBuilding(type, x, y, built = false) {
     const def = BUILDINGS[type];
-    const b = { id: this.nextId++, type, def, x, y, hp: built ? def.hp : Math.max(1, def.hp * 0.1), maxHp: def.hp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
+    const mhp = Math.round(def.hp * (this.colony.tech ? hpMult(this, def) : 1));
+    const b = { id: this.nextId++, type, def, x, y, hp: built ? mhp : Math.max(1, mhp * 0.1), maxHp: mhp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
     if (def.crop) b.crop = { planted: false, growth: 0 };
     this.buildings.set(b.id, b);
     const w = this.world;
@@ -2727,7 +2966,7 @@ class Game {
     return true;
   }
   completeBuilding(b) {
-    b.built = true; b.hp = b.maxHp; b.progress = b.def.work; b.paid = false;
+    b.maxHp = Math.round(b.def.hp * hpMult(this, b.def)); b.built = true; b.hp = b.maxHp; b.progress = b.def.work; b.paid = false;
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) w.refreshTile(w.idx(xx, yy));
     w.version++;
@@ -2820,6 +3059,7 @@ class Game {
     if (u.kind === 'colonist') {
       if (u.hero) dmg *= 0.5;
       if (u.inside && src && !cause) return; // safe inside
+      if (u.armor && src) dmg *= 0.65;
     }
     u.hp -= dmg; u.lastHit = this.tick;
     if (dmg > 3) { const w = this.world; const i = w.idx(Math.round(u.x), Math.round(u.y)); if (w.inb(Math.round(u.x), Math.round(u.y))) w.blood[i] = Math.min(255, w.blood[i] + 40); }
@@ -2852,6 +3092,7 @@ class Game {
 
   spawnEnemy(type, x, y, raidId) {
     const def = ENEMIES[type];
+    const seen = this.colony.seen; seen[type] = (seen[type] || 0) + 1; seen.total++;
     const e = { id: this.nextId++, kind: 'enemy', type, def, x, y, hp: def.hp, maxHp: def.hp, cd: this.rng.int(0, def.cd), raid: raidId, target: null, think: this.rng.int(0, 15), fleeing: false, vx: 0, vy: 0 };
     this.enemies.push(e);
     return e;
@@ -2966,15 +3207,23 @@ class Game {
         b.crop.growth = Math.min(1, b.crop.growth + growRate * (this.director.harvestBoost > this.tick ? 3 : 1));
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
-      // armed structures: keep fires on its own; towers fire per garrisoned colonist
-      if (b.def.armed || (b.def.garrison && b.garrison.length)) {
+      // armed structures (keep, ballistae, cannons) fire on their own
+      const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
+      const A = b.def.armed;
+      if (A && (!b.def.garrison || b.garrison.length)) {
+        if (b.acd > 0) b.acd--;
+        else {
+          const t = this.nearestEnemy(cxB, cyB, A.range * sight);
+          if (t) { b.aim = Math.atan2(t.y - cyB, t.x - cxB); this.shoot({ x: cxB, y: cyB, kind: 'building' }, t, A.dmg, { kind: A.kind, splash: A.splash, speed: A.kind === 'bolt' ? 0.8 : A.kind === 'ball' ? 0.45 : 0.55 }); b.acd = A.cd; if (A.kind === 'ball') this.addFx('boom', cxB, cyB, 10, { r: 0.6 }); }
+        }
+      }
+      // towers fire per garrisoned colonist
+      if (b.def.garrison && b.garrison.length) {
         if (b.cd > 0) { b.cd--; continue; }
-        const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
-        const range = (b.def.armed ? b.def.armed.range : b.def.range) * sight;
+        const range = b.def.range * sight;
         const t = this.nearestEnemy(cxB, cyB, range);
         if (!t) continue;
-        if (b.def.armed) { this.shoot({ x: cxB, y: cyB, kind: 'building' }, t, b.def.armed.dmg); b.cd = b.def.armed.cd; }
-        else {
+        {
           let total = 0, best = null;
           for (const id of b.garrison) { const c = g.colonists.find(k => k.id === id); if (c && !c.dead) { total++; best = c; } }
           if (!best) continue;
@@ -3050,7 +3299,7 @@ const { RNG } = __mods["src/sim/rng.js"];
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46],
 };
 
 class Renderer {
@@ -3109,6 +3358,10 @@ class Renderer {
     } else if (t === T.ASH) {
       c.fillStyle = 'rgba(20,18,16,0.5)'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
       if (r.chance(0.4)) { c.fillStyle = 'rgba(30,24,18,0.9)'; c.fillRect(px + r.int(3, 10), py + r.int(3, 10), 3, 1); }
+    } else if (t === T.DITCH) {
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 2, py + 2, TS - 4, TS - 4);
+      c.fillStyle = 'rgba(40,28,18,0.6)'; c.fillRect(px + 4, py + 4, TS - 8, TS - 8);
+      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(px + 2, py + 2, TS - 4, 1);
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
     }
@@ -3224,6 +3477,27 @@ class Renderer {
         ctx.fillStyle = '#333'; ctx.fillRect(x + 0.1, y + 0.3, 0.8, 0.08); ctx.fillRect(x + 0.1, y + 0.62, 0.8, 0.08);
         break;
       }
+      case 'ballista': case 'cannon': {
+        const cn = b.type === 'cannon';
+        ctx.fillStyle = cn ? '#4a4a4a' : '#5c4a36'; ctx.fillRect(x - 0.1, y - 0.1, 1.2, 1.2);
+        ctx.fillStyle = cn ? '#8c8c8c' : '#9a7a52'; ctx.fillRect(x + 0.02, y + 0.02, 0.96, 0.96);
+        ctx.fillStyle = cn ? '#6c6c6c' : '#7a5c3a'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.1 + k * 0.38, y - 0.1, 0.18, 0.18);
+        const a = b.aim ?? -Math.PI / 2;
+        ctx.save(); ctx.translate(x + 0.5, y + 0.5); ctx.rotate(a);
+        if (cn) { ctx.fillStyle = '#222'; ctx.fillRect(-0.1, -0.14, 0.62, 0.28); ctx.beginPath(); ctx.arc(0, 0, 0.2, 0, 7); ctx.fill(); }
+        else { ctx.strokeStyle = '#3a2614'; ctx.lineWidth = lw * 2.2; ctx.beginPath(); ctx.moveTo(-0.15, 0); ctx.lineTo(0.5, 0); ctx.moveTo(0.25, -0.38); ctx.quadraticCurveTo(0.45, 0, 0.25, 0.38); ctx.stroke(); }
+        ctx.restore();
+        if (b.garrison.length) { ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.arc(x + 0.2, y + 0.8, 0.12, 0, 7); ctx.fill(); }
+        if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,200,120,0.3)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.armed.range, 0, 7); ctx.stroke(); }
+        break;
+      }
+      case 'trap': {
+        const armed = b.hp > 1;
+        ctx.fillStyle = 'rgba(60,40,24,0.55)'; ctx.fillRect(x + 0.12, y + 0.12, 0.76, 0.76);
+        ctx.fillStyle = armed ? '#c9c9c9' : '#6a5a4a';
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const px = x + 0.24 + j * 0.26, py = y + 0.24 + k * 0.26; ctx.beginPath(); ctx.moveTo(px - 0.07, py + 0.06); ctx.lineTo(px, py - (armed ? 0.1 : 0.02)); ctx.lineTo(px + 0.07, py + 0.06); ctx.fill(); }
+        return;
+      }
       case 'tower': {
         ctx.fillStyle = '#5f5f5f'; ctx.fillRect(x - 0.08, y - 0.08, 1.16, 1.16);
         ctx.fillStyle = '#a3a3a3'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.5, 0, 7); ctx.fill();
@@ -3246,7 +3520,7 @@ class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b' }[b.type] || '#777';
+        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[b.type] || '#777';
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
@@ -3254,6 +3528,8 @@ class Renderer {
         if (b.type === 'infirmary') { ctx.fillStyle = '#c0392b'; ctx.fillRect(x + w / 2 - 0.12, y + 0.4, 0.24, 1.2); ctx.fillRect(x + w / 2 - 0.6, y + h / 2 - 0.12, 1.2, 0.24); }
         if (b.type === 'smithy') { ctx.fillStyle = '#555'; ctx.fillRect(x + 1.3, y + 0.15, 0.35, 0.5); ctx.fillStyle = `rgba(255,${120 + Math.random() * 60 | 0},30,0.8)`; ctx.fillRect(x + 1.37, y + 0.2, 0.2, 0.15); }
         if (b.type === 'storehouse') { ctx.fillStyle = '#a77b4a'; ctx.fillRect(x + 0.35, y + 1.15, 0.5, 0.5); ctx.fillRect(x + 1.05, y + 1.15, 0.5, 0.5); }
+        if (b.type === 'library') { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x + 0.45, y + 0.5, 0.45, 0.6); ctx.fillRect(x + 1.1, y + 0.5, 0.45, 0.6); ctx.fillStyle = '#7a5c3a'; ctx.fillRect(x + 0.97, y + 0.45, 0.06, 0.7); }
+        if (b.type === 'market') { for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#e8e0d0' : '#c0392b'; ctx.fillRect(x + 0.15 + k * 0.42, y + 0.15, 0.42, 0.55); } ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.4, y + 1.2, 0.3, 0.3); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 1.1, y + 1.2, 0.4, 0.3); }
         if (b.type === 'barracks') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.2, y + 0.5); ctx.lineTo(x + 1.8, y + 1.5); ctx.moveTo(x + 1.8, y + 0.5); ctx.lineTo(x + 1.2, y + 1.5); ctx.stroke(); }
       }
     }
@@ -3383,8 +3659,12 @@ class Renderer {
     ctx.lineWidth = 1.5 / z;
     for (const p of this.g.projectiles) {
       const a = p.ang || 0, x = p.x + 0.5, y = p.y + 0.5;
+      if (p.kind === 'ball') { ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(x, y, 0.18, 0, 7); ctx.fill(); continue; }
       ctx.strokeStyle = p.fire ? '#ff9a2a' : p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
-      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 0.4, y - Math.sin(a) * 0.4); ctx.lineTo(x, y); ctx.stroke();
+      const L = p.kind === 'bolt' ? 0.8 : 0.4;
+      if (p.kind === 'bolt') ctx.lineWidth *= 2.2;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); ctx.lineTo(x, y); ctx.stroke();
+      if (p.kind === 'bolt') ctx.lineWidth /= 2.2;
     }
   }
 
@@ -3401,6 +3681,7 @@ class Renderer {
         case 'spark': ctx.fillStyle = `rgba(255,220,120,${1 - p})`; ctx.fillRect(x + p * 0.4, y - p * 0.5, 0.1, 0.1); ctx.fillRect(x - p * 0.5, y - p * 0.3, 0.08, 0.08); break;
         case 'debris': ctx.fillStyle = `rgba(120,90,60,${1 - p})`; for (let k = 0; k < 6; k++) { const a = k * 1.1; ctx.fillRect(x + Math.cos(a) * p * f.size, y + Math.sin(a) * p * f.size, 0.2, 0.2); } break;
         case 'chat': if (z > 9) { ctx.fillStyle = f.bad ? `rgba(255,140,120,${0.9 * (1 - p)})` : `rgba(255,255,255,${0.9 * (1 - p)})`; ctx.beginPath(); ctx.ellipse(x + 0.3, y - 0.6 - p * 0.2, 0.22, 0.14, 0, 0, 7); ctx.fill(); ctx.fillRect(x + 0.18, y - 0.52 - p * 0.2, 0.06, 0.1); } break;
+        case 'spike': ctx.strokeStyle = `rgba(230,230,230,${1 - p})`; ctx.lineWidth = 2 / z; ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.256; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * (0.2 + p * 0.4), y + Math.sin(a) * (0.2 + p * 0.4)); } ctx.stroke(); break;
         case 'splash': ctx.fillStyle = `rgba(120,180,255,${0.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p * 0.3, 0.12 + p * 0.3, 0, 7); ctx.fill(); break;
         case 'heal': ctx.fillStyle = `rgba(140,255,160,${1 - p})`; ctx.fillRect(x - 0.05, y - p * 1.2, 0.1, 0.3); ctx.fillRect(x - 0.15, y - p * 1.2 + 0.1, 0.3, 0.1); break;
         case 'gift': ctx.strokeStyle = `rgba(255,215,80,${1 - p})`; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.arc(x, y, p * 6, 0, 7); ctx.stroke(); break;
@@ -3458,7 +3739,7 @@ class Renderer {
       if (!b.built) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
-      else if (b.type === 'tower') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
+      else if (b.type === 'tower' || b.def.armed && b.type !== 'keep') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);
     }
@@ -3520,15 +3801,17 @@ return { Renderer };
 
 // ---- src/ui/ui.js ----
 __mods["src/ui/ui.js"] = (() => {
-const { POWERS, BUILDINGS, TRAITS, DAY_TICKS } = __mods["src/sim/defs.js"];
+const { POWERS, BUILDINGS, TRAITS, DAY_TICKS, TECHS } = __mods["src/sim/defs.js"];
+const { garrisonCap } = __mods["src/sim/research.js"];
 const { STORYTELLERS } = __mods["src/sim/director.js"];
 const { lifeStage, opinion } = __mods["src/sim/social.js"];
 
 
 
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const RES_COLORS = { wood: '#8b5a2b', stone: '#aaa', iron: '#b5652e', food: '#e8c547', weapons: '#7fb0e0' };
+const RES_COLORS = { wood: '#8b5a2b', stone: '#aaa', iron: '#b5652e', food: '#e8c547', weapons: '#7fb0e0', armor: '#9aa7b8' };
 
 class UI {
   constructor(app) {
@@ -3718,7 +4001,7 @@ class UI {
     const alive = g.colonists.filter(c => !c.dead);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const html = [`<span class="res" title="Colonists (soldiers)">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)</span></span>`];
-    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
+    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons', 'armor']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
     $('resources').innerHTML = html.join('');
     const enemies = g.enemies.filter(e => !e.dead).length;
     const a = $('alert');
@@ -3792,11 +4075,17 @@ class UI {
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
         <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
         <span>Barracks / infirmary / smithy</span><span>${cnt('barracks')} / ${cnt('infirmary')} / ${cnt('smithy')}</span>
+        <span>Ballistae / cannons / traps</span><span>${cnt('ballista')} / ${cnt('cannon')} / ${cnt('trap')}</span>
+        <span>Libraries / markets</span><span>${cnt('library')} / ${cnt('market')}</span>
         <span>Fields</span><span>${bl.filter(b => b.crop).length}</span>
         <span>Born / died</span><span>${g.stats.born} / ${g.stats.died}</span>
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      <h3 class="sec">Research</h3>
+      ${(() => { const T = col.tech; const cur = TECHS.find(t => t.id === T.current);
+        const bar = cur ? this.bars([[esc(cur.name), T.points / cur.cost * 100, '#b48cff']]) + `<div class="muted">${esc(cur.desc)}</div>` : `<div class="muted">${cnt('library') ? (T.done.length >= TECHS.length ? 'All knowledge mastered.' : 'Choosing a new subject…') : 'No library yet — scholars need one (pop 20+).'}</div>`;
+        return bar + (T.done.length ? `<div class="muted" style="margin-top:4px">Known: ${T.done.map(id => esc(TECHS.find(t => t.id === id).name)).join(', ')}</div>` : ''); })()}
       <h3 class="sec">Population</h3><canvas class="spark" id="spPop"></canvas>
       <h3 class="sec">Food</h3><canvas class="spark" id="spFood"></canvas>
       <h3 class="sec">Mood</h3><canvas class="spark" id="spMood"></canvas>
@@ -3867,7 +4156,9 @@ class UI {
       ${g.tick - (b.burning || -99) < 20 ? '<p style="color:#ff9a2a"><b>On fire!</b></p>' : ''}
       ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
       <div class="kv">
-        ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${b.def.garrison}</span>` : ''}
+        ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${garrisonCap(g, b.def)}</span>` : ''}
+        ${b.def.armed ? `<span>Engine</span><span>${b.def.armed.dmg} dmg, range ${b.def.armed.range}${b.def.armed.splash ? ', splash' : ''}${b.def.garrison && !b.garrison.length ? ' (unmanned)' : ''}</span>` : ''}
+        ${b.def.trap ? `<span>Status</span><span>${b.hp > 1 ? 'armed' : 'sprung — awaiting repair'}</span>` : ''}
         ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
         ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
         ${b.crop ? `<span>Crop</span><span>${b.crop.planted ? Math.round(b.crop.growth * 100) + '%' : 'fallow'}</span>` : ''}

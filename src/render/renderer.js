@@ -4,7 +4,7 @@ import { RNG } from '../sim/rng.js';
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46],
 };
 
 export class Renderer {
@@ -63,6 +63,10 @@ export class Renderer {
     } else if (t === T.ASH) {
       c.fillStyle = 'rgba(20,18,16,0.5)'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
       if (r.chance(0.4)) { c.fillStyle = 'rgba(30,24,18,0.9)'; c.fillRect(px + r.int(3, 10), py + r.int(3, 10), 3, 1); }
+    } else if (t === T.DITCH) {
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 2, py + 2, TS - 4, TS - 4);
+      c.fillStyle = 'rgba(40,28,18,0.6)'; c.fillRect(px + 4, py + 4, TS - 8, TS - 8);
+      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(px + 2, py + 2, TS - 4, 1);
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
     }
@@ -178,6 +182,27 @@ export class Renderer {
         ctx.fillStyle = '#333'; ctx.fillRect(x + 0.1, y + 0.3, 0.8, 0.08); ctx.fillRect(x + 0.1, y + 0.62, 0.8, 0.08);
         break;
       }
+      case 'ballista': case 'cannon': {
+        const cn = b.type === 'cannon';
+        ctx.fillStyle = cn ? '#4a4a4a' : '#5c4a36'; ctx.fillRect(x - 0.1, y - 0.1, 1.2, 1.2);
+        ctx.fillStyle = cn ? '#8c8c8c' : '#9a7a52'; ctx.fillRect(x + 0.02, y + 0.02, 0.96, 0.96);
+        ctx.fillStyle = cn ? '#6c6c6c' : '#7a5c3a'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.1 + k * 0.38, y - 0.1, 0.18, 0.18);
+        const a = b.aim ?? -Math.PI / 2;
+        ctx.save(); ctx.translate(x + 0.5, y + 0.5); ctx.rotate(a);
+        if (cn) { ctx.fillStyle = '#222'; ctx.fillRect(-0.1, -0.14, 0.62, 0.28); ctx.beginPath(); ctx.arc(0, 0, 0.2, 0, 7); ctx.fill(); }
+        else { ctx.strokeStyle = '#3a2614'; ctx.lineWidth = lw * 2.2; ctx.beginPath(); ctx.moveTo(-0.15, 0); ctx.lineTo(0.5, 0); ctx.moveTo(0.25, -0.38); ctx.quadraticCurveTo(0.45, 0, 0.25, 0.38); ctx.stroke(); }
+        ctx.restore();
+        if (b.garrison.length) { ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.arc(x + 0.2, y + 0.8, 0.12, 0, 7); ctx.fill(); }
+        if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,200,120,0.3)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.armed.range, 0, 7); ctx.stroke(); }
+        break;
+      }
+      case 'trap': {
+        const armed = b.hp > 1;
+        ctx.fillStyle = 'rgba(60,40,24,0.55)'; ctx.fillRect(x + 0.12, y + 0.12, 0.76, 0.76);
+        ctx.fillStyle = armed ? '#c9c9c9' : '#6a5a4a';
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const px = x + 0.24 + j * 0.26, py = y + 0.24 + k * 0.26; ctx.beginPath(); ctx.moveTo(px - 0.07, py + 0.06); ctx.lineTo(px, py - (armed ? 0.1 : 0.02)); ctx.lineTo(px + 0.07, py + 0.06); ctx.fill(); }
+        return;
+      }
       case 'tower': {
         ctx.fillStyle = '#5f5f5f'; ctx.fillRect(x - 0.08, y - 0.08, 1.16, 1.16);
         ctx.fillStyle = '#a3a3a3'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.5, 0, 7); ctx.fill();
@@ -200,7 +225,7 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b' }[b.type] || '#777';
+        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[b.type] || '#777';
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
@@ -208,6 +233,8 @@ export class Renderer {
         if (b.type === 'infirmary') { ctx.fillStyle = '#c0392b'; ctx.fillRect(x + w / 2 - 0.12, y + 0.4, 0.24, 1.2); ctx.fillRect(x + w / 2 - 0.6, y + h / 2 - 0.12, 1.2, 0.24); }
         if (b.type === 'smithy') { ctx.fillStyle = '#555'; ctx.fillRect(x + 1.3, y + 0.15, 0.35, 0.5); ctx.fillStyle = `rgba(255,${120 + Math.random() * 60 | 0},30,0.8)`; ctx.fillRect(x + 1.37, y + 0.2, 0.2, 0.15); }
         if (b.type === 'storehouse') { ctx.fillStyle = '#a77b4a'; ctx.fillRect(x + 0.35, y + 1.15, 0.5, 0.5); ctx.fillRect(x + 1.05, y + 1.15, 0.5, 0.5); }
+        if (b.type === 'library') { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x + 0.45, y + 0.5, 0.45, 0.6); ctx.fillRect(x + 1.1, y + 0.5, 0.45, 0.6); ctx.fillStyle = '#7a5c3a'; ctx.fillRect(x + 0.97, y + 0.45, 0.06, 0.7); }
+        if (b.type === 'market') { for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#e8e0d0' : '#c0392b'; ctx.fillRect(x + 0.15 + k * 0.42, y + 0.15, 0.42, 0.55); } ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.4, y + 1.2, 0.3, 0.3); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 1.1, y + 1.2, 0.4, 0.3); }
         if (b.type === 'barracks') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.2, y + 0.5); ctx.lineTo(x + 1.8, y + 1.5); ctx.moveTo(x + 1.8, y + 0.5); ctx.lineTo(x + 1.2, y + 1.5); ctx.stroke(); }
       }
     }
@@ -337,8 +364,12 @@ export class Renderer {
     ctx.lineWidth = 1.5 / z;
     for (const p of this.g.projectiles) {
       const a = p.ang || 0, x = p.x + 0.5, y = p.y + 0.5;
+      if (p.kind === 'ball') { ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(x, y, 0.18, 0, 7); ctx.fill(); continue; }
       ctx.strokeStyle = p.fire ? '#ff9a2a' : p.team === 'enemy' ? '#ffb0a0' : '#fff6d0';
-      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 0.4, y - Math.sin(a) * 0.4); ctx.lineTo(x, y); ctx.stroke();
+      const L = p.kind === 'bolt' ? 0.8 : 0.4;
+      if (p.kind === 'bolt') ctx.lineWidth *= 2.2;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); ctx.lineTo(x, y); ctx.stroke();
+      if (p.kind === 'bolt') ctx.lineWidth /= 2.2;
     }
   }
 
@@ -355,6 +386,7 @@ export class Renderer {
         case 'spark': ctx.fillStyle = `rgba(255,220,120,${1 - p})`; ctx.fillRect(x + p * 0.4, y - p * 0.5, 0.1, 0.1); ctx.fillRect(x - p * 0.5, y - p * 0.3, 0.08, 0.08); break;
         case 'debris': ctx.fillStyle = `rgba(120,90,60,${1 - p})`; for (let k = 0; k < 6; k++) { const a = k * 1.1; ctx.fillRect(x + Math.cos(a) * p * f.size, y + Math.sin(a) * p * f.size, 0.2, 0.2); } break;
         case 'chat': if (z > 9) { ctx.fillStyle = f.bad ? `rgba(255,140,120,${0.9 * (1 - p)})` : `rgba(255,255,255,${0.9 * (1 - p)})`; ctx.beginPath(); ctx.ellipse(x + 0.3, y - 0.6 - p * 0.2, 0.22, 0.14, 0, 0, 7); ctx.fill(); ctx.fillRect(x + 0.18, y - 0.52 - p * 0.2, 0.06, 0.1); } break;
+        case 'spike': ctx.strokeStyle = `rgba(230,230,230,${1 - p})`; ctx.lineWidth = 2 / z; ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.256; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * (0.2 + p * 0.4), y + Math.sin(a) * (0.2 + p * 0.4)); } ctx.stroke(); break;
         case 'splash': ctx.fillStyle = `rgba(120,180,255,${0.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p * 0.3, 0.12 + p * 0.3, 0, 7); ctx.fill(); break;
         case 'heal': ctx.fillStyle = `rgba(140,255,160,${1 - p})`; ctx.fillRect(x - 0.05, y - p * 1.2, 0.1, 0.3); ctx.fillRect(x - 0.15, y - p * 1.2 + 0.1, 0.3, 0.1); break;
         case 'gift': ctx.strokeStyle = `rgba(255,215,80,${1 - p})`; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.arc(x, y, p * 6, 0, 7); ctx.stroke(); break;
@@ -412,7 +444,7 @@ export class Renderer {
       if (!b.built) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
-      else if (b.type === 'tower') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
+      else if (b.type === 'tower' || b.def.armed && b.type !== 'keep') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);
     }

@@ -9,6 +9,7 @@ import { Director } from './director.js';
 import { Weather } from './weather.js';
 import { Fire } from './fire.js';
 import { onDeath, ADULT_AGE } from './social.js';
+import { hpMult, garrisonCap, hasTech } from './research.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 
@@ -36,11 +37,12 @@ export class Game {
     this.ehash = Array.from({ length: this.hashW * this.hashH }, () => []);
     this.colony = {
       cx: Math.floor(W / 2), cy: Math.floor(H / 2),
-      res: { wood: 160, stone: 60, iron: 0, food: 220, weapons: 0 },
+      res: { wood: 160, stone: 60, iron: 0, food: 220, weapons: 0, armor: 0 },
       ringR: 11, ringPlan: [], oldRings: [],
       chop: new Set(), mine: new Set(), claims: new Map(),
       alert: 0, threatMemory: 0, threatDir: null,
       prio: { build: 1, farm: 1, chop: 1, mine: 1, repair: 1.2, craft: 0.6, forage: 0.2 },
+      tech: { current: null, points: 0, done: [] }, seen: { total: 0 }, plagues: 0, dig: new Set(),
       moodBuff: 0, moodBuffUntil: 0, unrest: 0, stewardId: 0, captainId: 0, policy: { work: 1, mood: 0, dmg: 1, soldierBias: 0 },
       name: opts.colonyName || 'Hearthmoor',
     };
@@ -125,7 +127,8 @@ export class Game {
   // ---------- buildings ----------
   addBuilding(type, x, y, built = false) {
     const def = BUILDINGS[type];
-    const b = { id: this.nextId++, type, def, x, y, hp: built ? def.hp : Math.max(1, def.hp * 0.1), maxHp: def.hp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
+    const mhp = Math.round(def.hp * (this.colony.tech ? hpMult(this, def) : 1));
+    const b = { id: this.nextId++, type, def, x, y, hp: built ? mhp : Math.max(1, mhp * 0.1), maxHp: mhp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
     if (def.crop) b.crop = { planted: false, growth: 0 };
     this.buildings.set(b.id, b);
     const w = this.world;
@@ -142,7 +145,7 @@ export class Game {
     return true;
   }
   completeBuilding(b) {
-    b.built = true; b.hp = b.maxHp; b.progress = b.def.work; b.paid = false;
+    b.maxHp = Math.round(b.def.hp * hpMult(this, b.def)); b.built = true; b.hp = b.maxHp; b.progress = b.def.work; b.paid = false;
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) w.refreshTile(w.idx(xx, yy));
     w.version++;
@@ -235,6 +238,7 @@ export class Game {
     if (u.kind === 'colonist') {
       if (u.hero) dmg *= 0.5;
       if (u.inside && src && !cause) return; // safe inside
+      if (u.armor && src) dmg *= 0.65;
     }
     u.hp -= dmg; u.lastHit = this.tick;
     if (dmg > 3) { const w = this.world; const i = w.idx(Math.round(u.x), Math.round(u.y)); if (w.inb(Math.round(u.x), Math.round(u.y))) w.blood[i] = Math.min(255, w.blood[i] + 40); }
@@ -267,6 +271,7 @@ export class Game {
 
   spawnEnemy(type, x, y, raidId) {
     const def = ENEMIES[type];
+    const seen = this.colony.seen; seen[type] = (seen[type] || 0) + 1; seen.total++;
     const e = { id: this.nextId++, kind: 'enemy', type, def, x, y, hp: def.hp, maxHp: def.hp, cd: this.rng.int(0, def.cd), raid: raidId, target: null, think: this.rng.int(0, 15), fleeing: false, vx: 0, vy: 0 };
     this.enemies.push(e);
     return e;
@@ -381,15 +386,23 @@ export class Game {
         b.crop.growth = Math.min(1, b.crop.growth + growRate * (this.director.harvestBoost > this.tick ? 3 : 1));
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
-      // armed structures: keep fires on its own; towers fire per garrisoned colonist
-      if (b.def.armed || (b.def.garrison && b.garrison.length)) {
+      // armed structures (keep, ballistae, cannons) fire on their own
+      const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
+      const A = b.def.armed;
+      if (A && (!b.def.garrison || b.garrison.length)) {
+        if (b.acd > 0) b.acd--;
+        else {
+          const t = this.nearestEnemy(cxB, cyB, A.range * sight);
+          if (t) { b.aim = Math.atan2(t.y - cyB, t.x - cxB); this.shoot({ x: cxB, y: cyB, kind: 'building' }, t, A.dmg, { kind: A.kind, splash: A.splash, speed: A.kind === 'bolt' ? 0.8 : A.kind === 'ball' ? 0.45 : 0.55 }); b.acd = A.cd; if (A.kind === 'ball') this.addFx('boom', cxB, cyB, 10, { r: 0.6 }); }
+        }
+      }
+      // towers fire per garrisoned colonist
+      if (b.def.garrison && b.garrison.length) {
         if (b.cd > 0) { b.cd--; continue; }
-        const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
-        const range = (b.def.armed ? b.def.armed.range : b.def.range) * sight;
+        const range = b.def.range * sight;
         const t = this.nearestEnemy(cxB, cyB, range);
         if (!t) continue;
-        if (b.def.armed) { this.shoot({ x: cxB, y: cyB, kind: 'building' }, t, b.def.armed.dmg); b.cd = b.def.armed.cd; }
-        else {
+        {
           let total = 0, best = null;
           for (const id of b.garrison) { const c = g.colonists.find(k => k.id === id); if (c && !c.dead) { total++; best = c; } }
           if (!best) continue;

@@ -46,6 +46,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   shoot defenders off towers, and break and flee when their warband is shattered.
 - **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through
   forests, fields and wooden walls; colonists form bucket lines, faster near wells. Fire archers target palisades.
+- **Research & war engines**: scholars at libraries study technologies chosen by the threats the colony has faced.
+  Ballistics and gunpowder turn towers into ballista and cannon towers; spike traps line the approaches; earthworks
+  dig a ditch that slows attackers; plate armor, dressed stone, fortification, crop rotation and herbal medicine
+  strengthen the town. A market sells surplus timber.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

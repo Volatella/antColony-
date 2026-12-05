@@ -58,9 +58,20 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   minimum gap between attacks (3.2 days early on), which fixed early-game wipes on several seeds.
   UI: inspector shows age/stage, family, friends and rivals; colony tab shows leaders, children/elders, couples,
   unrest; children drawn smaller, elders with a pale outline, leaders with a marker, chat bubbles.
-- [ ] **Phase 4: Technology & defenses** — eras (timber, stone, iron, gunpowder) unlocked by research at a library;
-  ballista and cannon towers, catapults, moats/ditches, spike traps, double walls and bastions at choke points;
-  armor tiers; lumber camps and quarries; the governor adapts its doctrine to the threats it has faced.
+- [x] **Phase 4: Technology & defenses** — `src/sim/research.js` + `TECHS` in defs. Libraries (pop 20+) host up to 2
+  scholars each; the governor picks the next tech by the threats in `colony.seen` (enemy counts by type) and
+  `colony.plagues`. Nine techs: Crop Rotation (+30% harvest), Dressed Stone (stone walls ×1.4 hp), Spike Traps,
+  Herbal Medicine (faster healing/recovery), Ballistics (towers → ballista towers), Earthworks (ditch), Plate Armor
+  (smithy forges armor, soldiers take 35% less damage), Fortification (walls ×1.25 hp, towers hold +1 defender),
+  Gunpowder (ballistae → cannon towers with splash, at most half the engines). Engines (`def.armed`) fire on their own
+  cooldown but only while manned. Traps (`def.trap`) sit at R+1.5..R+2.6, densest at gates: 30 dmg + 50% slow, spent
+  at hp 1 and re-armed by the repair job; enemies don't target them. Ditch tiles (`T.DITCH`, move cost 4.5, unbuildable)
+  are dug from `colony.dig` at R+3..R+4 except gate windows; expanding the ring fills old ditches and lifts old traps.
+  Farms now start at R+4. Market (pop 28+) trades surplus wood daily for food/iron/stone (the wood sink).
+  Revelation power (Grace) finishes the current study. Also: the ring now expands when pop > 0.3·R² (towns used to
+  cram 110 people into r=17), and the flow-field Dijkstra got a settled-node marker — float32 rounding was reopening
+  settled tiles, making some maps' rebuilds 60 ms instead of 5 ms.
+  Not done (ideas for later): catapults, double walls/bastions, armor tiers beyond one, lumber camps/quarries.
 - [ ] **Phase 5: Enemy factions** — persistent raider clans with memory and grudges, envoys demanding tribute
   (the colony decides), trebuchets and siege towers, sappers that tunnel under walls, flying monsters that ignore walls,
   more bosses. Powers: Bribe a clan, Curse a clan, Rally the horde.
@@ -72,6 +83,5 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
 
 ## Known gaps / ideas backlog
 
-- Surplus wood has no sink yet (Phase 4 trade or construction should use it).
 - Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
 - Left power panel scrolls on short screens (23 powers now); consider collapsible groups.

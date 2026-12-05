@@ -4,6 +4,17 @@ export function updateEnemy(g, e) {
   const w = g.world, def = e.def;
   if (e.cd > 0) e.cd--;
   if (e.fleeing) return flee(g, e);
+  if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
+    const tb = g.buildingAt(Math.round(e.x), Math.round(e.y));
+    if (tb && tb.def.trap && tb.built && tb.hp > 1) {
+      e.trapCd = g.tick + 50;
+      tb.hp = Math.max(1, tb.hp - 10);
+      e.slowUntil = g.tick + 60;
+      g.addFx('spike', tb.x, tb.y, 18);
+      g.damageUnit(e, def.siege ? 12 : 30, null);
+    }
+  }
+  if (e.dead) return;
 
   if (--e.think <= 0) {
     e.think = 12;
@@ -80,7 +91,7 @@ function nearestStructure(g, e, r) {
   const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const b = g.buildingAt(x, y);
-    if (!b || !b.built || b.crop) continue;
+    if (!b || !b.built || b.crop || b.def.trap) continue;
     const d = Math.hypot(x - e.x, y - e.y);
     if (d < bd) { bd = d; best = b; }
   }
@@ -89,7 +100,7 @@ function nearestStructure(g, e, r) {
 
 function speedOf(g, e) {
   const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
-  return e.def.speed / w.moveCost(i) * g.weather.get('move');
+  return e.def.speed / w.moveCost(i) * g.weather.get('move') * (e.slowUntil > g.tick ? 0.5 : 1);
 }
 
 function moveTo(g, e, tx, ty) {
