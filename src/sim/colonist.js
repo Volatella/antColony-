@@ -1,4 +1,5 @@
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
+import { socialTick, isChild, isElder } from './social.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -18,6 +19,8 @@ export function workSpeed(c) {
   if (c.hero) f *= 1.5;
   f *= 0.7 + c.mood / 200;
   if (c.sick) f *= 0.6;
+  if (isElder(c)) f *= 0.7;
+  const p = c._g && c._g.colony.policy; if (p) f *= p.work;
   return f;
 }
 
@@ -106,6 +109,8 @@ export function colonistDamage(c) {
   if (c.gear) d *= 1.5;
   if (c.hero) d *= 2.5;
   if (c.traits.includes('brave')) d *= 1.1;
+  if (c.role === 'soldier' && c._g) d *= c._g.colony.policy.dmg;
+  if (isChild(c)) d *= 0.4;
   return d;
 }
 function attackRange(c) { return c.role === 'soldier' && c.weapon === 'bow' ? (c.traits.includes('sharpeye') ? 8.5 : 7.5) : 1.3; }
@@ -159,6 +164,8 @@ function updateNeeds(g, c) {
     const cold = g.weather.get('cold', 0);
     if (cold && !c.inside) { m -= cold; if (g.tick % 600 === c.id % 600) g.addThought(c, 'Freezing outdoors', -cold / 2, DAY_TICKS / 3); }
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
+    m += g.colony.policy.mood;
+    if (c.partner) m += 4;
     c.thoughts = c.thoughts.filter(t => t.until > g.tick);
     for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
     c.moodTarget = Math.max(0, Math.min(100, m));
@@ -172,9 +179,9 @@ function interrupt(g, c) {
   if (c.breakUntil > g.tick) return;
   // immediate danger
   if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight') {
-    const e = g.nearestEnemy(c.x, c.y, 6, e => !e.fleeing);
+    const e = g.nearestEnemy(c.x, c.y, isChild(c) ? 9 : 6, e => !e.fleeing);
     if (e) {
-      if (c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
+      if (!isChild(c) && c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
       return setTask(g, c, { type: 'flee' });
     }
   }
@@ -201,6 +208,8 @@ function setTask(g, c, task) {
 function chooseTask(g, c) {
   const col = g.colony, night = g.isNight();
   if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
+  if (c.riot && c.riot.until > g.tick) return setTask(g, c, { type: 'riot', bid: c.riot.bid });
+  if (isChild(c)) return chooseChild(g, c);
   const soldier = c.role === 'soldier' || c.militia;
   if (c.hunger < 30 && col.res.food > 0 && !(soldier && col.alert === 2 && c.hunger > 12)) return setTask(g, c, { type: 'eat' });
   if (soldier && col.alert > 0) return chooseDefense(g, c);
@@ -224,6 +233,14 @@ function chooseTask(g, c) {
   const job = findWork(g, c, false, false);
   if (job) return setTask(g, c, job);
   return setTask(g, c, { type: 'wander' });
+}
+
+function chooseChild(g, c) {
+  const col = g.colony;
+  if (c.hunger < 35 && col.res.food > 0) return setTask(g, c, { type: 'eat' });
+  if (col.alert === 2) return setTask(g, c, { type: 'shelter' });
+  if (c.rest < 30 || g.isNight()) return setTask(g, c, { type: 'sleep' });
+  return setTask(g, c, { type: 'play' });
 }
 
 function freeTower(g, c, nearThreat) {
@@ -352,7 +369,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -610,6 +627,28 @@ function runTask(g, c) {
       if (t.t > 500) endTask(g, c);
       return;
     }
+    case 'riot': {
+      const b = g.buildings.get(t.bid);
+      if (!b || !c.riot || c.riot.until < g.tick) { if (c.riot) { c.riot = null; g.addThought(c, 'Vented my fury', 8, DAY_TICKS); } return endTask(g, c); }
+      if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'work'; else if (r === 'fail') { c.riot = null; endTask(g, c); } return; }
+      g.damageBuilding(b, 0.35, null);
+      if (g.tick % 15 === 0) g.addFx('hit', b.x + g.rng.next() * b.def.w, b.y + g.rng.next() * b.def.h, 10);
+      if (g.tick % 120 === 0 && g.rng.chance(0.3)) g.fire.ignite(b.x, b.y, 100);
+      return;
+    }
+    case 'play': {
+      if (t.stage === 'go') {
+        const home = c.home ? g.buildings.get(c.home) : g.keep();
+        const ax = home ? home.x : col.cx, ay = home ? home.y : col.cy;
+        const i = w.nearest(ax + g.rng.int(-5, 5), ay + g.rng.int(-5, 5), j => !w.cblock[j], 4);
+        if (i < 0) return endTask(g, c);
+        t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
+      }
+      if (t.stage === 'move') { const r = goTo(g, c, rectAt(t.px, t.py, 0), 'w' + t.px + ',' + t.py); if (r !== 'moving') { t.stage = 'wait'; t.t = 0; } return; }
+      if (g.tick % 30 === 0) c.x += g.rng.range(-0.2, 0.2);
+      if (t.t > 120) endTask(g, c);
+      return;
+    }
     case 'patrol': case 'wander': case 'daze': {
       if (t.stage === 'go') {
         let px, py;
@@ -647,6 +686,12 @@ export function updateColonist(g, c) {
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
     if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
     if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' }); g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); }
+  }
+  socialTick(g, c);
+  if (c.prophet && (g.tick + c.id) % 300 === 0 && !c.inside) {
+    const hope = c.prophet === 'hope';
+    g.near(g.uhash, c.x, c.y, 6, o => { if (o !== c) g.addThought(o, hope ? "Moved by the prophet's words" : 'Prophecies of doom', hope ? 7 : -7, DAY_TICKS); });
+    g.addFx('chat', c.x, c.y, 40, { bad: !hope });
   }
   if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
   if (!c.task && (c.idleUntil || 0) > g.tick) return;

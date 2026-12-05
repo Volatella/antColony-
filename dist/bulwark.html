@@ -299,6 +299,10 @@ const POWERS = [
   { id: 'heal',      group: 'Grace',    name: 'Divine Mending',  cost: 22, target: 'none',  key: 'f', desc: 'Heal every colonist and cure disease.' },
   { id: 'inspire',   group: 'Grace',    name: 'Inspiration',     cost: 10, target: 'none',  key: 'g', desc: 'Spirits soar. Mood rises for days.' },
   { id: 'hero',      group: 'Grace',    name: 'Anoint Champion', cost: 25, target: 'unit',  key: 'h', desc: 'Choose a colonist to become a mighty champion.' },
+  { id: 'festival',  group: 'Grace',    name: 'Festival',        cost: 15, target: 'none',  key: 'j', desc: 'A day of feasting and dancing. Friendships and romances bloom.' },
+  { id: 'fertility', group: 'Grace',    name: 'Fertile Season',  cost: 14, target: 'none',  key: 'k', desc: 'For four days, couples are far more likely to have children.' },
+  { id: 'discord',   group: 'Mischief', name: 'Sow Discord',     cost: 15, target: 'none',  key: 'v', desc: 'Old grudges flare. Opinions sour and fists fly.' },
+  { id: 'prophet',   group: 'Mischief', name: 'Send a Prophet',  cost: 20, target: 'edge',  key: 'b', desc: 'A wandering prophet joins, preaching hope... or doom.' },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
@@ -594,9 +598,220 @@ class Pathfinder {
 return { Pathfinder, DX, DY };
 })();
 
+// ---- src/sim/social.js ----
+__mods["src/sim/social.js"] = (() => {
+const { DAY_TICKS } = __mods["src/sim/defs.js"];
+
+// Social life: aging, relationships, romance, families, grief, leaders and unrest.
+const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
+const ADULT_AGE = 14, ELDER_AGE = 60;
+
+const isChild = c => c.age < ADULT_AGE;
+const isElder = c => c.age >= ELDER_AGE;
+const surname = c => c.name.split(' ').slice(1).join(' ');
+function lifeStage(c) { return c.age < 4 ? 'Infant' : c.age < ADULT_AGE ? 'Child' : c.age < 20 ? 'Youth' : c.age < ELDER_AGE ? 'Adult' : 'Elder'; }
+
+function opinion(c, o) { return (c.rel && c.rel[o.id]) || 0; }
+function addOpinion(c, o, d) {
+  c.rel = c.rel || {};
+  c.rel[o.id] = Math.max(-100, Math.min(100, (c.rel[o.id] || 0) + d));
+}
+function family(a, b) { return a.parents.includes(b.id) || b.parents.includes(a.id) || (a.parents.length && a.parents.some(p => b.parents.includes(p))); }
+function compat(a, b) {
+  let k = 0;
+  const A = a.traits, B = b.traits;
+  if (A.includes('optimist') && B.includes('optimist')) k += 1;
+  if ((A.includes('optimist') && B.includes('gloomy')) || (A.includes('gloomy') && B.includes('optimist'))) k -= 1.2;
+  if ((A.includes('brave') && B.includes('coward')) || (A.includes('coward') && B.includes('brave'))) k -= 1;
+  if ((A.includes('industrious') && B.includes('lazy')) || (A.includes('lazy') && B.includes('industrious'))) k -= 1;
+  if (family(a, b)) k += 1.5;
+  if (a.partner === b.id) k += 2;
+  return k;
+}
+
+// Called every few ticks per colonist: chat with someone nearby.
+function socialTick(g, c) {
+  if (c.inside || (g.tick + c.id) % 30) return;
+  const t = c.task ? c.task.type : null;
+  if (t === 'fight' || t === 'flee' || t === 'garrison' || t === 'desert') return;
+  let other = null;
+  g.near(g.uhash, c.x, c.y, 3, o => { if (o !== c && !o.inside && !other && g.rng.chance(0.5)) other = o; });
+  if (!other) return;
+  const o = other;
+  const clash = Math.abs((c.temper || 0) - (o.temper || 0)) > 1.6 ? -2.2 : 0;
+  const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0);
+  addOpinion(c, o, d); addOpinion(o, c, d * 0.8);
+  if (g.rng.chance(0.25)) g.addFx('chat', c.x, c.y, 30, { bad: d < 0 });
+  const oc = opinion(c, o), oo = opinion(o, c);
+  // quarrels
+  if (oc < -45 && c.mood < 45 && !isChild(c) && !isChild(o) && g.rng.chance(0.12)) {
+    g.damageUnit(c, g.rng.range(3, 10), null, 'beaten in a brawl'); g.damageUnit(o, g.rng.range(3, 10), null, 'beaten in a brawl');
+    g.addThought(c, 'Got into a fight', -6, DAY_TICKS); g.addThought(o, 'Got into a fight', -6, DAY_TICKS);
+    g.addFx('slash', o.x, o.y, 10);
+    if (g.tick - (g.colony.lastBrawl || -1e9) > DAY_TICKS / 2) { g.colony.lastBrawl = g.tick; g.say(`${c.name} and ${o.name} came to blows.`, 'warn', { x: c.x, y: c.y }); }
+  }
+  // romance
+  if (!c.partner && !o.partner && c.age >= 18 && o.age >= 18 && c.age < 65 && o.age < 65 && !family(c, o) && oc > 40 && oo > 40 && g.rng.chance(0.15)) {
+    c.partner = o.id; o.partner = c.id;
+    c.wedDay = o.wedDay = g.day + g.rng.int(1, 3);
+    g.addThought(c, 'In love', 12, DAY_TICKS * 3); g.addThought(o, 'In love', 12, DAY_TICKS * 3);
+    g.say(`${c.name} and ${o.name} have fallen in love.`, 'good', { x: c.x, y: c.y });
+  }
+}
+
+// Grief and loss: thoughts scale with how close the survivor was.
+function onDeath(g, u) {
+  for (const c of g.colonists) {
+    if (c.dead || c === u) continue;
+    if (c.partner === u.id) { c.partner = 0; g.addThought(c, `Lost my beloved ${u.name.split(' ')[0]}`, -22, DAY_TICKS * 6); }
+    else if (u.parents.includes(c.id)) g.addThought(c, `My child ${u.name.split(' ')[0]} died`, -20, DAY_TICKS * 6);
+    else if (c.parents.includes(u.id)) g.addThought(c, `My parent ${u.name.split(' ')[0]} died`, -14, DAY_TICKS * 4);
+    else if (opinion(c, u) >= 40) g.addThought(c, `My friend ${u.name.split(' ')[0]} died`, -9, DAY_TICKS * 3);
+    else if (opinion(c, u) <= -40) g.addThought(c, `My rival ${u.name.split(' ')[0]} died`, 3, DAY_TICKS);
+    else g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
+  }
+  const col = g.colony;
+  if (col.stewardId === u.id) { col.stewardId = 0; g.say(`The colony mourns its steward, ${u.name}.`, 'death'); }
+  if (col.captainId === u.id) { col.captainId = 0; g.say(`Captain ${u.name} has fallen. The soldiers need a new leader.`, 'death'); }
+}
+
+function updatePolicy(g) {
+  const col = g.colony, p = { work: 1, mood: 0, dmg: 1, soldierBias: 0 };
+  const st = g.colonists.find(c => c.id === col.stewardId && !c.dead);
+  const cap = g.colonists.find(c => c.id === col.captainId && !c.dead);
+  if (st) {
+    const T = st.traits;
+    if (T.includes('industrious')) p.work += 0.08; if (T.includes('lazy')) p.work -= 0.06;
+    if (T.includes('optimist')) p.mood += 5; if (T.includes('gloomy')) p.mood -= 4;
+    if (T.includes('brave')) p.soldierBias += 0.04; if (T.includes('coward')) p.soldierBias -= 0.04;
+  }
+  if (cap) {
+    p.dmg += 0.05 + cap.skills.combat / 200;
+    if (cap.traits.includes('brave')) p.dmg += 0.08;
+    if (cap.traits.includes('coward')) p.dmg -= 0.06;
+  }
+  col.policy = p;
+}
+
+function elect(g, alive) {
+  const col = g.colony;
+  const adults = alive.filter(c => c.age >= 20);
+  if (!adults.length) return;
+  // steward: the most liked adult
+  let best = null, bs = -1e9;
+  for (const cand of adults) {
+    let s = cand.mood * 0.2;
+    for (const o of alive) if (o !== cand) s += opinion(o, cand);
+    if (s > bs) { bs = s; best = cand; }
+  }
+  if (best && best.id !== col.stewardId) {
+    const old = g.colonists.find(c => c.id === col.stewardId && !c.dead);
+    col.stewardId = best.id;
+    g.say(old ? `${best.name} replaces ${old.name} as steward of ${col.name}.` : `${best.name} is chosen as steward of ${col.name}.`, 'story', { x: best.x, y: best.y });
+  }
+  const soldiers = alive.filter(c => c.role === 'soldier' && !isChild(c));
+  let cap = null, cs = -1;
+  for (const s of soldiers) { const v = s.skills.combat + s.kills * 0.3 + (s.hero ? 10 : 0); if (v > cs) { cs = v; cap = s; } }
+  if (cap && cap.id !== col.captainId && (!col.captainId || g.rng.chance(0.3) || !alive.some(c => c.id === col.captainId))) {
+    col.captainId = cap.id;
+    g.say(`${cap.name} is named captain of the guard.`, 'story', { x: cap.x, y: cap.y });
+  }
+}
+
+// Once per day: aging, weddings, births, old age, elections, unrest.
+function dailySocial(g) {
+  const col = g.colony;
+  const alive = g.colonists.filter(c => !c.dead && !c.gone);
+  const pop = alive.length;
+  if (!pop) return;
+  let beds = 0; for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
+  const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
+  for (const c of alive) {
+    const before = c.age;
+    c.age += 1 / AGE_DAYS;
+    if (before < ADULT_AGE && c.age >= ADULT_AGE) {
+      c.maxHp = c.traits.includes('tough') ? 130 : 100; c.hp = Math.max(c.hp, c.maxHp * 0.8);
+      g.say(`${c.name} has come of age and joins the work of the colony.`, 'good', { x: c.x, y: c.y });
+    }
+    if (c.age >= 58 && g.rng.chance((c.age - 56) * 0.004)) {
+      g.killUnit(c, null, `old age at ${Math.floor(c.age)}`);
+      continue;
+    }
+    if (c.wedDay && g.day >= c.wedDay) {
+      const p = alive.find(o => o.id === c.partner);
+      c.wedDay = 0;
+      if (p) {
+        p.wedDay = 0; c.married = p.married = true;
+        g.say(`${c.name} and ${p.name} are wed. ${col.name} celebrates.`, 'good', { x: c.x, y: c.y });
+        for (const o of alive) g.addThought(o, 'Attended a wedding', 5, DAY_TICKS);
+        g.addThought(c, 'Just married', 15, DAY_TICKS * 4); g.addThought(p, 'Just married', 15, DAY_TICKS * 4);
+      }
+    }
+  }
+  // births: couples with room and food
+  const fert = col.fertilityUntil > g.tick ? 4 : 1;
+  let room = beds - pop;
+  for (const c of alive) {
+    if (room <= 0) break;
+    if (c.sex !== 'f' || !c.partner || c.age < 18 || c.age > 46 || isChild(c) || g.day - (c.lastBirth || -99) < 4) continue;
+    const p = alive.find(o => o.id === c.partner);
+    if (!p || p.sex !== 'm') continue;
+    if (col.res.food < pop * 2.5 || mood < 38) continue;
+    if (g.rng.chance(0.12 * fert)) {
+      const fam = g.rng.chance(0.5) ? surname(p) : surname(c);
+      const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
+      baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
+      g.stats.born++; room--;
+      g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}.`, 'good', { x: c.x, y: c.y });
+      g.addThought(c, 'A new child!', 14, DAY_TICKS * 3); g.addThought(p, 'A new child!', 14, DAY_TICKS * 3);
+    }
+  }
+  // seasonal elections, or when a post is empty
+  if ((g.day - 1) % 6 === 0 || !col.stewardId || !col.captainId) elect(g, alive);
+  updatePolicy(g);
+  // unrest
+  col.unrest = Math.max(0, Math.min(100, (col.unrest || 0) + (mood < 33 ? (33 - mood) * 1.6 : -12)));
+  if (col.unrest > 60 && g.rng.chance(0.5)) riot(g, alive);
+}
+
+function riot(g, alive) {
+  const col = g.colony;
+  const angry = alive.filter(c => !isChild(c) && c.mood < 30 && !c.inside).sort((a, b) => a.mood - b.mood).slice(0, Math.max(2, Math.round(alive.length * 0.15)));
+  if (angry.length < 2) return;
+  const targets = [...g.buildings.values()].filter(b => b.built && !b.def.wall && !b.crop && b.type !== 'keep');
+  if (!targets.length) return;
+  const tgt = g.rng.pick(targets);
+  for (const c of angry) {
+    c.breakUntil = 0;
+    c.riot = { bid: tgt.id, until: g.tick + g.rng.int(400, 800) };
+    if (c.task) { c.task = null; c.path = null; }
+  }
+  col.unrest -= 45;
+  g.say(`Riot! ${angry.length} furious colonists turn on the ${tgt.def.name.toLowerCase()}.`, 'bad', { x: tgt.x, y: tgt.y });
+  const st = g.colonists.find(c => c.id === col.stewardId);
+  if (st && g.rng.chance(0.5)) { col.stewardId = 0; g.say(`The crowd demands a new steward. ${st.name} steps down.`, 'warn'); }
+}
+
+function festival(g) {
+  const col = g.colony, alive = g.colonists.filter(c => !c.dead);
+  col.festivalUntil = g.tick + DAY_TICKS * 2;
+  for (let k = 0; k < Math.min(400, alive.length * 4); k++) { const a = g.rng.pick(alive), b = g.rng.pick(alive); if (a !== b) { addOpinion(a, b, 8); addOpinion(b, a, 8); } }
+  for (const c of alive) g.addThought(c, 'A joyous festival', 14, DAY_TICKS * 2);
+}
+function discord(g) {
+  const alive = g.colonists.filter(c => !c.dead);
+  for (let k = 0; k < Math.min(400, alive.length * 4); k++) { const a = g.rng.pick(alive), b = g.rng.pick(alive); if (a !== b) { addOpinion(a, b, -18); addOpinion(b, a, -14); } }
+  for (const c of alive) g.addThought(c, 'Bitter quarrels', -7, DAY_TICKS * 2);
+}
+
+return { AGE_DAYS, ADULT_AGE, isChild, isElder, surname, lifeStage, opinion, socialTick, onDeath, updatePolicy, dailySocial, festival, discord };
+})();
+
 // ---- src/sim/colonist.js ----
 __mods["src/sim/colonist.js"] = (() => {
 const { T, BUILDINGS, DAY_TICKS } = __mods["src/sim/defs.js"];
+const { socialTick, isChild, isElder } = __mods["src/sim/social.js"];
+
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -616,6 +831,8 @@ function workSpeed(c) {
   if (c.hero) f *= 1.5;
   f *= 0.7 + c.mood / 200;
   if (c.sick) f *= 0.6;
+  if (isElder(c)) f *= 0.7;
+  const p = c._g && c._g.colony.policy; if (p) f *= p.work;
   return f;
 }
 
@@ -704,6 +921,8 @@ function colonistDamage(c) {
   if (c.gear) d *= 1.5;
   if (c.hero) d *= 2.5;
   if (c.traits.includes('brave')) d *= 1.1;
+  if (c.role === 'soldier' && c._g) d *= c._g.colony.policy.dmg;
+  if (isChild(c)) d *= 0.4;
   return d;
 }
 function attackRange(c) { return c.role === 'soldier' && c.weapon === 'bow' ? (c.traits.includes('sharpeye') ? 8.5 : 7.5) : 1.3; }
@@ -757,6 +976,8 @@ function updateNeeds(g, c) {
     const cold = g.weather.get('cold', 0);
     if (cold && !c.inside) { m -= cold; if (g.tick % 600 === c.id % 600) g.addThought(c, 'Freezing outdoors', -cold / 2, DAY_TICKS / 3); }
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
+    m += g.colony.policy.mood;
+    if (c.partner) m += 4;
     c.thoughts = c.thoughts.filter(t => t.until > g.tick);
     for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
     c.moodTarget = Math.max(0, Math.min(100, m));
@@ -770,9 +991,9 @@ function interrupt(g, c) {
   if (c.breakUntil > g.tick) return;
   // immediate danger
   if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight') {
-    const e = g.nearestEnemy(c.x, c.y, 6, e => !e.fleeing);
+    const e = g.nearestEnemy(c.x, c.y, isChild(c) ? 9 : 6, e => !e.fleeing);
     if (e) {
-      if (c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
+      if (!isChild(c) && c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
       return setTask(g, c, { type: 'flee' });
     }
   }
@@ -799,6 +1020,8 @@ function setTask(g, c, task) {
 function chooseTask(g, c) {
   const col = g.colony, night = g.isNight();
   if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
+  if (c.riot && c.riot.until > g.tick) return setTask(g, c, { type: 'riot', bid: c.riot.bid });
+  if (isChild(c)) return chooseChild(g, c);
   const soldier = c.role === 'soldier' || c.militia;
   if (c.hunger < 30 && col.res.food > 0 && !(soldier && col.alert === 2 && c.hunger > 12)) return setTask(g, c, { type: 'eat' });
   if (soldier && col.alert > 0) return chooseDefense(g, c);
@@ -822,6 +1045,14 @@ function chooseTask(g, c) {
   const job = findWork(g, c, false, false);
   if (job) return setTask(g, c, job);
   return setTask(g, c, { type: 'wander' });
+}
+
+function chooseChild(g, c) {
+  const col = g.colony;
+  if (c.hunger < 35 && col.res.food > 0) return setTask(g, c, { type: 'eat' });
+  if (col.alert === 2) return setTask(g, c, { type: 'shelter' });
+  if (c.rest < 30 || g.isNight()) return setTask(g, c, { type: 'sleep' });
+  return setTask(g, c, { type: 'play' });
 }
 
 function freeTower(g, c, nearThreat) {
@@ -950,7 +1181,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -1208,6 +1439,28 @@ function runTask(g, c) {
       if (t.t > 500) endTask(g, c);
       return;
     }
+    case 'riot': {
+      const b = g.buildings.get(t.bid);
+      if (!b || !c.riot || c.riot.until < g.tick) { if (c.riot) { c.riot = null; g.addThought(c, 'Vented my fury', 8, DAY_TICKS); } return endTask(g, c); }
+      if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'work'; else if (r === 'fail') { c.riot = null; endTask(g, c); } return; }
+      g.damageBuilding(b, 0.35, null);
+      if (g.tick % 15 === 0) g.addFx('hit', b.x + g.rng.next() * b.def.w, b.y + g.rng.next() * b.def.h, 10);
+      if (g.tick % 120 === 0 && g.rng.chance(0.3)) g.fire.ignite(b.x, b.y, 100);
+      return;
+    }
+    case 'play': {
+      if (t.stage === 'go') {
+        const home = c.home ? g.buildings.get(c.home) : g.keep();
+        const ax = home ? home.x : col.cx, ay = home ? home.y : col.cy;
+        const i = w.nearest(ax + g.rng.int(-5, 5), ay + g.rng.int(-5, 5), j => !w.cblock[j], 4);
+        if (i < 0) return endTask(g, c);
+        t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
+      }
+      if (t.stage === 'move') { const r = goTo(g, c, rectAt(t.px, t.py, 0), 'w' + t.px + ',' + t.py); if (r !== 'moving') { t.stage = 'wait'; t.t = 0; } return; }
+      if (g.tick % 30 === 0) c.x += g.rng.range(-0.2, 0.2);
+      if (t.t > 120) endTask(g, c);
+      return;
+    }
     case 'patrol': case 'wander': case 'daze': {
       if (t.stage === 'go') {
         let px, py;
@@ -1245,6 +1498,12 @@ function updateColonist(g, c) {
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
     if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
     if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' }); g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); }
+  }
+  socialTick(g, c);
+  if (c.prophet && (g.tick + c.id) % 300 === 0 && !c.inside) {
+    const hope = c.prophet === 'hope';
+    g.near(g.uhash, c.x, c.y, 6, o => { if (o !== c) g.addThought(o, hope ? "Moved by the prophet's words" : 'Prophecies of doom', hope ? 7 : -7, DAY_TICKS); });
+    g.addFx('chat', c.x, c.y, 40, { bad: !hope });
   }
   if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
   if (!c.task && (c.idleUntil || 0) > g.tick) return;
@@ -1424,6 +1683,8 @@ return { updateEnemy };
 // ---- src/sim/planner.js ----
 __mods["src/sim/planner.js"] = (() => {
 const { T, BUILDINGS, DAY_TICKS, TERRAIN } = __mods["src/sim/defs.js"];
+const { dailySocial, isChild, isElder } = __mods["src/sim/social.js"];
+
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -1672,13 +1933,14 @@ class Planner {
 
   planRoles() {
     const g = this.g, col = g.colony;
-    const alive = g.colonists.filter(c => !c.dead && !c.gone);
+    const alive = g.colonists.filter(c => !c.dead && !c.gone && !isChild(c));
+    for (const c of g.colonists) if (c.role === 'soldier' && (isChild(c) || (isElder(c) && !c.hero))) c.role = 'worker';
     const pop = alive.length;
-    const ratio = 0.2 + Math.min(0.2, col.threatMemory * 0.025);
+    const ratio = 0.2 + Math.min(0.2, col.threatMemory * 0.025) + (col.policy ? col.policy.soldierBias : 0);
     const target = Math.max(Math.min(2, pop), Math.min(Math.floor(pop * 0.5), Math.round(pop * ratio)));
     const soldiers = alive.filter(c => c.role === 'soldier');
     if (soldiers.length < target) {
-      const cand = alive.filter(c => c.role === 'worker' && !c.sick && c.hp > c.maxHp * 0.6 && !c.traits.includes('coward')).sort((a, b) => b.skills.combat - a.skills.combat);
+      const cand = alive.filter(c => c.role === 'worker' && !isElder(c) && !c.sick && c.hp > c.maxHp * 0.6 && !c.traits.includes('coward')).sort((a, b) => b.skills.combat - a.skills.combat);
       for (const c of cand.slice(0, target - soldiers.length)) { c.role = 'soldier'; }
     } else if (soldiers.length > target + 1) {
       soldiers.sort((a, b) => a.skills.combat - b.skills.combat)[0].role = 'worker';
@@ -1687,11 +1949,16 @@ class Planner {
     // homes
     const cap = new Map();
     for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
-    for (const c of alive) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
-    for (const c of alive) {
+    const everyone = g.colonists.filter(c => !c.dead && !c.gone);
+    for (const c of everyone) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
+    const byId = new Map(everyone.map(c => [c.id, c]));
+    for (const c of everyone) {
       if (c.home) continue;
-      let pick = 0;
-      for (const [id, n] of cap) { if (n <= 0) continue; const b = g.buildings.get(id); if (c.role === 'soldier' && b.type === 'barracks') { pick = id; break; } if (!pick) pick = id; }
+      // families live together: partner's or parent's home first
+      const kin = [c.partner, ...c.parents].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
+      let pick = kin.length ? kin[0].home : 0;
+      if (!pick) for (const [id, n] of cap) { if (n <= 0) continue; const b = g.buildings.get(id); if (c.role === 'soldier' && b.type === 'barracks') { pick = id; break; } if (!pick && !(c.role !== 'soldier' && b.type === 'barracks' && everyone.length > 30)) pick = id; }
+      if (!pick) for (const [id, n] of cap) if (n > 0) { pick = id; break; }
       if (pick) { c.home = pick; cap.set(pick, cap.get(pick) - 1); }
     }
   }
@@ -1716,18 +1983,7 @@ class Planner {
     let beds = 0; for (const b of g.buildings.values()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
     const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
     col.threatMemory *= 0.93;
-    if (pop >= 2 && col.res.food > pop * 6 && beds > pop && mood > 40) {
-      let births = 0; for (let k = 0; k < pop; k++) if (g.rng.chance(0.03)) births++;
-      births = Math.min(births, beds - pop);
-      for (let k = 0; k < births; k++) {
-        const parent = g.rng.pick(alive);
-        const k2 = g.keep() || g.nearestOf(g.storages(), col.cx, col.cy);
-        const c = g.spawnColonist(k2 ? k2.x + 1 : col.cx, k2 ? k2.y + 3 : col.cy + 2, { surname: parent.name.split(' ')[1] });
-        g.unstick(c);
-        g.stats.born++;
-        g.say(`${c.name} has come of age in the ${parent.name.split(' ')[1]} household.`, 'good', { x: c.x, y: c.y });
-      }
-    }
+    dailySocial(g);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
@@ -1741,6 +1997,8 @@ return { Planner };
 // ---- src/sim/director.js ----
 __mods["src/sim/director.js"] = (() => {
 const { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } = __mods["src/sim/defs.js"];
+const { festival, discord, surname } = __mods["src/sim/social.js"];
+
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 const STORYTELLERS = {
@@ -1858,6 +2116,17 @@ class Director {
         g.weather.set('storm', 0.8, false);
         for (const i of [...g.fire.burning]) g.fire.douse(i, 120);
         g.say(pre + 'The heavens open. Rain hammers the land.', 'good'); return true;
+      }
+      case 'festival': { festival(g); g.say(pre + `${g.colony.name} holds a great festival. Music and laughter fill the streets.`, 'good'); return true; }
+      case 'fertility': { g.colony.fertilityUntil = g.tick + DAY_TICKS * 4; g.say(pre + 'A fertile season. Cradles are being carved.', 'good'); return true; }
+      case 'discord': { discord(g); g.say(pre + 'Old grudges flare across the colony.', 'bad'); return true; }
+      case 'prophet': {
+        const sp = this.edgeSpawn(t.x !== undefined ? t : null); if (!sp) return false;
+        const hope = g.rng.chance(0.5);
+        const c = g.spawnColonist(sp.x, sp.y, { age: g.rng.range(35, 60), prophet: hope ? 'hope' : 'doom' });
+        c.name = 'Prophet ' + c.name.split(' ')[0];
+        g.say(pre + `${c.name} arrives, preaching ${hope ? 'a golden age to come' : 'the end of all things'}.`, hope ? 'good' : 'bad', sp);
+        return true;
       }
       case 'drought': { g.weather.set('drought', 3, false); g.say(pre + 'The sun burns without mercy. A drought begins.', 'bad'); return true; }
       case 'blizzard': { g.weather.set('blizzard', 1.2, false); g.say(pre + 'A killing blizzard descends.', 'bad'); return true; }
@@ -2019,6 +2288,18 @@ class Director {
       const c = g.spawnColonist(i % g.world.W, (i / g.world.W) | 0);
       names.push(c.name.split(' ')[0]);
     }
+    // sometimes a whole family arrives together
+    const arrived = g.colonists.slice(-names.length);
+    if (arrived.length >= 2 && g.rng.chance(0.45)) {
+      const [a, b] = arrived; a.sex = 'f'; b.sex = 'm';
+      b.name = b.name.split(' ')[0] + ' ' + surname(a);
+      a.partner = b.id; b.partner = a.id; a.married = b.married = true;
+      a.rel[b.id] = b.rel[a.id] = 70;
+      for (let k = g.rng.int(0, 2); k > 0; k--) {
+        const kid = g.spawnColonist(a.x, a.y, { surname: surname(a), age: g.rng.range(2, 12), parents: [a.id, b.id] });
+        g.unstick(kid); names.push(kid.name.split(' ')[0]);
+      }
+    }
     const list = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} others` : names.join(', ');
     if (auto) g.say(`${names.length > 1 ? 'Wanderers' : 'A wanderer'} (${list}) ask${names.length > 1 ? '' : 's'} to join ${g.colony.name}.`, 'good', sp);
     else g.say(`${pre}Refugees arrive: ${list}.`, 'good', sp);
@@ -2045,6 +2326,15 @@ class Director {
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
     const scale = st.mult;
+    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors'];
+    // give the colony room to breathe between attacks, more so while it is young
+    const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
+    if (attacks.includes(pick) && g.tick - (this.lastAttack || -1e9) < minGap) {
+      this.nextEvent = g.tick + DAY_TICKS * 0.4;
+      if (g.rng.chance(0.6)) return;
+      pick = g.rng.pick(['caravan', 'migrants', 'storm', 'inspire', 'harvest']);
+    }
+    if (attacks.includes(pick)) this.lastAttack = g.tick;
     let ok;
     switch (pick) {
       case 'raid': ok = this.raid(null, Math.round(this.raidPoints(1) * scale), 'raid'); break;
@@ -2293,6 +2583,8 @@ const { Planner } = __mods["src/sim/planner.js"];
 const { Director } = __mods["src/sim/director.js"];
 const { Weather } = __mods["src/sim/weather.js"];
 const { Fire } = __mods["src/sim/fire.js"];
+const { onDeath, ADULT_AGE } = __mods["src/sim/social.js"];
+
 
 
 
@@ -2334,7 +2626,7 @@ class Game {
       chop: new Set(), mine: new Set(), claims: new Map(),
       alert: 0, threatMemory: 0, threatDir: null,
       prio: { build: 1, farm: 1, chop: 1, mine: 1, repair: 1.2, craft: 0.6, forage: 0.2 },
-      moodBuff: 0, moodBuffUntil: 0,
+      moodBuff: 0, moodBuffUntil: 0, unrest: 0, stewardId: 0, captainId: 0, policy: { work: 1, mood: 0, dmg: 1, soldierBias: 0 },
       name: opts.colonyName || 'Hearthmoor',
     };
     this.weather = new Weather(this);
@@ -2370,6 +2662,18 @@ class Game {
       const x = i % this.world.W, y = (i / this.world.W) | 0;
       this.spawnColonist(x, y);
     }
+    // a few founding families
+    const cs = this.colonists;
+    for (let k = 0; k + 1 < 6; k += 2) {
+      const a = cs[k], b = cs[k + 1]; a.sex = 'f'; b.sex = 'm';
+      b.name = b.name.split(' ')[0] + ' ' + a.name.split(' ').slice(1).join(' ');
+      a.partner = b.id; b.partner = a.id; a.married = b.married = true; a.rel[b.id] = b.rel[a.id] = 70;
+    }
+    for (let k = 0; k < 3; k++) {
+      const m = cs[k * 2 === 4 ? 0 : k * 2], f = cs[k * 2 + 1 === 5 ? 1 : k * 2 + 1];
+      const kid = this.spawnColonist(m.x, m.y, { surname: m.name.split(' ').slice(1).join(' '), age: this.rng.range(3, 12), parents: [m.id, f.id] });
+      this.unstick(kid);
+    }
     this.say(`The settlers of ${this.colony.name} raise their keep. The Director watches.`, 'story');
   }
 
@@ -2378,7 +2682,8 @@ class Game {
     const traits = [];
     while (traits.length < r.int(1, 2)) { const t = r.pick(TRAITS).id; if (!traits.includes(t)) traits.push(t); }
     const tough = traits.includes('tough');
-    const maxHp = tough ? 130 : 100;
+    const age = opts.age ?? r.range(17, 46);
+    const maxHp = age < ADULT_AGE ? 60 : tough ? 130 : 100;
     return {
       id: this.nextId++, kind: 'colonist',
       name: opts.name || this.uniqueName(opts.surname),
@@ -2388,6 +2693,7 @@ class Game {
       traits, task: null, path: null, pathKey: null, pathI: 0, carry: null, cd: 0,
       home: 0, inside: 0, sick: 0, hero: false, thoughts: [], kills: 0, arrived: this.day,
       think: r.int(0, 10), dead: false, status: 'Idle', breakUntil: 0,
+      age, sex: r.chance(0.5) ? 'f' : 'm', parents: opts.parents || [], partner: 0, rel: {}, temper: r.range(-1.5, 1.5), prophet: opts.prophet || null,
     };
   }
   uniqueName(surname) {
@@ -2529,7 +2835,7 @@ class Game {
       if (u.inside) leaveBuilding(this, u);
       const how = cause || (src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
-      for (const c of this.colonists) if (!c.dead && c !== u) this.addThought(c, u.hero ? 'Our champion fell' : 'A friend died', u.hero ? -14 : -6, DAY_TICKS * 2);
+      onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
       this.stats.killed++;
@@ -2727,6 +3033,7 @@ class Game {
         }
       }
     }
+    if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, T.GRASS); }
     if (this.tick % 40 === 0) for (let k = 0; k < 200; k++) { const i = this.rng.int(0, w.N - 1); if (w.blood[i]) w.blood[i] = Math.max(0, w.blood[i] - 8); }
   }
 }
@@ -2963,14 +3270,17 @@ class Renderer {
 
   drawColonist(ctx, c, z, ui) {
     const x = c.x + 0.5, y = c.y + 0.5, lw = 1 / z;
-    const r = c.hero ? 0.36 : 0.27;
+    const r = c.hero ? 0.36 : c.age < 14 ? 0.17 + c.age * 0.007 : 0.27;
     if (z < 7) { ctx.fillStyle = c.role === 'soldier' ? '#5aa0ef' : '#f0d0a8'; ctx.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); return; }
     if (c.hero) { ctx.fillStyle = 'rgba(255,215,80,0.25)'; ctx.beginPath(); ctx.arc(x, y, 0.6, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + 0.2, r, r * 0.5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = c.hero ? '#f5c542' : c.role === 'soldier' ? (c.weapon === 'bow' ? '#5aa0ef' : '#2f6fb8') : c.militia ? '#c9a36a' : '#f0d0a8';
     if (c.sick) ctx.fillStyle = '#9ccf6a';
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
+    ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
+    const col = this.g.colony;
+    if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }
+    if (c.prophet) { ctx.strokeStyle = c.prophet === 'hope' ? 'rgba(255,240,150,0.8)' : 'rgba(170,90,220,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.12, 0, 7); ctx.stroke(); }
     if (c.role === 'soldier' && z > 12) {
       ctx.strokeStyle = c.weapon === 'bow' ? '#8a5a2a' : '#ccc'; ctx.lineWidth = lw * 1.5; ctx.beginPath();
       if (c.weapon === 'bow') ctx.arc(x + 0.2, y, 0.22, -1.2, 1.2); else { ctx.moveTo(x + 0.25, y + 0.25); ctx.lineTo(x + 0.25, y - 0.45); }
@@ -3090,6 +3400,7 @@ class Renderer {
         case 'chip': ctx.fillStyle = `rgba(180,130,70,${1 - p})`; ctx.fillRect(x + p * 0.5, y - p * 0.6, 0.12, 0.12); ctx.fillRect(x - p * 0.4, y - p * 0.5, 0.1, 0.1); break;
         case 'spark': ctx.fillStyle = `rgba(255,220,120,${1 - p})`; ctx.fillRect(x + p * 0.4, y - p * 0.5, 0.1, 0.1); ctx.fillRect(x - p * 0.5, y - p * 0.3, 0.08, 0.08); break;
         case 'debris': ctx.fillStyle = `rgba(120,90,60,${1 - p})`; for (let k = 0; k < 6; k++) { const a = k * 1.1; ctx.fillRect(x + Math.cos(a) * p * f.size, y + Math.sin(a) * p * f.size, 0.2, 0.2); } break;
+        case 'chat': if (z > 9) { ctx.fillStyle = f.bad ? `rgba(255,140,120,${0.9 * (1 - p)})` : `rgba(255,255,255,${0.9 * (1 - p)})`; ctx.beginPath(); ctx.ellipse(x + 0.3, y - 0.6 - p * 0.2, 0.22, 0.14, 0, 0, 7); ctx.fill(); ctx.fillRect(x + 0.18, y - 0.52 - p * 0.2, 0.06, 0.1); } break;
         case 'splash': ctx.fillStyle = `rgba(120,180,255,${0.8 * (1 - p)})`; ctx.beginPath(); ctx.arc(x, y - p * 0.3, 0.12 + p * 0.3, 0, 7); ctx.fill(); break;
         case 'heal': ctx.fillStyle = `rgba(140,255,160,${1 - p})`; ctx.fillRect(x - 0.05, y - p * 1.2, 0.1, 0.3); ctx.fillRect(x - 0.15, y - p * 1.2 + 0.1, 0.3, 0.1); break;
         case 'gift': ctx.strokeStyle = `rgba(255,215,80,${1 - p})`; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.arc(x, y, p * 6, 0, 7); ctx.stroke(); break;
@@ -3211,6 +3522,8 @@ return { Renderer };
 __mods["src/ui/ui.js"] = (() => {
 const { POWERS, BUILDINGS, TRAITS, DAY_TICKS } = __mods["src/sim/defs.js"];
 const { STORYTELLERS } = __mods["src/sim/director.js"];
+const { lifeStage, opinion } = __mods["src/sim/social.js"];
+
 
 
 const $ = id => document.getElementById(id);
@@ -3470,6 +3783,11 @@ class UI {
         <span>Sick</span><span>${alive.filter(c => c.sick).length}</span>
         <span>Beds</span><span>${beds}</span>
         <span>Average mood</span><span>${Math.round(mood)}</span>
+        <span>Steward</span><span>${esc((g.colonists.find(c => c.id === col.stewardId && !c.dead) || { name: 'none' }).name)}</span>
+        <span>Captain</span><span>${esc((g.colonists.find(c => c.id === col.captainId && !c.dead) || { name: 'none' }).name)}</span>
+        <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>
+        <span>Couples</span><span>${alive.filter(c => c.partner).length / 2 | 0}</span>
+        <span>Unrest</span><span style="color:${(col.unrest || 0) > 50 ? '#ff7a66' : 'inherit'}">${Math.round(col.unrest || 0)}%</span>
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
         <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
@@ -3506,6 +3824,20 @@ class UI {
     x.fillStyle = '#aaa'; x.font = '20px sans-serif'; x.fillText(Math.round(data[data.length - 1]), 6, 22);
   }
 
+  social(s) {
+    const g = this.g, byId = id => g.colonists.find(c => c.id === id);
+    const nm = c => c ? `<span class="muted">${c.dead ? '†' : ''}</span>${esc(c.name)}` : '';
+    const rows = [];
+    const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
+    const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
+    const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
+    const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
+    const fr = rel.filter(r => r[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3); if (fr.length) rows.push(['Friends', fr.map(r => nm(r[0])).join(', ')]);
+    const rv = rel.filter(r => r[1] <= -40).sort((a, b) => a[1] - b[1]).slice(0, 3); if (rv.length) rows.push(['Rivals', rv.map(r => nm(r[0])).join(', ')]);
+    if (!rows.length) return '<div class="muted">No close ties yet.</div>';
+    return `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>`;
+  }
+
   inspectTab() {
     const g = this.g, s = this.selected, el = $('tab-inspect');
     if (!s) { el.innerHTML = '<div class="muted">Click a colonist, invader or building.</div>'; return; }
@@ -3513,14 +3845,15 @@ class UI {
     if (s.kind === 'colonist') {
       const home = s.home ? g.buildings.get(s.home) : null;
       h = `<h3 class="sec">${s.hero ? '★ ' : ''}${esc(s.name)}</h3>
-      <div class="muted">${s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''} · arrived day ${s.arrived}</div>
+      <div class="muted">${s.sex === 'f' ? '♀' : '♂'} ${lifeStage(s)}, ${Math.floor(s.age)} · ${s.age < 14 ? 'Child' : s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''}${s.id === g.colony.stewardId ? ' · <b style="color:#e2b45a">Steward</b>' : ''}${s.id === g.colony.captainId ? ' · <b style="color:#9fc6ff">Captain</b>' : ''}${s.prophet ? ` · Prophet of ${s.prophet}` : ''}</div>
       <p><b>${esc(s.status)}</b>${s.inside ? ' <span class="muted">(inside)</span>' : ''}</p>
       ${this.bars([['Health', s.hp / s.maxHp * 100, '#7bd06b'], ['Food', s.hunger, '#e8c547'], ['Rest', s.rest, '#7fb0e0'], ['Mood', s.mood, '#c9a6ff']])}
       ${s.sick ? `<p class="muted" style="color:#9ccf6a">Sick (${Math.round(s.sick * 100)}%)</p>` : ''}
       <h3 class="sec">Traits</h3><div>${s.traits.map(t => { const d = TRAITS.find(x => x.id === t); return `<span title="${esc(d.desc)}">${d.name}</span>`; }).join(', ') || '<span class="muted">none</span>'}</div>
       <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
       <h3 class="sec">Thoughts</h3>${s.thoughts.length ? s.thoughts.map(t => `<div class="thought"><span>${esc(t.text)}${t.stack > 1 ? ' ×' + t.stack : ''}</span><span class="${t.mood >= 0 ? 'p' : 'n'}">${t.mood > 0 ? '+' : ''}${t.mood}</span></div>`).join('') : '<div class="muted">nothing in particular</div>'}
-      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}</span></div>
+      <h3 class="sec">Family & friends</h3>${this.social(s)}
+      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}</span><span>Arrived</span><span>day ${s.arrived}</span></div>
       <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
     } else if (s.kind === 'enemy') {
       const raid = g.raids.get(s.raid);
@@ -3571,7 +3904,7 @@ const app = {
     if (!this.renderer) this.renderer = new Renderer($('view'), this.game); else this.renderer.setGame(this.game);
     this.ui.setGame();
     this.setSpeed(1);
-    window.game = this.game; // handy for tinkering in the console
+    window.game = this.game; window.app = this; // handy for tinkering in the console
   },
 };
 app.ui = new UI(app);

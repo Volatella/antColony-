@@ -14,7 +14,7 @@ const app = {
     if (!this.renderer) this.renderer = new Renderer($('view'), this.game); else this.renderer.setGame(this.game);
     this.ui.setGame();
     this.setSpeed(1);
-    window.game = this.game; // handy for tinkering in the console
+    window.game = this.game; window.app = this; // handy for tinkering in the console
   },
 };
 app.ui = new UI(app);

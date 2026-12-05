@@ -1,4 +1,5 @@
 import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
+import { festival, discord, surname } from './social.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -116,6 +117,17 @@ export class Director {
         g.weather.set('storm', 0.8, false);
         for (const i of [...g.fire.burning]) g.fire.douse(i, 120);
         g.say(pre + 'The heavens open. Rain hammers the land.', 'good'); return true;
+      }
+      case 'festival': { festival(g); g.say(pre + `${g.colony.name} holds a great festival. Music and laughter fill the streets.`, 'good'); return true; }
+      case 'fertility': { g.colony.fertilityUntil = g.tick + DAY_TICKS * 4; g.say(pre + 'A fertile season. Cradles are being carved.', 'good'); return true; }
+      case 'discord': { discord(g); g.say(pre + 'Old grudges flare across the colony.', 'bad'); return true; }
+      case 'prophet': {
+        const sp = this.edgeSpawn(t.x !== undefined ? t : null); if (!sp) return false;
+        const hope = g.rng.chance(0.5);
+        const c = g.spawnColonist(sp.x, sp.y, { age: g.rng.range(35, 60), prophet: hope ? 'hope' : 'doom' });
+        c.name = 'Prophet ' + c.name.split(' ')[0];
+        g.say(pre + `${c.name} arrives, preaching ${hope ? 'a golden age to come' : 'the end of all things'}.`, hope ? 'good' : 'bad', sp);
+        return true;
       }
       case 'drought': { g.weather.set('drought', 3, false); g.say(pre + 'The sun burns without mercy. A drought begins.', 'bad'); return true; }
       case 'blizzard': { g.weather.set('blizzard', 1.2, false); g.say(pre + 'A killing blizzard descends.', 'bad'); return true; }
@@ -277,6 +289,18 @@ export class Director {
       const c = g.spawnColonist(i % g.world.W, (i / g.world.W) | 0);
       names.push(c.name.split(' ')[0]);
     }
+    // sometimes a whole family arrives together
+    const arrived = g.colonists.slice(-names.length);
+    if (arrived.length >= 2 && g.rng.chance(0.45)) {
+      const [a, b] = arrived; a.sex = 'f'; b.sex = 'm';
+      b.name = b.name.split(' ')[0] + ' ' + surname(a);
+      a.partner = b.id; b.partner = a.id; a.married = b.married = true;
+      a.rel[b.id] = b.rel[a.id] = 70;
+      for (let k = g.rng.int(0, 2); k > 0; k--) {
+        const kid = g.spawnColonist(a.x, a.y, { surname: surname(a), age: g.rng.range(2, 12), parents: [a.id, b.id] });
+        g.unstick(kid); names.push(kid.name.split(' ')[0]);
+      }
+    }
     const list = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} others` : names.join(', ');
     if (auto) g.say(`${names.length > 1 ? 'Wanderers' : 'A wanderer'} (${list}) ask${names.length > 1 ? '' : 's'} to join ${g.colony.name}.`, 'good', sp);
     else g.say(`${pre}Refugees arrive: ${list}.`, 'good', sp);
@@ -303,6 +327,15 @@ export class Director {
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
     const scale = st.mult;
+    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors'];
+    // give the colony room to breathe between attacks, more so while it is young
+    const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
+    if (attacks.includes(pick) && g.tick - (this.lastAttack || -1e9) < minGap) {
+      this.nextEvent = g.tick + DAY_TICKS * 0.4;
+      if (g.rng.chance(0.6)) return;
+      pick = g.rng.pick(['caravan', 'migrants', 'storm', 'inspire', 'harvest']);
+    }
+    if (attacks.includes(pick)) this.lastAttack = g.tick;
     let ok;
     switch (pick) {
       case 'raid': ok = this.raid(null, Math.round(this.raidPoints(1) * scale), 'raid'); break;

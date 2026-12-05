@@ -1,5 +1,6 @@
 import { POWERS, BUILDINGS, TRAITS, DAY_TICKS } from '../sim/defs.js';
 import { STORYTELLERS } from '../sim/director.js';
+import { lifeStage, opinion } from '../sim/social.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -258,6 +259,11 @@ export class UI {
         <span>Sick</span><span>${alive.filter(c => c.sick).length}</span>
         <span>Beds</span><span>${beds}</span>
         <span>Average mood</span><span>${Math.round(mood)}</span>
+        <span>Steward</span><span>${esc((g.colonists.find(c => c.id === col.stewardId && !c.dead) || { name: 'none' }).name)}</span>
+        <span>Captain</span><span>${esc((g.colonists.find(c => c.id === col.captainId && !c.dead) || { name: 'none' }).name)}</span>
+        <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>
+        <span>Couples</span><span>${alive.filter(c => c.partner).length / 2 | 0}</span>
+        <span>Unrest</span><span style="color:${(col.unrest || 0) > 50 ? '#ff7a66' : 'inherit'}">${Math.round(col.unrest || 0)}%</span>
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
         <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
@@ -294,6 +300,20 @@ export class UI {
     x.fillStyle = '#aaa'; x.font = '20px sans-serif'; x.fillText(Math.round(data[data.length - 1]), 6, 22);
   }
 
+  social(s) {
+    const g = this.g, byId = id => g.colonists.find(c => c.id === id);
+    const nm = c => c ? `<span class="muted">${c.dead ? '†' : ''}</span>${esc(c.name)}` : '';
+    const rows = [];
+    const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
+    const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
+    const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
+    const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
+    const fr = rel.filter(r => r[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3); if (fr.length) rows.push(['Friends', fr.map(r => nm(r[0])).join(', ')]);
+    const rv = rel.filter(r => r[1] <= -40).sort((a, b) => a[1] - b[1]).slice(0, 3); if (rv.length) rows.push(['Rivals', rv.map(r => nm(r[0])).join(', ')]);
+    if (!rows.length) return '<div class="muted">No close ties yet.</div>';
+    return `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>`;
+  }
+
   inspectTab() {
     const g = this.g, s = this.selected, el = $('tab-inspect');
     if (!s) { el.innerHTML = '<div class="muted">Click a colonist, invader or building.</div>'; return; }
@@ -301,14 +321,15 @@ export class UI {
     if (s.kind === 'colonist') {
       const home = s.home ? g.buildings.get(s.home) : null;
       h = `<h3 class="sec">${s.hero ? '★ ' : ''}${esc(s.name)}</h3>
-      <div class="muted">${s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''} · arrived day ${s.arrived}</div>
+      <div class="muted">${s.sex === 'f' ? '♀' : '♂'} ${lifeStage(s)}, ${Math.floor(s.age)} · ${s.age < 14 ? 'Child' : s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''}${s.id === g.colony.stewardId ? ' · <b style="color:#e2b45a">Steward</b>' : ''}${s.id === g.colony.captainId ? ' · <b style="color:#9fc6ff">Captain</b>' : ''}${s.prophet ? ` · Prophet of ${s.prophet}` : ''}</div>
       <p><b>${esc(s.status)}</b>${s.inside ? ' <span class="muted">(inside)</span>' : ''}</p>
       ${this.bars([['Health', s.hp / s.maxHp * 100, '#7bd06b'], ['Food', s.hunger, '#e8c547'], ['Rest', s.rest, '#7fb0e0'], ['Mood', s.mood, '#c9a6ff']])}
       ${s.sick ? `<p class="muted" style="color:#9ccf6a">Sick (${Math.round(s.sick * 100)}%)</p>` : ''}
       <h3 class="sec">Traits</h3><div>${s.traits.map(t => { const d = TRAITS.find(x => x.id === t); return `<span title="${esc(d.desc)}">${d.name}</span>`; }).join(', ') || '<span class="muted">none</span>'}</div>
       <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
       <h3 class="sec">Thoughts</h3>${s.thoughts.length ? s.thoughts.map(t => `<div class="thought"><span>${esc(t.text)}${t.stack > 1 ? ' ×' + t.stack : ''}</span><span class="${t.mood >= 0 ? 'p' : 'n'}">${t.mood > 0 ? '+' : ''}${t.mood}</span></div>`).join('') : '<div class="muted">nothing in particular</div>'}
-      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}</span></div>
+      <h3 class="sec">Family & friends</h3>${this.social(s)}
+      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}</span><span>Arrived</span><span>day ${s.arrived}</span></div>
       <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
     } else if (s.kind === 'enemy') {
       const raid = g.raids.get(s.raid);

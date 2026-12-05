@@ -45,9 +45,19 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
   Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
-- [ ] **Phase 3: Social depth** — real families: couples, pregnancies, children who grow up (replace the "comes of age"
-  abstraction), aging and death of old age, friendships/rivalries, grief, weddings and funerals in the chronicle,
-  a captain and a mayor whose traits shape policy, unrest and riots. Powers: Festival, Sow Discord, Send a Prophet.
+- [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
+  partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
+  family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
+  later. Mother/father couples have children (cooldown 4 days, needs food, beds and mood). Children play near home,
+  flee early, never work or fight, and come of age at 14; elders (60+) work slower, leave the guard and die of old age.
+  Grief scales with closeness (partner, child, parent, friend; rivals feel relief). Seasonal elections pick a steward
+  (most liked adult) and a captain (best soldier) whose traits set colony policy (work speed, mood, soldier ratio,
+  soldier damage). Low mood builds unrest; riots damage (and may torch) a building and can depose the steward.
+  Migrants sometimes arrive as families; the founders include three couples with children. Powers: Festival,
+  Fertile Season, Sow Discord, Send a Prophet (preaches hope or doom to those nearby). Storyteller now enforces a
+  minimum gap between attacks (3.2 days early on), which fixed early-game wipes on several seeds.
+  UI: inspector shows age/stage, family, friends and rivals; colony tab shows leaders, children/elders, couples,
+  unrest; children drawn smaller, elders with a pale outline, leaders with a marker, chat bubbles.
 - [ ] **Phase 4: Technology & defenses** — eras (timber, stone, iron, gunpowder) unlocked by research at a library;
   ballista and cannon towers, catapults, moats/ditches, spike traps, double walls and bastions at choke points;
   armor tiers; lumber camps and quarries; the governor adapts its doctrine to the threats it has faced.
@@ -63,6 +73,5 @@ passability changes (triggers flow-field rebuilds). Jobs are claimed through `co
 ## Known gaps / ideas backlog
 
 - Surplus wood has no sink yet (Phase 4 trade or construction should use it).
-- Children are abstracted: new colonists "come of age" instantly.
 - Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
 - Left power panel scrolls on short screens (23 powers now); consider collapsible groups.
