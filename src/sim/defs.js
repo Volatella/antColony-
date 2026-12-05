@@ -99,6 +99,9 @@ export const POWERS = [
   { id: 'found',     group: 'Realm',    name: 'Lead Settlers',   cost: 30, target: 'point', key: '0', desc: 'Guide settlers from the nearest large town to found a new settlement here.' },
   { id: 'sedition',  group: 'Realm',    name: 'Whisper Sedition', cost: 15, target: 'point', key: '[', desc: 'The settlement you touch grows restless: loyalty to its lord and goodwill toward its neighbours fall.' },
   { id: 'feud',      group: 'Realm',    name: 'Stoke a Border War', cost: 25, target: 'point', key: ']', desc: 'The settlement you touch and its nearest neighbour come to hate each other. War follows.' },
+  { id: 'match',     group: 'Realm',    name: 'Arrange a Marriage', cost: 16, target: 'point', key: "'", desc: 'A child of the ruling house of the town you touch weds into its friendliest neighbour. The towns become in-laws.' },
+  { id: 'banners',   group: 'Realm',    name: 'Call the Banners', cost: 22, target: 'point', key: '/', desc: 'Allies, lords and vassals of the town you touch send riders to its defence at once.' },
+  { id: 'betray',    group: 'Realm',    name: 'Sow Betrayal',    cost: 20, target: 'point', key: '\\', desc: 'The town you touch forswears its alliances and marriages. Old friends become bitter.' },
   { id: 'peace',     group: 'Realm',    name: 'Broker Peace',    cost: 18, target: 'none',  key: ';', desc: 'Every war between the settlements ends. Old wounds begin to heal.' },
   { id: 'fortify',   group: 'Mischief', name: 'Stone Gift',      cost: 12, target: 'none',  key: 'c', desc: 'Every palisade becomes stone overnight.' },
 ];

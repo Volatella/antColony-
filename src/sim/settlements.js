@@ -11,7 +11,7 @@ import { addDeed, eraAdd } from './legacy.js';
 const MAX_SETTLEMENTS = 5;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const relKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
-const alivePeople = (g, col) => g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone);
+export const alivePeople = (g, col) => g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone);
 
 export function initSettlements(g) {
   g.caravans = [];
@@ -21,6 +21,11 @@ export function initSettlements(g) {
 export function relation(g, a, b) { return g.realm.rel[relKey(a.id, b.id)] ?? 20; }
 export function addRelation(g, a, b, d) { const k = relKey(a.id, b.id); g.realm.rel[k] = clamp((g.realm.rel[k] ?? 20) + d, -100, 100); return g.realm.rel[k]; }
 export function warBetween(g, a, b) { return g.realm.wars.find(w => (w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id)) || null; }
+// Bonds between towns (Phase 10): marriages between ruling houses and sworn alliances, plain data in g.realm.bonds.
+export function bondsOf(g, a, b) { return (g.realm.bonds || []).filter(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); }
+export function allied(g, a, b) { return bondsOf(g, a, b).some(x => x.kind === 'alliance'); }
+// caravan kinds handled elsewhere (diplomacy.js registers 'relief', 'return', 'wedding')
+export const ARRIVALS = {};
 export function lordOf(g, col) { return col.lord >= 0 ? g.colonies[col.lord] : null; }
 export function settlementTitle(g, col) {
   if (!col.alive) return col.keepWasBuilt ? 'ruins' : 'lost on the road';
@@ -139,7 +144,7 @@ export function launchSettlers(g, from, site, forced = false) {
   return true;
 }
 
-function board(g, c, v) {
+export function board(g, c, v) {
   if (c.inside) leaveBuilding(g, c);
   g.within(g.colonies[c.col], () => releaseClaims(g, c));
   c.task = null; c.path = null; c.home = 0; c.militia = false; c.riot = null;
@@ -153,7 +158,7 @@ function dirWord(from, to) {
 }
 
 // Leave through the wall ring on the side facing the destination.
-function gateToward(g, col, to) {
+export function gateToward(g, col, to) {
   const w = g.world, a = Math.atan2(to.y - col.cy, to.x - col.cx), r = col.ringR + 3;
   const i = w.nearest(Math.round(col.cx + Math.cos(a) * r), Math.round(col.cy + Math.sin(a) * r), j => !w.cblock[j], 8);
   if (i >= 0) return { x: i % w.W, y: (i / w.W) | 0 };
@@ -162,7 +167,7 @@ function gateToward(g, col, to) {
 }
 
 // ---------------------------------------------------------------- caravans
-function makeCaravan(g, kind, from, to, start, cargo) {
+export function makeCaravan(g, kind, from, to, start, cargo) {
   const w = g.world;
   const dx = to.cx, dy = to.cy;
   const path = g.pf.find(start.x, start.y, { x0: dx - 4, y0: dy - 4, x1: dx + 4, y1: dy + 4 }, 60000);
@@ -179,7 +184,7 @@ function moveCaravan(g, v) {
   const n = v.path[v.pathI];
   if (n === undefined) return arrive(g, v);
   const nx = n % w.W, ny = (n - nx) / w.W, dx = nx - v.x, dy = ny - v.y, d = Math.hypot(dx, dy);
-  const sp = 0.035 * g.weather.get('move') / Math.max(0.6, w.moveCost(n) * 0.8) * (v.fleeing > g.tick ? 1.6 : 1);
+  const sp = 0.035 * g.weather.get('move') / Math.max(0.6, w.moveCost(n) * 0.8) * (v.fleeing > g.tick ? 1.6 : 1) * (v.speed || 1);
   if (d <= sp) {
     v.x = nx; v.y = ny; v.pathI++;
     // the wheels wear a road into the grass
@@ -193,6 +198,7 @@ function moveCaravan(g, v) {
 function arrive(g, v) {
   const from = g.colonies[v.from], to = g.colonies[v.to];
   if (v.kind === 'settlers') return settle(g, v, to, from);
+  if (ARRIVALS[v.kind]) { v.done = true; return ARRIVALS[v.kind](g, v, from, to); }
   if (!to.alive) { v.done = true; return; }
   const what = Object.entries(v.cargo).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ');
   if (v.leg === 'out') {
@@ -277,7 +283,7 @@ function ambushed(g, v) {
     else { c.dead = true; g.stats.died++; g.stats.memorial.push({ col: from.name, name: c.name, kills: c.kills || 0, day: g.day, how: 'slain on the road', age: Math.floor(c.age || 0), role: c.role }); }
   }
   const home = g.nearestColony(v.x, v.y, c => c.keepWasBuilt) || from;
-  for (const c of survivors) { c.col = home.id; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
+  for (const c of survivors) { c.col = home.id; delete c.lentFrom; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
   g.addFx('debris', v.x, v.y, 40, { size: 2 });
   g.fire.ignite(Math.round(v.x), Math.round(v.y), 100);
   if (v.kind === 'settlers') { to.abandoned = true; if (to.ruinOf !== undefined) g.colonies[to.ruinOf].resettled = undefined; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }
@@ -387,8 +393,9 @@ function diplomacy(g, cols) {
     const r = relation(g, a, b);
     if (r < 0 && !warBetween(g, a, b)) drift += 0.4; // old wounds slowly heal
     drift += eraAdd(g, 'rel');
+    for (const bond of bondsOf(g, a, b)) drift += bond.kind === 'alliance' ? 0.8 : 0.5; // in-laws and sworn friends
     const v = addRelation(g, a, b, drift);
-    if (v < -55 && !warBetween(g, a, b) && !kin && !sib) {
+    if (v < -55 && !warBetween(g, a, b) && !kin && !sib && !allied(g, a, b)) {
       const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];
       declareWar(g, att, def, 'over land and old grievances');
     }
@@ -407,6 +414,8 @@ function diplomacy(g, cols) {
 
 export function declareWar(g, att, def, why) {
   if (warBetween(g, att, def) || att === def) return null;
+  // war tears up every oath between them
+  if (g.realm.bonds) for (const x of bondsOf(g, att, def)) { g.realm.bonds.splice(g.realm.bonds.indexOf(x), 1); if (x.kind === 'alliance') g.say(`The alliance of ${att.name} and ${def.name} is broken.`, 'bad'); }
   const war = { id: g.nextId++, a: att.id, b: def.id, since: g.day, fails: 0, nextHost: g.day + 1 };
   g.realm.wars.push(war);
   g.realm.rel[relKey(att.id, def.id)] = Math.min(relation(g, att, def), -60);

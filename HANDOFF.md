@@ -17,6 +17,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   game.js                    Game: entities, buildings, damage, projectiles, raids, time, chronicle log, colonies
   settlements.js             the realm: daughter towns, caravans, roads, loyalty, secession, wars and levies
   legacy.js                  ages (yearly eras), ruling houses & succession, deeds and monuments
+  diplomacy.js, specs.js     marriages, alliances, relief columns; town specialisation by site
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -231,9 +232,36 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     legacy fields as they play).
   - Ideas left: heirs as a power target (Anoint an heir); monuments to the Director's own miracles; ages chosen by
     the Director (a power to end an age early); rival claimants and civil strife inside a house.
-- [ ] **Phase 10: Diplomacy & alliances** — marriages between ruling houses, alliances that send soldiers to a
-  besieged friend, envoys between towns, specialised towns by site (mines, fisheries, timber camps), Director
-  powers to arrange marriages or break alliances (ideas; pick what makes the best next step).
+- [x] **Phase 10: Diplomacy & alliances** — marriages, alliances, relief columns, specialised towns, new powers.
+  - **Module layout**: `diplomacy.js` imports `settlements.js` (never the reverse: the bundler can't do import
+    cycles). Caravan kinds it owns register handlers in `settlements.ARRIVALS` (`wedding`, `relief`, `return`).
+    Bonds live in `g.realm.bonds = [{ kind: 'marriage'|'alliance', a, b, since }]`; helpers `bondsOf`, `allied`
+    are in settlements.js because its daily relations drift reads them (+0.5/day in-laws, +0.8 allies).
+  - **Marriages**: towns at peace with relation ≥ 35 sometimes wed an unmarried young adult of the ruling house
+    (else anyone single, never the steward, a soldier, champion or prophet) to someone of the other town. The bride or
+    groom rides over in a wedding wagon (gold pennant); on arrival they marry, the towns become in-laws, relations
+    +22.
+  - **Alliances**: independent towns with relation ≥ 65 (≥ 55 if in-laws) swear an alliance. Allies never declare war
+    on each other; an alliance withers below 15; a war between the two tears up all their bonds.
+  - **Relief columns**: every 3 s of game time each besieged town (alarm 2, attackers ≥ max(10, 1.2 × its
+    soldiers), or a rival levy) calls its defenders: allies, its lord, its vassals, within 140 tiles and not besieged
+    themselves. One sends up to 45% of its healthy soldiers (≤ 14, keeping 3 and its captain) as riders (a fast
+    caravan, ×2.2 speed). They join the defence as colonists of the besieged town (`c.lentFrom` = home) and ride
+    home once it has been calm for 0.4 days. +14 relations; a deed for the rescued town.
+  - **Specialisation** (`specs.js`, `col.spec`, recomputed daily from the land within ring + 12): timber camp
+    (chopping ×1.33), quarry town (mining ×1.33), granary (crops ×1.2), fishery (a daily catch: up to 90 food,
+    less in winter, scaled by population). Shown in the Realm list and Colony tab.
+  - **Powers** (Realm): Arrange a Marriage (`'`), Call the Banners (`/`: every defender of the touched town sends
+    riders now), Sow Betrayal (`\`: the town forswears its alliances and marriages, relations −40 each).
+  - **UI**: Realm list shows each town's speciality and whether it is allied or in-laws with the focused town;
+    caravans list relief riders and wedding parties; riders are drawn as a knot of horsemen under their banner;
+    the Colony tab lists allied soldiers in town. Banners for alliances, relief arriving and betrayal.
+  - Fixes: relief required the ally to have no alarm at all (alert 1 = enemies merely sighted); now only a besieged
+    ally holds back.
+  - Ideas left: envoys between towns (trade pacts, demands); allies joining wars; marriage alliances producing
+    claims on a town's seat; a town's speciality shaping what it builds (fishing huts, sawmills).
+- [ ] **Phase 11: Scenarios & goals** — starting scenarios (lone outpost, a realm of rival towns, the last
+  stronghold), Director objectives and achievements, an end-of-run summary screen (ideas; pick the best next step).
 
 ## Known gaps / ideas backlog
 

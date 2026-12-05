@@ -1,9 +1,10 @@
 import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
 import { festival, discord, surname } from './social.js';
 import { completeResearch, pickResearch } from './research.js';
-import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween } from './settlements.js';
+import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween, relation } from './settlements.js';
 import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
 import { eraMul, eraEvent } from './legacy.js';
+import { wed, sendRelief, defenders, breakBonds } from './diplomacy.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -200,6 +201,24 @@ export class Director {
         const [a, b] = this.strengthOf(col) >= this.strengthOf(o) ? [col, o] : [o, col];
         declareWar(g, a, b, 'after a bloody quarrel at the border');
         return true;
+      }
+      case 'match': {
+        const col = g.colony;
+        const o = g.liveColonies().filter(c => c !== col && c.keepWasBuilt && !warBetween(g, c, col)).sort((a, b) => relation(g, b, col) - relation(g, a, col))[0];
+        if (!o || !col.keepWasBuilt || g.caravans.some(v => !v.done && v.kind === 'wedding')) return false;
+        return wed(g, col, o, true) || wed(g, o, col, true);
+      }
+      case 'banners': {
+        const col = g.colony; let n = 0;
+        for (const a of defenders(g, col)) if (a.alert < 2 && sendRelief(g, a, col, true)) n++;
+        if (!n) return false;
+        g.say(pre + `The banners are called. ${n === 1 ? 'An ally rides' : n + ' allies ride'} for ${col.name}.`, 'good'); return true;
+      }
+      case 'betray': {
+        const col = g.colony;
+        if (!breakBonds(g, col)) return false;
+        for (const c of g.members()) g.addThought(c, 'We broke our oaths', -4, DAY_TICKS * 2);
+        g.say(pre + `${col.name} turns its back on its friends.`, 'bad', { x: col.cx, y: col.cy }); return true;
       }
       case 'peace': {
         if (!g.realm.wars.length) return false;
