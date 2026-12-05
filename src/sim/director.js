@@ -1,0 +1,302 @@
+import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
+
+// The player's hand (powers paid with Influence) and the autonomous storyteller.
+export const STORYTELLERS = {
+  off:      { name: 'Silent (sandbox)', mult: 0, good: 1, bad: 1 },
+  gentle:   { name: 'Gentle Shepherd', mult: 0.55, good: 1.6, bad: 0.7 },
+  balanced: { name: 'Fateweaver', mult: 1, good: 1, bad: 1 },
+  brutal:   { name: 'The Ravager', mult: 1.7, good: 0.6, bad: 1.4 },
+};
+
+export class Director {
+  constructor(g, opts = {}) {
+    this.g = g;
+    this.influence = 40;
+    this.maxInfluence = 150;
+    this.sandbox = !!opts.sandbox;
+    this.mode = opts.storyteller || 'balanced';
+    this.nextEvent = Math.round(DAY_TICKS * 3.2);
+    this.shieldUntil = 0;
+    this.harvestBoost = 0;
+    this.pending = [];
+    this.lastStory = null;
+  }
+
+  power(id) { return POWERS.find(p => p.id === id); }
+  canUse(id) { const p = this.power(id); return p && (this.sandbox || this.influence >= p.cost); }
+
+  update() {
+    const g = this.g;
+    if (!this.sandbox) this.influence = Math.min(this.maxInfluence, this.influence + 0.03);
+    for (let k = this.pending.length - 1; k >= 0; k--) {
+      const p = this.pending[k];
+      if (g.tick >= p.at) { this.pending.splice(k, 1); p.fn(); }
+    }
+    if (g.tick % 60 === 0) this.storyteller();
+  }
+
+  // ---------------- player-facing ----------------
+  use(id, target) {
+    const p = this.power(id); const g = this.g;
+    if (!p || !this.canUse(id)) return false;
+    if (p.target === 'unit' && (!target || !target.unit || target.unit.dead)) return false;
+    if (p.target === 'unit' && id === 'hero' && target.unit.kind !== 'colonist') return false;
+    const ok = this.exec(id, target || {}, false);
+    if (ok === false) return false;
+    if (!this.sandbox) this.influence -= p.cost;
+    return true;
+  }
+
+  exec(id, t, auto) {
+    const g = this.g;
+    const pre = auto ? 'Fate: ' : 'The Director: ';
+    switch (id) {
+      case 'raid': return this.raid(t, this.raidPoints(1), 'raid');
+      case 'siege': return this.raid(t, this.raidPoints(2.3), 'siege');
+      case 'beasts': return this.raid(t, this.raidPoints(0.6), 'beasts');
+      case 'warlord': return this.raid(t, this.raidPoints(1.4), 'warlord');
+      case 'horrors': return this.horrors(this.raidPoints(0.9));
+      case 'lightning': this.lightning(t.x, t.y); return true;
+      case 'smite': { const u = t.unit; this.lightning(u.x, u.y, 0.4); g.damageUnit(u, 9999, null, 'struck down by the heavens'); return true; }
+      case 'meteor': this.meteor(t.x, t.y); return true;
+      case 'quake': {
+        g.addFx('quake', g.colony.cx, g.colony.cy, 90);
+        for (const b of [...g.buildings.values()]) if (b.built && !b.crop) g.damageBuilding(b, b.maxHp * g.rng.range(0.08, 0.4), null);
+        for (const c of g.colonists) if (!c.dead) { g.damageUnit(c, g.rng.range(0, 12), null, 'crushed in the earthquake'); g.addThought(c, 'Survived an earthquake', -6, DAY_TICKS * 2); }
+        g.say(pre + 'The earth heaves! Walls crack and towers sway.', 'bad'); return true;
+      }
+      case 'plague': {
+        const alive = g.colonists.filter(c => !c.dead);
+        const n = Math.max(1, Math.round(alive.length * 0.2));
+        for (const c of g.rng.shuffle(alive.slice()).slice(0, n)) c.sick = 1;
+        g.say(pre + `A wasting plague takes hold. ${n} colonists fall ill.`, 'bad'); return true;
+      }
+      case 'blight': {
+        let n = 0; for (const b of g.buildings.values()) if (b.crop && b.crop.planted && g.rng.chance(0.75)) { b.crop.planted = false; b.crop.growth = 0; n++; }
+        g.say(pre + `Blight sweeps the fields. ${n} plots rot.`, 'bad'); return true;
+      }
+      case 'harvest': {
+        for (const b of g.buildings.values()) if (b.crop) { b.crop.planted = true; b.crop.growth = 1; }
+        this.harvestBoost = g.tick + DAY_TICKS * 2;
+        g.say(pre + 'The fields burst with golden grain!', 'good'); return true;
+      }
+      case 'migrants': return this.migrants(t, g.rng.int(3, 6), false, pre);
+      case 'caravan': {
+        const r = g.colony.res; r.wood += 150; r.stone += 100; r.iron += 30; r.food += 180;
+        const k = g.keep(); if (k) g.addFx('gift', k.x + 1, k.y + 1, 60);
+        g.say(pre + 'A trade caravan arrives bearing timber, stone, iron and grain.', 'good'); return true;
+      }
+      case 'heal': {
+        for (const c of g.colonists) if (!c.dead) { c.hp = c.maxHp; c.sick = 0; g.addFx('heal', c.x, c.y, 40); }
+        g.say(pre + 'A warm light mends every wound.', 'good'); return true;
+      }
+      case 'inspire': { g.colony.moodBuff = 25; g.colony.moodBuffUntil = g.tick + DAY_TICKS * 3; g.say(pre + 'Hope blooms in every heart.', 'good'); return true; }
+      case 'despair': { g.colony.moodBuff = -28; g.colony.moodBuffUntil = g.tick + DAY_TICKS * 2; g.say(pre + 'An ill omen darkens the sky. Whispers of doom spread.', 'bad'); return true; }
+      case 'hero': {
+        const c = t.unit; if (c.hero) return false;
+        c.hero = true; c.maxHp *= 3; c.hp = c.maxHp; c.role = 'soldier'; c.skills.combat = Math.max(c.skills.combat, 15);
+        g.addFx('heal', c.x, c.y, 80);
+        g.say(pre + `${c.name} is anointed Champion of ${g.colony.name}!`, 'good', { x: c.x, y: c.y }); return true;
+      }
+      case 'fortify': {
+        let n = 0;
+        for (const b of g.buildings.values()) if (b.type === 'palisade') {
+          b.type = 'wall'; b.def = BUILDINGS.wall; b.maxHp = b.def.hp; b.hp = Math.max(b.hp, b.maxHp * 0.9); b.upgradeTo = null; b.paid = false; n++;
+        }
+        g.world.version++;
+        g.say(pre + `Overnight, ${n} wooden palisades turn to stone.`, 'good'); return true;
+      }
+      case 'storm': {
+        for (let k = 0; k < 8; k++) {
+          const x = g.colony.cx + g.rng.int(-30, 30), y = g.colony.cy + g.rng.int(-30, 30);
+          this.pending.push({ at: g.tick + k * g.rng.int(20, 90), fn: () => this.lightning(x, y) });
+        }
+        g.say(pre + 'A thunderstorm rolls over the colony.', 'warn'); return true;
+      }
+    }
+    return false;
+  }
+
+  // ---------------- powers ----------------
+  strength() {
+    const g = this.g;
+    const alive = g.colonists.filter(c => !c.dead);
+    let towers = 0, walls = 0; for (const b of g.buildings.values()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
+    return alive.filter(c => c.role === 'soldier').length * 14 + alive.length * 4 + towers * 12 + walls * 0.6 + g.day * 3;
+  }
+  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult); }
+
+  edgeSpawn(t) {
+    const g = this.g, w = g.world;
+    let ex, ey;
+    if (t && t.x !== undefined) {
+      const d = [t.x, w.W - 1 - t.x, t.y, w.H - 1 - t.y], m = Math.min(...d);
+      if (m === d[0]) { ex = 0; ey = t.y; } else if (m === d[1]) { ex = w.W - 1; ey = t.y; } else if (m === d[2]) { ex = t.x; ey = 0; } else { ex = t.x; ey = w.H - 1; }
+    } else {
+      const s = g.rng.int(0, 3);
+      ex = s === 0 ? 0 : s === 1 ? w.W - 1 : g.rng.int(0, w.W - 1);
+      ey = s === 2 ? 0 : s === 3 ? w.H - 1 : g.rng.int(0, w.H - 1);
+    }
+    ex = Math.round(ex); ey = Math.round(ey);
+    const i = w.nearest(ex, ey, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 60);
+    return i < 0 ? null : { x: i % w.W, y: (i / w.W) | 0 };
+  }
+
+  spawnGroup(sp, list, raid) {
+    const g = this.g, w = g.world;
+    for (const type of list) {
+      const i = w.nearest(sp.x + g.rng.int(-3, 3), sp.y + g.rng.int(-3, 3), j => w.tpass[j] && g.pf.dist[j] < 1e8, 10);
+      if (i < 0) continue;
+      g.spawnEnemy(type, (i % w.W) + g.rng.range(-0.3, 0.3), ((i / w.W) | 0) + g.rng.range(-0.3, 0.3), raid.id);
+    }
+    raid.size = raid.alive = list.length;
+  }
+
+  compose(points, table) {
+    const g = this.g, out = [];
+    const total = table.reduce((s, r) => s + r[1], 0);
+    let guard = 0;
+    while (points > 0 && guard++ < 400) {
+      let r = g.rng.next() * total, pick = table[0][0];
+      for (const [t, wgt] of table) { r -= wgt; if (r <= 0) { pick = t; break; } }
+      out.push(pick); points -= ENEMIES[pick].cost;
+    }
+    return out;
+  }
+
+  raid(t, points, kind) {
+    const g = this.g;
+    const live = g.enemies.filter(e => !e.dead).length;
+    const room = Math.max(0, 420 - live);
+    const sp = this.edgeSpawn(t);
+    if (!sp || room <= 0) return false;
+    let list;
+    if (kind === 'beasts') list = this.compose(points, [['wolf', 70], ['bear', 30]]);
+    else if (kind === 'siege') { list = this.compose(points * 0.85, [['raider', 40], ['archer', 30], ['brute', 25]]); for (let k = 0; k < Math.max(1, Math.round(points / 180)); k++) list.push('ram'); }
+    else if (kind === 'warlord') { list = ['warlord', ...this.compose(points * 0.5, [['raider', 40], ['brute', 30], ['archer', 30]])]; }
+    else list = this.compose(points, points > 140 ? [['raider', 50], ['archer', 32], ['brute', 18]] : [['raider', 60], ['archer', 40]]);
+    list = list.slice(0, room);
+    const clan = g.rng.pick(RAIDER_CLANS);
+    const name = kind === 'beasts' ? 'The beasts' : kind === 'warlord' ? `The Warlord of ${clan.replace('the ', '')}` : clan[0].toUpperCase() + clan.slice(1);
+    const raid = { id: g.nextId++, name, kind, size: 0, alive: 0, start: g.tick, breakAt: kind === 'beasts' ? 0.4 : kind === 'warlord' ? 0 : 0.3, maxDuration: DAY_TICKS * 2, fleeing: false };
+    g.raids.set(raid.id, raid);
+    this.spawnGroup(sp, list, raid);
+    const dir = sp.x === 0 ? 'west' : sp.x >= g.world.W - 2 ? 'east' : sp.y === 0 ? 'north' : sp.y >= g.world.H - 2 ? 'south' : (sp.x < g.colony.cx ? 'west' : 'east');
+    const what = kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
+      : kind === 'siege' ? `SIEGE! ${name} march from the ${dir} with ${list.length} warriors and battering rams.`
+      : kind === 'warlord' ? `${name} marches from the ${dir} with ${list.length - 1} sworn blades.`
+      : `${name} raid from the ${dir} - ${list.length} warriors.`;
+    g.say(what, 'bad', sp);
+    for (const c of g.colonists) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
+    return true;
+  }
+
+  horrors(points) {
+    const g = this.g, w = g.world, col = g.colony;
+    const n = Math.min(60, Math.max(4, Math.round(points / ENEMIES.horror.cost)));
+    const raid = { id: g.nextId++, name: 'The night horrors', kind: 'horrors', size: 0, alive: 0, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS, fleeing: false };
+    g.raids.set(raid.id, raid);
+    let spawned = 0;
+    for (let tries = 0; tries < n * 40 && spawned < n; tries++) {
+      const ang = g.rng.range(0, Math.PI * 2), r = g.rng.range(col.ringR + 10, col.ringR + 30);
+      const x = Math.round(col.cx + Math.cos(ang) * r), y = Math.round(col.cy + Math.sin(ang) * r);
+      if (!w.inb(x, y)) continue;
+      const i = w.idx(x, y);
+      if (!w.tpass[i] || w.bgrid[i] || g.pf.dist[i] > 1e8) continue;
+      if (w.terrain[i] !== T.FOREST && tries < n * 25) continue;
+      g.spawnEnemy('horror', x, y, raid.id); spawned++;
+      g.addFx('burn', x, y, 30);
+    }
+    raid.size = raid.alive = spawned;
+    g.say(`${spawned} night horrors crawl out of the dark woods.`, 'bad');
+    if (!g.isNight()) g.say('They shriek in the sunlight - they will not last long.', 'info');
+    return true;
+  }
+
+  lightning(x, y, r = 1.5) {
+    const g = this.g, w = g.world;
+    g.addFx('lightning', x, y, 24);
+    g.near(g.uhash, x, y, r, c => g.damageUnit(c, 70, null, 'struck by lightning'));
+    g.near(g.ehash, x, y, r, e => g.damageUnit(e, 70, null));
+    for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) {
+      if (!w.inb(xx, yy) || Math.hypot(xx - x, yy - y) > r) continue;
+      const b = g.buildingAt(xx, yy); if (b) g.damageBuilding(b, 90, null);
+      const i = w.idx(xx, yy); if (w.terrain[i] === T.FOREST && g.rng.chance(0.5)) w.setTerrain(i, T.GRASS);
+    }
+  }
+
+  meteor(x, y) {
+    const g = this.g, w = g.world;
+    x = Math.round(x); y = Math.round(y);
+    g.addFx('meteor', x, y, 50);
+    g.say('A burning star falls from the sky!', 'warn', { x, y });
+    this.pending.push({ at: g.tick + 50, fn: () => {
+      const R = 4.5;
+      g.addFx('boom', x, y, 50, { r: R + 1 });
+      g.addFx('quake', x, y, 40);
+      g.near(g.uhash, x, y, R + 1, (c, d2) => g.damageUnit(c, 180 * (1 - Math.sqrt(d2) / (R + 1.5)), null, 'crushed by a meteor'));
+      g.near(g.ehash, x, y, R + 1, (e, d2) => g.damageUnit(e, 260 * (1 - Math.sqrt(d2) / (R + 1.5)), null));
+      const seen = new Set();
+      for (let yy = y - 6; yy <= y + 6; yy++) for (let xx = x - 6; xx <= x + 6; xx++) {
+        if (!w.inb(xx, yy)) continue;
+        const d = Math.hypot(xx - x, yy - y); if (d > R + 1) continue;
+        const b = g.buildingAt(xx, yy);
+        if (b && !seen.has(b.id)) { seen.add(b.id); g.damageBuilding(b, 700 * (1 - d / (R + 2)), null); }
+        const i = w.idx(xx, yy);
+        if (w.bgrid[i]) continue;
+        if (d < 1.6) w.setTerrain(i, T.ORE, 40);
+        else if (d < R && w.terrain[i] !== T.WATER) w.setTerrain(i, T.DIRT);
+      }
+    } });
+  }
+
+  migrants(t, n, auto, pre = '') {
+    const g = this.g;
+    const sp = this.edgeSpawn(t && t.x !== undefined ? t : null);
+    if (!sp) return false;
+    const names = [];
+    for (let k = 0; k < n; k++) {
+      const i = g.world.nearest(sp.x + g.rng.int(-2, 2), sp.y + g.rng.int(-2, 2), j => !g.world.cblock[j], 6);
+      if (i < 0) continue;
+      const c = g.spawnColonist(i % g.world.W, (i / g.world.W) | 0);
+      names.push(c.name.split(' ')[0]);
+    }
+    const list = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} others` : names.join(', ');
+    if (auto) g.say(`${names.length > 1 ? 'Wanderers' : 'A wanderer'} (${list}) ask${names.length > 1 ? '' : 's'} to join ${g.colony.name}.`, 'good', sp);
+    else g.say(`${pre}Refugees arrive: ${list}.`, 'good', sp);
+    return true;
+  }
+
+  // ---------------- autonomous storyteller ----------------
+  storyteller() {
+    const g = this.g, st = STORYTELLERS[this.mode];
+    if (!st || !st.mult || g.tick < this.nextEvent) return;
+    const day = g.day, pop = g.colonists.filter(c => !c.dead).length;
+    const activeRaids = g.enemies.filter(e => !e.dead && !e.fleeing).length;
+    if (activeRaids > 20) { this.nextEvent = g.tick + 300; return; }
+    const B = st.bad, G = st.good;
+    const table = [
+      ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
+      ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
+      ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
+    ];
+    const total = table.reduce((s, r) => s + r[1], 0);
+    let r = g.rng.next() * total, pick = 'raid';
+    for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
+    const scale = st.mult;
+    let ok;
+    switch (pick) {
+      case 'raid': ok = this.raid(null, Math.round(this.raidPoints(1) * scale), 'raid'); break;
+      case 'beasts': ok = this.raid(null, Math.round(this.raidPoints(0.6) * scale), 'beasts'); break;
+      case 'siege': ok = this.raid(null, Math.round(this.raidPoints(2.2) * scale), 'siege'); break;
+      case 'warlord': ok = this.raid(null, Math.round(this.raidPoints(1.3) * scale), 'warlord'); break;
+      case 'horrors': ok = this.horrors(this.raidPoints(0.8) * scale); break;
+      case 'migrants': ok = this.migrants(null, g.rng.int(2, 5), true); break;
+      default: ok = this.exec(pick, {}, true);
+    }
+    this.lastStory = pick;
+    const bad = ['raid', 'beasts', 'siege', 'warlord', 'horrors'].includes(pick);
+    this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)));
+  }
+}

@@ -1,0 +1,41 @@
+// Bundles the ES modules + CSS into one self-contained HTML file (dist/bulwark.html)
+// that runs by double-clicking - no server needed. Usage: node tools/build.mjs
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const order = [], seen = new Set();
+function visit(file) {
+  if (seen.has(file)) return; seen.add(file);
+  const src = readFileSync(file, 'utf8');
+  for (const m of src.matchAll(/^import\s+\{[^}]*\}\s+from\s+'([^']+)';/gm)) visit(resolve(dirname(file), m[1]));
+  order.push(file);
+}
+visit(join(root, 'src/main.js'));
+
+let js = 'const __mods = {};\n';
+for (const file of order) {
+  let src = readFileSync(file, 'utf8');
+  const id = relative(root, file);
+  const header = [];
+  src = src.replace(/^import\s+\{([^}]*)\}\s+from\s+'([^']+)';\s*$/gm, (_, names, from) => {
+    const dep = relative(root, resolve(dirname(file), from));
+    const parts = names.split(',').map(s => s.trim()).filter(Boolean).map(s => s.replace(/\s+as\s+/, ': '));
+    header.push(`const { ${parts.join(', ')} } = __mods[${JSON.stringify(dep)}];`);
+    return '';
+  });
+  const exports = [];
+  src = src.replace(/^export\s+(async\s+function|function|class|const|let)\s+([A-Za-z_$][\w$]*)/gm, (_, kw, name) => { exports.push(name); return `${kw} ${name}`; });
+  src = src.replace(/^export\s+\{([^}]*)\};?\s*$/gm, (_, names) => { exports.push(...names.split(',').map(s => s.trim()).filter(Boolean)); return ''; });
+  if (/^\s*(import|export)\s/m.test(src)) throw new Error(`Unsupported import/export form in ${id}`);
+  js += `\n// ---- ${id} ----\n__mods[${JSON.stringify(id)}] = (() => {\n${header.join('\n')}\n${src}\nreturn { ${exports.join(', ')} };\n})();\n`;
+}
+
+const css = readFileSync(join(root, 'style.css'), 'utf8');
+let html = readFileSync(join(root, 'index.html'), 'utf8');
+html = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${css}</style>`);
+html = html.replace('<script type="module" src="src/main.js"></script>', () => `<script>\n${js.replace(/<\/script>/g, '<\\/script>')}</script>`);
+mkdirSync(join(root, 'dist'), { recursive: true });
+writeFileSync(join(root, 'dist/bulwark.html'), html);
+console.log(`dist/bulwark.html written (${(html.length / 1024).toFixed(0)} KB, ${order.length} modules)`);

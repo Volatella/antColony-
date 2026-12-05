@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulwark: The Director</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="topbar">
+  <div class="brand">BULWARK <span id="colonyName"></span></div>
+  <div id="date"></div>
+  <div id="resources"></div>
+  <div id="alert"></div>
+  <div class="tools">
+    <button id="settingsBtn" title="World settings">⚙</button>
+    <button id="helpBtn" title="Help">?</button>
+  </div>
+  <div class="speed">
+    <button data-speed="0" title="Pause (Space)">❚❚</button>
+    <button data-speed="1" title="Normal speed">1×</button>
+    <button data-speed="2" title="Fast">2×</button>
+    <button data-speed="4" title="Faster">4×</button>
+    <button data-speed="8" title="Fastest">8×</button>
+  </div>
+</div>
+
+<div id="left" class="panel">
+  <div class="influence">
+    <div class="label">Influence <span id="infVal"></span></div>
+    <div class="bar"><div id="infBar"></div></div>
+  </div>
+  <div id="powers"></div>
+</div>
+
+<div id="right" class="panel">
+  <div class="tabs">
+    <button data-tab="chronicle" class="on">Chronicle</button>
+    <button data-tab="colony">Colony</button>
+    <button data-tab="inspect">Inspect</button>
+  </div>
+  <div id="tab-chronicle" class="tab on"><div id="log"></div></div>
+  <div id="tab-colony" class="tab"></div>
+  <div id="tab-inspect" class="tab"><div class="muted">Click a colonist, invader or building.</div></div>
+</div>
+
+<canvas id="minimap" width="240" height="180"></canvas>
+<div id="banner"></div>
+<div id="hint"></div>
+
+<div id="start" class="modal">
+  <div class="card">
+    <h1>BULWARK</h1>
+    <p class="sub">You are not the colony. You are the Director.</p>
+    <p>A settlement of free folk will try to survive on its own: farming, felling, mining, raising walls and towers, training soldiers and growing into a fortress. You hold the threads of fate. Send raiders, sieges and plagues. Grant harvests, refugees and champions. Watch it flourish or bring it to ruin.</p>
+    <div class="form">
+      <label>Colony name <input id="nameIn" value="Hearthmoor" maxlength="24"></label>
+      <label>World seed <input id="seedIn" type="number"></label>
+      <label>Storyteller
+        <select id="storyIn">
+          <option value="off">Silent: nothing happens unless you will it</option>
+          <option value="gentle">Gentle Shepherd: mostly kind</option>
+          <option value="balanced" selected>Fateweaver: balanced drama</option>
+          <option value="brutal">The Ravager: relentless</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="sandboxIn"> Unlimited influence (god mode)</label>
+    </div>
+    <button id="begin" class="big">Begin</button>
+  </div>
+</div>
+
+<div id="settings" class="modal hidden">
+  <div class="card">
+    <h2>World settings</h2>
+    <div class="form">
+      <label>Storyteller
+        <select id="storyteller">
+          <option value="off">Silent: nothing happens unless you will it</option>
+          <option value="gentle">Gentle Shepherd: mostly kind</option>
+          <option value="balanced">Fateweaver: balanced drama</option>
+          <option value="brutal">The Ravager: relentless</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="sandbox"> Unlimited influence (god mode)</label>
+      <label class="check"><input type="checkbox" id="showPlan"> Show the colony's wall plan (P)</label>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button id="newWorld" class="big" style="background:#444;color:#eee">New world…</button>
+      <button id="settingsClose" class="big">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="modal hidden">
+  <div class="card">
+    <h2>How to direct</h2>
+    <ul>
+      <li><b>Drag</b> to pan, <b>scroll</b> to zoom, <b>arrow keys</b> also pan. Click the minimap to jump.</li>
+      <li><b>Click</b> a colonist, invader or building to inspect it. <b>F</b> follows the selection.</li>
+      <li>Pick a <b>power</b> (or press its key), then click the map. Edge powers launch from the nearest map edge. <b>Esc</b> or right-click cancels.</li>
+      <li><b>Space</b> pauses. <b>+ / -</b> change speed. <b>P</b> toggles the wall plan.</li>
+      <li>Influence regenerates over time. The storyteller acts on its own unless set to Silent.</li>
+      <li>Click a chronicle entry with a ⌖ marker to jump to where it happened.</li>
+    </ul>
+    <h3>The colony thinks for itself</h3>
+    <p>Its governor plans rings of walls (palisades first, stone later), towers, gates, houses, storehouses, barracks, an infirmary and a smithy, and widens its walls as it grows. Fields go outside the walls. Soldiers man towers, hold the walls and sally out; workers flee into the keep. Morale, hunger, rest, sickness, traits and skills drive every colonist.</p>
+    <button id="helpClose" class="big">Close</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

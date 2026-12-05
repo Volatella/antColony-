@@ -1,0 +1,142 @@
+// Invader AI: follow the flow field toward the keep, smash whatever blocks the
+// way, and break off to kill colonists that come within reach.
+export function updateEnemy(g, e) {
+  const w = g.world, def = e.def;
+  if (e.cd > 0) e.cd--;
+  if (e.fleeing) return flee(g, e);
+
+  if (--e.think <= 0) {
+    e.think = 12;
+    const aggro = def.beast ? 10 : def.siege ? 0 : def.ranged ? def.range + 1 : 6;
+    const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => !c.inside || isTowerGarrison(g, c)) : null;
+    e.target = t ? t.id : null;
+    // trample crops
+    const b = g.buildingAt(Math.round(e.x), Math.round(e.y));
+    if (b && b.crop && b.crop.planted) { b.crop.planted = false; b.crop.growth = 0; }
+  }
+
+  // engage a colonist
+  if (e.target) {
+    const c = g.colonists.find(k => k.id === e.target);
+    if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; }
+    else {
+      const d = Math.hypot(c.x - e.x, c.y - e.y);
+      if (d <= def.range) {
+        if (e.cd <= 0) {
+          if (c.inside) { // in a tower: hit the tower (melee) or the archer (ranged)
+            const tw = g.buildings.get(c.inside);
+            if (def.ranged) g.shoot(e, c, def.dmg * 0.5, { miss: g.rng.chance(0.45) });
+            else if (tw) g.damageBuilding(tw, def.bdmg, e);
+          } else if (def.ranged) g.shoot(e, c, def.dmg, { miss: g.rng.chance(0.3) });
+          else { g.damageUnit(c, def.dmg * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
+          e.cd = def.cd;
+        }
+        return;
+      }
+      if (!c.inside && stepToward(g, e, c.x, c.y)) return;
+    }
+  }
+
+  // ranged units shoot at walls/towers in range when nothing else to do
+  const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
+  const n = g.pf.flowNext(i);
+  if (n < 0) { // at the goal or stuck: hit the nearest structure
+    const b = nearestStructure(g, e, 2.2);
+    if (b) { hitBuilding(g, e, b); return; }
+    wobble(g, e); return;
+  }
+  const bid = w.bgrid[n];
+  if (bid) {
+    const b = g.buildings.get(bid);
+    if (b && b.built && b.def.eblock) {
+      if (def.ranged) { // archers stand off and shoot defenders or the obstacle
+        const c = g.nearestColonist(e.x, e.y, def.range, k => !k.inside || isTowerGarrison(g, k));
+        if (c && e.cd <= 0) { g.shoot(e, c, def.dmg, { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
+      }
+      hitBuilding(g, e, b); return;
+    }
+  }
+  const nx = n % w.W, ny = (n - nx) / w.W;
+  moveTo(g, e, nx, ny);
+}
+
+function isTowerGarrison(g, c) { const b = c.inside ? g.buildings.get(c.inside) : null; return !!(b && b.def.garrison); }
+function clampI(v, m) { return Math.max(0, Math.min(m - 1, Math.round(v))); }
+
+function hitBuilding(g, e, b) {
+  if (e.cd > 0) return;
+  g.damageBuilding(b, e.def.bdmg * g.rng.range(0.8, 1.2), e);
+  g.addFx('hit', b.x + b.def.w / 2 - 0.5 + g.rng.range(-0.3, 0.3), b.y + b.def.h / 2 - 0.5, 10);
+  e.cd = e.def.cd;
+}
+
+function nearestStructure(g, e, r) {
+  let best = null, bd = r;
+  const x0 = Math.floor(e.x - r), x1 = Math.ceil(e.x + r), y0 = Math.floor(e.y - r), y1 = Math.ceil(e.y + r);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const b = g.buildingAt(x, y);
+    if (!b || !b.built || b.crop) continue;
+    const d = Math.hypot(x - e.x, y - e.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
+function speedOf(g, e) {
+  const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
+  return e.def.speed / w.moveCost(i);
+}
+
+function moveTo(g, e, tx, ty) {
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+  const sp = speedOf(g, e);
+  // light separation so hordes spread out
+  let sx = 0, sy = 0;
+  if ((g.tick + e.id) % 3 === 0) {
+    g.near(g.ehash, e.x, e.y, 0.7, o => { if (o !== e) { const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy) || 0.01; sx += ox / od; sy += oy / od; } });
+  }
+  if (d < 0.01) return;
+  let mx = dx / d * Math.min(sp, d) + sx * 0.02, my = dy / d * Math.min(sp, d) + sy * 0.02;
+  const w = g.world, ni = w.idx(clampI(e.x + mx, w.W), clampI(e.y + my, w.H));
+  if (!w.tpass[ni] || g.pf.isHard(ni)) { mx = dx / d * Math.min(sp, d); my = dy / d * Math.min(sp, d); }
+  e.x += mx; e.y += my;
+}
+
+// Direct steering toward a point; returns false if the way is blocked.
+function stepToward(g, e, tx, ty) {
+  const w = g.world;
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+  const steps = Math.ceil(d);
+  for (let s = 1; s <= steps; s++) {
+    const x = clampI(e.x + dx * s / steps, w.W), y = clampI(e.y + dy * s / steps, w.H);
+    const i = w.idx(x, y);
+    if (!w.tpass[i] || g.pf.isHard(i)) return false;
+  }
+  moveTo(g, e, tx, ty);
+  return true;
+}
+
+function wobble(g, e) { e.x += g.rng.range(-0.03, 0.03); e.y += g.rng.range(-0.03, 0.03); }
+
+function flee(g, e) {
+  const w = g.world;
+  if (e.fleeTo === undefined) {
+    const opts = [[0, e.y], [w.W - 1, e.y], [e.x, 0], [e.x, w.H - 1]];
+    opts.sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y));
+    e.fleeTo = opts[0];
+  }
+  const [tx, ty] = e.fleeTo;
+  if (Math.hypot(tx - e.x, ty - e.y) < 1.5) { e.gone = true; e.dead = true; return; }
+  if (!stepToward(g, e, tx, ty)) {
+    // route around obstacles by walking up the flow field (away from the keep)
+    const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
+    let best = -1, bd = g.pf.dist[i];
+    const W = w.W, cx = i % W, cy = (i - cx) / W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const x = cx + dx, y = cy + dy; if (!w.inb(x, y)) continue;
+      const j = w.idx(x, y); if (!w.tpass[j] || g.pf.isHard(j)) continue;
+      if (g.pf.dist[j] > bd && g.pf.dist[j] < 1e8) { bd = g.pf.dist[j]; best = j; }
+    }
+    if (best >= 0) moveTo(g, e, best % W, (best / W) | 0); else e.gone = e.dead = true;
+  }
+}
