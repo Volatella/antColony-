@@ -3,6 +3,7 @@ import { festival, discord, surname } from './social.js';
 import { completeResearch, pickResearch } from './research.js';
 import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween } from './settlements.js';
 import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
+import { eraMul, eraEvent } from './legacy.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -225,7 +226,7 @@ export class Director {
     let towers = 0, walls = 0; for (const b of g.owned()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
     return alive.filter(c => c.role === 'soldier').length * 14 + alive.length * 4 + towers * 12 + walls * 0.6 + g.day * 3;
   }
-  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult); }
+  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul')); }
 
   edgeSpawn(t) {
     const g = this.g, w = g.world;
@@ -463,6 +464,7 @@ export class Director {
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
+    for (const row of table) row[1] *= eraEvent(g, row[0]);
     const total = table.reduce((s, r) => s + r[1], 0);
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
@@ -504,6 +506,6 @@ export class Director {
     }
     this.lastStory = pick;
     const bad = attacks.includes(pick);
-    this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)) / Math.pow(nCols, 0.35));
+    this.nextEvent = g.tick + Math.round(DAY_TICKS * g.rng.range(1.0, 2.0) * (bad ? 1.6 : 0.7) / Math.sqrt(Math.max(0.3, scale)) / Math.pow(nCols, 0.35) / eraMul(g, 'story'));
   }
 }

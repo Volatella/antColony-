@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { eraWeather } from './legacy.js';
 
 // Weather: each type modifies movement, fire, crops, sight and comfort.
 export const WEATHER = {
@@ -50,9 +51,9 @@ export class Weather {
     const g = this.g;
     if (g.tick >= this.until) {
       const tbl = TABLE[g.seasonIdx];
-      const total = tbl.reduce((s, r) => s + r[1], 0);
+      const total = tbl.reduce((s, r) => s + r[1] * eraWeather(g, r[0]), 0);
       let r = g.rng.next() * total, pick = 'clear';
-      for (const [t, w] of tbl) { r -= w; if (r <= 0) { pick = t; break; } }
+      for (const [t, w] of tbl) { r -= w * eraWeather(g, t); if (r <= 0) { pick = t; break; } }
       // winter weather does not survive spring
       const prev = this.type;
       this.type = pick; this.forced = false;

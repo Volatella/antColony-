@@ -166,11 +166,14 @@ export class Planner {
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
     if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
     if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
+    // great deeds are carved in stone once the town can spare it
+    if (col.deeds && col.deeds.length && pop >= 32 && col.res.stone >= 320 && (col.ringComplete || 0) > 0.95 && !pending('monument') && count('monument') < Math.floor(pop / 30) && col.alert === 0 && col.res.food > pop * 4) wants.push(['monument', 0.5]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
     const maxR = this.maxRing();
     if (pop > col.ringR * col.ringR * 0.3 && col.ringR + 6 <= maxR) this.expand();
     for (const [type, boost] of wants) {
       const b = this.placeInner(type);
+      if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
       if (b) b.prioBoost = boost;
       else if (col.ringR + 6 <= maxR) { this.expand(); break; }
     }

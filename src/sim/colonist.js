@@ -1,6 +1,7 @@
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
+import { legacyMood, eraMul } from './legacy.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -165,7 +166,7 @@ function updateNeeds(g, c) {
     const cold = g.weather.get('cold', 0);
     if (cold && !c.inside) { m -= cold; if (g.tick % 600 === c.id % 600) g.addThought(c, 'Freezing outdoors', -cold / 2, DAY_TICKS / 3); }
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
-    m += g.colony.policy.mood;
+    m += g.colony.policy.mood + legacyMood(g, g.colony);
     if (c.partner) m += 4;
     c.thoughts = c.thoughts.filter(t => t.until > g.tick);
     for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
@@ -513,7 +514,7 @@ function runTask(g, c) {
         return;
       }
       const skill = t.type === 'chop' ? c.skills.plants * 0.5 + 5 : c.skills.mining;
-      t.work = (t.work || 0) + workSpeed(c) * skillF(skill);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1);
       if (g.tick % 15 === 0) g.addFx(t.type === 'chop' ? 'chip' : 'spark', t.tx, t.ty, 10);
       if (t.work >= 30) {
         t.work = 0;

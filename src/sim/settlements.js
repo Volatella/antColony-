@@ -1,6 +1,7 @@
 import { T, DAY_TICKS, SETTLEMENT_NAMES, ENEMIES } from './defs.js';
 import { releaseClaims, leaveBuilding } from './colonist.js';
 import { isChild } from './social.js';
+import { addDeed, eraAdd } from './legacy.js';
 
 // Phase 8: many settlements. A crowded, well-fed town sends settlers to found a daughter town; caravans carry
 // trade, tribute and aid along roads they wear into the grass; daughters owe their lord loyalty and may break
@@ -54,7 +55,11 @@ function foundDaughters(g, cols) {
     const crowded = pop > col.ringR * col.ringR * 0.15 || col.ringR + 6 > col.planner.maxRing();
     if (pop < 36 || !crowded || col.alert || col.res.food < pop * 3 || col.res.wood < 150) continue;
     if (!g.rng.chance(0.6)) continue;
-    const site = findSite(g, col);
+    // the ruins of a fallen town call to settlers: walls half-standing, fields gone to seed
+    const ruin = g.colonies.filter(r => !r.alive && r.keepWasBuilt && r.resettled === undefined && !r.abandoned && r.id !== col.id)
+      .filter(r => { const d = Math.hypot(r.cx - col.cx, r.cy - col.cy); return d > 40 && d < 150 && !g.colonies.some(o => o.alive && o !== col && Math.hypot(o.cx - r.cx, o.cy - r.cy) < 40); })
+      .sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+    const site = ruin && g.rng.chance(0.75) ? { x: ruin.cx, y: ruin.cy, ruin } : findSite(g, col);
     if (site && launchSettlers(g, col, site)) { R.nextFound = g.tick + DAY_TICKS * g.rng.range(6, 10); return; }
   }
 }
@@ -120,8 +125,9 @@ export function launchSettlers(g, from, site, forced = false) {
   const riders = [...picked];
   const res = col.res, take = (k, f, cap) => { const n = Math.min(cap, Math.floor((res[k] || 0) * f)); res[k] -= n; return n; };
   const cargo = { wood: take('wood', 0.35, 220), stone: take('stone', 0.3, 120), food: take('food', 0.3, 260), iron: take('iron', 0.25, 40), weapons: take('weapons', 0.3, 8), armor: 0 };
-  const name = newName(g);
+  const name = site.ruin ? site.ruin.name : newName(g);
   const dest = g.makeColony(site.x, site.y, name, col, { wood: 0, stone: 0, iron: 0, food: 0, weapons: 0, armor: 0 });
+  if (site.ruin) { dest.ruinOf = site.ruin.id; site.ruin.resettled = dest.id; dest.color = site.ruin.color; }
   const start = gateToward(g, col, site);
   const v = makeCaravan(g, 'settlers', col, dest, start, cargo);
   if (!v) { for (const [k, n] of Object.entries(cargo)) res[k] += n; dest.alive = false; dest.abandoned = true; return false; }
@@ -129,7 +135,7 @@ export function launchSettlers(g, from, site, forced = false) {
   v.riders.forEach(c => { c.col = dest.id; });
   v.hp = v.maxHp = 60 + riders.filter(c => c.role === 'soldier').length * 40;
   addRelation(g, col, dest, 40);
-  g.say(`${riders.length} settlers leave ${col.name} with wagons of timber and grain to found ${name} in the ${dirWord(col, site)}.`, 'story', { x: v.x, y: v.y });
+  g.say(site.ruin ? `${riders.length} settlers leave ${col.name} to reclaim the ruins of ${name} in the ${dirWord(col, site)}.` : `${riders.length} settlers leave ${col.name} with wagons of timber and grain to found ${name} in the ${dirWord(col, site)}.`, 'story', { x: v.x, y: v.y });
   return true;
 }
 
@@ -218,14 +224,17 @@ function settle(g, v, col, from) {
   const w = g.world;
   v.done = true;
   if (!col || col.abandoned) return;
+  const ruin = col.ruinOf !== undefined ? g.colonies[col.ruinOf] : null;
   g.within(col, () => {
+    if (ruin) reclaim(g, col, ruin);
     let kx = col.cx - 1, ky = col.cy - 1;
-    if (!g.footprintFree('keep', kx, ky)) {
+    if (col.keepId && g.buildings.has(col.keepId)) { /* the old keep still stands */ }
+    else if (!g.footprintFree('keep', kx, ky)) {
       const i = w.nearest(col.cx, col.cy, j => g.footprintFree('keep', (j % w.W) - 1, ((j / w.W) | 0) - 1), 8);
       if (i >= 0) { col.cx = i % w.W; col.cy = (i / w.W) | 0; kx = col.cx - 1; ky = col.cy - 1; col.planner.computeRing(col.ringR); }
     }
     for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const i = w.idx(xx, yy); if (w.terrain[i] === T.FOREST) w.setTerrain(i, T.GRASS); }
-    g.addBuilding('keep', kx, ky, true);
+    if (!(col.keepId && g.buildings.has(col.keepId))) g.addBuilding('keep', kx, ky, true);
     for (const [k, n] of Object.entries(v.cargo)) col.res[k] = (col.res[k] || 0) + n;
     for (const c of v.riders) {
       c.x = col.cx + g.rng.range(-3, 3); c.y = col.cy + 2 + g.rng.range(0, 2); c.col = col.id;
@@ -234,7 +243,28 @@ function settle(g, v, col, from) {
     }
     col.founded = g.tick;
   });
-  g.say(`The settlers raise the keep of ${col.name}. A new settlement is born, sworn to ${from ? from.name : 'no one'}.`, 'story', { x: col.cx, y: col.cy });
+  if (ruin) {
+    g.say(`Settlers from ${from ? from.name : 'afar'} reclaim the ruins of ${col.name}. Smoke rises from its hearths again.`, 'story', { x: col.cx, y: col.cy });
+    addDeed(g, col, `${col.name}, fallen and raised again in Year ${g.year}`);
+  } else g.say(`The settlers raise the keep of ${col.name}. A new settlement is born, sworn to ${from ? from.name : 'no one'}.`, 'story', { x: col.cx, y: col.cy });
+  if (from) addDeed(g, from, `${from.name} sent forth the settlers of ${col.name} in Year ${g.year}`);
+}
+
+// The new town takes over what still stands of the old: walls, houses, monuments, the ring plan and salvage.
+function reclaim(g, col, ruin) {
+  for (const b of [...g.buildings.values()]) {
+    if (b.col !== ruin.id) continue;
+    if (!b.built) { g.removeBuilding(b); continue; }
+    b.col = col.id;
+    if (b.type === 'keep') col.keepId = b.id;
+    if (b.type === 'monument') { ruin.monuments = Math.max(0, (ruin.monuments || 1) - 1); col.monuments = (col.monuments || 0) + 1; }
+  }
+  if (col.keepId) col.keepWasBuilt = true;
+  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = ruin.ringR; col.oldRings = ruin.oldRings.slice();
+  col.planner.computeRing(col.ringR);
+  for (const k in ruin.res) { col.res[k] = (col.res[k] || 0) + Math.floor((ruin.res[k] || 0) * 0.5); ruin.res[k] = 0; }
+  for (const t of ruin.tech.done) if (!col.tech.done.includes(t)) col.tech.done.push(t);
+  col.deeds = (ruin.deeds || []).slice(); col.past = { house: ruin.house, rulers: (ruin.rulers || []).length, fell: ruin.fellOn || 0 };
 }
 
 // Caught by raiders: the wagons burn; soldiers and the lucky scatter on foot to the nearest town.
@@ -250,7 +280,7 @@ function ambushed(g, v) {
   for (const c of survivors) { c.col = home.id; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
   g.addFx('debris', v.x, v.y, 40, { size: 2 });
   g.fire.ignite(Math.round(v.x), Math.round(v.y), 100);
-  if (v.kind === 'settlers') { to.abandoned = true; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }
+  if (v.kind === 'settlers') { to.abandoned = true; if (to.ruinOf !== undefined) g.colonies[to.ruinOf].resettled = undefined; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }
   else g.say(`A ${v.kind} caravan between ${from.name} and ${to.name} is plundered on the road.`, 'bad', { x: v.x, y: v.y });
 }
 
@@ -331,7 +361,7 @@ function loyalty(g, cols) {
     if (st && st.traits.includes('brave')) d -= 1;
     if (st && st.traits.includes('coward')) d += 1;
     if (col.res.food < pop * 2) d -= 2; // a hungry town blames its lord
-    col.loyalty = clamp(col.loyalty + d, 0, 100);
+    col.loyalty = clamp(col.loyalty + d + eraAdd(g, 'loyalty'), 0, 100);
     if (g.rng.chance(0.04) && col.loyalty < 70) { col.loyalty -= 12; g.say(`Firebrands in ${col.name} ask why they should feed the granaries of ${lord.name}.`, 'warn', { x: col.cx, y: col.cy }); }
     if (col.loyalty < 12) secede(g, col, lord);
   }
@@ -356,6 +386,7 @@ function diplomacy(g, cols) {
     let drift = kin ? 0.5 : sib ? (d < 95 ? -0.7 : 0) : (d < 95 ? -1.4 : -0.5);
     const r = relation(g, a, b);
     if (r < 0 && !warBetween(g, a, b)) drift += 0.4; // old wounds slowly heal
+    drift += eraAdd(g, 'rel');
     const v = addRelation(g, a, b, drift);
     if (v < -55 && !warBetween(g, a, b) && !kin && !sib) {
       const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];
@@ -464,6 +495,7 @@ export function conquer(g, att, def, raid) {
   def.lord = lordId; def.loyalty = 35;
   for (const k of ['food', 'wood', 'stone', 'iron']) { const n = Math.floor((def.res[k] || 0) * 0.3); def.res[k] -= n; att.res[k] = (att.res[k] || 0) + n; }
   raid.won = true;
+  addDeed(g, att, `${att.name} brought ${def.name} to heel in Year ${g.year}`);
   g.say(`${def.name} falls to the host of ${att.name} and swears fealty to ${g.colonies[lordId].name}. A third of its stores are carried off.`, 'story', { x: def.cx, y: def.cy });
   const war = g.realm.wars.find(w => w.id === raid.war);
   if (war) endWar(g, war, null);
