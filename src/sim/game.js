@@ -9,6 +9,7 @@ import { Director } from './director.js';
 import { Weather } from './weather.js';
 import { Fire } from './fire.js';
 import { initFactions, dailyFactions, updateEnvoys, onEnemyKilled, onRaidEnd } from './factions.js';
+import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
 
@@ -31,7 +32,8 @@ export class Game {
     this.log = [];
     this.raids = new Map();
     this.fallen = false;
-    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [] };
+    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [], causes: {}, memorial: [], peakPop: 0 };
+    this.annals = []; // every notable chronicle entry, kept for the story export
     const W = this.world.W, H = this.world.H;
     this.hashW = Math.ceil(W / CELL); this.hashH = Math.ceil(H / CELL);
     this.uhash = Array.from({ length: this.hashW * this.hashH }, () => []);
@@ -52,6 +54,7 @@ export class Game {
     this.planner = new Planner(this);
     this.director = new Director(this, opts);
     initFactions(this);
+    initCards(this);
     this.found();
   }
 
@@ -68,6 +71,7 @@ export class Game {
   // ---------- chronicle ----------
   say(text, kind = 'info', at = null) {
     this.log.push({ text, kind, day: this.day, time: this.clock(), at, tick: this.tick });
+    if (kind !== 'info' && kind !== 'chat') { this.annals.push({ text, kind, day: this.day, time: this.clock(), tick: this.tick }); if (this.annals.length > 6000) this.annals.splice(0, 1000); }
     if (this.log.length > 400) this.log.splice(0, this.log.length - 400);
   }
 
@@ -256,6 +260,10 @@ export class Game {
       if (u.inside) leaveBuilding(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
+      this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
+      this.stats.memorial.push({ name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
+      if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
@@ -316,6 +324,7 @@ export class Game {
     }
     this.updateRaids();
     updateEnvoys(this);
+    updateCards(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     this.planner.update();
     this.director.update();
@@ -333,7 +342,11 @@ export class Game {
 
   recordHistory() {
     const alive = this.colonists.filter(c => !c.dead && !c.gone);
-    this.stats.history.push({ t: this.tick, pop: alive.length, food: this.colony.res.food, wood: this.colony.res.wood, stone: this.colony.res.stone, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0 });
+    const r = this.colony.res;
+    this.stats.peakPop = Math.max(this.stats.peakPop || 0, alive.length);
+    let built = 0; for (const b of this.buildings.values()) if (b.built && !b.crop) built++;
+    this.stats.history.push({ t: this.tick, pop: alive.length, food: r.food, wood: r.wood, stone: r.stone, iron: r.iron, enemies: this.enemies.filter(e => !e.dead).length, mood: alive.length ? alive.reduce((s, c) => s + c.mood, 0) / alive.length : 0,
+      soldiers: alive.filter(c => c.role === 'soldier').length, buildings: built, killed: this.stats.killed, died: this.stats.died, born: this.stats.born, influence: this.director.influence });
     if (this.stats.history.length > 600) this.stats.history.shift();
   }
 

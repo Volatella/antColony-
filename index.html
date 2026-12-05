@@ -15,6 +15,9 @@
   <div id="resources"></div>
   <div id="alert"></div>
   <div class="tools">
+    <button id="cineBtn" title="Auto-camera: follow the action (M)">🎥</button>
+    <button id="statsBtn" title="Statistics">📊</button>
+    <button id="saveBtn" title="Save, load and the chronicle">💾</button>
     <button id="settingsBtn" title="World settings">⚙</button>
     <button id="helpBtn" title="Help">?</button>
   </div>
@@ -49,6 +52,7 @@
 <canvas id="minimap" width="240" height="180"></canvas>
 <div id="banner"></div>
 <div id="hint"></div>
+<div id="card" class="hidden"></div>
 
 <div id="start" class="modal">
   <div class="card">
@@ -69,6 +73,7 @@
       <label class="check"><input type="checkbox" id="sandboxIn"> Unlimited influence (god mode)</label>
     </div>
     <button id="begin" class="big">Begin</button>
+    <div id="continueBox"></div>
   </div>
 </div>
 
@@ -94,6 +99,40 @@
   </div>
 </div>
 
+<div id="saves" class="modal hidden">
+  <div class="card">
+    <h2>Saves &amp; chronicle</h2>
+    <p class="muted">The game autosaves to this browser every day. Save files can be loaded on any computer.</p>
+    <div class="grid2">
+      <button id="saveLocal">Save in browser</button>
+      <button id="loadLocal">Load browser save</button>
+      <button id="loadAuto">Load autosave</button>
+      <button id="saveFile">Download save file</button>
+      <button id="loadFileBtn">Load save file…</button>
+      <button id="storyRead">Read the chronicle</button>
+      <button id="storyFile">Download the chronicle (.md)</button>
+    </div>
+    <input type="file" id="loadFile" accept=".json,.bulwark,application/json" style="display:none">
+    <p id="saveMsg" class="muted"></p>
+    <button id="savesClose" class="big">Close</button>
+  </div>
+</div>
+
+<div id="story" class="modal hidden">
+  <div class="card wide">
+    <div id="storyText" class="storytext"></div>
+    <button id="storyClose" class="big">Close</button>
+  </div>
+</div>
+
+<div id="stats" class="modal hidden">
+  <div class="card wide">
+    <h2>The colony in numbers</h2>
+    <div id="statsBody"></div>
+    <button id="statsClose" class="big">Close</button>
+  </div>
+</div>
+
 <div id="help" class="modal hidden">
   <div class="card">
     <h2>How to direct</h2>
@@ -104,7 +143,10 @@
       <li><b>Space</b> pauses. <b>+ / -</b> change speed. <b>P</b> toggles the wall plan.</li>
       <li>Influence regenerates over time. The storyteller acts on its own unless set to Silent.</li>
       <li>Click a chronicle entry with a ⌖ marker to jump to where it happened.</li>
+      <li><b>M</b> or 🎥 turns on the auto-camera, which follows the action until you move the view. 📊 shows statistics, 💾 saves, loads and exports the chronicle as a story.</li>
     </ul>
+    <h3>Fate's choices</h3>
+    <p>Now and then a card appears offering you a choice: answer a prayer, guide a stranger, bring down a comet, set clans against each other, bless a duel. Some choices cost Influence and some earn it. Ignore a card and fate picks the free option.</p>
     <h3>Fire &amp; weather</h3>
     <p>Weather follows the seasons: rain, thunderstorms (lightning starts fires), fog that blinds the towers, snow and blizzards in winter, droughts in summer. Fire spreads with the wind through forests, fields and anything wooden. Colonists form bucket lines, faster near wells and water. Stone does not burn, and fire archers know it.</p>
     <h3>Research &amp; war engines</h3>

@@ -122,7 +122,7 @@ export class UI {
     $('storyteller').onchange = e => { this.g.director.mode = e.target.value; this.g.say(`The storyteller is now ${STORYTELLERS[e.target.value].name}.`, 'story'); };
     $('sandbox').onchange = e => { this.g.director.sandbox = e.target.checked; };
     $('showPlan').onchange = e => { this.showPlan = e.target.checked; };
-    $('newWorld').onclick = () => { $('settings').classList.add('hidden'); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
+    $('newWorld').onclick = () => { $('settings').classList.add('hidden'); this.app.extras.refreshContinue(); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
     $('settingsBtn').onclick = () => $('settings').classList.remove('hidden');
     $('settingsClose').onclick = () => $('settings').classList.add('hidden');
     $('helpBtn').onclick = () => $('help').classList.remove('hidden');

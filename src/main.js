@@ -2,6 +2,7 @@ import { Game } from './sim/game.js';
 import { TICKS_PER_SEC } from './sim/defs.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
+import { Extras } from './ui/extras.js';
 
 const $ = id => document.getElementById(id);
 
@@ -13,11 +14,22 @@ const app = {
     this.game = new Game(opts);
     if (!this.renderer) this.renderer = new Renderer($('view'), this.game); else this.renderer.setGame(this.game);
     this.ui.setGame();
+    if (this.extras) { this.extras.lastAutoDay = 0; this.extras.setCine(false); }
     this.setSpeed(1);
     window.game = this.game; window.app = this; // handy for tinkering in the console
   },
+  load(g) {
+    this.game = g;
+    if (!this.renderer) this.renderer = new Renderer($('view'), g); else this.renderer.setGame(g);
+    this.renderer.cam.x = g.colony.cx; this.renderer.cam.y = g.colony.cy;
+    this.ui.setGame();
+    this.extras.lastAutoDay = g.day; this.extras.setCine(false);
+    this.setSpeed(1);
+    window.game = g;
+  },
 };
 app.ui = new UI(app);
+app.extras = new Extras(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize); resize();
@@ -41,6 +53,7 @@ function loop(now) {
     }
     app.renderer.render(app.ui);
     app.ui.update();
+    app.extras.update(now);
     if (++mmFrame % 15 === 0) app.renderer.renderMinimap($('minimap'));
   }
   requestAnimationFrame(loop);

@@ -33,7 +33,7 @@ export class Director {
     if (!this.sandbox) this.influence = Math.min(this.maxInfluence, this.influence + 0.03);
     for (let k = this.pending.length - 1; k >= 0; k--) {
       const p = this.pending[k];
-      if (g.tick >= p.at) { this.pending.splice(k, 1); p.fn(); }
+      if (g.tick >= p.at) { this.pending.splice(k, 1); this.runPending(p); }
     }
     if (g.tick % 60 === 0) this.storyteller();
   }
@@ -65,7 +65,7 @@ export class Director {
       case 'rally': {
         const cl = liveClans(g); if (!cl.length) return false;
         g.say(pre + 'The war horns sound in every valley. All the clans march at once!', 'bad');
-        cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, fn: () => this.clanAttack(c, 'raid', 0.9, '', true) }));
+        cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, act: 'clanAttack', clan: c.id, kind: 'raid', mult: 0.9, force: true }));
         return true;
       }
       case 'bribe': {
@@ -172,7 +172,7 @@ export class Director {
       case 'storm': {
         for (let k = 0; k < 8; k++) {
           const x = g.colony.cx + g.rng.int(-30, 30), y = g.colony.cy + g.rng.int(-30, 30);
-          this.pending.push({ at: g.tick + k * g.rng.int(20, 90), fn: () => this.lightning(x, y) });
+          this.pending.push({ at: g.tick + k * g.rng.int(20, 90), act: 'lightning', x, y });
         }
         g.say(pre + 'A thunderstorm rolls over the colony.', 'warn'); return true;
       }
@@ -227,6 +227,16 @@ export class Director {
       out.push(pick); points -= ENEMIES[pick].cost;
     }
     return out;
+  }
+
+  // Delayed events are plain data so that a saved game can hold them.
+  runPending(p) {
+    const g = this.g;
+    switch (p.act) {
+      case 'lightning': return this.lightning(p.x, p.y);
+      case 'meteorImpact': return this.meteorImpact(p.x, p.y);
+      case 'clanAttack': { const c = g.factions.clans.find(k => k.id === p.clan); if (c && c.alive) this.clanAttack(c, p.kind === 'auto' ? (c.grudge > 60 && g.day >= 12 ? 'siege' : 'raid') : p.kind, p.mult, p.pre || '', !!p.force); return; }
+    }
   }
 
   focusedClan() { const f = this.g.factions; const c = f.focus ? f.clans.find(k => k.id === f.focus && k.alive) : null; return c || null; }
@@ -322,7 +332,12 @@ export class Director {
     x = Math.round(x); y = Math.round(y);
     g.addFx('meteor', x, y, 50);
     g.say('A burning star falls from the sky!', 'warn', { x, y });
-    this.pending.push({ at: g.tick + 50, fn: () => {
+    this.pending.push({ at: g.tick + 50, act: 'meteorImpact', x, y });
+  }
+
+  meteorImpact(x, y) {
+    const g = this.g, w = g.world;
+    {
       const R = 4.5;
       g.addFx('boom', x, y, 50, { r: R + 1 });
       g.addFx('quake', x, y, 40);
@@ -340,7 +355,7 @@ export class Director {
         else if (d < R && w.terrain[i] !== T.WATER) w.setTerrain(i, T.DIRT);
       }
       for (let k = 0; k < 14; k++) { const a = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R, R + 3); g.fire.ignite(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 200); }
-    } });
+    }
   }
 
   migrants(t, n, auto, pre = '') {
