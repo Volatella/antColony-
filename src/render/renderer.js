@@ -713,6 +713,10 @@ export class Renderer {
       ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x, y, d.r * 1.3, d.r * 0.85, 0, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.arc(x + d.r * 1.1, y - d.r * 0.3, d.r * 0.55, 0, 7); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
+      if (d.stalker) { // a skin-changer: hunched, with eyes that catch the light
+        ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x - d.r * 0.2, y - d.r * 0.55, d.r * 0.7, d.r * 0.45, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#f4e04a'; for (const oy of [-0.5, -0.12]) { ctx.beginPath(); ctx.arc(x + d.r * 1.35, y + d.r * oy, d.r * 0.12, 0, 7); ctx.fill(); }
+      }
     } else {
       ctx.fillStyle = d.color; ctx.beginPath(); ctx.arc(x, y, d.r, 0, 7); ctx.fill();
       ctx.strokeStyle = d.undead ? '#d9a0ff' : 'rgba(0,0,0,0.7)'; ctx.lineWidth = lw * (d.undead ? 2 : 1); ctx.stroke();

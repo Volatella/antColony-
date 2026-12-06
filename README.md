@@ -125,6 +125,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Pestilence travels**: fever comes from the unburied dead left outside the walls, from crowding, rats and
   strangers. A town where many fall sick hangs a black flag; its caravans can carry the sickness to the next town,
   and frightened neighbours close their gates to it (turning its wagons away) until it has burned itself out.
+- **The thing among us**: a wolf's bite can carry a curse nobody sees. On nights of the full moon (every eighth
+  night; the date line shows the moon) the cursed slip out of bed in another shape and hunt the lanes. The town
+  finds the bodies in the morning, suspects the wounded, the strange and the friendless, and in the end hangs
+  someone, rightly or not. Sometimes the beast is seen, the bells ring, and when the soldiers turn it over in the
+  light it is one of their own. (Director power: Curse of the Moon, key `^`.)
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

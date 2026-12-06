@@ -29,6 +29,7 @@ import { updateCults } from './cult.js';
 import { updateWyrm, wyrmKilled } from './wyrm.js';
 import { updatePlaces, noteKill, battleSite, famousDeath } from './places.js';
 import { updatePlague } from './plague.js';
+import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -348,7 +349,7 @@ export class Game {
   nearestEnemy(x, y, r, filter) {
     let best = null, bd = 1e9;
     const me = this.colony ? this.colony.id : -1;
-    this.near(this.ehash, x, y, r, (e, d2) => { if (d2 < bd && (e.fromCol === undefined || e.goal === me) && (!filter || filter(e))) { bd = d2; best = e; } });
+    this.near(this.ehash, x, y, r, (e, d2) => { if (d2 < bd && (e.fromCol === undefined || e.goal === me) && !(e.unseen && d2 > 6.25) && (!filter || filter(e))) { bd = d2; best = e; } }); // an unseen skin-changer (Phase 25) is noticed only up close
     return best;
   }
   nearestColonist(x, y, r, filter) {
@@ -376,6 +377,7 @@ export class Game {
     u.hp -= dmg; u.lastHit = this.tick;
     if (dmg > 3) { const w = this.world; const i = w.idx(Math.round(u.x), Math.round(u.y)); if (w.inb(Math.round(u.x), Math.round(u.y))) w.blood[i] = Math.min(255, w.blood[i] + 40); }
     if (u.hp <= 0) this.killUnit(u, src, cause);
+    else if (u.kind === 'colonist' && src && src.def && src.def.bite) bitten(this, u, src);
   }
   killUnit(u, src, cause) {
     if (u.dead) return;
@@ -399,6 +401,7 @@ export class Game {
       leaveBody(this, this.colony, u, how);
       if (u.hero) addDeed(this, this.colony, `In memory of ${u.name}, Champion of ${this.colony.name}`);
       if (src && src.kind === 'colonist') src.kills++;
+      if (src && src.skinOf) beastKill(this, src, u);
     } else {
       this.stats.killed++;
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
@@ -406,6 +409,7 @@ export class Game {
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
       if (u.wyrm) wyrmKilled(this, u, src);
+      if (u.skinOf) beastSlain(this, u, src);
       if (u.def.boss && !u.wyrm && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
       if (u.def.boss) { this.stats.bossesSlain = (this.stats.bossesSlain || 0) + 1; if (!u.def.chief && !u.wyrm) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
@@ -471,6 +475,7 @@ export class Game {
     updateWyrm(this);
     updatePlaces(this);
     updatePlague(this);
+    updateSkin(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
@@ -529,7 +534,7 @@ export class Game {
     const { cx, cy, ringR, id } = this.colony;
     let alert = 0, nearest = null, nd = 1e9;
     for (const e of this.enemies) {
-      if (e.dead || e.fleeing || (e.fromCol !== undefined && e.goal !== id)) continue;
+      if (e.dead || e.fleeing || e.unseen || (e.fromCol !== undefined && e.goal !== id)) continue;
       const d = Math.hypot(e.x - cx, e.y - cy);
       if (d < nd) { nd = d; nearest = e; }
     }

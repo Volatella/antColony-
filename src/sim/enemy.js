@@ -1,6 +1,7 @@
 import { caravanNear, hitCaravan } from './settlements.js';
 import { letGo } from './refuge.js';
 import { rIn } from './shape.js';
+import { leaveBuilding } from './colonist.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
 export function updateEnemy(g, e) {
@@ -8,6 +9,7 @@ export function updateEnemy(g, e) {
   if (e.cd > 0) e.cd--;
   if (def.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen);
   if (def.flying) return fly(g, e);
+  if (def.stalker) return stalk(g, e);
   if (e.fleeing) return flee(g, e);
   if (def.sapper && !e.dug && sap(g, e)) return;
   if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
@@ -111,6 +113,81 @@ export function updateEnemy(g, e) {
 }
 
 // ---- special invaders ----
+
+// Phase 25: a skin-changer loose in its own town (skin.js turns it back before dawn). It looks for someone out in
+// the dark, alone if it can; failing that it breaks into a house and drags a sleeper out. Nobody knows it is there
+// until it is seen (e.unseen keeps the bells quiet).
+function stalk(g, e) {
+  const def = e.def;
+  if (e.hp < e.maxHp * 0.35 || g.tick >= e.until || e.fed || e.fleeing) e.back = true;
+  if (e.back) {
+    e.target = null;
+    if (Math.hypot(e.home.x - e.x, e.home.y - e.y) < 1.5 || g.tick > e.until + 150) { e.done = true; return; }
+    walk(g, e, e.home.x, e.home.y, 'home'); return;
+  }
+  if (--e.think <= 0) {
+    e.think = 15;
+    let best = null, bs = 1e9;
+    for (const c of g.colonists) {
+      if (c.dead || c.inside || c.delving || c.id === e.skinOf || c.col !== e.goal) continue;
+      const d = Math.hypot(c.x - e.x, c.y - e.y); if (d > 40) continue;
+      let comp = 0; for (const k of g.colonists) if (k !== c && !k.dead && !k.inside && !k.delving && Math.abs(k.x - c.x) < 5 && Math.abs(k.y - c.y) < 5) comp++;
+      const s = d + comp * 10 + (c.role === 'soldier' ? 15 : 0);
+      if (s < bs) { bs = s; best = c; }
+    }
+    e.target = best ? best.id : null;
+    if (!best && !e.door) {
+      let hb = null, hd = 35;
+      for (const b of g.buildings.values()) {
+        if (b.type !== 'house' || !b.built || b.col !== e.goal || b.id === e.homeB || !b.occupants || !b.occupants.length) continue;
+        const d = Math.hypot(b.x - e.x, b.y - e.y); if (d < hd) { hd = d; hb = b; }
+      }
+      if (hb) { const w = g.world, j = w.nearest(hb.x + 1, hb.y + hb.def.h, k => !w.cblock[k] && w.tpass[k], 6); if (j >= 0) e.door = { b: hb.id, x: j % w.W, y: (j / w.W) | 0, t: 0 }; }
+    }
+  }
+  if (e.target) {
+    const c = g.colonistById(e.target);
+    if (!c || c.dead || c.inside || c.delving) { e.target = null; return; }
+    const d = Math.hypot(c.x - e.x, c.y - e.y);
+    if (d <= def.range) {
+      if (e.cd <= 0) {
+        g.damageUnit(c, def.dmg * g.rng.range(0.7, 1.3), e, 'torn apart in the night');
+        g.addFx('slash', c.x, c.y, 8, { enemy: true }); e.cd = def.cd;
+        if (e.unseen && !c.dead && g.rng.chance(0.2)) { e.unseen = false; g.say(`A scream in the night: something is loose in the lanes of ${(g.colonies[e.goal] || g.colony).name}!`, 'bad', { x: Math.round(e.x), y: Math.round(e.y) }); }
+      }
+      return;
+    }
+    walk(g, e, c.x, c.y, 'prey' + c.id); return;
+  }
+  if (e.door) {
+    const b = g.buildings.get(e.door.b);
+    if (!b || !b.built || !b.occupants.length) { e.door = null; return; }
+    if (Math.hypot(e.door.x - e.x, e.door.y - e.y) > 1.2) { walk(g, e, e.door.x, e.door.y, 'door' + b.id); return; }
+    if (++e.door.t % 25 === 0) g.damageBuilding(b, def.bdmg, e);
+    if (e.door.t > 70) { // the door gives
+      const o = g.colonistById(g.rng.pick(b.occupants));
+      if (o && !o.dead) { leaveBuilding(g, o); o.task = null; o.path = null; e.target = o.id; }
+      e.door = null;
+    }
+    return;
+  }
+  wobble(g, e);
+}
+
+// path-following for the stalker (it walks the lanes like the folk it hides among)
+function walk(g, e, tx, ty, key) {
+  if (stepToward(g, e, tx, ty)) { e.path = null; return; }
+  const w = g.world;
+  if (!e.path || e.pathKey !== key || e.pathI >= e.path.length || e.pathT < g.tick) {
+    const rx = Math.round(tx), ry = Math.round(ty);
+    e.path = g.pf.find(e.x, e.y, { x0: rx, y0: ry, x1: rx, y1: ry }, 4000); e.pathI = 0; e.pathKey = key; e.pathT = g.tick + 80;
+    if (!e.path || !e.path.length) { e.path = null; wobble(g, e); return; }
+  }
+  const n = e.path[e.pathI], nx = n % w.W, ny = (n - nx) / w.W;
+  if (Math.hypot(nx - e.x, ny - e.y) < 0.35) { e.pathI++; return; }
+  const dx = nx - e.x, dy = ny - e.y, d = Math.hypot(dx, dy), sp = speedOf(g, e);
+  e.x += dx / d * Math.min(sp, d); e.y += dy / d * Math.min(sp, d);
+}
 
 // Flyers ignore walls and terrain: they hunt colonists in the open, else harass buildings.
 function fly(g, e) {

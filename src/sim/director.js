@@ -9,6 +9,7 @@ import { stirLair, addLair } from './quests.js';
 import { houseNote } from './market.js';
 import { foundCult } from './cult.js';
 import { wakeWyrm } from './wyrm.js';
+import { curseNearest } from './skin.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -106,6 +107,11 @@ export class Director {
         let L = (g.lairs || []).filter(l => l.kind === 'cave' && !l.cleared && Math.hypot(l.x - t.x, l.y - t.y) < 40).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
         if (!L) L = addLair(g, 'cave', Math.round(t.x), Math.round(t.y), { danger: 90, found: true });
         return !!(L && wakeWyrm(g, L));
+      }
+      case 'moon': {
+        const c = curseNearest(g, t.x, t.y); if (!c) return false;
+        g.say(`Something settles on ${c.name} like a fever that will not break. Nobody notices but you.`, 'info', { x: Math.round(c.x), y: Math.round(c.y) });
+        return true;
       }
       case 'cult': {
         const col = g.nearestColony(t.x, t.y); if (!col || !col.alive || col.cult) return false;

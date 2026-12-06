@@ -9,6 +9,7 @@ import { ERAS } from '../sim/legacy.js';
 import { SCENARIOS, goalList } from '../sim/scenarios.js';
 import { tradeOf, QUARTER } from '../sim/growth.js';
 import { STALLS, surnameOf, livingOf, heirOf } from '../sim/market.js';
+import { moonWord } from '../sim/skin.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -248,7 +249,7 @@ export class UI {
     $('colonyName').style.color = multi ? g.colony.color : '';
     const age = g.legacy && ERAS[g.legacy.era];
     $('date').title = age ? `${age.name[0].toUpperCase() + age.name.slice(1)}: ${age.desc}` : '';
-    $('date').textContent = `${g.dayFrac >= 0.75 ? 'Night after ' + g.dateStr().replace(/^Day/, 'day') : g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
+    $('date').textContent = `${g.dayFrac >= 0.75 ? 'Night after ' + g.dateStr().replace(/^Day/, 'day') : g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? ` ☾ ${moonWord(g)}` : moonWord(g) === 'full moon' && g.dayFrac > 0.5 ? ' · full moon tonight' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
     const alive = g.colonists.filter(c => !c.dead && c.col === g.colony.id);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const realm = multi ? g.colonists.filter(c => !c.dead).length : 0;
@@ -336,6 +337,7 @@ export class UI {
         ${(col.stalls || []).length ? `<span>Market</span><span>${col.stalls.length} stall${col.stalls.length > 1 ? 's' : ''} <span class="muted">(${[...new Set(col.stalls.map(t => STALLS[t.kind].label))].slice(0, 5).join(', ')})${col.fair && col.fair.until > g.tick ? ' · market day!' : ''}</span></span>` : ''}
         ${col.cult ? `<span>Cult</span><span style="color:#b89ad8">${esc(col.cult.name)} <span class="muted">(${col.cult.members.length}${col.cult.pact ? ', rules the town' : ', in secret'}; suspicion ${col.cult.suspicion}/5)</span></span>` : ''}
         ${(() => { const ps = (g.places || []).filter(P => Math.hypot(P.x - col.cx, P.y - col.cy) < 75).slice(-4); return ps.length ? `<span>Remembered places</span><span>${ps.map(P => `<span title="${esc(P.story || '')}">${esc(P.name)}</span>`).join(', ')}</span>` : ''; })()}
+        ${col.hunt && col.hunt.deaths ? `<span>The beast</span><span><b style="color:#d08a5a">${col.hunt.deaths} killed</b> <span class="muted">since day ${col.hunt.since}${col.hunt.hanged.length ? ` · hanged: ${col.hunt.hanged.map(h => esc(h.name) + (h.known ? (h.right ? ' (rightly)' : ' (wrongly)') : '')).join(', ')}` : ''}${(() => { const t = Object.entries(col.hunt.sus).sort((a, b) => b[1] - a[1])[0]; const o = t && g.colonistById(Number(t[0])); return o && !o.dead ? ` · most suspected: ${esc(o.name)}` : ''; })()}</span></span>` : ''}
         ${col.pestilence || (col.closedTo || []).length ? `<span>Sickness</span><span>${col.pestilence ? `<b style="color:#b8c86a">pestilence</b> <span class="muted">(${Math.round((col.sickRate || 0) * 100)}% sick, since day ${col.pestilence.since})</span>` : ''}${(col.closedTo || []).length ? `<span class="muted">${col.pestilence ? ' · ' : ''}gates closed to ${col.closedTo.map(id => esc(g.colonies[id].name)).join(', ')}</span>` : ''}</span>` : ''}
         ${(col.relics || []).length ? `<span>Relics</span><span>${col.relics.map(esc).join(', ')}</span>` : ''}
         ${(col.named || []).length ? `<span>Remembered</span><span>${col.named.map(n => `<span title="after ${esc(n.for)}">${esc(n.name)}</span>`).join(', ')}</span>` : ''}
@@ -454,6 +456,7 @@ export class UI {
       <div class="muted">${s.sex === 'f' ? '♀' : '♂'} ${lifeStage(s)}, ${Math.floor(s.age)} · ${s.age < 14 ? 'Child' : s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''}${s.id === g.colony.stewardId ? ' · <b style="color:#e2b45a">Steward</b>' : ''}${s.id === g.colony.captainId ? ' · <b style="color:#9fc6ff">Captain</b>' : ''}${s.prophet ? ` · Prophet of ${s.prophet}` : ''}</div>
       <p><b>${esc(s.status)}</b>${s.inside ? ' <span class="muted">(inside)</span>' : ''}</p>
       ${this.bars([['Health', s.hp / s.maxHp * 100, '#7bd06b'], ['Food', s.hunger, '#e8c547'], ['Rest', s.rest, '#7fb0e0'], ['Mood', s.mood, '#c9a6ff']])}
+      ${s.skin ? `<p style="color:#d08a5a" title="Only you can see this.">Carries the curse of the moon (since day ${s.skin.since}; ${s.skin.nights} night${s.skin.nights === 1 ? '' : 's'} abroad, ${s.skin.kills} killed). Nobody knows.</p>` : ''}
       ${s.sick ? `<p class="muted" style="color:#9ccf6a">Sick (${Math.round(s.sick * 100)}%)</p>` : ''}
       <h3 class="sec">Traits</h3><div>${s.traits.map(t => { const d = TRAITS.find(x => x.id === t); return `<span title="${esc(d.desc)}">${d.name}</span>`; }).join(', ') || '<span class="muted">none</span>'}</div>
       <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
