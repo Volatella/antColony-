@@ -822,5 +822,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     now guilds on 5 of 8 seeds (days 40–58), 3–14 masters a run, 2–4 house trades, apprenticeships on most seeds.
     Saves round-trip; old saves load.
 
+- [x] **Visual pass** (user request: "improve the visual presentation"). Renderer only.
+  - Terrain (`drawTile`, cached): slow value-noise colour wash over grass, fields, sand, dirt and forest; water darkens
+    with distance from shore (up to 4 tiles) and has pale shallows plus a foam line along the shore; soft ground blends
+    into its neighbours over 6 px; rock gets a lit top edge, a shadowed cliff face and a shadow on the ground below;
+    damp ground at the water's edge. A changed tile now redraws its 8 neighbours too (their edges depend on it).
+  - Buildings cast a soft drop shadow (not farms, traps, camps).
+  - The old-ring dismantling ✕ marks were bright red on every segment; now faint, and only at zoom ≥ 12.
+  - Vignette as a CSS overlay (`.vignette`; drawing it on the canvas cost ~4 ms a frame). The banner is a smaller
+    serif herald with a dark gradient, instead of a solid red or green slab.
+  - Cost: the first full terrain draw on a 380×270 map 0.8 s → 1.2 s; frames unchanged (~5 ms).
+
 ## Known gaps / ideas backlog
 

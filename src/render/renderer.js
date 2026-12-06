@@ -12,6 +12,18 @@ const TERRAIN_COLORS = {
 };
 
 // What distinguishes one look of a finished building from another (crop growth, armed trap).
+// soft ground blends into its neighbours; water, rock and built ground keep their edges and get their own treatment
+const SOFT = new Set([T.GRASS, T.FERTILE, T.SAND, T.DIRT, T.ASH, T.FOREST]);
+// smooth value noise for gentle, large-scale colour variation across the land (deterministic per tile)
+const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2 - 1;
+}
+const FLAT = new Set(['farm', 'trap', 'camp']);
+const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
+
 const bodyVariant = b => b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
@@ -26,6 +38,9 @@ export class Renderer {
     this.light.className = 'lightLayer';
     if (canvas.parentNode) canvas.parentNode.insertBefore(this.light, canvas.nextSibling);
     this.lctx = this.light.getContext('2d');
+    // a gentle vignette (CSS, composited for free) draws the eye to the middle of the view
+    const vig = document.createElement('div'); vig.className = 'vignette';
+    if (canvas.parentNode) canvas.parentNode.insertBefore(vig, this.light.nextSibling);
     this.cam = { x: 0, y: 0, z: 18 };
     this.shake = 0;
     this.hover = null;
@@ -63,10 +78,38 @@ export class Renderer {
     const x = i % w.W, y = (i / w.W) | 0, t = w.terrain[i];
     const r = new RNG(i * 2654435761 + 7);
     const [R, G, B] = TERRAIN_COLORS[t];
-    const v = r.range(-9, 9);
-    c.fillStyle = `rgb(${R + v | 0},${G + v | 0},${B + v | 0})`;
     const px = x * TS, py = y * TS;
+    const at = (xx, yy) => w.inb(xx, yy) ? w.terrain[w.idx(xx, yy)] : t;
+    // base colour: a little per-tile jitter, a slow wash of lighter and darker ground, and depth in the water
+    let v = r.range(-5, 5), dr = 0, dg = 0, db = 0;
+    if (SOFT.has(t)) { const n = vnoise(x / 11, y / 11) * 0.7 + vnoise(x / 4, y / 4) * 0.3; dr = n * 9; dg = n * 13; db = n * 5; }
+    if (t === T.WATER) {
+      let land = 9; for (let yy = -3; yy <= 3 && land > 0; yy++) for (let xx = -3; xx <= 3; xx++) { const q = at(x + xx, y + yy); if (q !== T.WATER && q !== T.BRIDGE) land = Math.min(land, Math.max(Math.abs(xx), Math.abs(yy))); }
+      const deep = Math.min(4, land === 9 ? 4 : land) / 4; dr = -14 * deep + 8; dg = -18 * deep + 12; db = -16 * deep + 6; v *= 0.4;
+    }
+    c.fillStyle = `rgb(${R + v + dr | 0},${G + v + dg | 0},${B + v + db | 0})`;
     c.fillRect(px, py, TS, TS);
+    // edges
+    for (let s = 0; s < 4; s++) {
+      const [dx, dy] = SIDES[s], nt = at(x + dx, y + dy);
+      if (nt === t) continue;
+      const E = 6, x0 = dx > 0 ? px + TS - E : px, y0 = dy > 0 ? py + TS - E : py, ww = dx ? E : TS, hh = dy ? E : TS;
+      const grad = (rgba0) => { const gr = c.createLinearGradient(dx > 0 ? px + TS : dx < 0 ? px : 0, dy > 0 ? py + TS : dy < 0 ? py : 0, dx > 0 ? px + TS - E : dx < 0 ? px + E : 0, dy > 0 ? py + TS - E : dy < 0 ? py + E : 0); gr.addColorStop(0, rgba0); gr.addColorStop(1, 'rgba(0,0,0,0)'); return gr; };
+      if (t === T.WATER && nt !== T.BRIDGE) { // shallows and a line of foam along the shore
+        c.fillStyle = grad('rgba(120,175,190,0.55)'); c.fillRect(x0, y0, ww, hh);
+        c.fillStyle = 'rgba(225,238,250,0.28)'; c.fillRect(dx > 0 ? px + TS - 1 : px, dy > 0 ? py + TS - 1 : py, dx ? 1 : TS, dy ? 1 : TS);
+      } else if (SOFT.has(t) && nt === T.WATER) { // damp ground at the water's edge
+        c.fillStyle = grad('rgba(40,48,36,0.3)'); c.fillRect(x0, y0, ww, hh);
+      } else if (SOFT.has(t) && SOFT.has(nt) && nt !== T.FOREST) { // ground fades into ground
+        const [nr, ng, nb] = TERRAIN_COLORS[nt]; c.fillStyle = grad(`rgba(${nr},${ng},${nb},0.5)`); c.fillRect(x0, y0, ww, hh);
+      } else if ((t === T.ROCK || t === T.ORE) && nt !== T.ROCK && nt !== T.ORE) { // a lit top edge, a shadowed cliff face
+        if (dy > 0) { c.fillStyle = grad('rgba(20,16,12,0.45)'); c.fillRect(x0, y0, ww, hh); }
+        else if (dy < 0) { c.fillStyle = 'rgba(255,250,235,0.16)'; c.fillRect(px, py, TS, 2); }
+        else { c.fillStyle = grad('rgba(20,16,12,0.18)'); c.fillRect(x0, y0, ww, hh); }
+      } else if (SOFT.has(t) && (nt === T.ROCK || nt === T.ORE) && dy < 0) { // the cliff's shadow falls on the ground below it
+        c.fillStyle = grad('rgba(15,20,10,0.28)'); c.fillRect(x0, y0, ww, hh);
+      }
+    }
     if (t === T.GRASS || t === T.FERTILE) {
       c.fillStyle = t === T.FERTILE ? 'rgba(40,60,20,0.35)' : 'rgba(140,180,90,0.25)';
       for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 1, 2);
@@ -173,8 +216,10 @@ export class Renderer {
     const g = this.g, w = g.world, ctx = this.ctx, cv = this.canvas;
     while (w.dirtyTiles.length) {
       const i = w.dirtyTiles.pop(), tx = i % w.W, ty = (i / w.W) | 0, H = TS / 2;
-      this.drawTile(i);
-      this.mipctx.drawImage(this.cache, tx * TS, ty * TS, TS, TS, tx * H, ty * H, H, H);
+      // neighbours too: their blended edges depend on this tile
+      for (let yy = Math.max(0, ty - 1); yy <= Math.min(w.H - 1, ty + 1); yy++) for (let xx = Math.max(0, tx - 1); xx <= Math.min(w.W - 1, tx + 1); xx++) this.drawTile(yy * w.W + xx);
+      const mx = Math.max(0, tx - 1), my = Math.max(0, ty - 1), mw = Math.min(w.W, tx + 2) - mx, mh = Math.min(w.H, ty + 2) - my;
+      this.mipctx.drawImage(this.cache, mx * TS, my * TS, mw * TS, mh * TS, mx * H, my * H, mw * H, mh * H);
     }
     const { z } = this.cam;
     let shx = 0, shy = 0;
@@ -330,7 +375,7 @@ export class Renderer {
       ctx.fillStyle = QUARTER[b.trade].color; ctx.fillRect(x + w - 0.45, y + h - 0.45, 0.3, 0.3);
     }
     if (b.upgradeTo) { ctx.strokeStyle = 'rgba(140,200,255,0.8)'; ctx.lineWidth = lw; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2); }
-    if (b.decon) { ctx.strokeStyle = 'rgba(255,80,60,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.2); ctx.lineTo(x + w - 0.2, y + h - 0.2); ctx.moveTo(x + w - 0.2, y + 0.2); ctx.lineTo(x + 0.2, y + h - 0.2); ctx.stroke(); }
+    if (b.decon && z >= 12) { ctx.strokeStyle = 'rgba(255,110,80,0.35)'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.2); ctx.lineTo(x + w - 0.2, y + h - 0.2); ctx.moveTo(x + w - 0.2, y + 0.2); ctx.lineTo(x + 0.2, y + h - 0.2); ctx.stroke(); }
     if (b.hp < b.maxHp * 0.98 && !b.crop && !b.derelict) {
       const p = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y - 0.22, w, 0.14);
@@ -343,6 +388,7 @@ export class Renderer {
   // The unchanging look of a finished building, drawn at local (0,0) into a sprite.
   drawBody(ctx, type, w, h, va, lw) {
     const x = 0, y = 0;
+    if (!FLAT.has(type)) { ctx.fillStyle = 'rgba(10,14,6,0.26)'; ctx.fillRect(x + 0.14, y + 0.2, w, h); } // a soft drop shadow so buildings stand up off the ground
     switch (type) {
       case 'farm': {
         ctx.fillStyle = '#6b4f2a'; ctx.fillRect(x, y, 1, 1);
