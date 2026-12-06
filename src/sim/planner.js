@@ -33,7 +33,7 @@ export class Planner {
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
       if (b.col !== col.id || b.crop || b.def.trap || b.decon) continue;
-      if (b.farmstead && Math.hypot(b.x - cx, b.y - cy) > R * 1.3 + 3) continue; // out in the fields, beyond this wall
+      if (b.farmstead) continue; // farms never drag the wall out to them (a long wall stalls the whole town)
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
       for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {
         const a = Math.atan2(py - cy, px - cx), d = Math.hypot(px - cx, py - cy);
@@ -167,6 +167,7 @@ export class Planner {
       if (ter === T.FOREST) { col.chop.add(i); missing++; continue; }
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
       if (b && b.col !== col.id) continue; // a neighbour's works: leave them be
+      if (b && b.farmstead) { if (!b.decon) b.decon = true; missing++; continue; } // the new wall runs through an old farm
       if (b) {
         if (b.def.wall) {
           if (!b.built) {

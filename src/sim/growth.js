@@ -61,7 +61,7 @@ function farmsteads(g, planner, col) {
   for (let r = 1; r <= 7; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const x = best.x + dx, y = best.y + dy;
-    if (!planner.fits('house', x, y, 1e9, R + 6) || anyCrop(g, col, x, y)) continue;
+    if (!planner.fits('house', x, y, 1e9, R + 12) || anyCrop(g, col, x, y)) continue; // well clear of the next wall
     const b = g.addBuilding('house', x, y, false);
     b.suburb = true; b.farmstead = true; b.prioBoost = 0.9;
     hamlet(g, col, b);

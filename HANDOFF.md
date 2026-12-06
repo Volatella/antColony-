@@ -333,8 +333,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - **Farmsteads & hamlets**: a town of ≥ 28 with timber puts a house (`b.farmstead`, also `suburb`) at the edge
     of a patch of ≥ 10 of its fields lying beyond R+7, the busiest patch first, up to three per patch and one per 14
     souls. Three farmsteads within 10 tiles become a named hamlet (`col.hamlets = [{ name, x, y, day }]`, drawn in
-    italics on the map). Farmsteads far beyond the wall are left out of the outline's `need`, so the wall doesn't
-    stretch out to them; ones near the next ring are walled in.
+    italics on the map). Farmsteads stand at ring distance ≥ R+12 and are left out of the outline's `need`; a
+    later wall that runs through one dismantles it. (Letting them bend the wall out stalled growth badly: seed 99
+    reached 96 people by day 46 against 232 without farmsteads, as the long walls never finished.)
   - **Halls**: a town at least 18 days old, with ≥ 30 people and ≥ 220 stone, rebuilds the house on its busiest
     street as a Stone Hall (8 beds, 700 hp, 20 wood + 40 stone) through the existing `upgradeTo` mechanism, one at a
     time.
