@@ -324,6 +324,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     barracks and smithies by the gates; houses around 0.6 of the radius; a hashed jitter). **Suburbs**: when no
     house fits and the walls can't grow yet, houses go up outside (`b.suburb`, ring distance R+5.5…R+11) fronting a
     road; the next wall bends out to take them in.
+  - Tests (8 seeds, 60 days, sandbox): all 8 survive (main: 6 of 8); populations 107–338 against main's
+    188–389, higher on some seeds and lower on others. Town of seed 4 at day 36: the wall uses a lake as its north side.
 - [ ] **Phase 13: The colony as organism** (ideas, in the ant-colony spirit) — districts with character growing
   from what is near (a tanners' quarter by the river, miners' huts by the quarry); outlying hamlets and farmsteads
   that grow from busy fields and later wall themselves; bridges where a path keeps meeting water; buildings
