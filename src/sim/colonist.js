@@ -69,6 +69,12 @@ function enterBuilding(g, c, b, asGarrison) {
   if (asGarrison) b.garrison.push(c.id); else b.occupants.push(c.id);
 }
 
+// how many of a town's folk are scrubbing its streets right now (cached per tick)
+function scrubbers(g, col) {
+  if (col._scrubAt !== g.tick) { col._scrubAt = g.tick; col._scrubN = 0; for (const k of g.colonists) if (k.col === col.id && !k.dead && k.task && k.task.type === 'scrub') col._scrubN++; }
+  return col._scrubN;
+}
+
 function endTask(g, c) {
   releaseClaims(g, c);
   c.task = null; c.path = null;
@@ -379,13 +385,13 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       if (!col.claims.has(key) && ok(key)) { const x = bi % W, y = (bi / W) | 0; consider(0.8 * P.build / (1 + distTo(c, x, y) / 16), { type: 'bridge', i: bi, key, cap: 1, tx: x, ty: y }); }
     }
     // cleaning up: blood and ash in the town's streets, when nothing presses
-    if (col.stains && col.stains.size && !g.colony.alert) {
+    if (col.stains && col.stains.size && !g.colony.alert && scrubbers(g, col) < 1 + Math.floor(g.popOf(col) / 30)) {
       n = 0;
       for (const i of col.stains) {
         if (++n > 40) break;
         const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
         const x = i % W, y = (i / W) | 0;
-        consider(0.5 / (1 + distTo(c, x, y) / 10), { type: 'scrub', i, key, cap: 1, tx: x, ty: y });
+        consider(0.15 / (1 + distTo(c, x, y) / 10), { type: 'scrub', i, key, cap: 1, tx: x, ty: y });
       }
     }
     // Phase 12: paving the streets and roads (a stone a tile)

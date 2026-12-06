@@ -324,8 +324,8 @@ export class UI {
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
-      ${g.goals ? `<h3 class="sec">Goals: ${esc(SCENARIOS[g.goals.scenario].name)} <span class="muted" style="text-transform:none;letter-spacing:0">(${Object.keys(g.goals.done).length}/${SCENARIOS[g.goals.scenario].goals.length}${g.goals.victory ? ', won' : ''})</span></h3>
-      <ul class="goals">${goalList(g).map(x => `<li class="${x.done ? 'done' : ''}${x.victory ? ' v' : ''}" title="${esc(x.desc)}">${x.done ? '✔' : '○'} <b>${esc(x.name)}</b> <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('')}</ul>` : ''}
+      ${g.goals ? `<h3 class="sec">Milestones: ${esc(SCENARIOS[g.goals.scenario].name)} <span class="muted" style="text-transform:none;letter-spacing:0">(${Object.keys(g.goals.done).length}/${SCENARIOS[g.goals.scenario].goals.length})</span></h3>
+      <ul class="goals">${goalList(g).map(x => `<li class="${x.done ? 'done' : ''}" title="${esc(x.desc)}">${x.done ? '✔' : '○'} <b>${esc(x.name)}</b> <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('')}</ul>` : ''}
       <h3 class="sec">Legacy</h3>
       ${(() => {
         const age = g.legacy && ERAS[g.legacy.era], rulers = col.rulers || [], mons = bl.filter(b => b.type === 'monument' && b.built);

@@ -26,7 +26,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   settlements.js             the realm: daughter towns, caravans, roads, loyalty, secession, wars and levies
   legacy.js                  ages (yearly eras), ruling houses & succession, deeds and monuments
   diplomacy.js, specs.js     marriages, alliances, relief columns; town specialisation by site
-  scenarios.js               starting scenarios, goals, victory
+  scenarios.js               starting scenarios and milestones (no victory)
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -271,7 +271,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     ally holds back.
   - Ideas left: envoys between towns (trade pacts, demands); allies joining wars; marriage alliances producing
     claims on a town's seat; a town's speciality shaping what it builds (fishing huts, sawmills).
-- [x] **Phase 11: Scenarios & goals** — starting scenarios, goals with a victory, achievements, a run summary.
+- [x] **Phase 11: Scenarios & goals** — starting scenarios, goals with a victory, achievements, a run summary. (Victories were later removed: see "No win condition" below.)
   - **`scenarios.js`** (imports defs + settlements only): static `SCENARIOS` and `GOALS` tables (goal `test(g)`
     functions are never saved). State is `g.goals = { scenario, done: { goalId: day }, victory: { day, goal } | null,
     shown }`, initialised lazily so old saves load as The Founding. `updateGoals` runs from `Game.step` every 60
@@ -383,7 +383,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Blood: rain washes it (−4 every 20 ticks, storms −6, so a shower clears a battlefield), on top of the old slow
     fade. Cleaning: every 600 ticks `scanStains` lists blood ≥ 30 and ash inside the walls or on the town's streets
     (`col.stains`, ≤ 120); when there's no alarm idle colonists take a low-priority `scrub` task (25 work, clears
-    the tile and its neighbours; ash becomes dirt).
+    the tile and its neighbours). Now blood only, inside the walls, priority 0.15, at most 1 scrubber per 30 folk:
+    the first version also scrubbed ash and outer streets at priority 0.5 and towns starved (seeds 13 and 15 fell
+    or collapsed by day 40; without scrubbing both did fine).
+  - Tests: seeds 1, 11–16, 40 days: all survive (23–123 people). New maps differ from the old ones, so numbers
+    can't be compared seed by seed; seed 1's new map is a hungry one.
+- [x] **No win condition** (asked for by the user): the game is only survival and growth. Scenarios keep their
+  starts and their goals, now called milestones (`g.goals.done`, 'goal' log kind, a chime and banner); there is no
+  `victory` field, no VICTORY message, and the summary opens by itself only when the realm falls. Don't add
+  victories back.
 - [ ] **Phase 15** (ideas) — fishing and a fishing quarter by the water (no fishing work exists yet, so no
   quarter can form there; miners' quarters are rare for the same reason: quarries are far); a market square that
   grows stalls with traffic; old towns that remember their founders (statues, street names after heroes);
