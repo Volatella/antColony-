@@ -950,7 +950,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     woodcutters once the burned-vs-cut check was fixed (a burned tile can regrow to grass before the daily check).
     Smoke tests pass; saves round-trip with a tree. A/B vs main (6 seeds) was mixed and noisy: one seed collapsed
     from a drought, two plagues, a blight and a refused tribute, with an early tree fire among them, so the grief
-    for a young tree was cut to −2.
+    for a young tree was cut to −2. Round 2 (seeds 21–26, 24 days): main 397 alive, branch 424. Round 3 after
+    the evening warmth (seeds 31–36, 22 days): main 361, branch 363; one branch seed collapsed (plague, drought,
+    refused tribute, then a siege killing 9 of 22 and desertions) with no tree lost, so read as divergence.
   - Ideas: elections held under it; a hanging tree in a hard town; a grove of cuttings around a very old tree.
 
 ## Known gaps / ideas backlog
