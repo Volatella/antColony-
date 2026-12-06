@@ -752,5 +752,32 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     before the Ravensworths moved to Wyndham. Every realm survives (107–249). Saves identical with a live feud; old
     saves load; browser shows the row, no errors.
 
+- [x] **Phase 27: Outlaws in the greenwood**. `src/sim/outlaw.js` (imports defs, quests); daily at tick 460, the
+  roads every 60 ticks. A camp is a lair of kind `camp` (quests.js `LAIR.camp`), so parties go out to clear it like
+  any other; outlaw.js keeps its danger (growth 0 in quests) and its people (`L.outlaws [{ name, from, why, day }]`,
+  `L.robbed`, `L.spillRaid`).
+  - **Who goes**: colonists who leave alive (task `desert`: the hopeless and the deserting; `exile`: cultists cast
+    out) call `outlawed` (colonist.js). They join the nearest camp within 160 (a cleared one only after 8 days:
+    "gathering again"), else 60% found one: a spot 35–95 tiles out, ≥ ringR + 26 from every town, scored by forest in
+    7×7 plus worn road within 12. At three members travellers start to whisper. Drifters ("Brand the Fox") join a
+    known camp (4% a day + 1% per robbery, up to 12%).
+  - **The roads**: a camp of ≥ 3 lies in wait for wagons (not settlers or aid) within 60 tiles: 1.5% + 0.3% per
+    outlaw per check, once per wagon. Soldier escorts may drive them off (30% each, up to 80%; an outlaw dies). Else
+    70% of the cargo goes to the camp's loot (drawing questing parties); the chronicle names one of the robbers if
+    they came from either town. After two robberies the camp is found.
+  - **Raids**: danger = 8 + 7 × outlaws + 2 × robberies; at ≥ 70 the ordinary lair spill sends raiders and archers
+    ("Outlaws out of … come raiding"); those who don't come back are struck off.
+  - **The end**: when a party clears it (`campCleared`, noticed from the lair's `cleared`), the outlaws are hanged;
+    if one came from the party's town, 50% they are brought home in chains and pardoned (respawned with their name).
+    A camp emptied by losses breaks up ("its fires are cold"). Cleared camps do not refill on their own.
+  - Drawn as lean-tos round a fire; the Colony panel's Lairs row counts outlaws and lists them in its tooltip.
+  - Tests: deserters are common (7–30 a run), so camps form on most seeds. First version put camps far from any
+    road (caravans passed no nearer than 37–45 tiles), so robberies were rare, while camps of 9 hit danger 98. Now
+    0–5 robberies and 0–8 raids a run, a camp cleared with one outlaw hanged. Populations on seeds 1–8 fell against
+    Phase 26, so an A/B with outlaws switched off: off reproduced Phase 26 exactly; on fresh seeds 9–15, on vs off
+    was 129/86, 150/110, 216/294, 132/96, 124/101, 120/61, 176/131, 143/245 (on higher on 6 of 8). So the drop was
+    the dice shifting, not the outlaws.
+    Saves identical with camps; old saves load; browser shows the camp, no errors.
+
 ## Known gaps / ideas backlog
 
