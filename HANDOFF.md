@@ -936,8 +936,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     (skin.js) from taking a child in.
   - Guilds: a child with no parent apprenticed to the fosterer's trade ("apprenticed to the one who took them in").
   - Coming of age: the fosterer +8 ("X is grown"), `c.raisedBy` kept for the inspector; a ward −4 and 40% `tough`.
-    A child whose parent was slain/shot/burned by raiders: 50% swears vengeance (`c.vow`), combat +3, `brave`, and
-    takes up the spear (`role = 'soldier'`, `vowed`), unless already a soldier or 50+.
+    A child who lost a parent (even one, fostered or not) to raiders (slain/shot/burned): 50% swears vengeance
+    (`c.vow`, `c.vowFor` names), combat +3, `brave`, and takes up the spear (`role = 'soldier'`, `vowed`); `c.lost`
+    is cleared once grown. Forced test: 9 of 18 vowed, 7 took up arms.
   - UI: Colony panel row "Orphans" (fostered / wards); the inspector's family box shows "Raised by", "Fostering" and
     "Sworn to avenge".
   - Tests (8 seeds × 40–60 days): orphans on about half the seeds, 0–2 fostered at once, wards rare (they are taken

@@ -89,14 +89,14 @@ function comeOfAge(g, col, c) {
   // the raid that took them: some never forget
   const L = c.lost;
   if (L && L.how.some(h => /slain|shot|raid|burn|clan|levy|warband/i.test(h)) && g.rng.chance(0.5)) {
-    c.vow = g.day;
+    c.vow = g.day; c.vowFor = L.names.slice();
     c.skills.combat = Math.min(20, c.skills.combat + 3);
     if (!c.traits.includes('brave') && !c.traits.includes('coward') && c.traits.length < 3) c.traits.push('brave');
     c.wantArms = true;
     g.say(`${c.name} comes of age and swears to avenge ${L.names.join(' and ')}. The captain gives ${c.sex === 'f' ? 'her' : 'him'} a spear.`, 'info', { x: Math.round(c.x), y: Math.round(c.y) });
   }
   c.raisedBy = here(o, col) ? o.name : c.ward ? 'the town' : 0;
-  c.guardian = 0; c.ward = 0;
+  c.guardian = 0; c.ward = 0; c.lost = null;
 }
 
 function daily(g) {
@@ -105,7 +105,7 @@ function daily(g) {
     const people = g.colonists.filter(c => here(c, col));
     for (const c of people) {
       if (c.age >= ADULT) {
-        if (c.guardian || c.ward) comeOfAge(g, col, c);
+        if (c.guardian || c.ward || c.lost) comeOfAge(g, col, c); // a child who lost even one parent to raiders may vow too
         if (c.wantArms && col.alert !== 2) { // the vow: they ask to serve
           c.wantArms = false;
           if (c.role !== 'soldier' && c.age < 50) { c.role = 'soldier'; c.vowed = true; }

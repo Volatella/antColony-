@@ -441,7 +441,7 @@ export class UI {
     const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
     { const gd = s.guardian ? byId(s.guardian) : null; if (gd) rows.push(['Raised by', nm(gd)]); else if (s.ward) rows.push(['Raised by', 'the town (a ward)']); else if (s.raisedBy) rows.push(['Raised by', esc(s.raisedBy)]); }
     { const fk = g.colonists.filter(c => !c.dead && !c.gone && c.guardian === s.id); if (fk.length) rows.push(['Fostering', fk.map(nm).join(', ')]); }
-    if (s.vow && s.lost) rows.push(['Sworn', 'to avenge ' + esc(s.lost.names.join(' and '))]);
+    if (s.vow && s.vowFor) rows.push(['Sworn', 'to avenge ' + esc(s.vowFor.join(' and '))]);
     const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
     const fr = rel.filter(r => r[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3); if (fr.length) rows.push(['Friends', fr.map(r => nm(r[0])).join(', ')]);
     const rv = rel.filter(r => r[1] <= -40).sort((a, b) => a[1] - b[1]).slice(0, 3); if (rv.length) rows.push(['Rivals', rv.map(r => nm(r[0])).join(', ')]);
