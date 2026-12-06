@@ -13,6 +13,7 @@ export function setAlight(g, c) {
   c.aflame = Math.max(c.aflame || 0, BURN);
   if (!fresh) return;
   c.burnedAt = g.tick;
+  if (!c.byname && g.rng.chance(0.35)) c.burnMark = true; // bynames.js: some are known by it ever after
   g.addFx('chat', c.x, c.y, 30, { bad: true });
   g.near(g.uhash, c.x, c.y, 7, o => { if (o !== c && !o.dead) g.addThought(o, `Saw ${c.name} on fire`, -3, DAY_TICKS); });
   const col = g.colonies[c.col];

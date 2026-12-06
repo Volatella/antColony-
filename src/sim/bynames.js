@@ -13,9 +13,11 @@ export function fullName(c) { return c && c.byname ? `${c.name} ${c.byname}` : c
 
 const STEWARD = { brave: 'the Bold', optimist: 'the Kind', gloomy: 'the Grim', industrious: 'the Builder', lazy: 'the Idle', coward: 'the Timid' };
 
+const REGARD = { 'the Butcher': -8, 'the Idle': -6, 'the Timid': -6, 'the Grim': -3, 'Gravedigger': 0, 'the Sexton': 0, 'Spade': 0, 'the Thirsty': 3, 'Alebelly': 3, 'Tankard': 3, 'the Burnt': 2, 'Firescar': 2, 'Ashface': 0 };
+
 function earn(g, c, kids) {
   const R = g.rng, col = g.colonies[c.col];
-  if (c.burnedAt && g.tick - c.burnedAt < DAY_TICKS * 4) return [R.pick(['the Burnt', 'Firescar', 'Ashface']), 0, 'who ran blazing from the flames and lived'];
+  if (c.burnMark && g.tick - c.burnedAt < DAY_TICKS * 4) return [R.pick(['the Burnt', 'Firescar', 'Ashface']), 0, 'who ran blazing from the flames and lived'];
   if ((c.wolfKills || 0) >= 3) return ['Wolfbane', 4, 'who has killed wolf after wolf'];
   if ((c.kills || 0) >= 14) return [c.weapon === 'bow' && c.role === 'soldier' ? R.pick(['Keeneye', 'the Archer', 'Longshot']) : R.pick(['the Red', 'Ironhand', 'the Butcher']), 4, `who has slain ${c.kills} foes`];
   if (col && c.id === col.stewardId && (c.ruled || 0) >= 12) {
@@ -48,6 +50,9 @@ export function updateBynames(g) {
     if (taken.has(c.col + ':' + first(c) + by)) continue; // two Asta the Burnts in one town would be no name at all
     c.byname = by; c.bynameWhy = why; taken.add(c.col + ':' + first(c) + by);
     if (pride) g.addThought(c, `Known as ${known(c)}`, pride, DAY_TICKS * 4);
+    // the town's regard follows the name (and opinions decide elections in social.js)
+    const reg = REGARD[by] !== undefined ? REGARD[by] : pride * 2;
+    if (reg) for (const o of g.colonists) if (o !== c && !o.dead && o.col === c.col && (o.age || 0) >= 14) { o.rel = o.rel || {}; o.rel[c.id] = Math.max(-100, Math.min(100, (o.rel[c.id] || 0) + reg)); }
     if (told++ < 2 && g.rng.chance(0.6)) g.say(`Folk in ${g.colonies[c.col] ? g.colonies[c.col].name : 'the town'} have begun to call ${c.name} "${known(c)}".`, 'info', { x: c.x, y: c.y });
   }
 }

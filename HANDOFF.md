@@ -933,11 +933,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     seeds, 10 caught alight, all put out, none died.
   - **Bynames** (`src/sim/bynames.js`, daily at tick 60): the first striking thing in a grown townsman's life
     sticks as a byname, shown in the inspector, family lists, obituaries and the memorial. In order: caught alight
-    in the last 4 days (the Burnt/Firescar/Ashface), 3+ wolves slain (Wolfbane; `c.wolfKills`), 14+ kills (archers
+    in the last 4 days (35% of those who catch fire) (the Burnt/Firescar/Ashface), 3+ wolves slain (Wolfbane; `c.wolfKills`), 14+ kills (archers
     Keeneye/Longshot, others the Red/Ironhand), steward 12+ days (`c.ruled`; by trait: the Bold, the Kind, the
     Grim, the Builder…), 2+ quests (the Wanderer), 6+ children (Mother/Father-of-Many), 7+ inn nights
     (`c.innNights`; the Thirsty, Alebelly), 12+ burials (`c.burials`; Gravedigger), age 72+ (the Old, Greybeard).
-    No two people in one town share first name + byname. Proud bynames give a mood thought. `known(c)` and
+    No two people in one town share first name + byname. Proud bynames give a mood thought. The town's opinion of the
+    person shifts by the name (`REGARD`; else 2 × pride: Wolfbane +8, the Butcher −8, the Idle −6, Alebelly +3),
+    which feeds the steward elections (most liked adult), so the famous tend to rise. `known(c)` and
     `fullName(c)` are exported for other systems to use. Inns (places.js) tell of a bynamed person within 90 tiles
     40% of the time, or whenever no named place is near ("At the Wayfarer they drink to Folke Wolfbane of …").
   - **Namesakes** (`nameFor`, `rememberDead` in bynames.js): the colonist list forgets the dead, so `g.dead` keeps
