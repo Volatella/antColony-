@@ -96,6 +96,7 @@ function comeOfAge(g, col, c) {
     g.say(`${c.name} comes of age and swears to avenge ${L.names.join(' and ')}. The captain gives ${c.sex === 'f' ? 'her' : 'him'} a spear.`, 'info', { x: Math.round(c.x), y: Math.round(c.y) });
   }
   c.raisedBy = here(o, col) ? o.name : c.ward ? 'the town' : 0;
+  if (here(o, col)) c.raisedById = o.id;
   c.guardian = 0; c.ward = 0; c.lost = null;
 }
 
@@ -103,6 +104,7 @@ function daily(g) {
   for (const col of g.colonies) {
     if (!col.alive) continue;
     const people = g.colonists.filter(c => here(c, col));
+    elders(g, col, people);
     for (const c of people) {
       if (c.age >= ADULT) {
         if (c.guardian || c.ward || c.lost) comeOfAge(g, col, c); // a child who lost even one parent to raiders may vow too
@@ -144,6 +146,33 @@ function daily(g) {
       }
       g.addThought(c, 'A ward of the town', -5, DAY_TICKS);
     }
+  }
+}
+
+// The old are looked after: a widowed elder lives with a grown child, or with someone they once took in as a child
+// (planner.js puts them in that home via eldersKin). An elder with no one is lonely.
+export function eldersKin(g, c) {
+  if (c.age < 60) return [];
+  const mate = c.partner ? g.colonistById(c.partner) : null;
+  if (mate && !mate.dead) return [];
+  return g.colonists.filter(o => !o.dead && !o.gone && o.col === c.col && o.age >= 20 && o.age < 60 && (o.parents.includes(c.id) || o.raisedById === c.id)).map(o => o.id);
+}
+
+function elders(g, col, people) {
+  for (const c of people) {
+    if (c.age < 60) continue;
+    const mate = c.partner ? g.colonistById(c.partner) : null;
+    if (mate && !mate.dead) continue;
+    const kin = eldersKin(g, c).map(id => g.colonistById(id)).filter(Boolean);
+    const carer = kin.find(o => o.home && o.home === c.home) || null;
+    if (carer) {
+      g.addThought(c, `Looked after by ${first(carer)}`, 4, DAY_TICKS);
+      if (carer.raisedById === c.id && !c.repaid) {
+        c.repaid = true;
+        g.addThought(carer, `Caring for ${first(c)}, who raised me`, 5, DAY_TICKS * 2);
+        if (g.rng.chance(0.5)) g.say(`${carer.name} takes in ${c.name} in ${c.sex === 'f' ? 'her' : 'his'} old age, as ${first(c)} once took in ${first(carer)}.`, 'good', { x: Math.round(c.x), y: Math.round(c.y) });
+      }
+    } else if (!kin.length && people.length > 8) g.addThought(c, 'Alone in my old age', -3, DAY_TICKS);
   }
 }
 

@@ -1,3 +1,4 @@
+import { eldersKin } from './orphan.js';
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
@@ -468,10 +469,18 @@ export class Planner {
     const everyone = mine.filter(c => !c.dead && !c.gone);
     for (const c of everyone) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
     const byId = new Map(everyone.map(c => [c.id, c]));
+    // a widowed elder moves in with a grown child, or with someone they raised (orphan.js)
+    for (const c of everyone) {
+      if (c.age < 60) continue;
+      const ek = eldersKin(g, c).map(id => byId.get(id)).filter(Boolean);
+      if (!ek.length || ek.some(k => k.home && k.home === c.home)) continue;
+      const k = ek.find(k => k.home && cap.get(k.home) > 0);
+      if (k) { if (c.home && cap.has(c.home)) cap.set(c.home, cap.get(c.home) + 1); c.home = k.home; cap.set(k.home, cap.get(k.home) - 1); }
+    }
     for (const c of everyone) {
       if (c.home) continue;
       // families live together: partner's or parent's home first
-      const kin = [c.partner, ...c.parents, c.guardian].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
+      const kin = [c.partner, ...c.parents, c.guardian, ...eldersKin(g, c)].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
       let pick = kin.length ? kin[0].home : 0;
       if (!pick) {
         // otherwise the free bed nearest their work (soldiers: the barracks first)

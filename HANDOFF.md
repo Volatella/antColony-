@@ -939,6 +939,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     A child who lost a parent (even one, fostered or not) to raiders (slain/shot/burned): 50% swears vengeance
     (`c.vow`, `c.vowFor` names), combat +3, `brave`, and takes up the spear (`role = 'soldier'`, `vowed`); `c.lost`
     is cleared once grown. Forced test: 9 of 18 vowed, 7 took up arms.
+  - **The old are looked after**: a widowed elder (60+, no living partner) moves into the home of a grown child or of
+    someone they once fostered (`c.raisedById`; `eldersKin` in orphan.js, used by the planner's home pass, which moves
+    them when that home has a free bed). Daily: "Looked after by X" (+4); "Alone in my old age" (−3) with no such kin
+    in a town of more than 8. The first time a fosterling takes in the one who raised them: +5 for the carer and a
+    chronicle line ("…as Liv once took in Runa"). Rare before day 40 (few people reach 60 by then).
   - UI: Colony panel row "Orphans" (fostered / wards); the inspector's family box shows "Raised by", "Fostering" and
     "Sworn to avenge".
   - Tests (8 seeds × 40–60 days): orphans on about half the seeds, 0–2 fostered at once, wards rare (they are taken
