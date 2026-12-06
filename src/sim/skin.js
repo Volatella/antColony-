@@ -53,9 +53,9 @@ function returnShape(g, c, e) {
   c.x = e.x; c.y = e.y; g.unstick(c);
   c.hp = Math.max(4, Math.min(c.hp, c.maxHp * e.hp / e.maxHp));
   c.task = null; c.path = null;
-  if (!col || !col.alive) return;
+  if (!col || !col.alive || !e.kills) return;
   const H = hunt(col);
-  if (e.kills) {
+  {
     c.skin.kills += e.kills;
     // the morning's clues
     H.sus[c.id] = (H.sus[c.id] || 0) + 1 + (c.hp < c.maxHp * 0.7 ? 2.5 : 0) + (g.rng.chance(0.3) ? 2 : 0);

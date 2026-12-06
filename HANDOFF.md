@@ -696,7 +696,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     alive in the realm. `c.skin = { since, kills, nights, lastNight, how }` is secret: only the Director sees it (the
     inspector). 40% of the time the chronicle hints ("has not been right since the bite").
   - **The moon**: full on the night after every day with `day % 8 === 4` (`fullMoon`, `moonWord`; the date line
-    shows the moon at night and "full moon tonight" in the evening).
+    shows 🌕 on that night instead of ☾, and "🌕 tonight" in the evening).
   - **The change**: on a full-moon night between dayFrac 0.72 and 0.9 each cursed soul changes (85%; never with the
     alarm up): they leave their bed and are hidden (`c.delving = -1`, like a delver); an enemy `skin` (230 hp,
     20 dmg, fast) is spawned with `skinOf`, `home`, `until` (≈05:30) and `unseen` (`updateAlert` ignores it, so no

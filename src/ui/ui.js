@@ -249,7 +249,7 @@ export class UI {
     $('colonyName').style.color = multi ? g.colony.color : '';
     const age = g.legacy && ERAS[g.legacy.era];
     $('date').title = age ? `${age.name[0].toUpperCase() + age.name.slice(1)}: ${age.desc}` : '';
-    $('date').textContent = `${g.dayFrac >= 0.75 ? 'Night after ' + g.dateStr().replace(/^Day/, 'day') : g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? ` ☾ ${moonWord(g)}` : moonWord(g) === 'full moon' && g.dayFrac > 0.5 ? ' · full moon tonight' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
+    $('date').textContent = `${g.dayFrac >= 0.75 ? 'Night after ' + g.dateStr().replace(/^Day/, 'day') : g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? (moonWord(g) === 'full moon' ? ' 🌕' : ' ☾') : moonWord(g) === 'full moon' && g.dayFrac > 0.5 ? ' · 🌕 tonight' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
     const alive = g.colonists.filter(c => !c.dead && c.col === g.colony.id);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const realm = multi ? g.colonists.filter(c => !c.dead).length : 0;
