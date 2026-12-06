@@ -1,4 +1,4 @@
-import { SCENARIOS, GOALS, goalList } from '../sim/scenarios.js';
+import { SCENARIOS, goalList } from '../sim/scenarios.js';
 import { ERAS } from '../sim/legacy.js';
 import { chronicleStory } from '../sim/story.js';
 import { mdToHtml } from './extras.js';
@@ -32,11 +32,11 @@ export class Summary {
   // the start screen: which goals and victories this browser has seen
   refreshStart() {
     const a = this.ach, total = Object.entries(SCENARIOS).reduce((n, [, s]) => n + s.goals.length, 0);
-    const got = Object.keys(a).filter(k => !k.startsWith('win:')).length;
+    const got = Object.keys(a).filter(k => !k.startsWith('win:')).length; // win: keys are from old versions
     if (!got) { $('achBox').innerHTML = ''; return; }
     $('achBox').innerHTML = `Achievements: ${got} / ${total} · ` + Object.entries(SCENARIOS).map(([id, s]) => {
       const n = s.goals.filter(gid => a[id + ':' + gid]).length;
-      return `<span class="${a['win:' + id] ? 'won' : ''}" title="${a['win:' + id] ? 'Won' : 'Not yet won'}">${a['win:' + id] ? '★ ' : ''}${esc(s.name)} ${n}/${s.goals.length}</span>`;
+      return `<span>${esc(s.name)} ${n}/${s.goals.length}</span>`;
     }).join(' · ');
   }
 
@@ -47,10 +47,9 @@ export class Summary {
     if (!g.director.sandbox) {
       let changed = false;
       for (const id in g.goals.done) if (!this.ach[sc + ':' + id]) { this.ach[sc + ':' + id] = g.day; changed = true; }
-      if (g.goals.victory && !this.ach['win:' + sc]) { this.ach['win:' + sc] = g.day; changed = true; }
       if (changed) { saveAch(this.ach); this.refreshStart(); }
     }
-    const end = g.fallen ? 'fallen' : g.goals.victory ? 'victory' : '';
+    const end = g.fallen ? 'fallen' : ''; // the only ending is the fall: otherwise the tale goes on
     if (end && g.goals.shown !== end) { g.goals.shown = end; this.app.setSpeed(0); this.show(); }
   }
 
@@ -61,13 +60,12 @@ export class Summary {
   }
 
   render(g) {
-    const sc = SCENARIOS[g.goals.scenario], st = g.stats, v = g.goals.victory;
+    const sc = SCENARIOS[g.goals.scenario], st = g.stats;
     const alive = g.colonists.filter(c => !c.dead && !c.gone);
     const towns = g.colonies.filter(c => c.keepWasBuilt);
     const outcome = g.fallen ? `<div class="outcome lost">The realm has fallen on day ${g.day}.</div>`
-      : v ? `<div class="outcome">Victory on day ${v.day}: ${esc(GOALS[v.goal].name)}.</div>`
       : `<div class="outcome">The tale goes on: day ${g.day}, Year ${g.year}.</div>`;
-    const goals = goalList(g).map(x => `<li class="${x.done ? 'done' : ''}">${x.done ? '✔' : '○'} ${esc(x.name)}${x.victory ? ' ★' : ''} <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('');
+    const goals = goalList(g).map(x => `<li class="${x.done ? 'done' : ''}">${x.done ? '✔' : '○'} ${esc(x.name)} <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('');
     const heroes = [...alive.map(c => ({ n: c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.name, k: m.kills, d: true }))]
       .filter(h => h.k > 0).sort((a, b) => b.k - a.k).slice(0, 5);
     const ages = g.legacy ? g.legacy.ages.map(a => `<li>Year ${a.year}: ${esc(ERAS[a.era].name)}</li>`).join('') : '';
@@ -76,7 +74,7 @@ export class Summary {
       <h2>${esc(sc.name)}: the tale of ${esc(g.colonies[0].name)}</h2>
       ${outcome}
       <div class="cols">
-        <div><h3>Goals</h3><ul class="goals">${goals}</ul></div>
+        <div><h3>Milestones</h3><ul class="goals">${goals}</ul></div>
         <div><h3>The realm</h3><ul>
           <li>${g.day} days, ${g.year} year${g.year > 1 ? 's' : ''}</li>
           <li>${alive.length} living now, ${Math.max(st.peakPop || 0, alive.length)} at the peak</li>

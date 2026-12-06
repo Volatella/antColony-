@@ -86,9 +86,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   hug rock and water, and suburbs spill out beyond the gates until the next wall takes them in. Busy fields grow
   farmsteads that cluster into hamlets, old cottages on busy streets are rebuilt as stone halls, storehouses rise
   where hauling crowds, and where people keep walking the long way round a lake, they bridge it.
-- **Scenarios & goals**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three towns,
-  or The Last Stronghold that every clan hates. Each has goals and a victory; achievements are kept in your browser,
-  and a summary of the whole tale appears when the realm falls or wins.
+- **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
+  towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
+  has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls
+  (or whenever you open it from the saves menu).
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development
