@@ -922,5 +922,26 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
+- [x] **Phase 31: the longhall and the keep; no growth caps** (user: the keep is too "gamey", everyone running to
+  one fort in the middle makes circular towns; a keep should come eventually, not at the start and not at the centre;
+  no limits on how big a colony can grow).
+  - `longhall` (defs.js; `SEAT` = longhall | keep): 3×3 timber hall, hp 2400, storage, 6 beds, weak arrows
+    (range 6). Every new town is founded with one (game.js `found`, settlements.js village / founding / reclaim);
+    `col.keepId` is the town's seat, whichever it is. (The existing `hall` type is the Stone Hall house upgrade:
+    don't confuse them.)
+  - `Planner.raiseKeep` (daily): no keep yet, pop ≥ 45, stone ≥ 160, walls ≥ 90% done, no alarm, and the town a
+    year old or 70 strong; 25% a day. Samples 160 spots 0.3–0.85 R out that fit, scored by rock (×1.2) and water
+    (×0.9) within 4 tiles; "against the rock", "over the water" or "hard by the walls". When built the keep becomes
+    the seat (game.js `onBuilt`); the longhall stays. Tests: capitals raised one on day 30–58, at 0.38–0.60 R.
+  - Seat falls: if another seat of the town stands (hall or keep) it becomes the seat ("Its people hold out in the
+    hall"), otherwise as before (`keepId = 0`, rout, rebuild). A town with no seat rebuilds a longhall, not a keep.
+  - Sheltering (colonist.js `shelterOf`, used by `flee`): the nearest of their own home, the longhall, keep (counted
+    at 0.6 of its distance) or an enterable storage building; anything outside the walls +30. Tests: shelterers
+    spread across houses, storehouses, halls, longhalls and the keep instead of all in one building.
+  - No growth caps: `maxRing` has no base size (34 / 40 before); only neighbours and the map edge (8 tiles) bound
+    it. `MAX_SETTLEMENTS` (8) is gone, as is the settlers card's 6-town limit.
+  - Renderer: a long thatched timber hall with a lit door and a banner; glows at night; pestilence flag.
+  - Old saves keep their central keep as seat.
+
 ## Known gaps / ideas backlog
 
