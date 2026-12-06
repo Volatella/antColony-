@@ -717,6 +717,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Director power "Curse of the Moon" (Mischief, key `^`, 40): the adult nearest the touch is cursed.
   - UI: Colony panel "The beast" row (deaths, hangings, most suspected); the inspector shows the curse; the beast is
     drawn hunched with yellow eyes.
+  - Tests: forced (Curse of the Moon on day 12, seeds 1–4 × 50 days). First version: the curse could miss a night
+    (a 6% roll every 10 ticks) and every soldier could sense the beast, so it died on its first outing in all four.
+    Now the night's hour is drawn once, and `nearestEnemy` ignores an unseen beast beyond 2.5 tiles: seed 2 killed
+    three over three moons, was hanged ("came from nowhere") and the next moon passed quietly; seeds 1 and 3 killed
+    once, then were cut down and unmasked; seed 4's beast found nobody in one town, then was unmasked in another.
+    Natural (8 seeds × 60 days): only 2–5 people a run survive a wolf's bite, so at 3% none were cursed; at 8%, two
+    runs had a curse (one on day 60, prowling that night). Every realm survives, 62–249 people (Phase 24: 68–202; the bite rolls shift
+    each seed's dice, so runs differ: seeds 2 and 5 lost a town each, neither to the beast). Saves identical (also mid-prowl); old
+    saves load; browser shows the beast and the 🌕, no errors.
 
 ## Known gaps / ideas backlog
 
