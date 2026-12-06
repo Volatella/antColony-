@@ -10,6 +10,7 @@ import { houseNote } from './market.js';
 import { foundCult } from './cult.js';
 import { wakeWyrm } from './wyrm.js';
 import { curseNearest } from './skin.js';
+import { eventMul } from './repute.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -553,7 +554,7 @@ export class Director {
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
-    for (const row of table) row[1] *= eraEvent(g, row[0]);
+    for (const row of table) row[1] *= eraEvent(g, row[0]) * eventMul(g.colony, row[0]);
     const total = table.reduce((s, r) => s + r[1], 0);
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }

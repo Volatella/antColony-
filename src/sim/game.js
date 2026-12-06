@@ -35,6 +35,7 @@ import { updateOutlaws } from './outlaw.js';
 import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
+import { updateRepute, onRepelled } from './repute.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -486,6 +487,7 @@ export class Game {
     updateHaunts(this);
     updateGuilds(this);
     updateCustoms(this);
+    updateRepute(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
@@ -577,6 +579,7 @@ export class Game {
             if (r.kind !== 'horrors') for (const c of this.colonists) if (c.col === rc.id) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
             this.within(rc, () => r.levy ? onLevyEnd(this, r) : onRaidEnd(this, r));
             if (rc.alive) battleSite(this, r, rc);
+            onRepelled(this, rc, r);
             if (!r.levy && rc.alive && (r.kind === 'siege' || r.kind === 'warlord' || r.size >= 45)) addDeed(this, rc, `${rc.name} held against ${r.name.replace(/^The /, 'the ')} in Year ${this.year}`);
             if (r.levy && !r.won && rc.alive) addDeed(this, rc, `${rc.name} threw back the host of ${(this.colonies[r.fromCol] || rc).name} in Year ${this.year}`);
           }

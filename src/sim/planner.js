@@ -5,6 +5,7 @@ import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
 import { isFishingSpot } from './wild.js';
 import { beyondDaily } from './beyond.js';
+import { migrantMul } from './repute.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -564,7 +565,7 @@ export class Planner {
     dailySocial(g);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
-    if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
+    if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(Math.min(0.95, 0.65 * migrantMul(col)))) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12) + (col.epithet && col.epithet.kind === 'haven' ? 1 : 0)), true);
     // traders at the market: surplus timber buys what the colony lacks
     if (g.owned().some(b => b.built && b.def.market)) {
       const res = col.res, woodWant = 220 + pop * 4;

@@ -89,6 +89,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   hug rock and water, and suburbs spill out beyond the gates until the next wall takes them in. Busy fields grow
   farmsteads that cluster into hamlets, old cottages on busy streets are rebuilt as stone halls, storehouses rise
   where hauling crowds, and where people keep walking the long way round a lake, they bridge it.
+- **Word gets around**: travellers talk. A well-fed, cheerful town that keeps its feasts becomes known as a haven
+  and draws wanderers; one that throws back raid after raid is known for its strength and raided less; fear, fever
+  and the walking dead give a town an ill name that keeps settlers away and draws the dark. Talked about enough, a
+  town earns a byname: Hearthmoor the Bountiful, Coldtor the Unbroken, Swanmouth the Accursed.
 - **The wild**: herds of deer graze far from the towns and walk to the water to drink by the same way each time,
   wearing their own trails. Hunters chase them and fishers work the shore until the shallows are fished out;
   those who take to it keep at it, live near their work and may give their streets a name (Fishers' Row,

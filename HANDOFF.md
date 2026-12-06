@@ -35,6 +35,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   cult.js                    cults that worship a lair: whispering, night rites, exposure, pacts and tithes
   plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
+  repute.js                  what travellers say of each town: haven, might, ill name; bynames
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
@@ -921,6 +922,22 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
+
+- [x] **Phase 31: Word gets around** (off-roadmap; the backlog was empty). `src/sim/repute.js`, daily at tick 530.
+  - `col.rep = { haven, might, ill }` (0–100), fed by what happens, fading unless fed. Haven: mood over 55, food over
+    6 a head, a feast day (+6), a union; minus hunger, pestilence, unrest > 50, a siege (×0.97 a day). Ill: dread ×
+    0.06, the share of sick ×10, pestilence, +1.5 per unlaid haunted place within ringR + 30 (×0.96). Might:
+    `onRepelled` (game.js, where a raid is reported) adds up to 22 by raid size and how much of it fell; a levy that
+    won takes 8 (×0.985).
+  - Effects: the planner's daily migrant chance ×`migrantMul` (0.3–1.5), +1 to the group for a haven byname; fate's
+    table for the town ×`eventMul`: raids/sieges/beasts ×(1 − might/220, ≥ 0.6), horrors ×(1 + ill/90),
+    migrants/caravans by haven − ill.
+  - Bynames (`col.epithet`): a dimension ≥ 55 gives one ("the Bountiful", "the Unbroken", "the Accursed", …), with
+    a chronicle line and a +5 / −4 thought; lost below 28 or when another tale is ≥ 60 and 15 ahead (4-day wait
+    before a new one). 12% a day a traveller at the inns of one town tells what is said of another.
+  - Colony panel row "Name abroad". Tests (4 seeds × 40 days): bynames on all 4 (3 haven by days 25–35, 1 "the
+    Grim" at day 36); might reached 48 before the gain was raised. Saves round-trip; old saves load (rep is lazy);
+    browser shows no errors.
 
 ## Known gaps / ideas backlog
 
