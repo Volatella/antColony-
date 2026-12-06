@@ -391,6 +391,7 @@ export class Game {
     if (u.dead) return;
     if (u.kind === 'colonist' && u.col !== this.colony.id && this.colonies[u.col]) return this.within(this.colonies[u.col], () => this.killUnit(u, src, cause));
     u.dead = true; u.hp = 0;
+    if (u.kind === 'colonist' && !u.gone) { const L = this.lately || (this.lately = []); L.push({ id: u.id, name: u.name, parents: u.parents || [], col: u.col, day: this.day }); if (L.length > 80) L.shift(); } // social.js: names for the dead
     this.addFx('death', u.x, u.y, 60, { color: u.kind === 'colonist' ? '#f4d03f' : (u.def?.color || '#900') });
     if (u.kind === 'colonist') {
       this.stats.died++;

@@ -166,6 +166,17 @@ export function dailySocial(g) {
       const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
       baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
       g.stats.born++; room--;
+      // named for the dead: a grandparent, a brother or sister, or a parent's dearest friend who died not long ago
+      const kin = (g.lately || []).filter(k => g.day - k.day <= 12 && !g.colonists.some(o => !o.dead && o.namedFor === k.id && o.parents.includes(c.id)) && (c.parents.includes(k.id) || p.parents.includes(k.id) || k.parents.includes(c.id) || k.parents.includes(p.id) || ((c.rel && c.rel[k.id]) || 0) >= 60 || ((p.rel && p.rel[k.id]) || 0) >= 60));
+      const dear = kin.length && g.rng.chance(0.6) ? kin.sort((a, b) => b.day - a.day)[0] : null;
+      if (dear) {
+        const nm = dear.name.split(' ')[0];
+        baby.name = nm + ' ' + baby.name.split(' ').slice(1).join(' '); baby.namedFor = dear.id;
+        const how = c.parents.includes(dear.id) || p.parents.includes(dear.id) ? 'grandparent' : dear.parents.includes(c.id) || dear.parents.includes(p.id) ? 'brother or sister' : 'friend';
+        if (baby.name === dear.name || g.colonists.some(k => k !== baby && !k.dead && k.name === baby.name)) baby.name += ' the Younger';
+        g.say(`A child is born to ${c.name} and ${p.name}. They name the baby ${nm}, for the ${how === 'brother or sister' ? 'child' : how} they lost.`, 'good', { x: c.x, y: c.y });
+        for (const k of [c, p]) g.addThought(k, `${nm} lives on in our child`, 6, DAY_TICKS * 4);
+      } else
       g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}.`, 'good', { x: c.x, y: c.y });
       g.addThought(c, 'A new child!', 14, DAY_TICKS * 3); g.addThought(p, 'A new child!', 14, DAY_TICKS * 3);
     }

@@ -977,5 +977,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   dream. The searchers are in the woods at night too, where something may take them. Forced test (4 seeds, dread
   held at 95): 4 walked out, 1 brought home, 2 found dead at dawn.
 
+- [x] **Named for the dead** (not from the plan). `killUnit` now keeps `g.lately` (the last 80 colonists to die: id, name, parents, col, day). At a birth (social.js), if a
+  grandparent, an older child of the couple, or someone either parent held at opinion ≥ 60 died within the last 12
+  days, 60% the baby takes their first name (`baby.namedFor`; " the Younger" if the full name would repeat); the
+  chronicle says for whom, and both parents get +6 "X lives on in our child". A couple names only one child for any one person. Forced test (a much-loved friend killed, fertility on): 2 babies in different families took her name.
+
 ## Known gaps / ideas backlog
 
