@@ -8,6 +8,7 @@ import { SPECS } from '../sim/specs.js';
 import { ERAS } from '../sim/legacy.js';
 import { SCENARIOS, goalList } from '../sim/scenarios.js';
 import { tradeOf, QUARTER } from '../sim/growth.js';
+import { STALLS, surnameOf, livingOf, heirOf } from '../sim/market.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -149,7 +150,8 @@ export class UI {
     $('tab-inspect').addEventListener('click', e => {
       const a = e.target.closest('[data-act]'); if (!a) return;
       const act = a.dataset.act;
-      if (act === 'follow') this.follow = true;
+      if (act === 'follow') { this.follow = true; this.followHouse = null; }
+      else if (act === 'house' && this.selected && this.selected.kind === 'colonist') { this.follow = true; this.followHouse = surnameOf(this.selected); this.hint(`Following the house of ${this.followHouse}. When ${this.selected.name.split(' ')[0]} dies, the camera turns to the heir.`); }
       else if (act === 'goto' && this.selected) { const s = this.selected; this.r.cam.x = s.x; this.r.cam.y = s.y; }
       else { const p = POWERS.find(p => p.id === act); if (p && this.selected) { if (!this.g.director.use(p.id, { unit: this.selected })) this.hint('Not enough influence.'); } }
     });
@@ -200,6 +202,11 @@ export class UI {
     if (this.keys.has('arrowleft')) this.r.cam.x -= sp; if (this.keys.has('arrowright')) this.r.cam.x += sp;
     if (this.keys.has('arrowup')) this.r.cam.y -= sp; if (this.keys.has('arrowdown')) this.r.cam.y += sp;
     if (this.keys.size) { this.follow = false; this.r.clampCam(); }
+    if (this.followHouse && this.selected && this.selected.dead) { // Phase 20: the camera passes to the heir
+      const dead = this.selected, h = heirOf(g, dead, this.followHouse);
+      if (h) { this.selected = h; this.follow = true; this.hint(`${dead.name} is gone. The house of ${this.followHouse} goes on in ${h.name}${h.parents.includes(dead.id) ? `, ${dead.sex === 'f' ? 'her' : 'his'} ${h.sex === 'f' ? 'daughter' : 'son'}` : ''}.`); }
+      else { this.hint(`The house of ${this.followHouse} has come to an end.`); this.followHouse = null; }
+    }
     if (this.selected && (this.selected.dead || (this.selected.def && this.selected.def.w && !g.buildings.has(this.selected.id)))) this.selected = null;
     if (this.follow && this.selected && this.selected.x !== undefined) {
       const s = this.selected; const tx = s.def && s.def.w ? s.x + s.def.w / 2 : s.x, ty = s.def && s.def.w ? s.y + s.def.h / 2 : s.y;
@@ -317,6 +324,7 @@ export class UI {
         <span>Dread</span><span>${dreadWord(col.dread || 0)} <span class="muted">(${Math.round(col.dread || 0)})${(col.graves || []).length ? ` · ${col.graves.length} graves` : ''}${(g.bodies || []).filter(b => b.col === col.id).length ? ` · ${(g.bodies || []).filter(b => b.col === col.id).length} unburied` : ''}</span></span>
         ${(() => { const q = (g.quests || []).find(q => q.col === col.id && q.stage !== 'done'); const L = q && (g.lairs || []).find(l => l.id === q.lair); return q && L ? `<span>Quest</span><span>${q.party.length} bound for ${esc(L.name)} <span class="muted">(${{ gather: 'mustering', march: 'on the road', delve: 'below ground', return: 'coming home' }[q.stage]})</span></span>` : ''; })()}
         ${(() => { const ls = (g.lairs || []).filter(l => l.found && !l.cleared && Math.hypot(l.x - col.cx, l.y - col.cy) < 110); return ls.length ? `<span>Lairs</span><span>${ls.map(l => `<span title="${l.kind}">${esc(l.name)}${l.danger >= 70 ? ' ⚠' : ''}</span>`).join(', ')}</span>` : ''; })()}
+        ${(col.stalls || []).length ? `<span>Market</span><span>${col.stalls.length} stall${col.stalls.length > 1 ? 's' : ''} <span class="muted">(${[...new Set(col.stalls.map(t => STALLS[t.kind].label))].slice(0, 5).join(', ')})${col.fair && col.fair.until > g.tick ? ' · market day!' : ''}</span></span>` : ''}
         ${(col.relics || []).length ? `<span>Relics</span><span>${col.relics.map(esc).join(', ')}</span>` : ''}
         ${(col.named || []).length ? `<span>Remembered</span><span>${col.named.map(n => `<span title="after ${esc(n.for)}">${esc(n.name)}</span>`).join(', ')}</span>` : ''}
         ${col.fishing && col.fishing.size ? `<span>Wild</span><span>${col.fishing.size} fishing spots · ${(g.herds || []).filter(h => Math.hypot(h.x - col.cx, h.y - col.cy) < 55).length} herds near</span>` : ''}
@@ -415,6 +423,15 @@ export class UI {
     return `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>`;
   }
 
+  houseInfo(s) {
+    const g = this.g, H = g.houses && g.houses[surnameOf(s)];
+    if (!H) return '';
+    const living = livingOf(g, H.name).length;
+    return `<h3 class="sec">House of ${esc(H.name)}${this.followHouse === H.name ? ' <span class="muted">(followed)</span>' : ''}</h3>
+      <div class="kv"><span>Founder</span><span>${esc(H.founder)} <span class="muted">(day ${H.founded})</span></span><span>Generation</span><span>${s.gen || 1} of ${H.gen}</span><span>Kin</span><span>${living} living, ${H.dead} dead</span></div>
+      ${H.notes.length ? `<div class="muted" style="font-size:12px">${H.notes.slice(-4).map(n => `day ${n.day}: ${esc(n.text)}`).join('<br>')}</div>` : ''}`;
+  }
+
   inspectTab() {
     const g = this.g, s = this.selected, el = $('tab-inspect');
     if (!s) { el.innerHTML = '<div class="muted">Click a colonist, invader or building.</div>'; return; }
@@ -430,8 +447,9 @@ export class UI {
       <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
       <h3 class="sec">Thoughts</h3>${s.thoughts.length ? s.thoughts.map(t => `<div class="thought"><span>${esc(t.text)}${t.stack > 1 ? ' ×' + t.stack : ''}</span><span class="${t.mood >= 0 ? 'p' : 'n'}">${t.mood > 0 ? '+' : ''}${t.mood}</span></div>`).join('') : '<div class="muted">nothing in particular</div>'}
       <h3 class="sec">Family & friends</h3>${this.social(s)}
+      ${this.houseInfo(s)}
       <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}${home ? (g.colony.quarters || []).filter(q => Math.hypot(q.x - home.x, q.y - home.y) < 9).map(q => ' in ' + esc(q.name)).slice(0, 1).join('') : ''}</span><span>Trade</span><span>${tradeOf(s) ? QUARTER[tradeOf(s)].label.replace(/s$/, '') : '<span class="muted">none yet</span>'}</span><span>Arrived</span><span>day ${s.arrived}</span></div>
-      <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
+      <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="house">Follow the house</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
     } else if (s.kind === 'enemy') {
       const raid = g.raids.get(s.raid);
       h = `<h3 class="sec">${esc(s.name ? s.name + ', ' + s.def.name : s.def.name)}</h3><div class="muted">${raid ? esc(raid.name) : ''}${s.burrowed ? ' · tunnelling' : ''}${s.fleeing ? ' · fleeing' : ''}</div>

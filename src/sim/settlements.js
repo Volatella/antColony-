@@ -238,6 +238,7 @@ function moveCaravan(g, v) {
 
 function arrive(g, v) {
   const from = g.colonies[v.from], to = g.colonies[v.to];
+  if (to) to.visits = (to.visits || 0) + 1; // Phase 20: traffic for the market (market.js)
   if (v.kind === 'settlers') return settle(g, v, to, from);
   if (ARRIVALS[v.kind]) { v.done = true; return ARRIVALS[v.kind](g, v, from, to); }
   if (!to.alive) { v.done = true; return; }

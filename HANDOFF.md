@@ -31,6 +31,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   wild.js                    herds and wolf packs that wear trails; fishing spots and their strain
   dread.js                   bodies, graveyards, the restless dead, dread and the dark woods
   beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
+  market.js                  market stalls, market days and fairs; houses (families) across generations
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
@@ -456,8 +457,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     zoom ≥ 7, listed in the Colony panel as "Remembered"; carried over when towns fuse.
   - Tests (8 seeds × 60 days, sandbox): all survive, 136–272 people (main at the time: 69–267; 1599 vs 1385 in
     all), streets named for the dead on 5 seeds; save round-trip identical; old saves load (herds appear lazily).
-  - Still to do from the old list: a market square that grows stalls with traffic; a camera that follows a family
-    across generations. (Refugee villages and wolves came in Phase 17.)
+  - (The old list's market square and family camera came in Phase 20; refugee villages and wolves in Phase 17.)
 - [x] **Phase 17: The dark** (the user: "start developing in a horror direction"). Horror grows out of the systems,
   not scripts: what is left unburied, what the town fears, what is out in the woods at night.
   - **Bodies & graveyards** (`dread.js`, imports defs + shape only): every colonist who dies leaves a body
@@ -569,7 +569,33 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     a barrow made from a town's graves. First tuning (faster danger, spill at 60) gave up to 10 spills a run;
     now 0–1. Save round-trip identical; old saves load; browser shows no errors.
 
+- [x] **Phase 20: The market square and the great houses** (from the old list: "a market square that grows stalls
+  with traffic; a camera that follows a family across generations"). `src/sim/market.js`, imports defs/shape only.
+  - **Stalls** (`col.stalls: [{x, y, kind, since}]`, decorative, not buildings, so they never block placement or
+    walking; packed up if something is built on the tile). Daily (tick 300 of the day): traffic = footfall within
+    5 of the square / 120 + `col.visits` × 2 + pop / 6 (`col.visits` +1 for every caravan arriving, ×0.85 a day);
+    wanted = traffic / 5 (max 18, none below pop 18, frozen at alert 2; alert 1 is too common to pause trade).
+    One stall opens or closes a day. Spots: 2.5…min(8, 0.45 R) from the centre, free, beside a street, on a worn
+    way (foot ≥ 30) or beside another stall (≤ 2 neighbours). Kind from the town's life: baker/greengrocer always;
+    fishmonger, butcher, woodworker, stonecutter by what people are doing; smith, scribe, brewer if a smithy,
+    library or inn stands; spice merchant and clothier after caravans; charm-sellers at dread ≥ 35; curios with relics.
+  - Effects: ≥ 4 stalls → "A lively market" (+n/2, max +6). Market day when (day + town id) % 7 = 0 and ≥ 5 stalls:
+    `col.fair` for 0.35 day, adults go to the square (task `fair`, 30%, soldiers 10%, once a day), +4 mood; with ≥ 10
+    stalls it is a fair (+8) and, if there are other towns, half the time 1–2 visitors stay.
+  - **Houses** (`g.houses[surname]`: founder, founded, born, dead, gen, notes, ended). `houseBirth` from
+    `spawnColonist` sets `c.gen` from same-surname parents; `houseDeath` from `killUnit`; a house dying out with
+    ≥ 3 generations or ≥ 10 members is mourned. Notes: third generation born, champion anointed, relic brought
+    home, famous deaths. Built lazily from the living on the first tick (old saves).
+  - **UI**: inspector shows the house (founder, generation, kin, notes) and a *Follow the house* button; when the
+    followed person dies the camera turns to the heir (`heirOf`: their children, then siblings, adults, later
+    generations, same town). Colony panel: Market row (stalls, trades, market day). Stalls drawn as striped awnings.
+  - Tests (8 seeds × 60 days): all survive, 84–244 people; capitals reach 15–18 stalls, daughter towns 0–18;
+    market days on every seed, fairs on 7, fair-goers staying on 7; 3 generations in most houses by day 60.
+    Save round-trip identical; old saves load; browser: following a house passed to the son on death, no errors.
+
 ## Known gaps / ideas backlog
 
 - Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
+- Surnames come from a pool of 30, so unrelated families can share a house name (newcomers join an existing
+  house). A larger surname pool or per-founder house ids would fix it.
 - Left power panel scrolls on short screens (more than 40 powers now); consider collapsible groups.

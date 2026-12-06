@@ -10,6 +10,7 @@ import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
 import { questById, lairById, brokeThrough } from './quests.js';
+import { fairGoing, fairSpot } from './market.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -254,6 +255,8 @@ function chooseTask(g, c) {
   }
   if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
   if (c.rest < 15 || (night && c.rest < 80)) return setTask(g, c, { type: 'sleep' });
+  if (fairGoing(g, col) && !c.fairDay && g.rng.chance(c.role === 'soldier' ? 0.1 : 0.3)) { c.fairDay = g.day; return setTask(g, c, { type: 'fair' }); }
+  if (c.fairDay && c.fairDay !== g.day) c.fairDay = 0;
   if (c.role === 'soldier') {
     // peacetime duties
     const r = g.rng.next();
@@ -472,7 +475,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -913,6 +916,13 @@ function runTask(g, c) {
       g.damageBuilding(b, 0.35, null);
       if (g.tick % 15 === 0) g.addFx('hit', b.x + g.rng.next() * b.def.w, b.y + g.rng.next() * b.def.h, 10);
       if (g.tick % 120 === 0 && g.rng.chance(0.3)) g.fire.ignite(b.x, b.y, 100);
+      return;
+    }
+    case 'fair': { // Phase 20: market day on the square (market.js)
+      if (t.stage === 'go') { const i = fairSpot(g, col); if (i < 0) return endTask(g, c); t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move'; }
+      if (t.stage === 'move') { const r = goTo(g, c, rectAt(t.px, t.py, 0), 'f' + t.px + ',' + t.py); if (r !== 'moving') { t.stage = 'browse'; t.t = 0; } if (t.t > 600) endTask(g, c); return; }
+      if (g.tick % 40 === c.id % 40) { c.x += g.rng.range(-0.25, 0.25); if (g.rng.chance(0.3)) g.addFx('chat', c.x, c.y, 30, {}); }
+      if (t.t > 160) { g.addThought(c, col.fair && col.fair.great ? 'Went to the fair' : 'Market day', col.fair && col.fair.great ? 8 : 4, DAY_TICKS); endTask(g, c); }
       return;
     }
     case 'play': {

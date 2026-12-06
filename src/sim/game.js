@@ -24,6 +24,7 @@ import { updateWild, initWild } from './wild.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
+import { updateMarket, houseBirth, houseDeath } from './market.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -212,6 +213,7 @@ export class Game {
   spawnColonist(x, y, opts) {
     const c = this.makeColonistData(x, y, opts);
     this.colonists.push(c);
+    houseBirth(this, c);
     return c;
   }
 
@@ -374,6 +376,7 @@ export class Game {
       this.stats.died++;
       releaseClaims(this, u);
       if (u.inside) leaveBuilding(this, u);
+      houseDeath(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
@@ -450,6 +453,7 @@ export class Game {
     updateDread(this);
     updateBeyond(this);
     updateQuests(this);
+    updateMarket(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);

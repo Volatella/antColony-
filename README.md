@@ -106,6 +106,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   barrow, starving wolves leave a den). Each lair grows more dangerous until its things spill out at night. A town
   that knows of one raises a party of its boldest (a sellsword from the inn may sign on), and they go down: some
   come back with stores, arms and relics (a few of them cursed), some do not come back at all.
+- **Markets and great houses**: stalls open around a town's square where traffic gathers (footfall, caravans,
+  travellers, people), selling what the town does: fish, game, timber, a smith's work, spices where caravans come,
+  charms in a frightened town, curios in one with relics. They close when trade goes quiet. Every seventh day is
+  market day; a big market holds a fair, and some visitors stay. Every family is tracked as a house across its
+  generations: select anyone and *Follow the house*, and when they die the camera passes to their heir.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

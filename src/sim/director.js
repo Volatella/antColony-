@@ -6,6 +6,7 @@ import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveCl
 import { eraMul, eraEvent } from './legacy.js';
 import { wed, sendRelief, defenders, breakBonds } from './diplomacy.js';
 import { stirLair } from './quests.js';
+import { houseNote } from './market.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -145,6 +146,7 @@ export class Director {
       case 'despair': { g.colony.moodBuff = -28; g.colony.moodBuffUntil = g.tick + DAY_TICKS * 2; g.say(pre + 'An ill omen darkens the sky. Whispers of doom spread.', 'bad'); return true; }
       case 'hero': {
         const c = t.unit; if (c.hero) return false;
+        houseNote(g, c, `${c.name} was anointed champion`);
         c.hero = true; c.maxHp *= 3; c.hp = c.maxHp; c.role = 'soldier'; c.skills.combat = Math.max(c.skills.combat, 15);
         g.addFx('heal', c.x, c.y, 80);
         g.say(pre + `${c.name} is anointed Champion of ${g.colony.name}!`, 'good', { x: c.x, y: c.y }); return true;
