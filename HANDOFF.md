@@ -31,6 +31,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   wild.js                    herds and wolf packs that wear trails; fishing spots and their strain
   dread.js                   bodies, graveyards, the restless dead, dread and the dark woods
   beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
+  quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -534,7 +535,41 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     gave 832 people on the big map against 586 on the old size, seeds 1/3/6/7 the reverse, so there is no clear map
     penalty. Seed 1 spiralled into Terror (81 risen) on the big map. Save round-trip identical; old saves load.
 
+- [x] **Phase 19: Lairs, adventurers and quests** (the user: "have 'quests' and stuff for adventurers to go on as
+  well. dungeons and stuff"). `src/sim/quests.js`, imports defs/shape/dread/legacy only. Other modules leave hints
+  instead of importing it (keeps the graph acyclic): dread bumps `col.stirred` when graves stir, beyond sets
+  `col.swallowed`, wild pushes `g.lairHints` when a pack raids; `dailyLairs` turns those into lairs.
+  - **Lairs** (`g.lairs`, lazily created on the first tick so old saves get them): `{id, kind: cave|barrow|ruin|den,
+    x, y, name, danger 0–100, loot, relic, found, cleared, clearedAt, dead}`. Start: up to 3 caves in deep rock and
+    one old barrow, far from the first town. Later: a miner digging out a rock tile outside the walls with ≥14 rock
+    around has 1.5% to break into a cave; a town whose graves stir twice gets "the Barrow of X" on its graveyard; a
+    swallowed town becomes "the Ruins of X"; a starving pack's raid may leave a den. Danger grows daily (barrow
+    0.8 + 0.15 per adventurer who died there, ruin 0.7, cave 0.55, den 0.5; omens speed barrows). At ≥ 70, each
+    night a lair may spill (chance (D−60)/220): 1 + D/25 risen/wolves/bears/raiders as a raid "Things from X" on the
+    nearest town within 110, danger −30. Hidden until a colonist comes within 7 tiles (or it spills). A cleared lair
+    may be reoccupied after 24 days. Lairs are drawn (cave mouth, barrow mound, den, ruin walls; purple glow at ≥70),
+    named in italics, and dotted on the minimap.
+  - **Quests** (`g.quests`): daily, a town (pop ≥ 16, no alert or rout, none in 3 days) picks the found lair within
+    110 with the best (threat × 1.5 + greed) / (1 + d/40), threat = danger ≥ 40 and it's the nearest town, greed =
+    relic 30 + loot/8. Party 3–6 (by danger, ≤ 15% of pop) of the best fighters (combat, soldier, brave, hero,
+    kills, earlier quests, restless young); half the time a sellsword at the town's inn joins. Stages: gather (at
+    the inn or keep; cancelled at alert 2) → march (task `quest`, exempt from interrupts; provisions keep them fed)
+    → delve (`c.delving`: hidden, not updated, out of the spatial hash; rounds every 70 ticks: each member may be
+    hurt with D/(D+P)×0.5, P = Σ power, D = 20 + danger×2.2 (+15 caves); the lair loses P/18 danger; up to 9
+    rounds; they break below 2 people or 35% average hp) → return (haul to stores, +2.5 combat, thought, deed
+    for a relic, −8 dread when cleared). Nobody comes back: +8 dread. The dead stay below and feed a barrow.
+  - **Relics** (`col.relics`): mood thought daily; some calm dread (the Saint's Lamp), some are cursed and add dread
+    (the Black Mirror, the Weeping Idol).
+  - **Director power** "Stir the Deep" (key `` ` ``, 18): wakes the nearest lair within 25 (+40 danger, found) or
+    opens a new one there (cave on rock, den in forest, barrow elsewhere).
+  - UI: Colony panel shows the current quest and stage, the known lairs near the town (⚠ at ≥ 70) and relics;
+    adventurers carry a red pennant; status "On a quest".
+  - Tests (8 seeds × 60 days): all realms survive, 50–184 people (main on the same seeds varies as much, e.g.
+    53–140 on seeds 3/5/6); quests posted on 6 seeds, 18 delves, 11 won, 6 beaten, 4 relics, 4 caverns broken into,
+    a barrow made from a town's graves. First tuning (faster danger, spill at 60) gave up to 10 spills a run;
+    now 0–1. Save round-trip identical; old saves load; browser shows no errors.
+
 ## Known gaps / ideas backlog
 
 - Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
-- Left power panel scrolls on short screens (23 powers now); consider collapsible groups.
+- Left power panel scrolls on short screens (more than 40 powers now); consider collapsible groups.

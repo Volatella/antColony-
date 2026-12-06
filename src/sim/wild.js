@@ -209,6 +209,7 @@ function packRaid(g, k) {
     }
     if (!n) return false;
     raid.size = raid.alive = n; raid.list = new Array(n).fill('wolf');
+    (g.lairHints || (g.lairHints = [])).push({ kind: 'den', x: Math.round(k.den ? k.den.x : k.x), y: Math.round(k.den ? k.den.y : k.y) });
     g.raids.set(raid.id, raid);
     const dir = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][((Math.round(Math.atan2(k.y - col.cy, k.x - col.cx) / (Math.PI / 4)) % 8) + 8) % 8];
     g.say(`Starving wolves, ${n} of them, come down on ${col.name} from the ${dir}. The game they lived on is gone.`, 'bad', { x: Math.round(k.x), y: Math.round(k.y) });

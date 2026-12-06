@@ -243,9 +243,10 @@ export class Renderer {
       ctx.fillStyle = '#e8dccb'; ctx.beginPath(); ctx.arc(b.x + 0.85, b.y + 0.66, 0.1, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(110,10,10,0.5)'; ctx.beginPath(); ctx.ellipse(b.x + 0.4, b.y + 0.7, 0.3, 0.12, 0, 0, 7); ctx.fill();
     }
+    for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
-    for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
+    for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
@@ -434,6 +435,10 @@ export class Renderer {
       ctx.fillRect(x - 0.12, y - r - 0.24, 0.24, 0.2);
     }
     if (c.hp < c.maxHp) this.hpBar(ctx, x, y - r - 0.1, c.hp / c.maxHp);
+    if (c.task && c.task.type === 'quest' && z > 9) { // an adventurer's pennant
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.lineTo(x - 0.22, y - r - 0.45); ctx.stroke();
+      ctx.fillStyle = '#c23b3b'; ctx.beginPath(); ctx.moveTo(x - 0.22, y - r - 0.45); ctx.lineTo(x + 0.08, y - r - 0.35); ctx.lineTo(x - 0.22, y - r - 0.25); ctx.fill();
+    }
     if (c.breakUntil > this.g.tick) { ctx.fillStyle = '#d070ff'; ctx.font = '0.6px sans-serif'; ctx.fillText('?', x - 0.12, y - 0.4); }
     if (ui && ui.selected === c) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.15, 0, 7); ctx.stroke();
@@ -544,6 +549,32 @@ export class Renderer {
   }
 
   // Phase 17: a wolf pack, loping in a loose file when on the hunt
+  drawLair(ctx, L, z) { // Phase 19: a cave mouth, a barrow mound, a den, a haunted ruin
+    const x = L.x + 0.5, y = L.y + 0.5, lw = 1 / z, live = !L.cleared;
+    if (z < 6) { ctx.fillStyle = live ? '#8a3a9a' : '#6a6a6a'; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); return; }
+    if (L.kind === 'barrow') {
+      ctx.fillStyle = '#5d6b48'; ctx.beginPath(); ctx.ellipse(x, y, 1.6, 0.9, 0, Math.PI, 0); ctx.lineTo(x + 1.6, y + 0.2); ctx.lineTo(x - 1.6, y + 0.2); ctx.fill();
+      ctx.fillStyle = '#7a7a70'; ctx.fillRect(x - 0.4, y - 0.55, 0.8, 0.75);
+      ctx.fillStyle = live ? '#0c0c10' : '#3a3a3a'; ctx.fillRect(x - 0.25, y - 0.4, 0.5, 0.6);
+    } else if (L.kind === 'cave') {
+      ctx.fillStyle = '#5a5a60'; ctx.beginPath(); ctx.ellipse(x, y + 0.1, 1.4, 0.9, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = live ? '#08080c' : '#2a2a2e'; ctx.beginPath(); ctx.ellipse(x, y + 0.25, 0.7, 0.5, 0, Math.PI, 0); ctx.lineTo(x + 0.7, y + 0.5); ctx.lineTo(x - 0.7, y + 0.5); ctx.fill();
+    } else if (L.kind === 'den') {
+      ctx.fillStyle = '#4a3a2a'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 1, 0.6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d8cdb8'; for (let j = 0; j < 4; j++) ctx.fillRect(x - 0.8 + j * 0.45, y + 0.6 + (j % 2) * 0.15, 0.3, 0.07);
+      ctx.fillStyle = live ? '#0c0a08' : '#3a3028'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 0.45, 0.3, 0, 0, 7); ctx.fill();
+    } else {
+      ctx.fillStyle = '#7a6e60'; for (const [dx, dy, w, h] of [[-1.3, -0.6, 0.35, 1.2], [0.9, -0.3, 0.35, 0.9], [-1.3, 0.5, 2.5, 0.3], [-0.2, -0.9, 0.35, 0.6]]) ctx.fillRect(x + dx, y + dy, w, h);
+      ctx.fillStyle = live ? '#0c0c10' : '#3a3a3a'; ctx.fillRect(x - 0.3, y - 0.1, 0.5, 0.5);
+    }
+    if (live && L.danger >= 70) { ctx.fillStyle = `rgba(150,40,190,${0.15 + 0.1 * Math.sin(this.g.tick * 0.05 + L.id)})`; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); }
+    if (z >= 5) {
+      ctx.font = `italic ${Math.max(0.55, 11 / z)}px serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(L.name, x + lw, y + 1.7 + lw);
+      ctx.fillStyle = live ? '#d8b8e8' : '#bbb'; ctx.fillText(L.name, x, y + 1.7); ctx.textAlign = 'left';
+    }
+  }
+
   drawPack(ctx, k, z) {
     const t = this.g.tick, hunting = !!k.prey;
     for (let j = 0; j < k.n; j++) {
@@ -837,8 +868,9 @@ export class Renderer {
       mc.fillRect(b.x, b.y, b.def.w, b.def.h);
     }
     mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
-    mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
+    mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead && !c.delving) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     for (const v of g.caravans) if (!v.done) { mc.fillStyle = v.color; mc.fillRect((v.x | 0) - 1, (v.y | 0) - 1, 3, 3); }
+    for (const L of g.lairs || []) if (L.found) { mc.fillStyle = L.cleared ? '#888' : '#c050e0'; mc.fillRect(L.x - 1, L.y - 1, 3, 3); }
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
