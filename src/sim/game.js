@@ -35,7 +35,7 @@ import { updateOutlaws } from './outlaw.js';
 import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
-import { updateBynames } from './bynames.js';
+import { updateBynames, rememberDead } from './bynames.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -395,6 +395,7 @@ export class Game {
       releaseClaims(this, u);
       if (u.inside) leaveBuilding(this, u);
       houseDeath(this, u);
+      rememberDead(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       famousDeath(this, u, how);
       this.say(`${u.name}${u.byname ? ' ' + u.byname : ''}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });

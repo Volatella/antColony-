@@ -59,3 +59,38 @@ export function bynameTale(g, b) {
   const c = g.rng.pick(near);
   return `${g.rng.pick(['they drink to', 'they laugh about', 'they tell of', 'they speak low of'])} ${known(c)} of ${g.colonies[c.col] ? g.colonies[c.col].name : 'the town'}, ${c.bynameWhy}`;
 }
+
+// ---- namesakes: a child may be named for a dead forebear, or for a town's famous dead ----
+// g.dead: id -> { first, sex, byname, parents, col, day } (the colonist list forgets the dead; this keeps enough)
+export function rememberDead(g, u) {
+  const D = g.dead || (g.dead = new Map());
+  D.set(u.id, { first: first(u), sex: u.sex, byname: u.byname || null, parents: u.parents || [], col: u.col, day: g.day });
+  if (D.size > 600) D.delete(D.keys().next().value);
+}
+
+const KIN = { gp: ['grandmother', 'grandfather'], au: ['aunt', 'uncle'], sib: ['sister', 'brother'] };
+
+// called at a birth, after the baby exists: maybe rename it for someone gone; returns the phrase for the chronicle
+export function nameFor(g, baby, mother, father) {
+  const D = g.dead; if (!D || !D.size) return null;
+  const par = [mother, father], pids = new Set(par.map(p => p.id));
+  const gpar = new Set(par.flatMap(p => p.parents || []));
+  const opts = [];
+  for (const [id, d] of D) {
+    if (d.sex !== baby.sex) continue;
+    const f = d.sex === 'f' ? 0 : 1;
+    if (gpar.has(id)) opts.push([d, KIN.gp[f], 3]);
+    else if (d.parents.some(q => pids.has(q))) opts.push([d, KIN.sib[f], 2]);
+    else if (d.parents.some(q => gpar.has(q))) opts.push([d, KIN.au[f], 1.5]);
+    else if (d.byname && d.col === baby.col && g.day - d.day < 48) opts.push([d, null, 0.6]);
+  }
+  if (!opts.length || !g.rng.chance(0.55)) return null;
+  let tot = opts.reduce((s, o) => s + o[2], 0), r = g.rng.next() * tot, pick = opts[0];
+  for (const o of opts) { r -= o[2]; if (r <= 0) { pick = o; break; } }
+  const [d, kin] = pick;
+  const nm = `${d.first} ${baby.name.split(' ').slice(1).join(' ')}`;
+  if (g.colonists.some(c => !c.dead && c !== baby && c.name === nm)) return null;
+  baby.name = nm; baby.namesake = `${d.first}${d.byname ? ' ' + d.byname : ''}`;
+  for (const p of par) g.addThought(p, `Named the child for ${baby.namesake}`, 3, DAY_TICKS * 2);
+  return kin ? `named for ${baby.sex === 'f' ? 'her' : 'his'} ${kin}, ${baby.namesake}` : `named for ${baby.namesake}, whom the town remembers`;
+}

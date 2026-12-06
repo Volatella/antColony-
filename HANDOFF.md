@@ -938,10 +938,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     Grim, the Builder…), 2+ quests (the Wanderer), 6+ children (Mother/Father-of-Many), 7+ inn nights
     (`c.innNights`; the Thirsty, Alebelly), 12+ burials (`c.burials`; Gravedigger), age 72+ (the Old, Greybeard).
     No two people in one town share first name + byname. Proud bynames give a mood thought. `known(c)` and
-    `fullName(c)` are exported for other systems to use (tales, feuds, songs: none use them yet).
+    `fullName(c)` are exported for other systems to use. Inns (places.js) tell of a bynamed person within 90 tiles
+    40% of the time, or whenever no named place is near ("At the Wayfarer they drink to Folke Wolfbane of …").
+  - **Namesakes** (`nameFor`, `rememberDead` in bynames.js): the colonist list forgets the dead, so `g.dead` keeps
+    the last 600 (first name, sex, byname, parents, town, day). At a birth (social.js), 55% of the time a child of
+    the same sex as a dead grandparent (weight 3), sibling (2), aunt or uncle (1.5) or a bynamed townsman dead within
+    two years (0.6) takes that first name: "named for her grandmother, Halla the Old". `c.namesake` shows in the
+    inspector; the parents get +3.
 
 ## Known gaps / ideas backlog
 
-- Bynames could feed into other systems: tales at the inns, house histories, feuds ("the Butcher" is hated by the
-  families of those slain), children named after famous bynamed forebears.
+- Bynames could feed further: house histories, feuds ("the Butcher" hated by the families of those slain), songs.
 
