@@ -1,4 +1,5 @@
-import { T, DAY_TICKS, SETTLEMENT_NAMES, ENEMIES } from './defs.js';
+import { T, DAY_TICKS, ENEMIES } from './defs.js';
+import { townName } from './names.js';
 import { releaseClaims, leaveBuilding, wear } from './colonist.js';
 import { isChild } from './social.js';
 import { addDeed, eraAdd } from './legacy.js';
@@ -61,7 +62,7 @@ function village(g, from, sc) {
     if (site) break;
   }
   if (!site) return back();
-  const col = g.makeColony(site.x, site.y, newName(g), null, { wood: 30, stone: 0, iron: 0, food: Math.min(120, Math.floor((from.res.food || 0) * 0.15)) + 40, weapons: 0, armor: 0 });
+  const col = g.makeColony(site.x, site.y, newName(g, site, from, people), null, { wood: 30, stone: 0, iron: 0, food: Math.min(120, Math.floor((from.res.food || 0) * 0.15)) + 40, weapons: 0, armor: 0 });
   col.tech.done = from.tech.done.slice();
   col.refugeOf = from.id;
   g.within(from, () => { for (const c of people) { releaseClaims(g, c); if (c.inside) leaveBuilding(g, c); } });
@@ -146,11 +147,9 @@ export function findSite(g, from, near = null) {
   return best;
 }
 
-function newName(g) {
-  const used = new Set(g.colonies.map(c => c.name));
-  const free = SETTLEMENT_NAMES.filter(n => !used.has(n));
-  return free.length ? g.rng.pick(free) : `New ${g.rng.pick(SETTLEMENT_NAMES)}`;
-}
+// names.js: named for the land at the site, or for whoever led them there, or for the town they came from
+const leaderOf = people => { const a = people.filter(c => !isChild(c)).sort((x, y) => y.age - x.age)[0]; return a ? a.name : null; };
+function newName(g, site, from, people) { return townName(g, site.x, site.y, { mother: from ? from.name : null, founder: leaderOf(people || []) }); }
 
 // Pick the settlers: young couples with their children, a few soldiers, a handful of the restless.
 export function launchSettlers(g, from, site, forced = false) {
@@ -172,7 +171,7 @@ export function launchSettlers(g, from, site, forced = false) {
   const riders = [...picked];
   const res = col.res, take = (k, f, cap) => { const n = Math.min(cap, Math.floor((res[k] || 0) * f)); res[k] -= n; return n; };
   const cargo = { wood: take('wood', 0.35, 220), stone: take('stone', 0.3, 120), food: take('food', 0.3, 260), iron: take('iron', 0.25, 40), weapons: take('weapons', 0.3, 8), armor: 0 };
-  const name = site.ruin ? site.ruin.name : newName(g);
+  const name = site.ruin ? site.ruin.name : newName(g, site, col, riders);
   const dest = g.makeColony(site.x, site.y, name, col, { wood: 0, stone: 0, iron: 0, food: 0, weapons: 0, armor: 0 });
   if (site.ruin) { dest.ruinOf = site.ruin.id; site.ruin.resettled = dest.id; dest.color = site.ruin.color; }
   const start = gateToward(g, col, site);
