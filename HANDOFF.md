@@ -956,5 +956,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   Seed 5, 40 days: the capital, sitting on 1500–2000 food, rose to a swarm by day 29, had a fever on day 38, then
   two rat hunts; the poorer daughters' rats died out.
 
+- [x] **Crows and scarecrows** (not from the plan). `src/sim/crows.js` (imports defs, dread); spawns every 300 ticks,
+  flocks move every 5. `g.crows = [{ id, kind, col, x, y, tx, ty, n, until, ate, bid, landed, leaving }]`, at most 6.
+  - Carrion: a body lying 0.08 days with no flock within 12 (20% a check) draws 6–16 crows for up to 1.5 days, until
+    the bodies there are gone; a town within ringR + 25 gets dread +1 ("Crows gather over the dead outside X").
+  - Fields (summer, autumn): a town with 6+ fields past 0.45 growth, 12% a check, one flock a town: 10–30 crows on a
+    ripe field for up to 0.6 days, eating 0.0012 × n / 10 growth per 5 ticks off each field in a 3×3. Anyone outdoors
+    within 4 puts them up (60% they settle on another ripe field within 25, else they go), so worked fields lose little.
+  - Scarecrows (`col.scarecrows [{ x, y, day }]`, ≤ 8, last 30 days): when a flock leaves a town whose `cropLoss` has
+    reached 0.8, the nearest grown-up puts one up where it fed (or dresses the old one anew). A flock will not come
+    down within 5 of one 90% of the time while it is under 10 days old, 35% after (the crows learn).
+  - Renderer `drawCrows` (wheeling Vs, hopping birds when landed), `drawScarecrow` (drawn live, not in the building
+    layer). Seed 11, 24 days: 4 carrion flocks, 3 field flocks, 2 scarecrows.
+
 ## Known gaps / ideas backlog
 
