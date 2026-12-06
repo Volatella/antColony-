@@ -45,7 +45,7 @@ function daily(g) {
   for (const P of g.places || []) {
     // does an old place begin to walk?
     if (!P.haunt && g.day - P.day >= 3) {
-      const p = P.kind === 'battle' ? 0.004 * Math.min(6, (P.kills || 8) / 6) : P.kind === 'rest' ? 0.006 : 0;
+      const p = P.kind === 'battle' ? 0.012 * Math.min(4, (P.kills || 8) / 8) : P.kind === 'rest' ? 0.012 : 0;
       if (p && g.rng.chance(p * (g.legacy && g.legacy.era === 'omens' ? 2.5 : 1))) {
         haunt(g, P, P.kind === 'battle' ? `the dead of ${P.name}` : `${P.name.replace(/'s .*/, '')}, who died hard`);
         g.say(`Shepherds will not take their flocks past ${P.name} any more. Something walks there at night.`, 'warn', { x: P.x, y: P.y });
