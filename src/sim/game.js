@@ -36,6 +36,7 @@ import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
 import { onBurnedDown, fireLoreDaily } from './firelore.js';
+import { onStarved, leanDaily } from './lean.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -401,6 +402,7 @@ export class Game {
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
+      if (how === 'starvation') onStarved(this, this.colony);
       this.stats.memorial.push({ col: this.colony.name, name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
@@ -491,7 +493,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
-    if (this.tick % DAY_TICKS === 47) fireLoreDaily(this);
+    if (this.tick % DAY_TICKS === 47) { fireLoreDaily(this); leanDaily(this); }
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); updateRout(this, col); }
     this.use(cap);

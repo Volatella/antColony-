@@ -6,6 +6,7 @@ import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
 import { isFishingSpot } from './wild.js';
 import { beyondDaily } from './beyond.js';
 import { extraWells, wellWant, maybeSlate } from './firelore.js';
+import { farmMul, extraStores } from './lean.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -325,7 +326,7 @@ export class Planner {
       else { const k = this.placeInner('keep'); if (k) k.prioBoost = 2.5; }
     }
     if (beds < pop + 3 && !pending('house')) wants.push(['house', 1.6]);
-    if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
+    if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) + extraStores(col) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
     if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) + extraWells(col) && !pending('well')) wants.push(['well', 1.1]);
@@ -382,7 +383,7 @@ export class Planner {
     const g = this.g, w = g.world, col = g.colony;
     const pop = this.pop;
     let farms = 0; for (const b of g.owned()) if (b.crop) farms++;
-    const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25)) + 10);
+    const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25) * farmMul(col)) + 10);
     if (farms >= want) return;
     const R = col.ringR;
     let best = null, bs = 0;

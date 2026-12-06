@@ -36,6 +36,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
   firelore.js                towns that burned remember: wells dug on the scars, slate roofs
+  lean.js                    towns that went hungry remember: more fields, an extra storehouse
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
@@ -936,6 +937,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     (`bodyVariant` 's').
   - A/B 8 seeds × 30 days vs main: 909 vs 752 alive, 23 vs 20 towns, burn deaths 4 vs 10 (most of the pop gap is
     chaotic divergence; no regression). Saves round-trip; browser loads with no errors.
+  - **Lean years** (`src/sim/lean.js`): each dawn with empty stores (+0.7) and each starvation death (+1) raise
+    `col.hungerLore` (cap 6, −0.05 a day while fed). From 2 the chronicle says the town will remember; farms wanted
+    × (1 + 0.06 lore) (`farmMul` in `planFarms`), and from 3 one extra storehouse (`extraStores`). With both
+    features: 867 vs 752 alive over the same 8 seeds × 30 days.
 
 ## Known gaps / ideas backlog
 
