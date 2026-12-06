@@ -944,6 +944,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     night): suspicion +6 in `col.hunt.sus`, and the chronicle says so.
   - Old age at 10–14 years (a year is 2 days, as for people: 20–28 days). Inspector row "Dog".
   - Renderer `drawDog` (brown; strays grey). 30 days on seed 7: 14 dogs, all owned; save round-trip mid-run OK.
+    Seed 5, 26 days: 38 barks, 4 bites.
 
 ## Known gaps / ideas backlog
 

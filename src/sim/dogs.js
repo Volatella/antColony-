@@ -11,14 +11,13 @@ import { DAY_TICKS } from './defs.js';
 // colonist c.warned (tick a dog's bark was heard; colonist.js flees from further away).
 
 const DOG_NAMES = ['Brindle', 'Ash', 'Fen', 'Bran', 'Moss', 'Tuck', 'Grip', 'Nell', 'Smoke', 'Rook', 'Bess', 'Fly', 'Hob', 'Juno', 'Kip', 'Lass', 'Midge', 'Patch', 'Rags', 'Sable', 'Thistle', 'Wolf', 'Bramble', 'Cinder', 'Dusk', 'Flint', 'Gyp', 'Holdfast', 'Pip', 'Shadow'];
-const YEAR = 24;
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 const adults = (g, col) => g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id && c.age >= 16);
 const dogOf = (g, c) => (g.dogs || []).find(d => d.owner === c.id);
 
 function newDog(g, col, owner, x, y) {
-  const d = { id: g.nextId++, name: g.rng.pick(DOG_NAMES), col: col.id, owner: owner ? owner.id : 0, x, y, born: g.day, hp: 30, cd: 0, trail: [], mourn: 0, barkAt: -1e9, howlDay: -1, life: g.rng.int(10, 14) * YEAR / 2 };
+  const d = { id: g.nextId++, name: g.rng.pick(DOG_NAMES), col: col.id, owner: owner ? owner.id : 0, x, y, born: g.day, hp: 30, cd: 0, trail: [], mourn: 0, barkAt: -1e9, howlDay: -1, life: g.rng.int(10, 14) * 2 };
   g.dogs.push(d);
   return d;
 }
