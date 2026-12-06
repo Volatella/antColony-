@@ -20,9 +20,12 @@ function campSpot(g, x, y) {
     const near = g.colonies.some(c => (c.alive || c.keepWasBuilt) && Math.hypot(c.cx - px, c.cy - py) < c.ringR + 26);
     if (near) continue;
     let wood = 0; for (let yy = py - 3; yy <= py + 3; yy++) for (let xx = px - 3; xx <= px + 3; xx++) if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.FOREST) wood++;
-    if (wood > bs) { bs = wood; best = w.idx(px, py); }
+    if (wood < 12) continue;
+    let road = 0; if (w.foot) for (let yy = py - 12; yy <= py + 12; yy += 2) for (let xx = px - 12; xx <= px + 12; xx += 2) if (w.inb(xx, yy)) road += Math.min(40, w.foot[w.idx(xx, yy)]);
+    const sc = wood + Math.min(40, road / 25); // in cover, but within reach of a road
+    if (sc > bs) { bs = sc; best = w.idx(px, py); }
   }
-  return best < 0 || bs < 12 ? null : { x: best % g.world.W, y: (best / g.world.W) | 0 };
+  return best < 0 ? null : { x: best % g.world.W, y: (best / g.world.W) | 0 };
 }
 
 const camps = g => (g.lairs || []).filter(L => L.kind === 'camp');
@@ -85,7 +88,7 @@ function daily(g) {
     if (L.outlaws.length && g.rng.chance(0.04 + Math.min(0.08, (L.robbed || 0) * 0.01))) L.outlaws.push({ name: `${g.rng.pick(FIRST_NAMES)} the ${g.rng.pick(['Red', 'Lame', 'Bastard', 'Fox', 'Silent', 'Tall', 'Hungry'])}`, from: '', why: 'a drifter', day: g.day });
     // a camp that is down to nobody breaks up
     if (!L.outlaws.length) { L.cleared = true; L.clearedAt = g.day; if (L.found) g.say(`The camp in ${L.name} stands empty; its fires are cold.`, 'info', { x: L.x, y: L.y }); continue; }
-    L.danger = Math.min(100, 8 + L.outlaws.length * 10 + (L.robbed || 0) * 2);
+    L.danger = Math.min(100, 8 + L.outlaws.length * 7 + (L.robbed || 0) * 2);
   }
 }
 
@@ -112,8 +115,8 @@ export function updateOutlaws(g) {
   for (const L of camps(g)) {
     if (L.cleared || (L.outlaws || []).length < 3) continue;
     for (const v of g.caravans) {
-      if (v.done || v.robbed || v.kind === 'settlers' || v.kind === 'aid' || Math.hypot(v.x - L.x, v.y - L.y) > 22) continue;
-      if (g.rng.chance(0.06 + L.outlaws.length * 0.01)) rob(g, L, v);
+      if (v.done || v.robbed || v.kind === 'settlers' || v.kind === 'aid' || Math.hypot(v.x - L.x, v.y - L.y) > 45) continue;
+      if (g.rng.chance(0.03 + L.outlaws.length * 0.005)) rob(g, L, v);
     }
   }
 }
