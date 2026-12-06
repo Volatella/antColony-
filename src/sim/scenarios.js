@@ -1,4 +1,5 @@
-import { DAY_TICKS, SETTLEMENT_NAMES } from './defs.js';
+import { DAY_TICKS } from './defs.js';
+import { townName } from './names.js';
 import { findSite, addRelation, allied } from './settlements.js';
 
 // Phase 11: scenarios & goals. A scenario shapes the start (how many towns, how many settlers, what the clans
@@ -52,12 +53,11 @@ export const SCENARIOS = {
     name: 'A Realm Divided', blurb: 'Three towns share the land: the capital, a friendly neighbour and a proud rival. Marriage, alliance or the sword may bind them, or not.',
     setup(g) {
       const cap = g.colony, rnd = g.rng;
-      const names = SETTLEMENT_NAMES.filter(n => n !== cap.name);
       const made = [];
       for (let k = 0; k < 2; k++) {
         const site = findSite(g, cap);
         if (!site) continue;
-        const col = g.makeColony(site.x, site.y, rnd.pick(names.filter(n => !g.colonies.some(c => c.name === n))), null, { wood: 220, stone: 80, iron: 10, food: 240, weapons: 0, armor: 0 });
+        const col = g.makeColony(site.x, site.y, townName(g, site.x, site.y), null, { wood: 220, stone: 80, iron: 10, food: 240, weapons: 0, armor: 0 });
         g.within(col, () => g.found(11, 2));
         made.push(col);
       }

@@ -852,5 +852,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   archers). Test: 6 levy archers vs a manned watchtower for 30 s: before, 25 shots at the garrison, 0 damage; after,
   the tower 460 → 345 and 2 hits on defenders.
 
+- [x] **Town names from the land** (user request: better random town names). `src/sim/names.js` (`townName(g, x, y,
+  { founder, mother })`), replacing the 18 fixed `SETTLEMENT_NAMES` for daughter towns, survivors' villages and the
+  Realm Divided scenario (the capital keeps the name typed on the title screen).
+  - Reads the ground within 9 tiles (woods, water, rock, rich soil, open land) and picks a lie weighted by it, then
+    builds a name from matching parts: Alderthorpe, Swanmouth, Crowscar, Elmhurst, Coldtor, Barley Fields.
+  - 14%: the founder's steading (the oldest grown settler): "Hallaworth", "Halla's Folly". 8%: after the mother
+    town: "Little Dunmere", "Dunmere End". 14%: two words, possessive only for creatures and kings ("Lark's Rise",
+    "Rush Crossing").
+  - Joins wear down ("Kings" + "stead" → Kingstead, no tripled letters); no two towns share a name or the same first
+    four letters (except a daughter with her mother's name).
+
 ## Known gaps / ideas backlog
 
