@@ -18,7 +18,7 @@ import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentL
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
 import { specMul } from './specs.js';
 import { rIn } from './shape.js';
-import { fadeWishes } from './growth.js';
+import { fadeWishes, floodDaily } from './growth.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 240, MAP_H = 176;
@@ -435,6 +435,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
+    if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); }
     this.use(cap);
     updateSettlements(this);

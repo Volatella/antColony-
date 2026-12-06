@@ -84,11 +84,12 @@ export function findSite(g, from, near = null) {
     let ok = true;
     for (const o of g.colonies) if ((o.alive || o.keepWasBuilt) && Math.hypot(o.cx - x, o.cy - y) < (near ? 40 : 56) + o.ringR * 0.3) { ok = false; break; }
     if (!ok) continue;
-    let open = 0, n = 0, wood = 0, stone = 0, water = 0;
+    let open = 0, n = 0, wood = 0, stone = 0, water = 0, trod = 0;
     for (let yy = y - 9; yy <= y + 9; yy++) for (let xx = x - 9; xx <= x + 9; xx++) {
       if (!w.inb(xx, yy)) continue;
       const d = Math.hypot(xx - x, yy - y); if (d > 9) continue;
       const i = w.idx(xx, yy), t = w.terrain[i]; n++;
+      if (w.foot && w.foot[i] > 40) trod++; else if (t === T.ROAD || t === T.BRIDGE) trod++;
       if (w.bgrid[i]) { if (d < 4) { ok = false; } continue; }
       if (t === T.GRASS || t === T.FERTILE || t === T.DIRT || t === T.SAND || t === T.FOREST || t === T.ASH) open++;
     }
@@ -100,7 +101,7 @@ export function findSite(g, from, near = null) {
       const t = w.terrain[w.idx(xx, yy)];
       if (t === T.FOREST) wood++; else if (t === T.ROCK || t === T.ORE) stone++; else if (t === T.WATER) water++;
     }
-    const sc = open / n * 20 + Math.min(wood, 10) * 0.8 + Math.min(stone, 6) * 1.2 + Math.min(water, 3) - Math.abs(dFrom - 72) * 0.12 + g.rng.range(0, 3);
+    const sc = open / n * 20 + Math.min(wood, 10) * 0.8 + Math.min(stone, 6) * 1.2 + Math.min(water, 3) - Math.abs(dFrom - 72) * 0.12 + Math.min(trod, 24) * 0.25 + g.rng.range(0, 3); // towns grow where feet and wheels already go
     if (sc > bs) { bs = sc; best = { x, y }; }
   }
   return best;

@@ -7,6 +7,7 @@ import { Extras } from './ui/extras.js';
 import { Sound } from './ui/audio.js';
 import { Skip } from './ui/skip.js';
 import { Summary } from './ui/summary.js';
+import { Timelapse } from './ui/timelapse.js';
 
 const $ = id => document.getElementById(id);
 
@@ -38,6 +39,7 @@ app.extras = new Extras(app);
 app.sound = new Sound();
 app.skip = new Skip(app);
 app.summary = new Summary(app);
+app.lapse = new Timelapse(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize); resize();
@@ -63,6 +65,7 @@ function loop(now) {
     app.ui.update();
     app.extras.update(now);
     app.summary.update();
+    app.lapse.update(now);
     app.sound.update(app.game, app.renderer, app.speed);
     if (++mmFrame % 15 === 0) app.renderer.renderMinimap($('minimap'));
   }
