@@ -21,8 +21,9 @@ export function startFeud(g, a, b, cause, at) {
   if (!a || !b || a === b || !big(g, a) || !big(g, b)) return null;
   const f0 = feudOf(g, a, b);
   if (f0) { f0.heat = Math.min(100, f0.heat + 25); return f0; }
-  if (!adultsOf(g, a).length || !adultsOf(g, b).length) return null;
-  const f = { id: g.nextId++, a, b, since: g.day, cause, heat: 55, blood: 0, owes: '', ended: 0, how: '' };
+  if (adultsOf(g, a).length < 3 || adultsOf(g, b).length < 3) return null; // only houses of some standing feud
+  if (feuds(g).filter(f => !f.ended).length >= 3) return null;
+  const f = { id: g.nextId++, a, b, since: g.day, cause, heat: 70, blood: 0, owes: '', ended: 0, how: '' };
   feuds(g).push(f);
   g.say(`Bad blood between the houses of ${a} and ${b}: ${cause}.`, 'warn', at);
   for (const sn of [a, b]) { const c = adultsOf(g, sn)[0]; if (c) houseNote(g, c, `feud with the house of ${sn === a ? b : a} (${cause})`); }
@@ -45,9 +46,11 @@ export function brawled(g, c, o) {
     if (f) { f.owes = surnameOf(alive); f.blood++; }
     return;
   }
+  const f = feudOf(g, a, b);
+  if (f) { f.heat = Math.min(100, f.heat + 6); return; } // every fight feeds it
   const G = g.grudges || (g.grudges = {}), k = key(a, b);
   G[k] = (G[k] || 0) + 1;
-  if (G[k] >= 3 && !feudOf(g, a, b)) { G[k] = 0; startFeud(g, a, b, `their people keep coming to blows`, at); }
+  if (G[k] >= 4) { G[k] = 0; startFeud(g, a, b, `their people keep coming to blows`, at); }
 }
 
 // skin.js: an innocent was hanged on the town's say; their house blames the steward's
@@ -101,13 +104,15 @@ function moveAway(g, f) {
 }
 
 function daily(g) {
+  const G = g.grudges || {}; // old scores fade
+  for (const k of Object.keys(G)) { G[k] *= 0.93; if (G[k] < 0.5) delete G[k]; }
   for (const f of feuds(g)) {
     if (f.ended) continue;
     const at = g.colonies[0] ? { x: g.colonies[0].cx, y: g.colonies[0].cy } : undefined;
     if (!big(g, f.a) || !big(g, f.b) || !adultsOf(g, f.a).length || !adultsOf(g, f.b).length) { endFeud(g, f, `the house of ${big(g, f.a) && adultsOf(g, f.a).length ? f.b : f.a} is no more`, at); continue; }
     // do they still live near each other?
     const shared = g.colonies.filter(c => c.alive && adultsOf(g, f.a, c.id).length && adultsOf(g, f.b, c.id).length);
-    f.heat = Math.max(0, f.heat - (shared.length ? 1.2 : 4));
+    f.heat = Math.max(0, f.heat - (shared.length ? 1 : 4));
     if (f.heat < 5) { endFeud(g, f, shared.length ? 'the old quarrel is forgotten' : 'with miles between them, the old quarrel is forgotten', at); continue; }
     for (const col of shared) {
       for (const sn of [f.a, f.b]) for (const c of adultsOf(g, sn, col.id)) g.addThought(c, `The feud with the ${sn === f.a ? f.b : f.a}s`, -3, DAY_TICKS - 40);
@@ -122,7 +127,7 @@ function daily(g) {
       }
     }
     if (f.ended || !shared.length) continue;
-    if (f.heat >= 55 && g.rng.chance(f.heat / 700)) vendetta(g, f);
+    if (f.heat >= 50 && g.rng.chance(f.heat / 400)) vendetta(g, f);
     if (f.heat >= 70 && f.blood >= 2 && g.rng.chance(0.15)) moveAway(g, f);
   }
 }
