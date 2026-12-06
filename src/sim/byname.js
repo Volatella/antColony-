@@ -80,3 +80,45 @@ export function bynameDeath(g, c) {
   const who = called(c);
   for (const o of g.colonists) if (!o.dead && o.col === c.col && o !== c) g.addThought(o, `${who} is dead`, -3, DAY_TICKS * 2);
 }
+
+// ---------------------------------------------------------------- heirlooms
+// When someone with a by-name dies, the thing they were known by stays behind: a fighter's blade or bow, a worker's
+// tool, anyone else's keepsake. It passes to their eldest grown child in the town, else their partner, else the
+// friend who thought best of them (opinion ≥ 30); with no heir it is lost with them. Whoever carries one passes it on
+// in turn when they die, so a blade can go down three generations and gather a story. c.heirloom = { name, kind,
+// from (the first owner's by-name), gen }. Blade: damage ×1.15; tool: work ×1.1; keepsake: mood +4.
+const KIND = { kills: 'blade', scars: 'blade', quests: 'blade', build: 'tool', wood: 'tool', mine: 'tool', farm: 'tool', fish: 'tool', hunt: 'tool', craft: 'tool' };
+const ITEM = {
+  blade: c => c.weapon === 'bow' ? 'Bow' : 'Blade',
+  tool: c => ({ build: 'Trowel', wood: 'Axe', mine: 'Pick', farm: 'Sickle', fish: 'Net', hunt: 'Spear', craft: 'Hammer' })[c.byname.k] || 'Tools',
+  keepsake: c => ({ kids: 'Cradle', age: 'Staff', bury: 'Lantern' })[c.byname.k] || 'Ring',
+};
+export const heirMul = (c, kind) => c.heirloom && c.heirloom.kind === kind ? (kind === 'blade' ? 1.15 : 1.1) : 1;
+
+export function passHeirloom(g, c) {
+  let h = c.heirloom;
+  if (!h && c.byname) {
+    const kind = KIND[c.byname.k] || 'keepsake';
+    const item = ITEM[kind](c);
+    h = { name: `${poss(c.byname.name.includes(item) ? firstName(c) : called(c))} ${item}`, kind, from: called(c), gen: 0 };
+  }
+  if (!h) return;
+  c.heirloom = null;
+  const town = g.colonists.filter(o => !o.dead && o !== c && o.col === c.col && o.age >= 14 && !o.heirloom);
+  const kids = town.filter(o => (o.parents || []).includes(c.id)).sort((a, b) => b.age - a.age);
+  let heir = kids[0], how = 'their child';
+  if (!heir) { heir = town.find(o => o.id === c.partner); how = 'their partner'; }
+  if (!heir) {
+    let bo = 29;
+    for (const o of town) { const op = (o.rel && o.rel[c.id]) || 0; if (op > bo) { bo = op; heir = o; } }
+    how = 'their friend';
+  }
+  if (!heir) {
+    if (h.gen >= 1 || c.byname) g.say(`${h.name} is lost with ${called(c)}; there is no one to take it up.`, 'story', { x: c.x, y: c.y });
+    return;
+  }
+  heir.heirloom = { ...h, gen: h.gen + 1 };
+  g.addThought(heir, `I carry ${h.name}`, 5, DAY_TICKS * 4);
+  const col = g.colonies[c.col];
+  g.say(`${h.name} passes to ${heir.name}, ${how}${h.gen >= 1 ? ` (the ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][h.gen + 1] || (h.gen + 2) + 'th'} to carry it since ${h.from})` : ''}${col ? ', in ' + col.name : ''}.`, 'story', { x: heir.x, y: heir.y });
+}

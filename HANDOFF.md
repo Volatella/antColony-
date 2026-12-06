@@ -942,6 +942,12 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Tests: first cut named ~10% of people (22 a run, mostly woodcutters and crafters); now 6–7 per 45-day run on
     seeds 1–3, spread over kills, children, fishing, felling, crafting. Smoke (default, POWERS=1, realm) pass; saves
     round-trip; browser loads with no console errors.
+  - **Heirlooms** (`passHeirloom`, from `killUnit`): a named one's blade/bow (kills, scars, quests), tool (Axe, Pick,
+    Trowel, Net, … by trade) or keepsake (Cradle, Staff, Lantern, Ring) passes on death to their eldest grown child in
+    the town, else their partner, else the friend with the best opinion of them (≥ 30); with no heir it is lost.
+    Carriers pass it on in turn (`c.heirloom = { name, kind, from, gen }`; "the third to carry it since Isak the
+    Axe"). Blade ×1.15 damage (`colonistDamage`), tool ×1.1 work (`workSpeed`), keepsake +4 mood. Inspector line.
+    1–7 hand-downs per 60-day run on seeds 1–5.
   - Housekeeping: the Phase 2 note "storehouses lose some stock when burned down" is already done (removeBuilding);
     burning-unit panic is still open.
 
