@@ -303,7 +303,7 @@ export class Renderer {
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
-    for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) { this.drawEnemy(ctx, e, z, ui); if (e.aflame > g.tick && !e.burrowed && z >= 7) this.drawFlames(ctx, e.x + 0.5, e.y + 0.5, e.def.r || 0.3, e.id); }
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
@@ -492,6 +492,7 @@ export class Renderer {
       ctx.fillStyle = { wood: '#8b5a2b', stone: '#aaa', iron: '#b5652e', food: '#e8c547' }[c.carry.type] || '#fff';
       ctx.fillRect(x - 0.12, y - r - 0.24, 0.24, 0.2);
     }
+    if (c.aflame > this.g.tick) this.drawFlames(ctx, x, y + r * 0.6, r, c.id);
     if (c.hp < c.maxHp) this.hpBar(ctx, x, y - r - 0.1, c.hp / c.maxHp);
     if (c.task && c.task.type === 'quest' && z > 9) { // an adventurer's pennant
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.lineTo(x - 0.22, y - r - 0.45); ctx.stroke();
@@ -741,6 +742,15 @@ export class Renderer {
     }
   }
 
+  // a unit caught alight (alight.js): licking flames above it, flickering by tick
+  drawFlames(ctx, x, y, r, seed) {
+    const t = this.g.tick + seed * 7;
+    for (let k = 0; k < 3; k++) {
+      const ph = (t * 0.35 + k * 2.1) % 6.283, fx = x + (k - 1) * r * 0.55, h = r * (1.1 + 0.45 * Math.sin(ph));
+      ctx.fillStyle = k === 1 ? 'rgba(255,214,90,0.9)' : 'rgba(255,110,30,0.85)';
+      ctx.beginPath(); ctx.moveTo(fx - r * 0.35, y); ctx.quadraticCurveTo(fx - r * 0.2, y - h * 0.6, fx + Math.sin(ph) * r * 0.15, y - h); ctx.quadraticCurveTo(fx + r * 0.2, y - h * 0.6, fx + r * 0.35, y); ctx.fill();
+    }
+  }
   drawEnemy(ctx, e, z, ui) {
     const x = e.x + 0.5, y = e.y + 0.5, d = e.def, lw = 1 / z;
     if (e.type === 'wyrm') { this.drawWyrm(ctx, x, y, z, e.vx || (this.g.tick % 400 < 200 ? 1 : -1), e.id); if (e.hp < e.maxHp) this.hpBar(ctx, x, y - 2.2, e.hp / e.maxHp); if (ui && ui.selected === e) { ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.stroke(); } return; }

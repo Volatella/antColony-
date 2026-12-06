@@ -83,7 +83,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   buildings. Powers: Wildfire, Rainstorm, Drought, Blizzard; lightning and meteors ignite. Storyteller can start
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
-  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
+  Left over: storehouses lose some stock when burned down (done); burning units: done, see *Caught alight* below.
 - [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
   partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
   family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
@@ -921,6 +921,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
+
+- [x] **Caught alight** (`src/sim/alight.js`). Anyone standing in a fierce fire (heat > 90) may catch (5%, 12% over
+  heat 160, per fire tick) and so may a colonist or invader struck by a fire arrow (12%). `u.aflame` = the tick the
+  flames die down by themselves (70–120 ticks, ×1.3 in drought); `g.fire.alight` holds the ids, ticked every 4 ticks
+  from `Fire.update`: 0.9 damage (cause "burned alive"), rain shortens it, standing beside water puts it out, a
+  townsman within 1.6 beats the flames out (16%, brave 30%; +4 thought, +12 opinion from the saved), and the burning
+  sometimes set the tile they stand on alight (panicked runners 10%, others 4%) or a neighbour in a crowd. Colonists
+  take task `burning`: run for water if any within 9 tiles, else drop and roll (`c.rolling`, burns out ×3.5 faster)
+  or panic (cowards 75%, soldiers/brave/tough 15%, others 45%) and run blind, carrying the fire through fields and
+  grass. Adventurers, exiles, escapees, deserters and the lost keep to their task. Beasts set alight may bolt.
+  Survivors get "Was set alight" (−6, 2 days). Renderer: licking flames over burning units.
+  Test (deliberate wildfires over the townsfolk, 2 seeds × 4 fires): 26–23 people took the `burning` task, 1–4 died,
+  1–3 put out by neighbours; saves round-trip mid-burn.
 
 ## Known gaps / ideas backlog
 

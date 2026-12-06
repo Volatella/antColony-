@@ -35,6 +35,7 @@ import { updateOutlaws } from './outlaw.js';
 import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
+import { setAlight } from './alight.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -643,6 +644,7 @@ export class Game {
           if (tgt.kind === 'colonist' || tgt.kind === 'enemy') { if (!tgt.dead) this.damageUnit(tgt, p.dmg, src, p.cause); }
           else this.damageBuilding(tgt, p.dmg, src);
           if (p.fire && this.rng.chance(tgt.def && tgt.def.w ? 0.4 : 0.15)) this.fire.ignite(Math.round(tx), Math.round(ty), 120);
+          if (p.fire && (tgt.kind === 'colonist' || tgt.kind === 'enemy') && !tgt.dead && this.rng.chance(0.12)) setAlight(this, tgt, 'a fire arrow');
           if (p.splash) {
             this.addFx('boom', tx, ty, 20, { r: p.splash });
             if (p.team === 'enemy') {

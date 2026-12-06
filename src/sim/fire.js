@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { setAlight, updateAlight } from './alight.js';
 
 // Fire: tile heat that grows on fuel, spreads with the wind, burns buildings,
 // forests and crops, and is beaten down by rain and bucket lines.
@@ -54,6 +55,7 @@ export class Fire {
 
   update() {
     const g = this.g;
+    if (g.tick % 4 === 0) updateAlight(g);
     if (g.tick % 4 || !this.burning.size) { this.report(); return; }
     const w = g.world, heat = this.heat, wx = g.weather;
     const spreadMult = wx.get('fire'), douse = wx.get('douse', 0);
@@ -78,8 +80,9 @@ export class Fire {
       } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
       // scorch anyone standing in it
       if (h > 90) {
-        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) g.damageUnit(c, 1.5, null, 'burned alive'); });
-        g.near(g.ehash, x, y, 0.7, e => g.damageUnit(e, 1.5, null));
+        const pc = h > 160 ? 0.12 : 0.05;
+        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { g.damageUnit(c, 1.5, null, 'burned alive'); if (!c.dead && g.rng.chance(pc)) setAlight(g, c, 'caught in the blaze'); } });
+        g.near(g.ehash, x, y, 0.7, e => { g.damageUnit(e, 1.5, null); if (!e.dead && g.rng.chance(pc)) setAlight(g, e); });
       }
       // spread
       if (h > 70) {

@@ -16,6 +16,7 @@ import { pilgrimage, pilgrimDone } from './places.js';
 import { outlawed } from './outlaw.js';
 import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
+import { burnStyle, waterNear } from './alight.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -210,7 +211,7 @@ function updateNeeds(g, c) {
 // ---- decision making ----
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
-  if (c.breakUntil > g.tick) return;
+  if (c.breakUntil > g.tick || tt === 'burning') return;
   if (c.moveTo != null && tt !== 'move' && tt !== 'fight' && tt !== 'flee' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'move', to: c.moveTo }); }
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
   if (c.riteCall) { const id = c.riteCall; c.riteCall = 0; if (c.hunger > 35 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'rite', lair: id }); } }
@@ -485,6 +486,7 @@ function haulTo(g, c) {
 function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = new Map())).set(key, g.tick + 1200); endTask(g, c); }
 
 const STATUS = {
+  burning: 'On fire!',
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
@@ -843,6 +845,21 @@ function runTask(g, c) {
       } else if (r === 'fail') { t.goal = null; t.fails = (t.fails || 0) + 1; if (t.fails > 4) t.stage = 'hide'; }
       return;
     }
+    case 'burning': {
+      if (!(c.aflame > g.tick)) return endTask(g, c);
+      if (t.style === 'roll') { c.rolling = true; return; }
+      if (t.style === 'water') {
+        const r = goTo(g, c, rectAt(t.wx, t.wy, 0), 'water' + t.wx + ',' + t.wy);
+        if (r === 'fail') t.style = burnStyle(g, c) === 'panic' ? 'panic' : 'roll';
+        return;
+      }
+      // panic: run blind, a new way every few steps
+      if (t.tx === undefined || t.t % 25 === 0) { const a = g.rng.range(0, Math.PI * 2); t.tx = Math.round(c.x + Math.cos(a) * 6); t.ty = Math.round(c.y + Math.sin(a) * 6); t.leg = (t.leg || 0) + 1; }
+      const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'blind' + t.leg);
+      if (r === 'fail' || r === 'arrived') t.tx = undefined;
+      if (t.t > 60 && g.rng.chance(0.01)) t.style = 'roll';
+      return;
+    }
     case 'flee': {
       const k = g.keep() || g.nearestOf(g.storages(), c.x, c.y);
       if (!k) return setTask(g, c, { type: 'fight', target: (g.nearestEnemy(c.x, c.y, 10) || {}).id });
@@ -1034,6 +1051,12 @@ export function updateColonist(g, c) {
     const hope = c.prophet === 'hope';
     g.near(g.uhash, c.x, c.y, 6, o => { if (o !== c) g.addThought(o, hope ? "Moved by the prophet's words" : 'Prophecies of doom', hope ? 7 : -7, DAY_TICKS); });
     g.addFx('chat', c.x, c.y, 40, { bad: !hope });
+  }
+  // caught alight (alight.js): nothing else matters until the flames are out
+  if (c.aflame > g.tick && !c.inside && (!c.task || !/^(burning|quest|rite|exile|escape|lost|desert)$/.test(c.task.type))) {
+    endTask(g, c); c.path = null;
+    const wat = waterNear(g, c.x, c.y);
+    setTask(g, c, { type: 'burning', style: wat ? 'water' : burnStyle(g, c), wx: wat && wat.x, wy: wat && wat.y });
   }
   if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
   if (!c.task && (c.idleUntil || 0) > g.tick) return;
