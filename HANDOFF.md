@@ -33,6 +33,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
   market.js                  market stalls, market days and fairs; houses (families) across generations
   cult.js                    cults that worship a lair: whispering, night rites, exposure, pacts and tithes
+  plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
@@ -671,6 +672,22 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Tests (8 seeds × 60 days): all survive, 111–214 people; 2–5 places a run (battlefields on every seed, a cairn,
     inn tales on 7), the favourite place drawing up to 15 pilgrims by day 60. Saves identical; old saves load;
     browser shows "Bodil's Field" (now within the grown town, which keeps the name), no errors.
+
+- [x] **Phase 24: Sickness travels**. `src/sim/plague.js` (imports defs, dread); daily at tick 380.
+  - **Sources**: (new) bodies of a town's dead lying > 1 day within R+12, ≥ 2 of them: chance min(0.25, 0.03 × n) a
+    day to sicken one person ("fouled the water"); a town of ≥ 25 with > 20% homeless: 4% a day, two people. (Old)
+    the Director's/storyteller's plague, migrants' fever, rats.
+  - **Pestilence**: `col.sickRate` daily; ≥ 15% sick and ≥ 4 people → `col.pestilence = { since }` (black flag on the
+    keep, dread +1 a day, −5 thought for the healthy, no market day); ends under 4%.
+  - **Caravans** from a town with ≥ 10% sick carry it (chance min(0.6, rate × 2), `v.sick`, set in `makeCaravan`); on
+    arrival 1–2 people near the keep fall sick.
+  - **Closed gates**: daily each healthy town sets `col.closedTo` = towns with pestilence within 150. Their outbound
+    caravans are turned away at its gate (`caravanArrives` from settlements' `arrive`): cargo returns home, relation
+    −2. Gates open again when the sickness is gone.
+  - UI: Colony panel "Sickness" row (pestilence %, since; gates closed to whom).
+  - Tests (8 seeds × 60 days): all realms survive (109–211). The first tuning (rot 7%/body, 2 infected; caravans at
+    6% sick) cost seeds 1/3/7 a third of their people; now 0–8 pestilences a run, gates closed 2–11 times,
+    0–9 caravans turned away, and populations match Phase 23. Saves identical; old saves load.
 
 ## Known gaps / ideas backlog
 
