@@ -38,6 +38,7 @@ src/ui/ui.js                 DOM panels: powers, chronicle, colony stats, inspec
 src/ui/extras.js             saves, story reader, stats, cards, auto-camera, sound controls
 src/ui/audio.js, skip.js     procedural WebAudio; skip-ahead runner
 src/ui/summary.js            scenario picker, achievements, end-of-run summary
+src/ui/timelapse.js          daily map stills and the time-lapse player
 src/updater.js               polls version.json on the hosted build and reloads/offers the new deploy
 tools/smoke.mjs              headless test (SCENARIO=outpost|realm|stronghold); tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
 ```
@@ -349,9 +350,34 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Tests (8 seeds, 60 days, sandbox): all survive; hamlets appeared on 5 seeds (Furrowby, Goosemere, Haywick,
     Brookfield, Oatbridge), bridges on 2, 5–16 halls per realm. After the farmstead fix, seeds 99 / 3 / 5 had
     182 / 252 / 108 people at day 46.
-- [ ] **Phase 14** (ideas) — quarters with character from what is near (miners' huts by the quarry, a fishing
-  quarter by the water); buildings that decay when nobody uses them; footpaths and fields that shape where the
-  next daughter town is founded; rivers that flood their banks; a time-lapse view of a town's growth.
+- [x] **Phase 14: Quarters, decay, floods and the time-lapse** — more of `growth.js`, plus `src/ui/timelapse.js`.
+  - **Trades & quarters**: `plied(c, trade, x, y)` (called from colonist work: chop→wood, mine, sow/harvest→farm,
+    craft/research→craft, finished builds→build) keeps `c.trade` (trade → recent count, rescaled past 40) and a
+    moving average of where they work (`c.wx, c.wy`). `tradeOf(c)` is the dominant trade (soldiers: guard).
+    `planRoles` gives a homeless colonist (after kin) the free bed nearest their work; `placeInner('house')` leans
+    towards `homeWant` (mean work place of folk housed > 16 tiles from it). Daily, each house takes the trade of
+    most of its folk (`b.trade`, a small coloured sign by the door), and ≥ 3 same-trade houses within 8 tiles (5
+    for soldiers) are named a quarter (`col.quarters = [{ trade, name, x, y, day }]`, names in `QUARTER`, drawn in
+    the trade's colour at zoom ≥ 7). A quarter whose trade has left for 6 days is forgotten. **Don't** make people
+    move house to be near work: tried, it halved populations across six seeds (891 vs 1,436 people at day 60).
+  - **Decay**: a house or hall nobody lives in for 4 days, in a town with ≥ pop+6 beds even without it, is
+    `b.derelict` (not repaired, drawn dark and cracked), loses 12% hp a day and falls in at 15% (30% of its wood
+    salvaged). Shrinking towns thin out; growth rebuilds where people now are.
+  - **Spring floods**: on the 2nd day of spring (55%), every lake rises 1–3 tiles over low open land
+    (`w.flood = { tiles, until }`, 1.5 days, drawn as water); sown fields under it are lost. As it recedes, flooded
+    grass turns fertile with chance 0.4 (silt), so riverside farmland gets richer year by year.
+  - **Daughter sites**: `findSite` scores trodden ground (footfall > 40, roads, bridges) within 9 tiles: new towns
+    grow where feet and wheels already go.
+  - **Time-lapse** (🎞 / L): once per watched day the UI keeps a 1 px/tile still of the map (`Renderer.snapshot`:
+    terrain, buildings coloured by trade, floods); up to 240 frames, then every other frame is dropped. Plays the
+    capital (framed as it is now) or the whole realm. Not saved; skipped days aren't recorded.
+  - Tests (8 seeds, 60 days, sandbox): all survive, 95–381 people (seeds 1/2/3/4/5/99: 1,552 in all against
+    1,049 after Phase 13); 1–8 quarters per realm (mostly farmers and woodcutters), 9–25 houses fell in, floods on
+    5 seeds, hamlets on 7.
+- [ ] **Phase 15** (ideas) — fishing and a fishing quarter by the water (no fishing work exists yet, so no
+  quarter can form there; miners' quarters are rare for the same reason: quarries are far); a market square that
+  grows stalls with traffic; old towns that remember their founders (statues, street names after heroes);
+  wandering herds that wear their own trails; a "follow a family" camera across generations.
 
 ## Known gaps / ideas backlog
 
