@@ -24,6 +24,7 @@ function earn(g, c, kids) {
     const tr = c.traits.find(t => STEWARD[t]);
     return [tr ? STEWARD[tr] : R.pick(['the Steady', 'the Just', 'the Wise']), 3, `steward of ${col.name}`];
   }
+  if ((c.brinks || 0) >= 3) return [R.pick(['the Lucky', 'Cheat-Death', 'Ninelives']), 3, 'who has been left for dead three times and got up again'];
   if ((c.quests || 0) >= 2) return [R.pick(['the Wanderer', 'Farwalker', 'Delver']), 3, 'who went down into the dark places and came back'];
   if (kids >= 6) return [c.sex === 'f' ? R.pick(['Mother-of-Many', 'the Fruitful']) : R.pick(['Father-of-Many', 'the Fruitful']), 3, `with ${kids} children`];
   if ((c.innNights || 0) >= 7) return [R.pick(['the Thirsty', 'Alebelly', 'Tankard']), 1, 'who has never left a cup unfinished'];

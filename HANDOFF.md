@@ -935,7 +935,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     sticks as a byname, shown in the inspector, family lists, obituaries and the memorial. In order: caught alight
     in the last 4 days (35% of those who catch fire) (the Burnt/Firescar/Ashface), 3+ wolves slain (Wolfbane; `c.wolfKills`), 14+ kills (archers
     Keeneye/Longshot, others the Red/Ironhand), steward 12+ days (`c.ruled`; by trait: the Bold, the Kind, the
-    Grim, the Builder…), 2+ quests (the Wanderer), 6+ children (Mother/Father-of-Many), 7+ inn nights
+    Grim, the Builder…), brought below 15% hp on 3 separate days and lived (`c.brinks`; the Lucky, Cheat-Death), 2+ quests (the Wanderer), 6+ children (Mother/Father-of-Many), 7+ inn nights
     (`c.innNights`; the Thirsty, Alebelly), 12+ burials (`c.burials`; Gravedigger), age 72+ (the Old, Greybeard).
     No two people in one town share first name + byname. Proud bynames give a mood thought. The town's opinion of the
     person shifts by the name (`REGARD`; else 2 × pride: Wolfbane +8, the Butcher −8, the Idle −6, Alebelly +3),

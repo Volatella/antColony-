@@ -383,6 +383,7 @@ export class Game {
     u.hp -= dmg; u.lastHit = this.tick;
     if (dmg > 3) { const w = this.world; const i = w.idx(Math.round(u.x), Math.round(u.y)); if (w.inb(Math.round(u.x), Math.round(u.y))) w.blood[i] = Math.min(255, w.blood[i] + 40); }
     if (u.hp <= 0) this.killUnit(u, src, cause);
+    else if (u.kind === 'colonist' && u.hp < u.maxHp * 0.15 && this.tick - (u.brink || -1e9) > DAY_TICKS) { u.brink = this.tick; u.brinks = (u.brinks || 0) + 1; } // bynames.js: brought to the brink
     else if (u.kind === 'colonist' && src && src.def && src.def.bite) bitten(this, u, src);
   }
   killUnit(u, src, cause) {
