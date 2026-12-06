@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
@@ -37,20 +38,22 @@ export function socialTick(g, c) {
   g.near(g.uhash, c.x, c.y, 3, o => { if (o !== c && !o.inside && !other && g.rng.chance(0.5)) other = o; });
   if (!other) return;
   const o = other;
-  const clash = Math.abs((c.temper || 0) - (o.temper || 0)) > 1.6 ? -2.2 : 0;
+  const fd = feudBetween(g, c, o);
+  const clash = (fd ? -4 : 0) + (Math.abs((c.temper || 0) - (o.temper || 0)) > 1.6 ? -2.2 : 0);
   const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0);
   addOpinion(c, o, d); addOpinion(o, c, d * 0.8);
   if (g.rng.chance(0.25)) g.addFx('chat', c.x, c.y, 30, { bad: d < 0 });
   const oc = opinion(c, o), oo = opinion(o, c);
   // quarrels
-  if (oc < -45 && c.mood < 45 && !isChild(c) && !isChild(o) && g.rng.chance(0.12)) {
+  if (oc < (fd ? -25 : -45) && c.mood < (fd ? 60 : 45) && !isChild(c) && !isChild(o) && g.rng.chance(fd ? 0.2 : 0.12)) {
     g.damageUnit(c, g.rng.range(3, 10), null, 'beaten in a brawl'); g.damageUnit(o, g.rng.range(3, 10), null, 'beaten in a brawl');
     g.addThought(c, 'Got into a fight', -6, DAY_TICKS); g.addThought(o, 'Got into a fight', -6, DAY_TICKS);
     g.addFx('slash', o.x, o.y, 10);
     if (g.tick - (g.colony.lastBrawl || -1e9) > DAY_TICKS / 2) { g.colony.lastBrawl = g.tick; g.say(`${c.name} and ${o.name} came to blows.`, 'warn', { x: c.x, y: c.y }); }
+    brawled(g, c, o);
   }
   // romance
-  if (!c.partner && !o.partner && c.age >= 18 && o.age >= 18 && c.age < 65 && o.age < 65 && !family(c, o) && oc > 40 && oo > 40 && g.rng.chance(0.15)) {
+  if (!c.partner && !o.partner && c.age >= 18 && o.age >= 18 && c.age < 65 && o.age < 65 && !family(c, o) && oc > 40 && oo > 40 && g.rng.chance(fd ? 0.05 : 0.15)) {
     c.partner = o.id; o.partner = c.id;
     c.wedDay = o.wedDay = g.day + g.rng.int(1, 3);
     g.addThought(c, 'In love', 12, DAY_TICKS * 3); g.addThought(o, 'In love', 12, DAY_TICKS * 3);
@@ -145,6 +148,7 @@ export function dailySocial(g) {
         g.say(`${c.name} and ${p.name} are wed. ${col.name} celebrates.`, 'good', { x: c.x, y: c.y });
         for (const o of alive) g.addThought(o, 'Attended a wedding', 5, DAY_TICKS);
         g.addThought(c, 'Just married', 15, DAY_TICKS * 4); g.addThought(p, 'Just married', 15, DAY_TICKS * 4);
+        feudWedding(g, c, p);
       }
     }
   }

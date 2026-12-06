@@ -130,6 +130,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   finds the bodies in the morning, suspects the wounded, the strange and the friendless, and in the end hangs
   someone, rightly or not. Sometimes the beast is seen, the bells ring, and when the soldiers turn it over in the
   light it is one of their own. (Director power: Curse of the Moon, key `^`.)
+- **Blood feuds**: the great houses remember. A brawl that kills, an innocent hanged while another house held the
+  steward's chair, or two families whose people keep coming to blows start a feud. Feuding houses quarrel and fight
+  more and their children are kept apart; when it runs hot, someone turns up in an alley with a knife in the back
+  and the debt of blood passes back and forth. It ends with a marriage across it, a blood price, one house moving
+  to another town or dying out, or slowly, with time.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls
