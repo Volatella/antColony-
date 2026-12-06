@@ -64,10 +64,14 @@ export function battleSite(g, r, col) {
 
 // game.js: someone worth remembering died out in the open
 export function famousDeath(g, c, how) {
-  if (!(c.hero || (c.kills || 0) >= 20 || (c.quests || 0) >= 2 || c.wyrmslayer) || !outside(g, c.x, c.y)) return;
-  const first = c.name.split(' ')[0], col = g.colonies[c.col];
-  const P = namePlace(g, c.x, c.y, 'rest', `${first}'s ${g.rng.pick(['Rest', 'Cairn', 'Stone', 'Fall'])}`, `${c.name}${c.hero ? ', the Champion' : ''}${col ? ' of ' + col.name : ''} fell there (${how}) in Year ${g.year}`);
-  if (P) g.say(`A cairn is raised where ${c.name} fell. It is called ${P.name}.`, 'story', { x: P.x, y: P.y });
+  // bynames.js: a byname is fame enough, half the time
+  const famed = c.byname && g.rng.chance(0.5);
+  if (!(c.hero || famed || (c.kills || 0) >= 20 || (c.quests || 0) >= 2 || c.wyrmslayer) || !outside(g, c.x, c.y)) return;
+  const col = g.colonies[c.col];
+  // one-word bynames name the place themselves: "Wolfbane's Rest", "Alebelly's Fall"
+  const first = c.byname && !/^the /.test(c.byname) && !c.byname.includes('-') ? c.byname : c.name.split(' ')[0];
+  const P = namePlace(g, c.x, c.y, 'rest', `${first}'s ${g.rng.pick(['Rest', 'Cairn', 'Stone', 'Fall'])}`, `${c.name}${c.byname ? ' ' + c.byname : ''}${c.hero ? ', the Champion' : ''}${col ? ' of ' + col.name : ''} fell there (${how}) in Year ${g.year}`);
+  if (P) g.say(`A cairn is raised where ${c.name}${c.byname ? ' ' + c.byname : ''} fell. It is called ${P.name}.`, 'story', { x: P.x, y: P.y });
 }
 
 // wyrm.js: the wyrm died here

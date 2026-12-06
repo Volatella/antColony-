@@ -945,6 +945,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     the same sex as a dead grandparent (weight 3), sibling (2), aunt or uncle (1.5) or a bynamed townsman dead within
     two years (0.6) takes that first name: "named for her grandmother, Halla the Old". `c.namesake` shows in the
     inspector; the parents get +3.
+  - **Cairns for the bynamed** (places.js `famousDeath`): anyone with a byname who dies outside the walls is famous
+    enough for a cairn half the time. One-word bynames name the place ("Wolfbane's Rest", "Alebelly's Fall").
 
 ## Known gaps / ideas backlog
 
