@@ -36,6 +36,7 @@ export function workSpeed(c) {
   if (c.sick) f *= 0.6;
   if (isElder(c)) f *= 0.7;
   const p = c._g && c._g.colony.policy; if (p) f *= p.work;
+  const u = c._g && c._g.colony.union; if (u && c._g.day < u.until) f *= 1.12; // two towns made one: many hands (settlements.js fuse)
   return f;
 }
 

@@ -56,7 +56,7 @@ function specialise(g, col) {
     if (best && was !== undefined) g.say(`${col.name} has become known as a ${SPECS[best].name.toLowerCase()}.`, 'info', { x: col.cx, y: col.cy });
   }
   // fishermen: a daily catch from the water near town
-  if (col.spec === 'fishery') {
+  if (col.spec === 'fishery' || col.spec2 === 'fishery') {
     const pop = alivePeople(g, col).length;
     const catchN = Math.round(Math.min(90, water * 0.9) * Math.min(1, pop / 25) * (g.seasonIdx === 3 ? 0.4 : 1));
     col.res.food = (col.res.food || 0) + catchN; col.fishCatch = catchN;
