@@ -135,6 +135,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   more and their children are kept apart; when it runs hot, someone turns up in an alley with a knife in the back
   and the debt of blood passes back and forth. It ends with a marriage across it, a blood price, one house moving
   to another town or dying out, or slowly, with time.
+- **Outlaws in the greenwood**: deserters and the cast-out no longer simply vanish. They make for the deep woods,
+  and where enough gather there is a camp near the roads. Its people rob passing caravans and, grown bold, come out
+  raiding; towns send parties to clear it like any lair, and hang what they catch (though one of their own may be
+  brought home and pardoned).
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

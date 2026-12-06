@@ -13,6 +13,7 @@ import { questById, lairById, brokeThrough } from './quests.js';
 import { fairGoing, fairSpot } from './market.js';
 import { riteDone } from './cult.js';
 import { pilgrimage, pilgrimDone } from './places.js';
+import { outlawed } from './outlaw.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -947,7 +948,7 @@ function runTask(g, c) {
     case 'exile': { // Phase 21: cast out of the town; they walk away and are not seen again
       if (c.inside) leaveBuilding(g, c);
       const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'ex' + t.tx + ',' + t.ty);
-      if (r === 'arrived' || r === 'fail' || t.t > 3000) { c.gone = true; c.dead = true; releaseClaims(g, c); }
+      if (r === 'arrived' || r === 'fail' || t.t > 3000) { c.gone = true; c.dead = true; releaseClaims(g, c); outlawed(g, c, 'was cast out'); }
       return;
     }
     case 'pilgrim': { // Phase 23: a walk out to a place that is remembered (places.js)
@@ -999,7 +1000,7 @@ function runTask(g, c) {
     case 'desert': {
       if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; }
       const r = goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
-      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); }
+      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); outlawed(g, c, 'deserted'); }
       return;
     }
   }

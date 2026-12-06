@@ -621,6 +621,9 @@ export class Renderer {
       ctx.fillStyle = '#4a3a2a'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 1, 0.6, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#d8cdb8'; for (let j = 0; j < 4; j++) ctx.fillRect(x - 0.8 + j * 0.45, y + 0.6 + (j % 2) * 0.15, 0.3, 0.07);
       ctx.fillStyle = live ? '#0c0a08' : '#3a3028'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 0.45, 0.3, 0, 0, 7); ctx.fill();
+    } else if (L.kind === 'camp') { // Phase 27: lean-tos round a fire
+      ctx.fillStyle = '#5a4a32'; for (const [dx, dy] of [[-0.9, -0.3], [0.7, -0.5], [0.1, 0.6]]) { ctx.beginPath(); ctx.moveTo(x + dx - 0.45, y + dy + 0.35); ctx.lineTo(x + dx, y + dy - 0.4); ctx.lineTo(x + dx + 0.45, y + dy + 0.35); ctx.fill(); }
+      if (live && (L.outlaws || []).length) { ctx.fillStyle = `rgba(255,${140 + 50 * Math.sin(this.g.tick * 0.3) | 0},40,0.9)`; ctx.beginPath(); ctx.arc(x - 0.1, y + 0.05, 0.18, 0, 7); ctx.fill(); }
     } else {
       ctx.fillStyle = '#7a6e60'; for (const [dx, dy, w, h] of [[-1.3, -0.6, 0.35, 1.2], [0.9, -0.3, 0.35, 0.9], [-1.3, 0.5, 2.5, 0.3], [-0.2, -0.9, 0.35, 0.6]]) ctx.fillRect(x + dx, y + dy, w, h);
       ctx.fillStyle = live ? '#0c0c10' : '#3a3a3a'; ctx.fillRect(x - 0.3, y - 0.1, 0.5, 0.5);
