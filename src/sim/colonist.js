@@ -4,6 +4,7 @@ import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
+import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross } from './growth.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -83,6 +84,9 @@ function goTo(g, c, rect, key) {
     if (g.pf.budget <= 0) return 'moving';
     if (c.failKey === key && c.failUntil > g.tick) return 'fail';
     const p = g.pf.find(c.x, c.y, rect, 7000);
+    // a long way round (or none) with water in the way: a wish to cross it (bridges grow from these)
+    const gx = (rect.x0 + rect.x1) / 2, gy = (rect.y0 + rect.y1) / 2, sd = Math.hypot(gx - c.x, gy - c.y);
+    if (sd > 6 && (!p || p.length > sd * 1.7 + 8)) wishCross(w, c.x, c.y, gx, gy);
     if (!p) { c.path = null; c.failKey = key; c.failUntil = g.tick + 90; c.idleUntil = g.tick + 20; return 'fail'; }
     if (!p.length) { c.path = null; return 'arrived'; }
     c.path = p; c.pathI = 0; c.pathKey = key;
@@ -368,6 +372,12 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const x = i % W, y = (i / W) | 0;
       consider(0.9 / (1 + distTo(c, x, y) / 14), { type: 'dig', i, key, cap: 1, tx: x, ty: y });
     }
+    // Phase 13: a bridge in hand, one span at a time from the bank outward
+    const bi = bridgeNext(col);
+    if (bi >= 0 && col.res.wood >= 20 && !g.colony.alert) {
+      const key = 'b' + bi;
+      if (!col.claims.has(key) && ok(key)) { const x = bi % W, y = (bi / W) | 0; consider(0.8 * P.build / (1 + distTo(c, x, y) / 16), { type: 'bridge', i: bi, key, cap: 1, tx: x, ty: y }); }
+    }
     // Phase 12: paving the streets and roads (a stone a tile)
     if (col.pave && col.pave.size && col.res.stone >= 120 && !g.colony.alert) {
       n = 0;
@@ -405,7 +415,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -593,6 +603,14 @@ function runTask(g, c) {
         if (!w.bgrid[t.i] && w.tpass[t.i]) { w.setTerrain(t.i, T.DITCH); col.res.stone += 1; }
         endTask(g, c);
       }
+      return;
+    }
+    case 'bridge': {
+      if (bridgeNext(col) !== t.i) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.bridge = []; return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build);
+      if (g.tick % 18 === 0) g.addFx('dust', t.tx, t.ty, 8);
+      if (t.work >= BRIDGE_WORK) { bridgeDone(g, col, t.i); endTask(g, c); }
       return;
     }
     case 'pave': {

@@ -5,7 +5,7 @@ import { RNG } from '../sim/rng.js';
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46], [T.ROAD]: [166, 146, 112],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46], [T.ROAD]: [166, 146, 112], [T.BRIDGE]: [126, 94, 58],
 };
 
 // What distinguishes one look of a finished building from another (crop growth, armed trap).
@@ -88,6 +88,11 @@ export class Renderer {
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 2, py + 2, TS - 4, TS - 4);
       c.fillStyle = 'rgba(40,28,18,0.6)'; c.fillRect(px + 4, py + 4, TS - 8, TS - 8);
       c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(px + 2, py + 2, TS - 4, 1);
+    } else if (t === T.BRIDGE) { // planks over water, with rails
+      c.fillStyle = 'rgb(48,92,146)'; c.fillRect(px, py, TS, TS);
+      c.fillStyle = '#7e5e3a'; c.fillRect(px + 2, py, TS - 4, TS);
+      c.fillStyle = 'rgba(40,26,14,0.45)'; for (let k = 0; k < 4; k++) c.fillRect(px + 2, py + k * 4 + 3, TS - 4, 1);
+      c.fillStyle = '#4e3620'; c.fillRect(px + 1, py, 1.5, TS); c.fillRect(px + TS - 2.5, py, 1.5, TS);
     } else if (t === T.ROAD) { // cobbles
       for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) {
         const sh = r.range(-14, 14), ox = (yy & 1) * 2;
@@ -357,12 +362,13 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[type] || '#777';
+        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[type] || '#777';
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
         ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h / 2 - 0.14);
         if (type === 'infirmary') { ctx.fillStyle = '#c0392b'; ctx.fillRect(x + w / 2 - 0.12, y + 0.4, 0.24, 1.2); ctx.fillRect(x + w / 2 - 0.6, y + h / 2 - 0.12, 1.2, 0.24); }
+        if (type === 'hall') { ctx.fillStyle = '#9a9a92'; ctx.fillRect(x + 0.06, y + h - 0.5, w - 0.12, 0.44); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + w / 2 - 0.16, y + h - 0.45, 0.32, 0.39); ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.35, y + h - 0.38, 0.2, 0.18); ctx.fillRect(x + w - 0.55, y + h - 0.38, 0.2, 0.18); }
         if (type === 'smithy') { ctx.fillStyle = '#555'; ctx.fillRect(x + 1.3, y + 0.15, 0.35, 0.5); }
         if (type === 'storehouse') { ctx.fillStyle = '#a77b4a'; ctx.fillRect(x + 0.35, y + 1.15, 0.5, 0.5); ctx.fillRect(x + 1.05, y + 1.15, 0.5, 0.5); }
         if (type === 'library') { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x + 0.45, y + 0.5, 0.45, 0.6); ctx.fillRect(x + 1.1, y + 0.5, 0.45, 0.6); ctx.fillStyle = '#7a5c3a'; ctx.fillRect(x + 0.97, y + 0.45, 0.06, 0.7); }
@@ -458,6 +464,14 @@ export class Renderer {
       const text = col.alive ? col.name + (war ? ' ⚔' : '') : `${col.name} (ruins)`;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, sx, sy);
       ctx.fillStyle = !col.alive ? '#999' : war ? '#ff8a7a' : col.color; ctx.fillText(text, sx, sy);
+    }
+    // hamlets: smaller, in italics
+    ctx.font = `italic ${Math.round(Math.max(10, Math.min(13, z)))}px sans-serif`;
+    for (const col of g.colonies) for (const h of col.hamlets || []) {
+      const sx = (h.x + 0.5) * z + ox, sy = (h.y - 1.6) * z + oy;
+      if (sx < -80 || sy < -20 || sx > cv.width + 80 || sy > cv.height + 20) continue;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(h.name, sx, sy);
+      ctx.fillStyle = '#e8dcc0'; ctx.fillText(h.name, sx, sy);
     }
     ctx.textAlign = 'start';
   }

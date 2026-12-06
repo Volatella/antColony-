@@ -2,6 +2,7 @@ import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
+import { storeScore, growDaily } from './growth.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -32,6 +33,7 @@ export class Planner {
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
       if (b.col !== col.id || b.crop || b.def.trap || b.decon) continue;
+      if (b.farmstead && Math.hypot(b.x - cx, b.y - cy) > R * 1.3 + 3) continue; // out in the fields, beyond this wall
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
       for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {
         const a = Math.atan2(py - cy, px - cx), d = Math.hypot(px - cx, py - cy);
@@ -244,7 +246,8 @@ export class Planner {
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
       if (type === 'house') sc += Math.abs(rel - 0.6) * 2.2;
-      else if (type === 'storehouse' || type === 'market' || type === 'library' || type === 'monument' || type === 'keep') sc += rel * 6;
+      else if (type === 'storehouse') sc += storeScore(g, col, mx, my) + rel * 1.5;
+      else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
@@ -542,6 +545,7 @@ export class Planner {
     }
     if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
     this.wearPaths();
+    growDaily(g, this);
   }
 
   // Phase 12: desire lines. Where people and wagons keep walking, the path becomes a street (houses then front
