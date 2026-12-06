@@ -100,14 +100,15 @@ export function brokeThrough(g, col, x, y) {
 }
 
 // ---------------------------------------------------------------- the lairs' lives
-function nearestTown(g, x, y, max = 110) {
+function nearestTown(g, x, y, max = 110, L = null) {
   let best = null, bd = max;
-  for (const c of g.colonies) { if (!c.alive || !c.keepWasBuilt) continue; const d = Math.hypot(c.cx - x, c.cy - y); if (d < bd) { bd = d; best = c; } }
+  for (const c of g.colonies) { if (!c.alive || !c.keepWasBuilt) continue; if (L && c.cult && c.cult.pact && c.cult.lair === L.id) continue; // its own spare them (cult.js)
+    const d = Math.hypot(c.cx - x, c.cy - y); if (d < bd) { bd = d; best = c; } }
   return best;
 }
 
 function spill(g, L) {
-  const col = nearestTown(g, L.x, L.y); if (!col) return;
+  const col = nearestTown(g, L.x, L.y, 110, L); if (!col) return;
   const K = LAIR[L.kind], n = Math.max(2, Math.round(1 + L.danger / 25));
   g.within(col, () => {
     const w = g.world;
@@ -158,7 +159,7 @@ function postQuests(g) {
     const pop = g.popOf(col); if (pop < 16) continue;
     let best = null, bs = 0;
     for (const L of g.lairs) {
-      if (!L.found || L.cleared || g.quests.some(q => q.lair === L.id && q.stage !== 'done')) continue;
+      if (!L.found || L.cleared || g.quests.some(q => q.lair === L.id && q.stage !== 'done') || (col.cult && col.cult.pact && col.cult.lair === L.id)) continue;
       const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 110) continue;
       const threat = L.danger >= 40 && nearestTown(g, L.x, L.y) === col ? L.danger : 0;
       const greed = (L.relic ? 30 : 0) + Object.values(L.loot).reduce((a, b) => a + b, 0) / 8;

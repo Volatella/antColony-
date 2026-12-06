@@ -11,6 +11,7 @@ import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from 
 import { escapeGoal, takeIn } from './refuge.js';
 import { questById, lairById, brokeThrough } from './quests.js';
 import { fairGoing, fairSpot } from './market.js';
+import { riteDone } from './cult.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -205,7 +206,9 @@ function updateNeeds(g, c) {
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
   if (c.breakUntil > g.tick) return;
-  if (tt === 'quest') { if (col.rout) endTask(g, c); return; } // adventurers keep to their venture (quests.js)
+  if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
+  if (c.riteCall) { const id = c.riteCall; c.riteCall = 0; if (c.hunger > 35 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'rite', lair: id }); } }
+  if (tt === 'quest' || tt === 'rite' || tt === 'exile') { if (col.rout && tt !== 'exile') endTask(g, c); return; } // adventurers keep to their venture (quests.js)
   // the town is routed: everyone but the soldiers runs (those safe inside a standing keep stay put)
   if (col.rout && c.role !== 'soldier' && tt !== 'escape' && tt !== 'lost' && !(c.inside && g.keep())) {
     if (c.inside) leaveBuilding(g, c);
@@ -475,7 +478,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', rite: 'Out walking in the dark', exile: 'Cast out', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -916,6 +919,20 @@ function runTask(g, c) {
       g.damageBuilding(b, 0.35, null);
       if (g.tick % 15 === 0) g.addFx('hit', b.x + g.rng.next() * b.def.w, b.y + g.rng.next() * b.def.h, 10);
       if (g.tick % 120 === 0 && g.rng.chance(0.3)) g.fire.ignite(b.x, b.y, 100);
+      return;
+    }
+    case 'rite': { // Phase 21: a cultist slips out to the lair at night (cult.js)
+      if (c.inside) leaveBuilding(g, c);
+      const L = lairById(g, t.lair);
+      if (!L || L.cleared || t.t > 2200 || c.hunger < 15) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectAt(L.x, L.y, 2), 'rite' + L.id); if (r === 'arrived') { t.stage = 'kneel'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
+      if (t.stage === 'kneel' && ++t.k > 120) { riteDone(g, c, L); endTask(g, c); }
+      return;
+    }
+    case 'exile': { // Phase 21: cast out of the town; they walk away and are not seen again
+      if (c.inside) leaveBuilding(g, c);
+      const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'ex' + t.tx + ',' + t.ty);
+      if (r === 'arrived' || r === 'fail' || t.t > 3000) { c.gone = true; c.dead = true; releaseClaims(g, c); }
       return;
     }
     case 'fair': { // Phase 20: market day on the square (market.js)

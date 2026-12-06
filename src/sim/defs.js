@@ -104,6 +104,7 @@ export const POWERS = [
   { id: 'envoy',     group: 'Mischief', name: 'Send an Envoy',   cost: 12, target: 'none',  key: 'n', desc: 'A clan sends an envoy demanding tribute. Will the colony pay?' },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
   { id: 'deep',      group: 'Mischief', name: 'Stir the Deep',   cost: 18, target: 'point', key: '`', desc: 'Wake the nearest lair (or open a new one where you touch): its danger swells, and the bold will want to go down after it.' },
+  { id: 'cult',      group: 'Mischief', name: 'Whispers in the Dark', cost: 22, target: 'point', key: '~', desc: 'The unhappiest soul in the town you touch begins to listen to the nearest lair. A cult may grow from it.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'found',     group: 'Realm',    name: 'Lead Settlers',   cost: 30, target: 'point', key: '0', desc: 'Guide settlers from the nearest large town to found a new settlement here.' },
   { id: 'sedition',  group: 'Realm',    name: 'Whisper Sedition', cost: 15, target: 'point', key: '[', desc: 'The settlement you touch grows restless: loyalty to its lord and goodwill toward its neighbours fall.' },
@@ -117,6 +118,8 @@ export const POWERS = [
 
 export const FIRST_NAMES = ['Ada','Bram','Cora','Dain','Edda','Fenn','Gilda','Hale','Ivo','Jora','Kell','Lira','Mott','Nessa','Orin','Pella','Quin','Rhea','Soren','Tilda','Ulf','Vera','Wren','Yara','Zane','Aldo','Brina','Cato','Dagna','Eryk','Freya','Gorm','Hilde','Isak','Jutta','Kasimir','Liv','Magnus','Nora','Osk','Pim','Runa','Sigrid','Tor','Ula','Vidar','Wilma','Ysolde','Arne','Bodil','Calla','Dirk','Elin','Folke','Greta','Hakon','Inga','Jarl','Kaia','Leif','Maren','Njal','Odda','Per','Ragna','Stig','Thora','Unn','Varg','Asta','Birger','Dagny','Eir','Frode','Gunnar','Halla','Ingrid','Ketil'];
 export const LAST_NAMES = ['Ashford','Blackwood','Coldbrook','Dunmore','Elmsworth','Fairholt','Greystone','Hollow','Ironside','Kettle','Longbarrow','Marsh','Northgate','Oakheart','Pike','Ravensworth','Stonebridge','Thorne','Underhill','Vale','Westmarch','Wolfe','Yarrow','Brightwater','Copperfield','Deepdell','Emberly','Fallow','Harrow','Lark'];
+export const SUR_A = ['Ash', 'Black', 'Bram', 'Cold', 'Crow', 'Elm', 'Fen', 'Gold', 'Hawk', 'Heath', 'Iron', 'Moss', 'Red', 'Silver', 'Stag', 'Thorn', 'White', 'Wind', 'Barley', 'Holly', 'Rook', 'Flint', 'Mill', 'Brook'];
+export const SUR_B = ['ford', 'wood', 'more', 'holt', 'well', 'ridge', 'field', 'by', 'wick', 'ley', 'croft', 'gate', 'stone', 'mere', 'dale', 'hurst', 'combe', 'thwaite'];
 export const TRAITS = [
   { id: 'brave', name: 'Brave', desc: 'Fights harder, rarely flees.' },
   { id: 'coward', name: 'Cowardly', desc: 'Flees early.' },
