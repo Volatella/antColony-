@@ -932,6 +932,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     "Sat under X" (+2/+4). Weddings take place under it (+4 for the couple; `t.weds`, the chronicle mentions the
     first and 1 in 5 after). After 1.5 years it grows old and is renamed: the Wedding <Kind> (4+ weddings), the Old
     Men's <Kind> (3+ elders) or the Old <Kind>.
+    On being renamed, the town may (50%, via custom.js `adopt`, now exported) keep its planting day as a feast,
+    "<Name> Day" (seen: "Wedding Yew Day").
   - **Loss**: fire heat > 60 or ash on its tile burns it; a building on its tile means it was cut down. Every
     townsperson gets −(2 + age/8, at most 8). The stump stays for 48 days, and later the talk plants a new tree.
   - **Cuttings**: a daughter town whose mother has a tree tries once (50%) to plant a cutting near its keep.

@@ -1,4 +1,5 @@
 import { DAY_TICKS, T } from './defs.js';
+import { adopt } from './custom.js';
 
 // Phase 31: the meeting tree. Nobody plans it: where people stop to talk inside the walls, the talk wears a spot
 // into a meeting place, and one day someone plants a sapling there. The tree grows with the town; neighbours
@@ -89,6 +90,8 @@ function daily(g) {
         else if (people.length && people.filter(c => c.age >= 60).length >= 3) t.name = `the Old Men's ${t.kind}`;
         else t.name = `the Old ${t.kind}`;
         g.say(`${was} has grown broad enough to shade half the green. Nobody calls it ${was} any more; it is ${t.name} now.`, 'good', { x: t.x, y: t.y });
+        const C = adopt(g, col, `${t.name.replace(/^the /, '')} Day`, 'feast', (t.day - 1) % YEAR_DAYS, 0.5); // the planting day becomes a holiday (custom.js)
+        if (C) C.why = `the day ${was} was planted`;
       }
       continue;
     }

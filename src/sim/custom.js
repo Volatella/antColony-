@@ -16,7 +16,7 @@ export const dateWord = doy => `day ${doy % DAYS_PER_SEASON + 1} of ${SEASONS[Ma
 const MAX = 5;
 const pop = (g, col) => g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
 
-function adopt(g, col, name, kind, doy, p = 0.45) {
+export function adopt(g, col, name, kind, doy, p = 0.45) {
   const L = col.customs || (col.customs = []);
   if (L.length >= MAX || L.some(c => c.name === name || c.doy === doy) || !g.rng.chance(p)) return null;
   const C = { name, kind, doy, since: g.year, kept: 0, missed: 0 };
