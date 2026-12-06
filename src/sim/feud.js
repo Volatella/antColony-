@@ -50,7 +50,7 @@ export function brawled(g, c, o) {
   if (f) { f.heat = Math.min(100, f.heat + 6); return; } // every fight feeds it
   const G = g.grudges || (g.grudges = {}), k = key(a, b);
   G[k] = (G[k] || 0) + 1;
-  if (G[k] >= 4) { G[k] = 0; startFeud(g, a, b, `their people keep coming to blows`, at); }
+  if (G[k] >= 3) { G[k] = 0; startFeud(g, a, b, `their people keep coming to blows`, at); }
 }
 
 // skin.js: an innocent was hanged on the town's say; their house blames the steward's
@@ -127,7 +127,7 @@ function daily(g) {
       }
     }
     if (f.ended || !shared.length) continue;
-    if (f.heat >= 50 && g.rng.chance(f.heat / 400)) vendetta(g, f);
+    if (f.heat >= 50 && g.day - (f.lastBlood || -99) >= 4 && g.rng.chance(f.heat / 500) && vendetta(g, f)) f.lastBlood = g.day;
     if (f.heat >= 70 && f.blood >= 2 && g.rng.chance(0.15)) moveAway(g, f);
   }
 }
