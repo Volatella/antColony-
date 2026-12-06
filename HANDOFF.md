@@ -985,5 +985,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   burrowers) tramp them flat ("They smashed my snowman" −2 for its builder), fire melts them. At the thaw all melt,
   and the oldest (5+ days) is told of. Renderer: two snowballs, coal eyes, a carrot, a hat or scarf.
 
+  A/B for this batch (caught alight, dogs, orphans, minstrels, tales, snowmen), 4 seeds × 30 days: main 347 alive
+  (10 towns, 28 died), branch 394 alive (12 towns, 53 died). More people both born and lost; worth a longer run.
+
 ## Known gaps / ideas backlog
 
