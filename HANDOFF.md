@@ -36,6 +36,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
+  omens.js                   signs and misfortunes; old sayings that grow from coincidence and colour the day
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
@@ -921,6 +922,25 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
+
+- [x] **Phase 31: Omens and old sayings** (not on the roadmap; added unprompted). `src/sim/omens.js`. Towns read
+  meaning into coincidence, so beliefs emerge from what actually happened to each town and no two towns agree.
+  - **Signs** (`col.signs`, noted every 100 ticks, reset at dusk): the weather (anything but clear), the wind at dawn
+    (n/s/e/w), and chance signs hashed from the day and town (ravens on the keep, an owl by day, a red sky; a full
+    moon every 8th day). Hashing keeps them off the RNG stream.
+  - **Misfortunes** (`col.woe`): `omenDeath` hooked into `killUnit` sorts each death into blood / fire / fever / cold
+    / hunger / death; `omenVictory` (raid beaten off, not horrors) marks a win.
+  - **Dusk** (`DAY_TICKS − 40`): each black day adds min(2, deaths) to `col.otally['sign|kind']` for every sign about
+    (wind counts half); at 3 (55%) an elder says it aloud and it becomes a saying ("Fog brings the raiders"). Wins
+    under a sign: at 2 (50%) "X is lucky". At most 3 sayings; tallies fade ×0.9 a day.
+  - **Faith**: a saying borne out on its sign's day +1 (to 6), otherwise −0.5 (a lucky sign with blood shed −2); at 0
+    the young laugh it off and it is forgotten.
+  - **Dawn** (tick 60): a saying whose sign is about takes hold (`col.omenToday`): ill: −2 (−4 at faith ≥ 5) mood,
+    dread +1.5/+3, no outings that day (`illOmen` in outings.js); lucky: +3, dread −2.
+  - A new daughter town carries its mother's strongest saying (`col.sayFrom`). Colony panel row "Sayings".
+  - Tests: 4 seeds × 45 days: 0–3 sayings a town (fog/thunderstorm/rain bring the raiders, lucky winds); first cut
+    let every wind change through the day count and gave nearly every town lucky-wind sayings, so wind is now dawn
+    only and counts half. Save round-trip ok; `POWERS=1` smoke ok; browser loads with no errors.
 
 ## Known gaps / ideas backlog
 
