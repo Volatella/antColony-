@@ -92,7 +92,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Word gets around**: travellers talk. A well-fed, cheerful town that keeps its feasts becomes known as a haven
   and draws wanderers; one that throws back raid after raid is known for its strength and raided less; fear, fever
   and the walking dead give a town an ill name that keeps settlers away and draws the dark. Talked about enough, a
-  town earns a byname: Hearthmoor the Bountiful, Coldtor the Unbroken, Swanmouth the Accursed.
+  town earns a byname: Hearthmoor the Bountiful, Coldtor the Unbroken, Swanmouth the Accursed. The unhappy of nearby towns pack up their
+  families and walk to a famous haven.
 - **The wild**: herds of deer graze far from the towns and walk to the water to drink by the same way each time,
   wearing their own trails. Hunters chase them and fishers work the shore until the shallows are fished out;
   those who take to it keep at it, live near their work and may give their streets a name (Fishers' Row,

@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { warBetween, addRelation } from './settlements.js';
 
 // Phase 31: word gets around. Every town has a name among travellers, built from what happens there, not set by
 // anyone: a town that eats well, keeps its feasts and lives at peace is a haven; one that throws back raid after raid
@@ -7,6 +8,8 @@ import { DAY_TICKS } from './defs.js';
 // town known to be strong, while the dark is drawn to the ill-named. A name heard often enough becomes a byname
 // ("Hearthmoor the Bountiful", "Coldtor the Unbroken", "Swanmouth the Accursed"), and is lost again when the tales
 // stop. Travellers at the inns of other towns carry the talk.
+// The unhappy of nearby towns pack up and go to a town with a haven's byname, a whole family at a time (feud.js's
+// move task, c.moveTo), so people drift from hard places to good ones.
 // State: col.rep = { haven, might, ill } (0-100), col.epithet = { word, kind, since } | null.
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -67,14 +70,15 @@ export function updateRepute(g) {
     if (col.alert === 2) h -= 1;
     R.haven = clamp(R.haven * 0.97 + h, 0, 100);
     // the ill name: fear, fever, the restless dead and haunted ground nearby
-    let i = (col.dread || 0) * 0.06 + sick * 10;
+    let i = (col.dread || 0) * 0.04 + sick * 10;
     if (col.pestilence) i += 2;
     for (const P of g.places || []) if (P.haunt && !P.haunt.laid && Math.hypot(P.x - col.cx, P.y - col.cy) < (col.ringR || 10) + 30) i += 1.5;
-    R.ill = clamp(R.ill * 0.96 + i, 0, 100);
+    R.ill = clamp(R.ill * 0.95 + i, 0, 100);
     R.might = clamp(R.might * 0.985, 0, 100);
     byname(g, col, R);
   }
   if (g.rng.chance(0.12)) innTalk(g);
+  drawn(g);
 }
 
 function byname(g, col, R) {
@@ -104,4 +108,31 @@ function innTalk(g) {
   const A = g.rng.pick(about), hear = g.rng.pick(cols.filter(c => c !== A));
   const tale = A.epithet.kind === 'haven' ? `of full tables and open gates in ${A.name}` : A.epithet.kind === 'might' ? `of how ${A.name} threw back every host that came against it` : `of the dead that walk by night around ${A.name}`;
   g.say(`At the inns of ${hear.name}, travellers speak ${tale}.`, 'info');
+}
+
+// the unhappy of other towns walk to a famous haven
+function drawn(g) {
+  const havens = g.liveColonies().filter(c => c.epithet && c.epithet.kind === 'haven');
+  for (const H of havens) {
+    let n = 0;
+    for (const col of g.liveColonies()) {
+      if (col === H || n >= 4 || (col.closedTo || []).includes(H.id) || (H.closedTo || []).includes(col.id)) continue;
+      if (Math.hypot(col.cx - H.cx, col.cy - H.cy) > 160 || warBetween(g, col, H)) continue;
+      const push = col.epithet && col.epithet.kind === 'ill' ? 2 : 1;
+      const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
+      if (ppl.length < 8) continue; // a hamlet keeps its last folk
+      for (const c of ppl) {
+        if (n >= 4 || c.moveTo != null || c.mood > 42 || c.age < 16 || c.role === 'soldier' || c.hero || c.id === col.stewardId || c.id === col.captainId) continue;
+        if (!g.rng.chance(0.03 * push * (1 + (42 - c.mood) / 42))) continue;
+        const fam = [c];
+        const mate = c.partner && g.colonistById(c.partner);
+        if (mate && !mate.dead && mate.col === col.id) fam.push(mate);
+        for (const k of ppl) if (k.age < 14 && (k.parents || []).some(p => fam.some(f => f.id === p)) && !fam.includes(k)) fam.push(k);
+        for (const f of fam) { f.moveTo = H.id; f.moveWhy = `Went to ${H.name} for a better life`; }
+        n += fam.length;
+        addRelation(g, col, H, -1); // a town does not love the place that draws its people away
+        g.say(`${c.name}${fam.length > 1 ? ` and ${fam.length > 2 ? 'family' : c.partner && fam[1].id === c.partner ? 'their partner' : 'kin'}` : ''} leave${fam.length > 1 ? '' : 's'} ${col.name} for ${townTitle(H)}, where they say no one goes hungry.`, 'info', { x: Math.round(c.x), y: Math.round(c.y) });
+      }
+    }
+  }
 }

@@ -935,6 +935,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Bynames (`col.epithet`): a dimension ≥ 55 gives one ("the Bountiful", "the Unbroken", "the Accursed", …), with
     a chronicle line and a +5 / −4 thought; lost below 28 or when another tale is ≥ 60 and 15 ahead (4-day wait
     before a new one). 12% a day a traveller at the inns of one town tells what is said of another.
+  - **Drawn to a haven** (`drawn`): each day, unhappy grown-ups (mood ≤ 42; not soldiers, champions, steward or
+    captain) in towns of 8+ within 160 of a haven-bynamed town, not at war or closed to it, leave with a chance of
+    3% × (1 + (42 − mood)/42), ×2 from an ill-named town. Partner and children go too, by feud.js's move task
+    (`c.moveTo`; `c.moveWhy` replaces the feud thought with +4). At most 4 a haven a day; each departure costs the
+    towns 1 relation. Daughters usually sit at mood 48+, so it fires only in real misery (forced test: 4 families
+    moved in 2 days).
+  - Tuning: the ill name first ran to 97 in every big town (dread × 0.06, ×0.96); now dread × 0.04, ×0.95.
   - Colony panel row "Name abroad". Tests (4 seeds × 40 days): bynames on all 4 (3 haven by days 25–35, 1 "the
     Grim" at day 36); might reached 48 before the gain was raised. Saves round-trip; old saves load (rep is lazy);
     browser shows no errors.

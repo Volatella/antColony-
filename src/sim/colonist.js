@@ -945,7 +945,7 @@ function runTask(g, c) {
       if (r === 'arrived' || r === 'fail' || t.t > 5000) {
         endTask(g, c); releaseClaims(g, c);
         c.col = to.id; c.home = 0; c.role = 'worker'; c.militia = false; c.moveTo = null;
-        g.addThought(c, 'Left home over the feud', -6, DAY_TICKS * 3);
+        g.addThought(c, c.moveWhy || 'Left home over the feud', c.moveWhy ? 4 : -6, DAY_TICKS * 3); c.moveWhy = null; // repute.js sets moveWhy
       }
       return;
     }
