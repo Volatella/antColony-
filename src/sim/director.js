@@ -373,12 +373,12 @@ export class Director {
       }
     }
     // most raids muster at a lair near the town (quests.js); with none near, only a weaker band comes from far off
-    const lair = !(t && t.x !== undefined) && kind !== 'wyverns' ? musterLair(g, g.colony, kind) : null;
+    const lair = !(t && t.x !== undefined) && kind !== 'wyverns' && g.rng.chance(0.7) ? musterLair(g, g.colony, kind) : null;
     let sp = null;
     if (lair) {
       const w = g.world; g.ensureFlow(g.colony, true);
       const i = w.nearest(lair.x, lair.y, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 12);
-      if (i >= 0) { sp = { x: i % w.W, y: (i / w.W) | 0 }; points = Math.round(points * (0.6 + lair.danger / 100 * 0.5)); }
+      if (i >= 0) { sp = { x: i % w.W, y: (i / w.W) | 0 }; points = Math.round(points * (0.45 + lair.danger / 100 * 0.4)); }
     }
     const fromLair = !!sp;
     if (!sp) { sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null); if (!(t && t.x !== undefined) && kind !== 'wyverns') points = Math.round(points * 0.85); }
