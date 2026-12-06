@@ -229,6 +229,7 @@ export class Renderer {
       if (b.x + b.def.w < v.x0 || b.x > v.x1 || b.y + b.def.h < v.y0 || b.y > v.y1) continue;
       this.drawBuilding(ctx, b, z, ui);
     }
+    for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
@@ -495,8 +496,32 @@ export class Renderer {
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(q.name, sx, sy);
         ctx.fillStyle = (QUARTER[q.trade] || {}).color || '#ddd'; ctx.fillText(q.name, sx, sy);
       }
+      // streets named for the remembered dead
+      ctx.font = `italic ${Math.round(Math.max(9, Math.min(11, z * 0.7)))}px serif`;
+      for (const col of g.colonies) for (const n of col.named || []) {
+        const sx = (n.x + 0.5) * z + ox, sy = (n.y + 0.5) * z + oy;
+        if (sx < -80 || sy < -20 || sx > cv.width + 80 || sy > cv.height + 20) continue;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(n.name, sx, sy);
+        ctx.fillStyle = '#f0e6d0'; ctx.fillText(n.name, sx, sy);
+      }
     }
     ctx.textAlign = 'start';
+  }
+
+  // Phase 16: a herd of deer, each animal at a fixed spot in the group, grazing heads down when resting
+  drawHerd(ctx, h, z) {
+    const t = this.g.tick, still = h.rest > t, spread = h.flee > t ? 1.6 : still ? 1.3 : 1;
+    for (let k = 0; k < h.n; k++) {
+      const a = k * 2.399 + h.id, r = Math.sqrt(k + 0.5) * 0.55 * spread;
+      const x = h.x + 0.5 + Math.cos(a) * r, y = h.y + 0.5 + Math.sin(a) * r * 0.8;
+      if (z < 6) { ctx.fillStyle = '#9a7650'; ctx.fillRect(x - 0.25, y - 0.2, 0.5, 0.4); continue; }
+      const dir = h.nx >= h.x ? 1 : -1, bob = still ? Math.sin(t * 0.05 + k) * 0.04 : 0;
+      ctx.fillStyle = '#8b6a45'; ctx.beginPath(); ctx.ellipse(x, y, 0.28, 0.16, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e8dcc8'; ctx.fillRect(x - dir * 0.3, y - 0.08, 0.06, 0.08); // white tail
+      ctx.fillStyle = '#7a5a38'; ctx.beginPath(); ctx.arc(x + dir * 0.28, y - (still ? 0.0 : 0.16) + bob, 0.1, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#5a4028'; ctx.lineWidth = 0.04;
+      ctx.beginPath(); ctx.moveTo(x - 0.15, y + 0.1); ctx.lineTo(x - 0.15, y + 0.28); ctx.moveTo(x + 0.15, y + 0.1); ctx.lineTo(x + 0.15, y + 0.28); ctx.stroke();
+    }
   }
 
   drawEnemy(ctx, e, z, ui) {
@@ -780,6 +805,7 @@ export class Renderer {
     mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     for (const v of g.caravans) if (!v.done) { mc.fillStyle = v.color; mc.fillRect((v.x | 0) - 1, (v.y | 0) - 1, 3, 3); }
+    mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;
     m.clearRect(0, 0, mcanvas.width, mcanvas.height);

@@ -86,6 +86,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   hug rock and water, and suburbs spill out beyond the gates until the next wall takes them in. Busy fields grow
   farmsteads that cluster into hamlets, old cottages on busy streets are rebuilt as stone halls, storehouses rise
   where hauling crowds, and where people keep walking the long way round a lake, they bridge it.
+- **The wild**: herds of deer graze far from the towns and walk to the water to drink by the same way each time,
+  wearing their own trails. Hunters chase them and fishers work the shore until the shallows are fished out;
+  those who take to it keep at it, live near their work and may give their streets a name (Fishers' Row,
+  Hunters' Lane). When a champion, an old captain or a great fighter dies, the town names its busiest street
+  after them.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

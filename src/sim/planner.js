@@ -3,6 +3,7 @@ import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
+import { isFishingSpot } from './wild.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -430,6 +431,10 @@ export class Planner {
     col.forage = col.forage || new Set();
     for (const i of col.forage) if (w.terrain[i] !== T.FOREST || nearRing(i)) col.forage.delete(i);
     if (col.forage.size < 24) scan(i => w.terrain[i] === T.FOREST && !col.chop.has(i) && g.rng.chance(0.3), 24, col.forage, R + 3);
+    // Phase 16: fishing spots along the shore near town; they move on as the shallows are fished out
+    col.fishing = col.fishing || new Set();
+    for (const i of col.fishing) if (!isFishingSpot(w, i)) col.fishing.delete(i);
+    if (col.fishing.size < 12) scan(i => isFishingSpot(w, i) && g.rng.chance(0.5), 12, col.fishing, 2);
     if (res.wood < woodWant) scan(i => w.terrain[i] === T.FOREST, Math.min(50, 6 + workers * 0.5), col.chop, R + 2);
     const ringBand = i => { const d = rIn(col, i % w.W, (i / w.W) | 0); return d < R - 1 || d > R + 3; };
     if (res.stone < stoneWant) scan(i => w.terrain[i] === T.ROCK && ringBand(i) && exposed(i), Math.min(30, 3 + workers * 0.25), col.mine, 4);
@@ -488,6 +493,8 @@ export class Planner {
     const pop = Math.max(1, this.pop);
     P.farm = res.food < pop * 3 ? 2.2 : res.food < pop * 8 ? 1.3 : 0.8;
     P.forage = res.food < pop * 2 ? 1.6 : res.food < pop * 5 ? 0.7 : g.seasonIdx === 3 ? 0.35 : 0.1;
+    P.fish = (res.food < pop * 2 ? 2 : res.food < pop * 5 ? 1.4 : res.food < pop * 10 ? 0.9 : 0.4) * (col.spec === 'fishery' ? 1.3 : 1) * (g.seasonIdx === 3 ? 0.5 : 1);
+    P.hunt = (res.food < pop * 2 ? 1.8 : res.food < pop * 5 ? 1.25 : res.food < pop * 10 ? 0.8 : 0.3) * (g.seasonIdx === 3 ? 1.4 : 1);
     P.chop = res.wood < 60 ? 1.8 : res.wood > 500 + pop * 5 ? 0.25 : 1;
     P.mine = res.stone < 60 ? 1.5 : res.stone > 500 + pop * 5 ? 0.25 : 0.9;
     P.build = 1.3;

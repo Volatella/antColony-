@@ -18,8 +18,9 @@ import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentL
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
 import { specMul } from './specs.js';
 import { rIn } from './shape.js';
-import { fadeWishes, floodDaily } from './growth.js';
+import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
+import { updateWild, initWild } from './wild.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 300, MAP_H = 220;
@@ -67,6 +68,7 @@ export class Game {
     initScenario(this, opts.scenario);
     this.found(...scenarioSettlers(this.goals.scenario));
     setupScenario(this);
+    initWild(this);
     this.use(this.capital);
   }
 
@@ -375,6 +377,7 @@ export class Game {
       this.stats.memorial.push({ col: this.colony.name, name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
+      remember(this, this.colony, u, how);
       if (u.hero) addDeed(this, this.colony, `In memory of ${u.name}, Champion of ${this.colony.name}`);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
@@ -438,6 +441,7 @@ export class Game {
     this.updateRaids();
     updateEnvoys(this);
     updateCards(this);
+    updateWild(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
