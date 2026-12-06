@@ -28,6 +28,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   diplomacy.js, specs.js     marriages, alliances, relief columns; town specialisation by site
   scenarios.js               starting scenarios and milestones (no victory)
   refuge.js                  rout: civilians flee a broken town to a refuge or the wilds
+  wild.js                    herds that graze, drink and wear trails; fishing spots and their strain
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -426,9 +427,35 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   that tower (`e.twr`, set in `damageUnit`), and warriors near a manned tower may storm it (`mannedTower`, 3.5
   tiles); archers shooting at a garrison do 70% damage with a 35% miss (were 50% / 45%). Probe sieges + a warlord
   now take towers down to 14–17% and sometimes destroy them. 8 seeds × 45 days: all survive (73–207 people).
-- [ ] **Phase 16** (ideas) — fishing and a fishing quarter by the water; a market square that grows stalls with
-  traffic; statues and street names after heroes; herds wearing their own trails; a camera that follows a family
-  across generations; refugees founding a new village of their own when no town takes them in.
+- [x] **Phase 16: The wild, the shore and the remembered dead**
+  - **Herds** (`wild.js`, imports defs + shape only; state `g.herds`, plain data): about one herd of deer per 9000
+    tiles. Each has a pasture (grass ≥ 16 rings beyond any wall) and the nearest water to it, and walks between
+    the two, resting to graze or drink. Each step picks the neighbour toward the goal, preferring trodden ground
+    (`w.foot`) and keeping clear of towns, and wears the tile (`n/3` a step), so herds carve their own trails that
+    turn to dirt like the colonists' paths. They grow in spring and summer, thin in winter, split at 12+ (up to
+    1.6× the wanted number of herds), move on when a town grows up near their pasture, and new ones wander in
+    when the land is empty. Old saves get herds lazily.
+  - **Hunting** (colonist task `hunt`, up to 2 hunters a herd, herds within 55 tiles of town): chase (re-pathing
+    when the herd has moved 3+ tiles; give up after 12 legs), then try every 45 work: 30% + combat/40 (+15% with
+    a bow) to take a deer (14 food, trade `hunt`); a miss or a kill startles the herd, which bolts.
+  - **Fishing** (task `fish`): the planner keeps 12 shore spots (`col.fishing`, open land beside water, nearest
+    first). A catch every 120 work (2–4 food, 1 in winter, trade `fish`) strains the spot (`w.fish`, Uint8Array,
+    created lazily); at 10 it is fished out and the fishers move along the shore; the strain eases 1–3 a day.
+  - Priorities: `P.fish`/`P.hunt` rise as food runs short (fish × 1.3 in a fishery town, × 0.5 in winter; hunt
+    × 1.4 in winter). Distance matters less for these (÷24, not ÷14: people walk out to the water and the
+    hunting grounds) and a **knack**: those who already fish or hunt score those jobs up to 1.8× higher, so
+    fishers and hunters become specialists, live near their work (Phase 14's home pull) and can form a
+    **Fishers' Row** or **Hunters' Lane** quarter (new `QUARTER` entries `fish`, `hunt`).
+  - **Streets named for the dead** (`growth.remember`/`nameStreet`): a Champion, steward, captain, a fighter with
+    10+ kills or someone dying at 70+ is noted (`col.fallen`, last 6). On a quiet day (50%) the town names the
+    busiest of its streets (highest `w.foot`, ≥ 25, 9+ tiles from other names and quarters) after them —
+    "Maren's Way", "Gorm Street" — with a chronicle line and a small mood lift. `col.named`, drawn in italics at
+    zoom ≥ 7, listed in the Colony panel as "Remembered"; carried over when towns fuse.
+  - Tests (8 seeds × 60 days, sandbox): all survive, 136–272 people (main at the time: 69–267; 1599 vs 1385 in
+    all), streets named for the dead on 5 seeds; save round-trip identical; old saves load (herds appear lazily).
+  - Still to do from the old list: a market square that grows stalls with traffic; a camera that follows a family
+    across generations; refugees founding a village of their own when no town takes them in; wolves hunting
+    the herds.
 
 ## Known gaps / ideas backlog
 

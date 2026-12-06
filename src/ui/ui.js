@@ -314,6 +314,8 @@ export class UI {
         <span>Houses / halls / storehouses</span><span>${cnt('house')} / ${cnt('hall')} / ${cnt('storehouse')}</span>
         ${(() => { const m = g.director.realmMul(); return `<span>Threat</span><span>${m < 1.15 ? 'Quiet' : m < 1.45 ? 'Rising' : m < 1.8 ? 'Grave' : 'Dire'} <span class="muted">(hosts ×${m.toFixed(2)}: a greater realm draws greater hosts)</span>${col.rout ? ' · <b style="color:#ff7a66">ROUTED: its people are fleeing</b>' : ''}</span>`; })()}
         ${(col.quarters || []).length ? `<span>Quarters</span><span>${col.quarters.map(q => esc(q.name)).join(', ')}</span>` : ''}
+        ${(col.named || []).length ? `<span>Remembered</span><span>${col.named.map(n => `<span title="after ${esc(n.for)}">${esc(n.name)}</span>`).join(', ')}</span>` : ''}
+        ${col.fishing && col.fishing.size ? `<span>Wild</span><span>${col.fishing.size} fishing spots · ${(g.herds || []).filter(h => Math.hypot(h.x - col.cx, h.y - col.cy) < 55).length} herds near</span>` : ''}
         ${bl.some(b => b.derelict) ? `<span>Empty houses</span><span>${bl.filter(b => b.derelict).length} <span class="muted">(falling in)</span></span>` : ''}
         ${bl.some(b => b.farmstead) ? `<span>Farmsteads</span><span>${bl.filter(b => b.farmstead).length}${(col.hamlets || []).length ? ' <span class="muted">(hamlets: ' + col.hamlets.map(h => esc(h.name)).join(', ') + ')</span>' : ''}</span>` : ''}
         ${col.bridge && col.bridge.length ? `<span>Bridge</span><span>${col.bridge.length} span${col.bridge.length > 1 ? 's' : ''} to go</span>` : ''}

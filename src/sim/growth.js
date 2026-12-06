@@ -31,6 +31,7 @@ export function growDaily(g, planner) {
   decay(g, col);
   quarters(g, col);
   if (col.alert > 0) return;
+  nameStreet(g, col);
   farmsteads(g, planner, col);
   halls(g, col);
   bridges(g, col);
@@ -198,6 +199,8 @@ export const QUARTER = {
   farm:  { label: 'farmers', color: '#e0c860', names: ['Furrow Street', 'Barley Lane', 'Haystack Row', 'Ploughmen\'s End', 'Sheaf Street', 'Granary Close'] },
   craft: { label: 'smiths', color: '#ff9a50', names: ['Smiths\' Yard', 'Anvil Lane', 'Tinkers\' Row', 'Forge Street', 'Bellows End'] },
   build: { label: 'builders', color: '#a0c0e0', names: ['Masons\' Row', 'Carpenters\' Lane', 'Mortar Street', 'Joiners\' End'] },
+  fish:  { label: 'fishers', color: '#7ec8e3', names: ['Fishers\' Row', 'Netmakers\' Lane', 'Herring Street', 'Wharf End', 'Gull Lane', 'Eel Close'] },
+  hunt:  { label: 'hunters', color: '#b08a5a', names: ['Hunters\' Lane', 'Antler Row', 'Hide Street', 'Fletchers\' End', 'Stag Close'] },
   guard: { label: 'soldiers', color: '#ff8a7a', names: ['Spear Row', 'Guard Lane', 'Shield Street', 'Watch End'] },
 };
 
@@ -230,6 +233,42 @@ function quarters(g, col) {
     g.say(`So many ${Q.label} now live together in ${col.name} that folk have started calling their streets ${name}.`, 'story', { x, y });
     return; // one a day
   }
+}
+
+// ---------------------------------------------------------------- streets named for the dead (Phase 16)
+// When someone the town will remember dies (a champion, a steward or captain, a fighter with many kills, a very old
+// soul), they are noted in col.fallen. On a quiet day the town names its busiest unnamed street after them, where
+// people walk most (w.foot), so the names land on the town's real thoroughfares. col.named = [{ x, y, name, for, day }].
+const WAY = ["'s Way", ' Street', "'s Walk", ' Lane', "'s Row", "'s Rest"];
+export function remember(g, col, c, how) {
+  const why = c.hero ? 'Champion' : c.id === col.stewardId ? 'steward' : c.id === col.captainId ? 'captain' : (c.kills || 0) >= 10 ? 'fighter' : (c.age || 0) >= 70 ? 'elder' : null;
+  if (!why) return;
+  const f = col.fallen || (col.fallen = []);
+  f.push({ name: c.name, why, how, kills: c.kills || 0, day: g.day });
+  if (f.length > 6) f.shift();
+}
+function nameStreet(g, col) {
+  const f = col.fallen; if (!f || !f.length || !col.streets || !col.streets.size || !g.rng.chance(0.5)) return;
+  const w = g.world, foot = w.foot; if (!foot) return;
+  const named = col.named || (col.named = []);
+  const taken = named.map(n => [n.x, n.y]).concat((col.quarters || []).map(q => [q.x, q.y]));
+  let bi = -1, bf = 25;
+  for (const i of col.streets) {
+    if (foot[i] <= bf) continue;
+    const x = i % w.W, y = (i / w.W) | 0;
+    if (taken.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 9)) continue;
+    bi = i; bf = foot[i];
+  }
+  if (bi < 0) return;
+  const p = f.shift(), first = p.name.split(' ')[0];
+  const used = new Set(g.colonies.flatMap(c => (c.named || []).map(n => n.name)));
+  const name = g.rng.shuffle(WAY.map(s => first + s)).find(n => !used.has(n)) || p.name + ' Street';
+  const x = bi % w.W, y = (bi / w.W) | 0;
+  named.push({ x, y, name, for: p.name, day: g.day });
+  const said = p.why === 'Champion' ? 'their Champion' : p.why === 'steward' ? 'the old steward' : p.why === 'captain' ? 'the captain of the guard'
+    : p.why === 'fighter' ? `who killed ${p.kills} of the town's foes` : 'who lived longer than anyone could remember';
+  g.say(`The busy street where ${first} walked is called ${name} now, after ${p.name}, ${said}${p.why === 'elder' ? '' : ` (${p.how}, Day ${p.day})`}.`, 'story', { x, y });
+  for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'Remembering the fallen', 3, DAY_TICKS);
 }
 
 // ---------------------------------------------------------------- empty houses fall in

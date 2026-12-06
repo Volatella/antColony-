@@ -4,6 +4,7 @@ import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
+import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
 
@@ -378,6 +379,25 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         consider(P.forage * skillF(c.skills.plants) / (1 + distTo(c, x, y) / 14), { type: 'forage', i, key, cap: 1, tx: x, ty: y });
       }
     }
+    // Phase 16: fishing from the shore, and hunting the wild herds (wild.js)
+    // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
+    const knack = k => 1 + Math.min(0.8, ((c.trade && c.trade[k]) || 0) / 15);
+    if (col.fishing && (P.fish || 0) > 0.05 && !insideOnly) {
+      const kf = knack('fish');
+      for (const i of col.fishing) {
+        const key = 'f' + i; if (col.claims.has(key) || !ok(key)) continue;
+        const x = i % W, y = (i / W) | 0;
+        consider(P.fish * kf * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 24), { type: 'fish', i, key, cap: 1, tx: x, ty: y });
+      }
+    }
+    if (g.herds && (P.hunt || 0) > 0.05 && !insideOnly) {
+      const kh = knack('hunt');
+      for (const h of g.herds) {
+        const d = Math.hypot(h.x - col.cx, h.y - col.cy); if (d > 55 || h.n < 2) continue;
+        const key = 'h' + h.id; if ((col.claims.get(key) || []).length >= 2 || !ok(key)) continue;
+        consider(P.hunt * kh * skillF(c.skills.combat) * (c.weapon === 'bow' ? 1.3 : 1) / (1 + distTo(c, h.x, h.y) / 24), { type: 'hunt', herd: h.id, key, cap: 2, tx: Math.round(h.x), ty: Math.round(h.y) });
+      }
+    }
     n = 0;
     for (const i of col.dig) {
       if (++n > 200) break;
@@ -438,7 +458,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -680,6 +700,56 @@ function runTask(g, c) {
         const n = Math.max(1, Math.round((g.seasonIdx === 3 ? 2 : 4) * g.weather.get('forage')));
         c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n }; t.work = 0;
         if (c.carry.n >= 8) { t.stage = 'carry'; releaseClaims(g, c); }
+      }
+      return;
+    }
+    case 'fish': {
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      if (t.stage === 'go') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, 0), t.key);
+        if (r === 'fail') { col.fishing.delete(t.i); return markUnreachable(g, c, t.key); }
+        if (r === 'arrived') t.stage = 'work';
+        return;
+      }
+      if (!isFishingSpot(g.world, t.i)) { col.fishing.delete(t.i); if (c.carry) { t.stage = 'carry'; releaseClaims(g, c); } else endTask(g, c); return; }
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants * 0.5 + 5);
+      if (t.work >= 120) {
+        t.work = 0;
+        fished(g.world, t.i); plied(c, 'fish', t.tx, t.ty);
+        const n = g.seasonIdx === 3 ? 1 : g.rng.int(2, 4);
+        c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n };
+        if (c.carry.n >= 9) { t.stage = 'carry'; releaseClaims(g, c); }
+      }
+      return;
+    }
+    case 'hunt': {
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      const h = herdById(g, t.herd);
+      if (!h || h.n < 1) return endTask(g, c);
+      const d = Math.hypot(h.x - c.x, h.y - c.y);
+      const reach = c.weapon === 'bow' ? 5 : 2.5;
+      if (t.stage === 'go' || d > reach + 2) {
+        t.stage = 'go';
+        if (d <= reach) { t.stage = 'work'; return; }
+        // the herd moves: re-path when it has gone a few tiles from where we were heading
+        const hx = Math.round(h.x), hy = Math.round(h.y);
+        if (Math.hypot(hx - t.tx, hy - t.ty) > 3) { t.tx = hx; t.ty = hy; t.leg = (t.leg || 0) + 1; }
+        if ((t.leg || 0) > 12) return endTask(g, c); // gave up the chase
+        const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key + ':' + (t.leg || 0));
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        return;
+      }
+      t.work = (t.work || 0) + workSpeed(c);
+      if (t.work >= 45) {
+        t.work = 0; t.tries = (t.tries || 0) + 1;
+        if (g.rng.chance(0.3 + c.skills.combat / 40 + (c.weapon === 'bow' ? 0.15 : 0))) {
+          h.n--; plied(c, 'hunt', Math.round(h.x), Math.round(h.y), 2);
+          c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + 14 };
+          c.skills.combat = Math.min(20, c.skills.combat + 0.05);
+          if (g.rng.chance(0.4)) g.addFx('death', h.x, h.y, 40, { color: '#8a6a44' });
+          startle(g, h, c.x, c.y);
+          t.stage = 'carry'; releaseClaims(g, c);
+        } else { startle(g, h, c.x, c.y); t.stage = 'go'; if (t.tries > 3) return endTask(g, c); }
       }
       return;
     }

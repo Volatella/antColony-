@@ -474,6 +474,7 @@ export function fuse(g, big, small) {
   for (const t of small.tech.done) if (!big.tech.done.includes(t)) big.tech.done.push(t);
   big.monuments = (big.monuments || 0) + (small.monuments || 0);
   big.deeds = (big.deeds || []).concat(small.deeds || []);
+  if (small.named) (big.named || (big.named = [])).push(...small.named);
   (big.quarters || (big.quarters = [])).push({ trade: 'old', name: `Old ${small.name}`, x: small.cx, y: small.cy, day: g.day });
   if (small.hamlets) (big.hamlets || (big.hamlets = [])).push(...small.hamlets);
   for (const o of g.colonies) if (o.lord === small.id) o.lord = big.id;
