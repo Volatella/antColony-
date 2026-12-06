@@ -139,6 +139,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   and where enough gather there is a camp near the roads. Its people rob passing caravans and, grown bold, come out
   raiding; towns send parties to clear it like any lair, and hang what they catch (though one of their own may be
   brought home and pardoned).
+- **Hauntings**: some remembered places do not rest. A field where many died, a cairn over someone who died hard,
+  the gallows where an innocent was hanged, the outlaws' hanging tree: pale shapes walk there at night. Whoever is
+  out near one comes home shaking, the nearest town grows afraid, pilgrims stop going, and now and then someone
+  alone is found dead of fright. A town with a chapel may send its priest to lay it to rest, if he can.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

@@ -600,10 +600,20 @@ export class Renderer {
         if (P.kind === 'battle' && z >= 10) { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.5, y + 0.4); ctx.lineTo(x + 0.75, y - 0.6); ctx.stroke(); }
       }
     }
+    const ghost = P.haunt && !P.haunt.laid;
+    if (ghost && z >= 3) { // Phase 28: pale shapes, plainer at night
+      const f = this.g.dayFrac, night = f > 0.68 || f < 0.04, t = this.g.tick * 0.03 + P.id;
+      for (let k = 0; k < 3; k++) {
+        const gx = x + Math.sin(t + k * 2.1) * 1.3, gy = y - 0.4 + Math.cos(t * 0.7 + k) * 0.6;
+        ctx.fillStyle = `rgba(200,225,255,${(night ? 0.35 : 0.08) * (0.6 + 0.4 * Math.sin(t * 1.7 + k))})`;
+        ctx.beginPath(); ctx.ellipse(gx, gy, 0.28, 0.5, 0, Math.PI, 0); ctx.lineTo(gx + 0.28, gy + 0.45); ctx.lineTo(gx - 0.28, gy + 0.45); ctx.fill();
+      }
+    }
+    if (P.kind === 'gallows' && z >= 6) { ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(x - 0.4, y + 0.5); ctx.lineTo(x - 0.4, y - 1); ctx.lineTo(x + 0.4, y - 1); ctx.moveTo(x + 0.35, y - 1); ctx.lineTo(x + 0.35, y - 0.6); ctx.stroke(); }
     if (z >= 4) {
       ctx.font = `italic ${Math.max(0.6, 11 / z)}px serif`; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(P.name, x + lw, y + 1.3 + lw);
-      ctx.fillStyle = P.kind === 'wyrm' ? '#f0c890' : '#ece6d4'; ctx.fillText(P.name, x, y + 1.3); ctx.textAlign = 'left';
+      ctx.fillStyle = P.kind === 'wyrm' ? '#f0c890' : ghost ? '#c8dcff' : ctx.fillText(P.name, x, y + 1.3); ctx.textAlign = 'left';
     }
   }
 

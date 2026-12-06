@@ -1,5 +1,6 @@
 import { T, DAY_TICKS, FIRST_NAMES } from './defs.js';
 import { addLair } from './quests.js';
+import { hangingTree } from './haunt.js';
 
 // Phase 27: outlaws in the greenwood. Those the towns lose without a death (deserters, the hopeless who walk away,
 // cultists cast out of the gates) no longer simply vanish: they make for the deep woods, and where enough of them
@@ -103,6 +104,7 @@ export function campCleared(g, L, col) {
     const k = col.keepId ? g.buildings.get(col.keepId) : null;
     if (k) g.within(col, () => { const c = g.spawnColonist(k.x + 1, k.y + 3, { name: back.name, age: 22 + g.rng.int(0, 15) }); g.unstick(c); g.addThought(c, 'Pardoned and home again', 10, DAY_TICKS * 4); });
   }
+  hangingTree(g, L, n - (back ? 1 : 0));
   L.outlaws = [];
   L.loot = {};
 }
