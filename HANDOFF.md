@@ -942,6 +942,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     it. `MAX_SETTLEMENTS` (8) is gone, as is the settlers card's 6-town limit.
   - Renderer: a long thatched timber hall with a lit door and a banner; glows at night; pestilence flag.
   - Old saves keep their central keep as seat.
+  - Bug checking in the same pass:
+    - **Starving with food in the store** (colonist.js `chooseTask`): a breakdown (daze) or a riot was chosen
+      before eating, and hunger itself causes breakdowns, so people starved beside a full larder (seed 2: 16
+      starved in five days with 60–260 food in town). Anyone with hunger < 12 now eats first. Starvation was the
+      top cause of death on every seed.
+    - Performance at ~300 people: `Game.storages()` is cached per tick per town (skipped in saves); an eater keeps
+      the storehouse it chose (`t.sid`) instead of searching every tick; enemy flow fields rebuild at most every
+      60 ticks (was 30). 900 ticks: 6.2 s → 3.6 s.
+    - 120-day runs on 3 seeds: no NaN positions or needs; walls reached R 29.
+  - A/B, 16 seeds × 50 days: main 208 alive (3.8 towns); this branch 225 (4.0), no seed under 50.
 
 ## Known gaps / ideas backlog
 
