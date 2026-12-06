@@ -941,6 +941,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     `col.hungerLore` (cap 6, −0.05 a day while fed). From 2 the chronicle says the town will remember; farms wanted
     × (1 + 0.06 lore) (`farmMul` in `planFarms`), and from 3 one extra storehouse (`extraStores`). With both
     features: 867 vs 752 alive over the same 8 seeds × 30 days.
+  - **Gossip at the well** (social.js `atWell`): a chat within 3 tiles of a built well gets +1.2 opinion, so
+    wells (including those dug on fire scars) become places where friendships start.
 
 ## Known gaps / ideas backlog
 
