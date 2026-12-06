@@ -13,6 +13,7 @@ import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
 import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer } from './settlements.js';
+import { initScenario, scenarioSettlers, setupScenario, updateGoals } from './scenarios.js';
 import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentLost } from './legacy.js';
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
 import { specMul } from './specs.js';
@@ -42,7 +43,7 @@ export class Game {
     this.log = [];
     this.raids = new Map();
     this.fallen = false;
-    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [], causes: {}, memorial: [], peakPop: 0 };
+    this.stats = { born: 0, died: 0, killed: 0, raidsRepelled: 0, history: [], causes: {}, memorial: [], peakPop: 0, bossesSlain: 0 };
     this.annals = []; // every notable chronicle entry, kept for the story export
     const W = this.world.W, H = this.world.H;
     this.hashCell = CELL;
@@ -60,7 +61,10 @@ export class Game {
     initLegacy(this);
     initFactions(this);
     initCards(this);
-    this.found();
+    initScenario(this, opts.scenario);
+    this.found(...scenarioSettlers(this.goals.scenario));
+    setupScenario(this);
+    this.use(this.capital);
   }
 
   // ---------- time ----------
@@ -147,24 +151,26 @@ export class Game {
   }
 
   // ---------- setup ----------
-  found() {
+  // raise the keep and settle the founders (n settlers, `fams` couples with a child each)
+  found(n = 14, fams = 3) {
     const { cx, cy } = this.colony;
+    const first = this.colonists.length;
     const keep = this.addBuilding('keep', cx - 1, cy - 1, true);
     this.colony.keepId = keep.id;
-    for (let k = 0; k < 14; k++) {
+    for (let k = 0; k < n; k++) {
       const i = this.world.nearest(cx + this.rng.int(-5, 5), cy + this.rng.int(-5, 5), j => !this.world.cblock[j]);
       const x = i % this.world.W, y = (i / this.world.W) | 0;
       this.spawnColonist(x, y);
     }
     // a few founding families
-    const cs = this.colonists;
-    for (let k = 0; k + 1 < 6; k += 2) {
+    const cs = this.colonists.slice(first);
+    for (let k = 0; k + 1 < fams * 2; k += 2) {
       const a = cs[k], b = cs[k + 1]; a.sex = 'f'; b.sex = 'm';
       b.name = b.name.split(' ')[0] + ' ' + a.name.split(' ').slice(1).join(' ');
       a.partner = b.id; b.partner = a.id; a.married = b.married = true; a.rel[b.id] = b.rel[a.id] = 70;
     }
-    for (let k = 0; k < 3; k++) {
-      const m = cs[k * 2 === 4 ? 0 : k * 2], f = cs[k * 2 + 1 === 5 ? 1 : k * 2 + 1];
+    for (let k = 0; k < fams; k++) {
+      const m = cs[k * 2], f = cs[k * 2 + 1];
       const kid = this.spawnColonist(m.x, m.y, { surname: m.name.split(' ').slice(1).join(' '), age: this.rng.range(3, 12), parents: [m.id, f.id] });
       this.unstick(kid);
     }
@@ -369,7 +375,7 @@ export class Game {
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
       if (u.def.boss && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
-      if (u.def.boss) { if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
+      if (u.def.boss) { this.stats.bossesSlain = (this.stats.bossesSlain || 0) + 1; if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
   }
   addThought(c, text, mood, dur) {
@@ -430,6 +436,7 @@ export class Game {
     updateSettlements(this);
     updateDiplomacy(this);
     updateLegacy(this);
+    updateGoals(this);
     this.use(cap);
     this.director.update();
     this.weather.update();

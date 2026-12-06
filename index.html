@@ -64,6 +64,15 @@
     <p class="sub">You are not the colony. You are the Director.</p>
     <p>A settlement of free folk will try to survive on its own: farming, felling, mining, raising walls and towers, training soldiers and growing into a fortress. You hold the threads of fate. Send raiders, sieges and plagues. Grant harvests, refugees and champions. Watch it flourish or bring it to ruin.</p>
     <div class="form">
+      <label>Scenario
+        <select id="scenarioIn">
+          <option value="founding" selected>The Founding</option>
+          <option value="outpost">Lone Outpost</option>
+          <option value="realm">A Realm Divided</option>
+          <option value="stronghold">The Last Stronghold</option>
+        </select>
+      </label>
+      <p id="scBlurb" class="muted scblurb"></p>
       <label>Colony name <input id="nameIn" value="Hearthmoor" maxlength="24"></label>
       <label>World seed <input id="seedIn" type="number"></label>
       <label>Storyteller
@@ -77,8 +86,9 @@
       <label class="check"><input type="checkbox" id="sandboxIn"> Unlimited influence (god mode)</label>
     </div>
     <button id="begin" class="big">Begin</button>
-    <div id="buildTag" class="muted buildtag"></div>
     <div id="continueBox"></div>
+    <div id="achBox" class="achbox"></div>
+    <div id="buildTag" class="muted buildtag"></div>
   </div>
 </div>
 
@@ -117,6 +127,7 @@
       <button id="loadFileBtn">Load save file…</button>
       <button id="storyRead">Read the chronicle</button>
       <button id="storyFile">Download the chronicle (.md)</button>
+      <button id="summaryOpen">The tale so far (summary)</button>
     </div>
     <input type="file" id="loadFile" accept=".json,.bulwark,application/json" style="display:none">
     <p id="saveMsg" class="muted"></p>
@@ -148,6 +159,17 @@
   <div class="card wide">
     <div id="storyText" class="storytext"></div>
     <button id="storyClose" class="big">Close</button>
+  </div>
+</div>
+
+<div id="summary" class="modal hidden">
+  <div class="card wide">
+    <div id="summaryBody"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="summaryStory" class="big" style="background:#444;color:#eee">Read the chronicle</button>
+      <button id="summaryNew" class="big" style="background:#444;color:#eee">New world…</button>
+      <button id="summaryClose" class="big">Keep watching</button>
+    </div>
   </div>
 </div>
 

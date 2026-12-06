@@ -73,7 +73,7 @@ export class Sound {
       this.prevGame = g; this.seen = new WeakSet();
       for (const f of g.fx) this.seen.add(f);
       for (const p of g.projectiles) this.seen.add(p);
-      this.prevWars = this.prevTowns = undefined; this.prevAlert = g.colony.alert; this.prevCard = g.cards && g.cards.active; this.prevFallen = g.fallen;
+      this.prevWars = this.prevTowns = this.prevGoals = undefined; this.prevAlert = g.colony.alert; this.prevCard = g.cards && g.cards.active; this.prevFallen = g.fallen;
     }
     this.ambience(g, r, speed, now);
     if (speed === 0) return; // paused: the world holds its breath
@@ -102,6 +102,10 @@ export class Sound {
     if (this.prevWars !== undefined && wars > this.prevWars) this.horn();
     if (this.prevTowns !== undefined && towns > this.prevTowns) this.chime([523, 659, 784, 1047, 1319], 0.16);
     this.prevWars = wars; this.prevTowns = towns;
+    // a goal met: a rising fanfare
+    const goals = g.goals ? Object.keys(g.goals.done).length : 0;
+    if (this.prevGoals !== undefined && goals > this.prevGoals) this.chime([392, 523, 659, 784, 1047], 0.2);
+    this.prevGoals = goals;
   }
   horn() { if (!this.gate('horn', 3000)) return; [0, 0.9].forEach((at, k) => this.tone(k ? 146.8 : 110, 1.4, { type: 'sawtooth', vol: 0.09, at, attack: 0.15 })); }
 
