@@ -302,6 +302,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    if (g.dogs && z >= 6) for (const d of g.dogs) if (!d.dead && d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) { this.drawEnemy(ctx, e, z, ui); if (e.aflame > g.tick && !e.burrowed && z >= 7) this.drawFlames(ctx, e.x + 0.5, e.y + 0.5, e.def.r || 0.3, e.id); }
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
@@ -742,6 +743,19 @@ export class Renderer {
     }
   }
 
+  // a dog (dogs.js): a little body, a head facing where it goes, a wagging tail
+  drawDog(ctx, d, z) {
+    const x = d.x + 0.5, y = d.y + 0.55, s = d.pup ? 0.6 : 1, t = this.g.tick + d.id * 13;
+    const face = d.lx === undefined || d.x >= d.lx ? 1 : -1; if (Math.abs(d.x - (d.lx ?? d.x)) > 0.01) d.face = face; d.lx = d.x;
+    const f = d.face || 1, coat = ['#7a5230', '#3b2f28', '#c9a26b', '#8c8c86', '#e6dcc8', '#5a3c22'][d.coat || 0];
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 0.1 * s, 0.22 * s, 0.08 * s, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = coat; ctx.lineWidth = 0.05 * s; ctx.beginPath(); const wag = Math.sin(t * (d.moving ? 0.6 : 0.25)) * 0.08;
+    ctx.moveTo(x - f * 0.17 * s, y - 0.03 * s); ctx.lineTo(x - f * 0.28 * s, y - (0.14 + wag) * s); ctx.stroke();
+    ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(x, y, 0.19 * s, 0.09 * s, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + f * 0.19 * s, y - 0.08 * s, 0.08 * s, 0, 7); ctx.fill();
+    if (z > 14) { ctx.fillStyle = '#111'; ctx.fillRect(x + f * 0.25 * s - 0.02, y - 0.1 * s, 0.035, 0.035); }
+    if (this.g.tick - (d.bark || -99) < 12 && z > 9) { ctx.fillStyle = '#fff'; ctx.font = '0.4px sans-serif'; ctx.fillText('!', x + f * 0.2, y - 0.3); }
+  }
   // a unit caught alight (alight.js): licking flames above it, flickering by tick
   drawFlames(ctx, x, y, r, seed) {
     const t = this.g.tick + seed * 7;

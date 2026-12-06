@@ -935,5 +935,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   Test (deliberate wildfires over the townsfolk, 2 seeds × 4 fires): 26–23 people took the `burning` task, 1–4 died,
   1–3 put out by neighbours; saves round-trip mid-burn.
 
+- [x] **Dogs** (`src/sim/dogs.js`, `g.dogs` plain data; not from the roadmap). Daily at tick 300 a town of 8+ grown
+  folk with fewer than one dog per 5 takes one in (18%: a stray out of the woods; with 2+ dogs, half the time 30%: a
+  pup from a litter), going to a hunter, sometimes a soldier, else anyone with a home; the town's first dog is told in
+  the chronicle. A dog keeps at its master's heel (direct steps, sliding round walls and buildings; jumps to its master
+  past 16 tiles or when stuck), lies by the door while they are indoors, waits while they delve. Its nose: a hidden
+  skin-changer within 5 is revealed (35% per check: "howls and will not stop"), a burrowed sapper within 3.5 is dug
+  out of its tunnel (30%). It barks at foes within 9 and bites (3 dmg) what comes within 4 of its master, sometimes
+  taking a wound (killed: master −8 for 3 days). Masters get "<dog> at my heel" (+2). When the master dies the dog
+  lies where they fell: kin (partner, child, a friend at 40+) take it in after half a day, or after 3–5 days it is
+  gone, both told in the chronicle when the wait was 2+ days. Renderer: small dogs with a wagging tail and a bark mark.
+  Test (2 seeds × 30 days): 8–9 dogs for 116–157 people; saves round-trip with dogs waiting.
+
 ## Known gaps / ideas backlog
 

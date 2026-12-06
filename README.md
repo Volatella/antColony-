@@ -94,6 +94,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
   those who take to it keep at it, live near their work and may give their streets a name (Fishers' Row,
   Hunters' Lane). When a champion, an old captain or a great fighter dies, the town names its busiest street
   after them.
+- **Dogs and fire**: townsfolk take in strays and keep pups; a dog follows its master, barks at raiders, sniffs out
+  sappers and things hiding in the lanes, and waits where its master fell. People caught in a blaze can catch fire:
+  they run for water, drop and roll, or panic and carry the flames through the fields, unless a neighbour beats them out.
 - **The dark**: the dead are carried to graveyards beyond the walls, and the ones left lying out after nightfall do
   not always stay down. Fear builds in a town with every death; a terrified town's nights are darker, those caught
   in the woods after dark may not come home, and its old graves can stir. Wolf packs hunt the deer, and when the
