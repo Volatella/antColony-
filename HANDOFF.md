@@ -922,5 +922,27 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
+- [x] **Phase 31: Orphans and fostering** (unplanned; the user asked for "work that is not in the plan").
+  `src/sim/orphan.js` (imports defs); daily at tick 540.
+  - `noteOrphaning` / `noteChildDeath` (called from `killUnit` in game.js): a child (< 14) records each parent's
+    death in `c.lost { names, how, day }`; a parent whose child died gets `lostChild` (keener to foster for 12 days).
+  - A child with no parent alive in its town is fostered (70% a day; 25% for a ward): candidates are grandparents
+    (weight 60), aunts and uncles (45), grown siblings (40), then neighbours weighted by fondness for the child or its
+    parents, a partner (+8), a home (+4), a child lost recently (+15), optimist/gloomy/lazy, −4 per child already in
+    the house; one of the top three is drawn. `c.guardian` = the fosterer; the child moves into their home (the
+    planner's kin list includes `c.guardian`), +25 opinion both ways, +15 from the fosterer's partner, thoughts.
+    Nobody fits → `c.ward` (day), −5 "A ward of the town" each day until taken in.
+  - The fosterer dies or leaves → orphaned again (−10), and the search starts over. Nothing stops the thing among us
+    (skin.js) from taking a child in.
+  - Guilds: a child with no parent apprenticed to the fosterer's trade ("apprenticed to the one who took them in").
+  - Coming of age: the fosterer +8 ("X is grown"), `c.raisedBy` kept for the inspector; a ward −4 and 40% `tough`.
+    A child whose parent was slain/shot/burned by raiders: 50% swears vengeance (`c.vow`), combat +3, `brave`, and
+    takes up the spear (`role = 'soldier'`, `vowed`), unless already a soldier or 50+.
+  - UI: Colony panel row "Orphans" (fostered / wards); the inspector's family box shows "Raised by", "Fostering" and
+    "Sworn to avenge".
+  - Tests (8 seeds × 40–60 days): orphans on about half the seeds, 0–2 fostered at once, wards rare (they are taken
+    in within a day or two); saves round-trip; smoke and POWERS smoke pass.
+  - Gap: a fostered child does not follow the fosterer who moves to another town (they are orphaned again instead).
+
 ## Known gaps / ideas backlog
 

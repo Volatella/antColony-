@@ -48,6 +48,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Social life**: colonists age, make friends and rivals, brawl, fall in love, marry and raise children who grow up
   into workers and soldiers. They grieve their dead, elect a steward and a captain whose traits shape the colony, and
   riot when morale collapses.
+- **Orphans**: children left with no one are taken in by a grandparent, an aunt or uncle, a grown sibling or a
+  fond neighbour, live in their house and learn their trade; those nobody takes grow up wards of the town. A child
+  whose parents fell to raiders may come of age swearing vengeance and take up the spear.
 - **Defense**: a share of the population (rising after attacks) serves as soldiers: archers man towers and hold the walls,
   spearmen intercept and sally out, the keep shoots back, workers flee into the keep, and brave folk join as militia.
 - **Invaders** follow a flow field toward the keep, weighing a detour against bashing through a wall, trample crops,

@@ -32,13 +32,14 @@ const parentWord = p => p.sex === 'f' ? 'mother' : 'father';
 
 function apprentice(g, c) {
   c.trained = true;
-  const ps = (c.parents || []).map(id => g.colonistById(id)).filter(p => p && !p.dead && !p.gone);
+  let ps = (c.parents || []).map(id => g.colonistById(id)).filter(p => p && !p.dead && !p.gone);
+  if (!ps.length && c.guardian) ps = [g.colonistById(c.guardian)].filter(p => p && !p.dead && !p.gone); // a fostered child learns the fosterer's trade
   if (!ps.length) return;
   let best = null, bk = null, bv = -1;
   for (const p of ps) { const k = tradeOf(p); if (p.skills[k] > bv) { bv = p.skills[k]; best = p; bk = k; } }
   if (!best || bv < 6) return;
   c.skills[bk] = Math.min(20, Math.max(c.skills[bk], bv * 0.55 + 2));
-  if (g.rng.chance(bv >= MASTER ? 0.5 : 0.12)) g.say(`${c.name} is apprenticed to their ${parentWord(best)}, ${best.master ? 'the master ' : 'the '}${TRADES[bk].one} ${best.name.split(' ')[0]}.`, 'info', { x: Math.round(c.x), y: Math.round(c.y) });
+  if (g.rng.chance(bv >= MASTER ? 0.5 : 0.12)) g.say(`${c.name} is apprenticed to ${c.parents.includes(best.id) ? 'their ' + parentWord(best) : 'the one who took them in'}, ${best.master ? 'the master ' : 'the '}${TRADES[bk].one} ${best.name.split(' ')[0]}.`, 'info', { x: Math.round(c.x), y: Math.round(c.y) });
 }
 
 function daily(g) {

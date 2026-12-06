@@ -13,6 +13,7 @@ import { moonWord } from '../sim/skin.js';
 import { dreadWord } from '../sim/dread.js';
 import { TRADES } from '../sim/guild.js';
 import { dateWord } from '../sim/custom.js';
+import { fosterRow } from '../sim/orphan.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -343,6 +344,7 @@ export class UI {
         ${(() => { const ps = (g.places || []).filter(P => Math.hypot(P.x - col.cx, P.y - col.cy) < 75).slice(-4); return ps.length ? `<span>Remembered places</span><span>${ps.map(P => `<span title="${esc(P.story || '')}${P.haunt ? (P.haunt.laid ? ' (once haunted; laid to rest)' : ` (haunted by ${esc(P.haunt.why)})`) : ''}">${esc(P.name)}${P.haunt && !P.haunt.laid ? ' 👻' : ''}</span>`).join(', ')}</span>` : ''; })()}
         ${(() => { const here = new Set(g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id).map(surnameOf)); const fs = (g.feuds || []).filter(f => !f.ended && (here.has(f.a) || here.has(f.b))); return fs.length ? `<span>Feuds</span><span>${fs.map(f => `<span title="${esc(f.cause)} (since day ${f.since})"><b style="color:#d07a6a">${esc(f.a)} ⚔ ${esc(f.b)}</b> <span class="muted">${f.blood ? f.blood + ' dead, ' : ''}${f.heat >= 70 ? 'raging' : f.heat >= 40 ? 'bitter' : 'cooling'}</span></span>`).join('<br>')}</span>` : ''; })()}
         ${(() => { const G = Object.entries(col.guilds || {}); return G.length ? `<span>Guilds</span><span>${G.map(([k, v]) => { const h = g.colonistById(v.head); return `<span title="since day ${v.since}${h ? ', led by ' + esc(h.name) : ''}">${esc(TRADES[k].guild.replace(/^the /, ''))}${v.strike ? ' <b style="color:#d07a6a">on strike</b>' : ''}</span>`; }).join('<br>')}</span>` : ''; })()}
+        ${(() => { const r = fosterRow(g, col); return r ? `<span>Orphans</span><span>${r}</span>` : ''; })()}
         ${col.customs && col.customs.length ? `<span>Customs</span><span>${col.customs.map(C => `<span title="${esc(C.why || '')}${C.why ? ' · ' : ''}kept ${C.kept} time${C.kept === 1 ? '' : 's'} since Year ${C.since}">${C.kind === 'feast' ? '🎉' : '🕯'} ${esc(C.name.replace(/^the /, 'The '))} <span class="muted">${dateWord(C.doy)}${col.holiday && col.holiday.day === g.day && col.holiday.name === C.name ? ' · <b style="color:#e2b45a">today</b>' : ''}</span></span>`).join('<br>')}</span>` : ''}
         ${col.hunt && col.hunt.deaths ? `<span>The beast</span><span><b style="color:#d08a5a">${col.hunt.deaths} killed</b> <span class="muted">since day ${col.hunt.since}${col.hunt.hanged.length ? ` · hanged: ${col.hunt.hanged.map(h => esc(h.name) + (h.known ? (h.right ? ' (rightly)' : ' (wrongly)') : '')).join(', ')}` : ''}${(() => { const t = Object.entries(col.hunt.sus).sort((a, b) => b[1] - a[1])[0]; const o = t && g.colonistById(Number(t[0])); return o && !o.dead ? ` · most suspected: ${esc(o.name)}` : ''; })()}</span></span>` : ''}
         ${col.pestilence || (col.closedTo || []).length ? `<span>Sickness</span><span>${col.pestilence ? `<b style="color:#b8c86a">pestilence</b> <span class="muted">(${Math.round((col.sickRate || 0) * 100)}% sick, since day ${col.pestilence.since})</span>` : ''}${(col.closedTo || []).length ? `<span class="muted">${col.pestilence ? ' · ' : ''}gates closed to ${col.closedTo.map(id => esc(g.colonies[id].name)).join(', ')}</span>` : ''}</span>` : ''}
@@ -437,6 +439,9 @@ export class UI {
     const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
     const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
     const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
+    { const gd = s.guardian ? byId(s.guardian) : null; if (gd) rows.push(['Raised by', nm(gd)]); else if (s.ward) rows.push(['Raised by', 'the town (a ward)']); else if (s.raisedBy) rows.push(['Raised by', esc(s.raisedBy)]); }
+    { const fk = g.colonists.filter(c => !c.dead && !c.gone && c.guardian === s.id); if (fk.length) rows.push(['Fostering', fk.map(nm).join(', ')]); }
+    if (s.vow && s.lost) rows.push(['Sworn', 'to avenge ' + esc(s.lost.names.join(' and '))]);
     const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
     const fr = rel.filter(r => r[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3); if (fr.length) rows.push(['Friends', fr.map(r => nm(r[0])).join(', ')]);
     const rv = rel.filter(r => r[1] <= -40).sort((a, b) => a[1] - b[1]).slice(0, 3); if (rv.length) rows.push(['Rivals', rv.map(r => nm(r[0])).join(', ')]);

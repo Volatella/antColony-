@@ -471,7 +471,7 @@ export class Planner {
     for (const c of everyone) {
       if (c.home) continue;
       // families live together: partner's or parent's home first
-      const kin = [c.partner, ...c.parents].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
+      const kin = [c.partner, ...c.parents, c.guardian].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
       let pick = kin.length ? kin[0].home : 0;
       if (!pick) {
         // otherwise the free bed nearest their work (soldiers: the barracks first)
