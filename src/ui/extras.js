@@ -213,7 +213,7 @@ export class Extras {
     ];
     const causes = Object.entries(st.causes || {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const alive = g.colonists.filter(c => !c.dead && !c.gone);
-    const heroes = [...alive.map(c => ({ n: c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.name, k: m.kills, d: true }))].filter(h => h.k > 0).sort((a, b) => b.k - a.k).slice(0, 8);
+    const heroes = [...alive.map(c => ({ n: c.byname ? `${c.name} (${c.byname})` : c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.byname ? `${m.name} (${m.byname})` : m.name, k: m.kills, d: true }))].filter(h => h.k > 0).sort((a, b) => b.k - a.k).slice(0, 8);
     $('statsBody').innerHTML = `<div class="charts">${charts.map(([t, series], k) => `<div class="chart"><h4>${t}</h4><canvas id="stc${k}"></canvas><div class="lg">${series.map(s => `<i style="background:${s[1]}"></i>${s[2]}`).join('')}</div></div>`).join('')}</div>
       <div class="statcols">
         <div><h3>Totals</h3><ul><li>Day ${g.day}, peak population ${Math.max(st.peakPop || 0, alive.length)}</li><li>Born ${st.born}, died ${st.died}</li><li>Invaders slain ${st.killed}</li><li>Attacks survived ${st.raidsRepelled}</li><li>Techs known ${g.colony.tech.done.length}</li></ul></div>

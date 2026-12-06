@@ -47,7 +47,7 @@ export function chronicleStory(g) {
       out.push(`- **${c.name}**${c.alive ? '' : c.resettled !== undefined ? ' (fell, later resettled)' : ' (fallen)'}: ${(c.rulers || []).length} stewards${houses.length ? ` of House ${houses.join(', House ')}` : ''}.${mons.length ? ' Monuments: ' + mons.join('; ') + '.' : ''}`);
     }
   }
-  const heroes = [...alive.map(c => ({ name: c.name, kills: c.kills || 0, fate: 'still standing' })), ...(st.memorial || []).map(m => ({ name: m.name, kills: m.kills, fate: `fell on day ${m.day}, ${m.how}` }))]
+  const heroes = [...alive.map(c => ({ name: c.byname ? `${c.name} (${c.byname})` : c.name, kills: c.kills || 0, fate: 'still standing' })), ...(st.memorial || []).map(m => ({ name: m.byname ? `${m.name} (${m.byname})` : m.name, kills: m.kills, fate: `fell on day ${m.day}, ${m.how}` }))]
     .filter(h => h.kills > 0).sort((a, b) => b.kills - a.kills).slice(0, 8);
   if (heroes.length) {
     out.push('\n### Heroes of the walls\n');
@@ -56,7 +56,7 @@ export function chronicleStory(g) {
   const notable = (st.memorial || []).filter(m => m.role === 'champion' || m.role === 'steward' || m.role === 'captain');
   if (notable.length) {
     out.push('\n### Remembered\n');
-    for (const m of notable) out.push(`- ${m.name}, ${m.role}, aged ${m.age}: ${m.how}, day ${m.day}.`);
+    for (const m of notable) out.push(`- ${m.name}${m.byname ? ` (${m.byname})` : ''}, ${m.role}, aged ${m.age}: ${m.how}, day ${m.day}.`);
   }
   return out.join('\n') + '\n';
 }

@@ -953,7 +953,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   The inspector header shows the byname, and the line under it gives the real name and the reason.
   - Tests: 3 seeds × 40 days with the first thresholds gave 0–1 bynames; after tuning against the actual stat spread
     (day 30: top kills 5–9, fires 4–8, temper ±1.5), 8–15 per run, with no more than 2 of a kind in a town.
-  - Ideas left: bynames in death notices and the story reader; bynames for wyrm-slayers and relic-bringers; mocking
+  - Bynames also appear in death notices ("Wilma Longbarrow (Old Wilma) … has died"), the memorial (`m.byname`), the
+    story reader and the heroes lists in the stats panel and the end-of-run summary.
+  - Ideas left: bynames for wyrm-slayers and relic-bringers; mocking
     bynames from rivals.
 
 ## Known gaps / ideas backlog

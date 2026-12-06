@@ -66,7 +66,7 @@ export class Summary {
     const outcome = g.fallen ? `<div class="outcome lost">The realm has fallen on day ${g.day}.</div>`
       : `<div class="outcome">The tale goes on: day ${g.day}, Year ${g.year}.</div>`;
     const goals = goalList(g).map(x => `<li class="${x.done ? 'done' : ''}">${x.done ? '✔' : '○'} ${esc(x.name)} <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('');
-    const heroes = [...alive.map(c => ({ n: c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.name, k: m.kills, d: true }))]
+    const heroes = [...alive.map(c => ({ n: c.byname ? `${c.name} (${c.byname})` : c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.byname ? `${m.name} (${m.byname})` : m.name, k: m.kills, d: true }))]
       .filter(h => h.k > 0).sort((a, b) => b.k - a.k).slice(0, 5);
     const ages = g.legacy ? g.legacy.ages.map(a => `<li>Year ${a.year}: ${esc(ERAS[a.era].name)}</li>`).join('') : '';
     const houses = towns.map(c => `<li>${esc(c.name)}${c.alive ? '' : ' †'}: ${c.house ? 'House ' + esc(c.house) + ` (${c.houseRulers || 1} steward${(c.houseRulers || 1) > 1 ? 's' : ''})` : '<span class="muted">no ruling house</span>'}${c.monuments ? ` · ${c.monuments} monument${c.monuments > 1 ? 's' : ''}` : ''}</li>`).join('');
