@@ -44,6 +44,13 @@ function daily(g) {
   }
 }
 
+// a great deed names someone at once (wyrm.js, quests.js); slaying a wyrm outranks any byname already given
+export function hailed(g, c, kind, why) {
+  if (!c || c.dead || c.gone) return;
+  if (kind === 'wyrm') { const was = c.byname; c.byname = `${first(c)} Wyrmbane`; c.bywhy = why; g.say(`${was ? `"${was}" no more: ` : ''}from this day ${c.name} is ${c.byname} in every hall of the realm.`, 'good', { x: c.x, y: c.y }); }
+  else if (!c.byname) { c.byname = `${first(c)} Relic-Bearer`; c.bywhy = why; }
+}
+
 export function updateBynames(g) {
   if (g.tick % DAY_TICKS === 545) daily(g);
 }

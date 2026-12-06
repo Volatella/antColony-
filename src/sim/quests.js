@@ -1,4 +1,5 @@
 import { T, DAY_TICKS } from './defs.js';
+import { hailed } from './byname.js';
 import { rIn } from './shape.js';
 import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
@@ -321,6 +322,7 @@ function stepQuest(g, q) {
         const R = relicDef(h.relic);
         g.say(`They bring home ${h.relic}. ${R.curse ? 'Those who look at it too long sleep badly.' : 'All of ' + col.name + ' comes out to see it.'}`, R.curse ? 'warn' : 'good', { x: col.cx, y: col.cy });
         addDeed(g, col, `${party[0].name} and companions brought ${h.relic} out of ${L.name} in Year ${g.year}`);
+        hailed(g, party[0], 'relic', `bringing ${h.relic} out of ${L.name}`);
         houseNote(g, party[0], `${party[0].name} brought ${h.relic} out of ${L.name}`);
       }
       if (q.won) {

@@ -955,7 +955,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     (day 30: top kills 5–9, fires 4–8, temper ±1.5), 8–15 per run, with no more than 2 of a kind in a town.
   - Bynames also appear in death notices ("Wilma Longbarrow (Old Wilma) … has died"), the memorial (`m.byname`), the
     story reader and the heroes lists in the stats panel and the end-of-run summary.
-  - Ideas left: bynames for wyrm-slayers and relic-bringers; mocking
+  - Great deeds name someone at once (`hailed`): whoever slays a wyrm becomes "X Wyrmbane" (replacing any byname),
+    and the leader of a party that brings home a relic becomes "X Relic-Bearer" if they have no byname yet.
+  - Ideas left: mocking
     bynames from rivals.
 
 ## Known gaps / ideas backlog

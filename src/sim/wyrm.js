@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { hailed } from './byname.js';
 import { lairById } from './quests.js';
 import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
@@ -50,6 +51,7 @@ function slain(g, W, byName, col, how) {
     for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, `${W.name} is dead!`, 18, DAY_TICKS * 4);
     addDread(col, -15);
     addDeed(g, col, `${byName} slew ${W.name} ${how} in Year ${g.year}`);
+    hailed(g, g.colonists.find(o => !o.dead && o.name === byName), 'wyrm', `slaying ${W.name}`);
   }
   g.say(`${W.name} is dead, slain by ${byName} ${how}. Songs about it are being made up before the body is cold.`, 'good', L ? { x: L.x, y: L.y } : null);
 }
