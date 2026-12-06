@@ -882,5 +882,45 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     alarm (2 skips, any alert); now only siege/war/hunger skip and 3 skips forget, and none were forgotten. 1–5
     customs a town, 1–3 carried to daughters per run, Founding Days kept 2–3 times.
 
+- [x] **Beyond the walls, raids from lairs, corpse heaps** (user requests: more reasons to travel beyond the walls;
+  inns on roads; unburied piles much more of a threat; raids mostly from dungeons, so clearing them matters; raids
+  from the graveyards of ruined towns).
+  - **Raids muster at lairs** (`musterLair` / `mustered` in quests.js, used by `Director.raid`): about 70% of raids
+    look for a lair: clan raids gather in a ruin, outlaw camp or cave within 150 tiles (but at least ringR + 35 out),
+    beasts in a den or cave. Only lairs with danger ≥ 20 muster (a spent lair rests until it grows back); weighted by
+    danger / distance; a lair that mustered rests 4 days. The host is ×(0.4 + danger × 0.0035) of its points; the lair
+    spends 12 danger and is found ("Scouts … follow the trail back"). The host waits at the lair (`e.muster`, 45–65%
+    of a day scaled by nearness) before it marches; it is not hidden, so the town is on alert (1) while it gathers,
+    as it is while an edge raid walks in. With no lair in reach a raid comes from the map edge at ×0.85. Wyverns and
+    point-targeted raids are unchanged. `newLairs` (6% a day while fewer than 2 + towns live lairs): a cave in rock
+    or an old fort (ruin; "the Old Fort", "the Broken Tower", …) 60+ tiles from towns.
+  - **Graves of fallen towns**: 2 days after a town falls (not merged), a graveyard with ≥ 3 graves becomes a barrow
+    lair "the Graves of X" (danger 25 + 2/grave, found), spilling risen like any barrow.
+  - **Corpse heaps** (dread.js `piles`: ≥ 3 bodies within 4 tiles, lying ≥ 0.3 days): at midnight a heap near a
+    town rises together (min(0.85, 0.07 × n × dread/omens) → up to 3 + n/2 risen at once, bypassing the 3-a-night
+    cap), or with ≥ 4 bodies draws carrion wolves (6% × n: 1 + n/2 wolves raid the town, and gnaw 2 bodies away).
+    Single bodies rise 35% more per neighbour. Dawn: a heap within ringR + 30 gives −(2 + n) "The stench of the
+    unburied dead" (to −10) and dread +n (to 8); lying bodies count ×1.2 (cap 10). Burial prefers heaps (`b.heap`,
+    +30% a neighbour). Plague rot (plague.js): bodies lying a full day within ringR + 18; the town's own dead count 1,
+    strangers 0.5; chance min(0.35, 0.04 n), infecting up to 2 (counting every enemy body whole made a fever follow
+    nearly every raid).
+  - **Inns on roads**: `roadside` in beyond.js picks the fitting spot within 5 of the busiest road tile whose
+    footprint is off the road and whose edge runs along it.
+  - **Outings** (`src/sim/outings.js`, task `outing`): a grown-up (fed, rested, healthy, no alarm; 3.5%, soldiers
+    1%, per decision) goes on one every 5–10 days (`c.outNext`): to the nearest inn within 45 in the late afternoon
+    (+6, 1 food; 8% hears of a hidden lair), to a kinsman's grave (+3, eases grief), down to the water with their
+    partner (+6, opinion +4 both ways), into the woods for herbs when people are sick (the two sickest −0.18
+    sickness), for berries in summer and autumn (+8 food), or to kin in another town within 140 (+7, them +5,
+    relation +0.5). Never towards a spot with enemies within 40; the alarm or nightfall (visits excepted) sends them
+    home. First cut picked an outing nearly every day for everyone and starved the towns (farm work lost).
+  - **Bug fix: newcomers stranded at the map's edge** (`Director.walkIn`): wanderers and prophets were spawned at
+    the map edge, often 150–200 tiles from the town, beyond the colonist pathfinder's 7000-node search; some could
+    never plan a path in and stood there until they starved (11 of 364 arrivals over 8 seeds on main, 3 of the
+    first settlers on one seed). They now appear on a reachable tile ringR + 30 out on the side they came from.
+  - A/B, 16 seeds × 50 days: main 140 alive (3.3 towns); this branch with the new systems switched off 188 (3.7);
+    full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
+    close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
+    round-trip with outings and musters; old saves load; browser loads with no errors.
+
 ## Known gaps / ideas backlog
 

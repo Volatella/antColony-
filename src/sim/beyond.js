@@ -1,4 +1,4 @@
-import { T, DAY_TICKS } from './defs.js';
+import { T, DAY_TICKS, BUILDINGS } from './defs.js';
 import { rIn } from './shape.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
@@ -36,6 +36,27 @@ function spotNear(g, planner, type, x, y, minOut, maxR = 8) {
     if (planner.fits(type, xx, yy, 1e9, col.ringR + minOut)) return { x: xx, y: yy };
   }
   return null;
+}
+
+// an inn stands right at the roadside: its footprint off the road, its door on it. Scores each spot that fits by how
+// much worn road runs along its edge.
+function roadside(g, planner, x, y, bf) {
+  const w = g.world, f = w.foot, col = g.colony, D = BUILDINGS.inn, worn = Math.max(6, bf * 0.35);
+  let best = null, bs = 0;
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (!planner.fits('inn', xx, yy, 1e9, col.ringR + 14)) continue;
+    let on = 0, edge = 0;
+    for (let ty = yy - 1; ty <= yy + D.h; ty++) for (let tx = xx - 1; tx <= xx + D.w; tx++) {
+      if (!w.inb(tx, ty)) continue;
+      const inside = tx >= xx && tx < xx + D.w && ty >= yy && ty < yy + D.h, v = f[w.idx(tx, ty)];
+      if (inside) { if (v >= worn) on++; } else if (v >= worn) edge += Math.min(3, v / worn);
+    }
+    if (on) continue; // never on the road itself
+    const sc = edge - Math.hypot(dx, dy) * 0.05;
+    if (sc > bs) { bs = sc; best = { x: xx, y: yy }; }
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------- daily, per town (called by the planner)
@@ -109,7 +130,7 @@ function inns(g, planner, col, all) {
     best = i; bf = f[i];
   }
   if (best < 0) return false;
-  const s = spotNear(g, planner, 'inn', best % w.W, (best / w.W) | 0, 14, 5); if (!s) return false;
+  const s = roadside(g, planner, best % w.W, (best / w.W) | 0, bf); if (!s) return false;
   const b = g.addBuilding('inn', s.x, s.y, false);
   const used = new Set(innsAll.map(o => o.name));
   b.name = g.rng.pick(INN_NAMES.filter(n => !used.has(n))) || 'The Roadside Inn'; b.prioBoost = 0.9; b.guests = 0;

@@ -15,6 +15,7 @@ import { riteDone } from './cult.js';
 import { pilgrimage, pilgrimDone } from './places.js';
 import { outlawed } from './outlaw.js';
 import { guildMul } from './guild.js';
+import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -266,6 +267,7 @@ function chooseTask(g, c) {
   if (fairGoing(g, col) && !c.fairDay && g.rng.chance(c.role === 'soldier' ? 0.1 : 0.3)) { c.fairDay = g.day; return setTask(g, c, { type: 'fair' }); }
   if (c.fairDay && c.fairDay !== g.day) c.fairDay = 0;
   { const P = pilgrimage(g, col); if (P && c.pilDay !== g.day && c.age < 65 && c.hp > c.maxHp * 0.6 && g.rng.chance(c.role === 'soldier' ? 0.03 : 0.08)) { c.pilDay = g.day; return setTask(g, c, { type: 'pilgrim', place: P.id }); } }
+  { const o = pickOuting(g, c, col); if (o) return setTask(g, c, o); } // free time beyond the walls (outings.js)
   if (c.role === 'soldier') {
     // peacetime duties
     const r = g.rng.next();
@@ -403,7 +405,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider(1.1 * dusk * (1 + (col.dread || 0) / 80) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider(1.1 * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -491,7 +493,7 @@ const STATUS = {
 function runTask(g, c) {
   const t = c.task, w = g.world, col = g.colony;
   t.t++;
-  c.status = STATUS[t.type] || t.type;
+  c.status = t.type === 'outing' ? OUTING_LABEL[t.kind] || 'Out' : STATUS[t.type] || t.type;
   switch (t.type) {
     case 'eat': {
       const st = g.nearestOf(g.storages(), c.x, c.y);
@@ -951,6 +953,14 @@ function runTask(g, c) {
       if (c.inside) leaveBuilding(g, c);
       const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'ex' + t.tx + ',' + t.ty);
       if (r === 'arrived' || r === 'fail' || t.t > 3000) { c.gone = true; c.dead = true; releaseClaims(g, c); outlawed(g, c, 'was cast out'); }
+      return;
+    }
+    case 'outing': { // free time beyond the walls (outings.js)
+      if (t.t > (t.kind === 'visit' ? 5000 : 2400)) return endTask(g, c);
+      if (col.alert || (g.isNight() && t.kind !== 'visit')) return endTask(g, c); // the bell, or the dark: home
+      if (c.inside) leaveBuilding(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'out' + t.tx + ',' + t.ty); if (r === 'arrived') { t.stage = 'stay'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
+      if (++t.k > t.stay) { outingDone(g, c, t); endTask(g, c); }
       return;
     }
     case 'pilgrim': { // Phase 23: a walk out to a place that is remembered (places.js)

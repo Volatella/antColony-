@@ -5,7 +5,7 @@ import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween, 
 import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
 import { eraMul, eraEvent } from './legacy.js';
 import { wed, sendRelief, defenders, breakBonds } from './diplomacy.js';
-import { stirLair, addLair } from './quests.js';
+import { stirLair, addLair, musterLair, mustered } from './quests.js';
 import { houseNote } from './market.js';
 import { foundCult } from './cult.js';
 import { wakeWyrm } from './wyrm.js';
@@ -195,7 +195,7 @@ export class Director {
       case 'fertility': { g.colony.fertilityUntil = g.tick + DAY_TICKS * 4; g.say(pre + 'A fertile season. Cradles are being carved.', 'good'); return true; }
       case 'discord': { discord(g); g.say(pre + 'Old grudges flare across the colony.', 'bad'); return true; }
       case 'prophet': {
-        const sp = this.edgeSpawn(t.x !== undefined ? t : null); if (!sp) return false;
+        const sp = this.walkIn(this.edgeSpawn(t.x !== undefined ? t : null)); if (!sp) return false;
         const hope = g.rng.chance(0.5);
         const c = g.spawnColonist(sp.x, sp.y, { age: g.rng.range(35, 60), prophet: hope ? 'hope' : 'doom' });
         c.name = 'Prophet ' + c.name.split(' ')[0];
@@ -292,6 +292,16 @@ export class Director {
     return true;
   }
 
+  // newcomers on foot are first seen on the road a little way out, on the side they came from: a path from the map's
+  // edge can be longer than a colonist can plan (pathfinder.js caps the search), and they would stand there and starve
+  walkIn(sp) {
+    if (!sp) return null;
+    const g = this.g, w = g.world, col = g.colony, a = Math.atan2(sp.y - col.cy, sp.x - col.cx);
+    const d = Math.min(Math.hypot(sp.x - col.cx, sp.y - col.cy), col.ringR + 30);
+    const i = w.nearest(Math.round(col.cx + Math.cos(a) * d), Math.round(col.cy + Math.sin(a) * d), j => w.tpass[j] && !w.cblock[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 20);
+    return i < 0 ? sp : { x: i % w.W, y: (i / w.W) | 0 };
+  }
+
   edgeSpawn(t) {
     const g = this.g, w = g.world;
     let ex, ey;
@@ -372,7 +382,16 @@ export class Director {
         return g.within(target, () => this.raid({ ...(t || {}), clan, fixed: true }, Math.round(points * scale), kind, pre));
       }
     }
-    const sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null);
+    // most raids muster at a lair near the town (quests.js); with none near, only a weaker band comes from far off
+    const lair = !(t && t.x !== undefined) && kind !== 'wyverns' && g.rng.chance(0.7) ? musterLair(g, g.colony, kind) : null;
+    let sp = null;
+    if (lair) {
+      const w = g.world; g.ensureFlow(g.colony, true);
+      const i = w.nearest(lair.x, lair.y, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 12);
+      if (i >= 0) { sp = { x: i % w.W, y: (i / w.W) | 0 }; points = Math.round(points * (0.4 + lair.danger / 100 * 0.35)); }
+    }
+    const fromLair = !!sp;
+    if (!sp) { sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null); if (!(t && t.x !== undefined) && kind !== 'wyverns') points = Math.round(points * 0.85); }
     if (!sp || room <= 0) return false;
     let list;
     const fireA = g.day >= 8 ? 14 : 0;
@@ -393,6 +412,12 @@ export class Director {
     g.raids.set(raid.id, raid);
     if (clan) noteRaid(g, clan, raid);
     this.spawnGroup(sp, list, raid, clan);
+    if (fromLair) {
+      // a host gathers at its lair before it marches: the town hears of it, but the bell rings only when they come
+      raid.lair = lair.id; mustered(g, lair, g.colony, name);
+      const wait = Math.round(DAY_TICKS * g.rng.range(0.45, 0.65) * Math.max(0, 1 - Math.hypot(lair.x - g.colony.cx, lair.y - g.colony.cy) / 160));
+      if (wait > 60) { for (const e of g.enemies) if (e.raid === raid.id) { e.muster = g.tick + wait; } raid.start = g.tick + wait; }
+    }
     const dir = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][((Math.round(Math.atan2(sp.y - g.colony.cy, sp.x - g.colony.cx) / (Math.PI / 4)) % 8) + 8) % 8];
     const extra = list.includes('chieftain') ? ` ${raid.chief} rides at their head!` : list.includes('trebuchet') ? ' They drag trebuchets.' : list.includes('siegetower') ? ' Siege towers roll behind them.' : '';
     const what = pre + (kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
@@ -402,7 +427,7 @@ export class Director {
       : kind === 'siege' ? `SIEGE! ${name} march from the ${dir} with ${list.length} warriors and battering rams.`
       : kind === 'warlord' ? `${name} marches from the ${dir} with ${list.length - 1} sworn blades.`
       : `${name} raid from the ${dir} - ${list.length} warriors.`) + extra;
-    g.say(what, 'bad', sp);
+    g.say(fromLair ? what.replace(/ from the \w+/, ` from ${lair.name}`) : what, 'bad', sp);
     for (const c of g.members()) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
     return true;
   }
@@ -476,11 +501,11 @@ export class Director {
 
   migrants(t, n, auto, pre = '') {
     const g = this.g;
-    const sp = this.edgeSpawn(t && t.x !== undefined ? t : null);
+    const sp = this.walkIn(this.edgeSpawn(t && t.x !== undefined ? t : null));
     if (!sp) return false;
     const names = [];
     for (let k = 0; k < n; k++) {
-      const i = g.world.nearest(sp.x + g.rng.int(-2, 2), sp.y + g.rng.int(-2, 2), j => !g.world.cblock[j], 6);
+      const i = g.world.nearest(sp.x + g.rng.int(-2, 2), sp.y + g.rng.int(-2, 2), j => !g.world.cblock[j] && g.world.tpass[j] && g.pf.dist[j] < 1e8, 6);
       if (i < 0) continue;
       const c = g.spawnColonist(i % g.world.W, (i / g.world.W) | 0);
       names.push(c.name.split(' ')[0]);

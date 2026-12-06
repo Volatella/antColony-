@@ -155,6 +155,14 @@ No dependencies, no install. Plain JavaScript and Canvas.
   hero's death, the town's own founding: each may become a yearly feast or day of mourning, kept with bunting and a
   bonfire or with candles. Hard years make them skip it, and a custom skipped too often is forgotten; daughter towns
   carry their mother's customs with them.
+- **Where raids come from**: warbands gather in the ruins, caves and outlaw camps near the town they mean to hit, and
+  beasts come out of their dens; scouts follow the trail back. Clear the lairs and the raids grow fewer and weaker.
+  The graveyard of a fallen town becomes a place the dead come up out of.
+- **Heaps of the dead**: bodies left heaped outside the walls rot and foul the water, draw carrion wolves that grow
+  bold, and get up together in the night.
+- **Free time beyond the walls**: an evening at the inn, a walk by the water with a sweetheart, sitting by a
+  mother's grave, herbs for the sick, berries in season, the road to visit a brother in the next town; and the
+  dark is out there too.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

@@ -22,7 +22,7 @@ import { houseNote } from './market.js';
 export const LAIR = {
   cave:   { label: 'cave', names: ['the Deep', 'the Hollow Dark', 'the Maw', 'the Weeping Caves', 'the Underway', 'the Long Dark', 'the Echoing Halls'], spill: ['wolf', 'wolf', 'bear'], color: '#3a3a44' },
   barrow: { label: 'barrow', names: ['the Old King', 'the Nameless', 'the Drowned Lord', 'the Seven', 'the Bone Queen', 'the Last Shepherd'], spill: ['risen'], color: '#4a5a3a' },
-  ruin:   { label: 'ruin', names: [], spill: ['raider', 'raider', 'archer'], color: '#6a5a4a' },
+  ruin:   { label: 'ruin', names: ['the Old Fort', 'the Broken Tower', 'the Burnt Hall', 'the Black Keep', 'the Fallen Watch', 'the Grey Walls', 'the Robbers\' Hold'], spill: ['raider', 'raider', 'archer'], color: '#6a5a4a' },
   den:    { label: 'den', names: ['the Wolf Den', 'Bone Hollow', 'the Howling Den', 'Gnawbone Hollow'], spill: ['wolf'], color: '#5a4a3a' },
   camp:   { label: 'outlaw camp', names: ['the Greenwood', 'Thornhollow', 'the Hanged Oak', 'Wolfshead Wood', 'the Briars', "Outlaws' Hollow", 'the Broken Bough', 'Crowmoot'], spill: ['raider', 'raider', 'archer'], color: '#46603a' }, // Phase 27 (outlaw.js keeps its danger)
 };
@@ -100,6 +100,43 @@ export function brokeThrough(g, col, x, y) {
   if (L) g.say(`Miners of ${col.name} break through into a cavern that goes down and down. Cold air breathes out of it. They call it ${L.name}.`, 'warn', { x: L.x, y: L.y });
 }
 
+// director.js: where a raid gathers. The clans and the beasts do not come out of nowhere: a warband musters in a ruin,
+// a cave or an outlaw camp within reach of the town it means to hit, beasts come out of their dens and caves, and the
+// stronger the lair the bigger the host. So every lair cleared is fewer raids, and smaller ones.
+const MUSTER = { clan: ['ruin', 'camp', 'cave'], beasts: ['den', 'cave'], dead: ['barrow'] };
+export function musterLair(g, col, kind) {
+  const ks = MUSTER[kind === 'beasts' || kind === 'troll' ? 'beasts' : kind === 'horrors' ? 'dead' : 'clan'];
+  let best = null, bs = 0;
+  for (const L of g.lairs || []) {
+    if (L.cleared || L.danger < 20 || !ks.includes(L.kind) || g.day - (L.musterDay ?? -99) < 4 || (col.cult && col.cult.pact && col.cult.lair === L.id)) continue;
+    const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 150 || d < col.ringR + 35) continue; // too close and they would be seen gathering
+    const s = (10 + L.danger) / (1 + d / 50) * g.rng.range(0.6, 1.4);
+    if (s > bs) { bs = s; best = L; }
+  }
+  return best;
+}
+// the raid has set out from L: the lair spends its strength, and the trail leads back to it
+export function mustered(g, L, col, who) {
+  L.danger = Math.max(5, L.danger - 12);
+  L.raids = (L.raids || 0) + 1; L.musterDay = g.day;
+  if (!L.found) { L.found = true; g.say(`Scouts of ${col.name} follow ${who}'s trail back to where they gathered: ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
+}
+
+// the wilds fill up again: new lairs are found where there are too few (a robber band in an old fort, a cave)
+function newLairs(g) {
+  const live = (g.lairs || []).filter(L => !L.cleared).length, towns = g.colonies.filter(c => c.alive && c.keepWasBuilt).length;
+  if (live >= 2 + towns || !g.rng.chance(0.06)) return;
+  const w = g.world;
+  for (let k = 0; k < 200; k++) {
+    const x = g.rng.int(10, w.W - 11), y = g.rng.int(10, w.H - 11), i = w.idx(x, y);
+    const near = g.colonies.some(c => c.alive && c.keepWasBuilt && Math.hypot(c.cx - x, c.cy - y) < 130);
+    if (!near || !far(g, x, y, 60)) continue;
+    const t = w.terrain[i];
+    if (t === T.ROCK) { if (addLair(g, 'cave', x, y, { danger: g.rng.int(15, 35) })) return; }
+    else if (t === T.GRASS || t === T.FOREST) { if (addLair(g, 'ruin', x, y, { danger: g.rng.int(15, 35) })) return; }
+  }
+}
+
 // ---------------------------------------------------------------- the lairs' lives
 function nearestTown(g, x, y, max = 110, L = null) {
   let best = null, bd = max;
@@ -137,7 +174,15 @@ function dailyLairs(g) {
   for (const col of g.colonies) {
     if ((col.stirred || 0) >= 2 && !col.barrowMade) { col.barrowMade = true; graveyardTroubled(g, col); }
     if (col.swallowed && !col.ruinMade) { col.ruinMade = true; townForgotten(g, col); }
+    // the graveyard of a dead town: nobody tends it, nobody keeps the dead down
+    if (!col.alive && col.mergedInto === undefined && col.graveyard && !col.graveLair && (col.graves || []).filter(q => !q.opened).length >= 3 && g.day - (col.fellOn || g.day) >= 2) {
+      col.graveLair = true;
+      const n = col.graves.filter(q => !q.opened).length;
+      const L = addLair(g, 'barrow', col.graveyard.x, col.graveyard.y, { danger: Math.min(70, 25 + n * 2), found: true, name: `the Graves of ${col.name}` });
+      if (L) { L.dead += Math.floor(n / 3); g.say(`No one is left to tend the graves of ${col.name}. Travellers say lights move among them at night, and the earth will not lie flat.`, 'warn', { x: L.x, y: L.y }); }
+    }
   }
+  newLairs(g);
   for (const h of g.lairHints || []) if (h.kind === 'den') packDen(g, h.x, h.y);
   g.lairHints = [];
   for (const L of g.lairs) {

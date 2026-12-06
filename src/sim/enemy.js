@@ -11,6 +11,7 @@ export function updateEnemy(g, e) {
   if (def.flying) return fly(g, e);
   if (def.stalker) return stalk(g, e);
   if (e.fleeing) return flee(g, e);
+  if (e.muster) { if (g.tick < e.muster) { if ((g.tick + e.id) % 40 === 0) wobble(g, e); return; } e.muster = 0; } // gathering at their lair (director.js)
   if (def.sapper && !e.dug && sap(g, e)) return;
   if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
     const tb = g.buildingAt(Math.round(e.x), Math.round(e.y));
