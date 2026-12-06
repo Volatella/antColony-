@@ -22,6 +22,7 @@ import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
+import { updateBeyond, noteRaidSide } from './beyond.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 300, MAP_H = 220;
@@ -446,6 +447,7 @@ export class Game {
     updateCards(this);
     updateWild(this);
     updateDread(this);
+    updateBeyond(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
@@ -509,7 +511,7 @@ export class Game {
       if (d < nd) { nd = d; nearest = e; }
     }
     if (nearest) { alert = rIn(this.colony, nearest.x, nearest.y) < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
-    if (alert === 2 && this.colony.alert < 2) this.say(`Alarm bells${this.colonies.length > 1 ? ' in ' + this.colony.name : ''}! Enemies approach the walls.`, 'warn', { x: nearest.x, y: nearest.y });
+    if (alert === 2 && this.colony.alert < 2) { this.say(`Alarm bells${this.colonies.length > 1 ? ' in ' + this.colony.name : ''}! Enemies approach the walls.`, 'warn', { x: nearest.x, y: nearest.y }); noteRaidSide(this.colony); }
     if (alert === 0 && this.colony.alert > 0) this.colony.threatDir = null;
     this.colony.alert = alert;
   }
@@ -630,7 +632,7 @@ export class Game {
         const i = this.rng.int(0, w.N - 1);
         const t = w.terrain[i];
         if (w.terrain[i] === T.FOREST && w.amount[i] < 40) { w.amount[i]++; continue; }
-        if (t === T.ASH && this.rng.chance(0.35)) { w.setTerrain(i, T.GRASS); continue; }
+        if (t === T.ASH && this.rng.chance(0.35)) { w.setTerrain(i, this.rng.chance(0.4) ? T.FERTILE : T.GRASS); continue; } // burnt land comes back rich
         // footpaths no one walks any more grow over
         if (t === T.DIRT && !w.bgrid[i] && (!w.foot || w.foot[i] < 3) && this.rng.chance(0.5) && !this.colonies.some(col => col.streets && col.streets.has(i))) { w.setTerrain(i, T.GRASS); continue; }
         if ((t === T.GRASS || t === T.FERTILE) && !w.bgrid[i]) {
@@ -641,7 +643,7 @@ export class Game {
         }
       }
     }
-    if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, T.GRASS); }
+    if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, this.rng.chance(0.4) ? T.FERTILE : T.GRASS); }
     if (this.tick % 40 === 0) for (let k = 0; k < 200; k++) { const i = this.rng.int(0, w.N - 1); if (w.blood[i]) w.blood[i] = Math.max(0, w.blood[i] - 8); }
     // rain washes the blood away (a storm faster), over a day or so
     if (this.tick % 20 === 0 && this.weather.def.wet) { const d = this.weather.def.lightning ? 6 : 4, b = w.blood; for (let i = 0; i < b.length; i++) if (b[i]) b[i] = b[i] > d ? b[i] - d : 0; }

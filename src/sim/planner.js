@@ -4,6 +4,7 @@ import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
 import { isFishingSpot } from './wild.js';
+import { beyondDaily } from './beyond.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -580,6 +581,7 @@ export class Planner {
     if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
     this.wearPaths();
     growDaily(g, this);
+    beyondDaily(g, this);
   }
 
   // Phase 12: desire lines. Where people and wagons keep walking, the path becomes a street (houses then front

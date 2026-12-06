@@ -96,6 +96,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   in the woods after dark may not come home, and its old graves can stir. Wolf packs hunt the deer, and when the
   game is gone they come for the town. Survivors of a broken town who hid in the wilds may refuse to go back and
   found a village of their own.
+- **Beyond the walls**: woodcutters, quarrymen and fishers working far from home put up camps; on the busiest road
+  between towns an inn opens, where caravans rest and travellers stay on; a town raided again and again from one
+  side raises a watch post there; a town full of graves builds a chapel. The land keeps a record too: dead towns
+  crumble and the woods take them, old quarries flood into ponds, battlefields and burnt land come back rich, and
+  overworked fields tire.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

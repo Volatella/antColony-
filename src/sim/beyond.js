@@ -1,0 +1,256 @@
+import { T, DAY_TICKS } from './defs.js';
+import { rIn } from './shape.js';
+
+// Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
+// what people already do calls for it, and the land itself slowly records what happened on it.
+// - Work camps (camp, b.kind wood|stone|fish): when a town's woodcutters, quarrymen or fishers work far from any
+//   store, they put up a hut and a store at the edge of that work. A camp left idle for days is abandoned.
+// - Inns: where the road between two towns is worn deepest, well out from both, a town raises an inn. Caravans
+//   that pass rest there (takings for its town, goodwill between the two towns) and wanderers turn up at its door.
+//   Its light keeps the dark woods back (dread.js).
+// - Outposts: a town that keeps being attacked from one side builds a small armed watch post out on that side.
+//   Raiders passing it are seen early (col.warned: the alarm goes up sooner) and it shoots at them.
+// - Chapels: a town with many graves or much fear builds a chapel by its graveyard; it eases dread.
+// - The land: ruins of dead towns crumble and the woods take them; quarries dug out below the water line flood
+//   into ponds; ground soaked with blood comes back as rich green earth.
+// State: plain data on buildings (kind, name, idle, guests) and on colonies (raidDirs, warned, beyondSaid);
+// w.pit (Uint8Array, lazily) marks dug-out rock.
+
+const INN_NAMES = ['The Crossed Keys', 'The Drowned Rat', 'The Lantern', 'The Last Light', 'The Grey Mare', 'The Wayfarer', 'The Black Hound', 'The Weary Ox', 'The Gallows Oak', 'The Hearth & Halter', 'The Three Crows', 'The Lamb & Lantern'];
+const CAMP = {
+  wood:  { names: ['Sawpit Camp', 'Woodcutters\' Camp', 'Stump Hollow', 'the Log Yard'], says: 'woodcutters', what: 'at the forest\'s edge' },
+  stone: { names: ['Quarry Camp', 'the Stone Yard', 'Delvers\' Camp', 'the Cut'], says: 'quarrymen', what: 'by the rock face' },
+  fish:  { names: ['the Fish Huts', 'Net Landing', 'Smokehouse Camp', 'the Jetty'], says: 'fishers', what: 'on the shore' },
+};
+const DIRS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
+const bin = (dx, dy) => ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
+
+function mine(g, col) { const out = []; for (const b of g.buildings.values()) if (b.col === col.id) out.push(b); return out; }
+
+// a free spot for a building near (x, y), outside the town's ring by at least minOut
+function spotNear(g, planner, type, x, y, minOut, maxR = 8) {
+  const col = g.colony;
+  for (let r = 0; r <= maxR; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const xx = Math.round(x) + dx, yy = Math.round(y) + dy;
+    if (planner.fits(type, xx, yy, 1e9, col.ringR + minOut)) return { x: xx, y: yy };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- daily, per town (called by the planner)
+export function beyondDaily(g, planner) {
+  const col = g.colony;
+  if (!col.alive || !col.keepWasBuilt) return;
+  const all = mine(g, col);
+  idleCamps(g, col, all);
+  if (col.alert) return;
+  camps(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
+}
+
+function camps(g, planner, col, all) {
+  const w = g.world, pop = g.popOf(col);
+  const have = all.filter(b => b.type === 'camp');
+  if (pop < 18 || col.res.wood < 40 || have.some(b => !b.built) || have.length >= 1 + Math.floor(pop / 35)) return false;
+  const stores = all.filter(b => b.built && b.def.storage);
+  if (!stores.length) return false;
+  const far = (x, y) => { let m = 1e9; for (const s of stores) m = Math.min(m, Math.hypot(s.x - x, s.y - y)); return m; };
+  const sets = { wood: col.chop, stone: new Set([...col.mine].filter(i => w.terrain[i] === T.ROCK || w.terrain[i] === T.ORE)), fish: col.fishing || new Set() };
+  let best = null;
+  for (const kind of ['wood', 'stone', 'fish']) {
+    let n = 0, sx = 0, sy = 0;
+    for (const i of sets[kind]) { const x = i % w.W, y = (i / w.W) | 0; if (far(x, y) > 24) { n++; sx += x; sy += y; } }
+    if (n < (kind === 'fish' ? 4 : 6)) continue;
+    const x = sx / n, y = sy / n;
+    if (have.some(b => Math.hypot(b.x - x, b.y - y) < 14)) continue;
+    if (!best || n > best.n) best = { kind, x, y, n };
+  }
+  if (!best) return false;
+  const s = spotNear(g, planner, 'camp', best.x, best.y, 4, 7); if (!s) return false;
+  const b = g.addBuilding('camp', s.x, s.y, false);
+  const K = CAMP[best.kind], used = new Set(all.filter(o => o.type === 'camp').map(o => o.name));
+  b.kind = best.kind; b.name = K.names.find(n => !used.has(n)) || K.names[0]; b.prioBoost = 1; b.idle = 0;
+  g.say(`The ${K.says} of ${col.name} are tired of the long haul home. They put up ${b.name} ${K.what}.`, 'build', { x: s.x, y: s.y });
+  return true;
+}
+
+// a camp whose work has moved on is left to fall in
+function idleCamps(g, col, all) {
+  const w = g.world;
+  for (const b of all) {
+    if (b.type !== 'camp' || !b.built) continue;
+    const set = b.kind === 'wood' ? col.chop : b.kind === 'stone' ? col.mine : (col.fishing || new Set());
+    let near = 0; for (const i of set) if (Math.hypot((i % w.W) - b.x, ((i / w.W) | 0) - b.y) < 16) { near++; if (near >= 2) break; }
+    b.idle = near >= 2 ? 0 : (b.idle || 0) + 1;
+    if (b.idle >= 8) {
+      g.say(`${b.name} of ${col.name} stands empty now that the work has moved on; the weather will have it.`, 'build', { x: b.x, y: b.y });
+      col.res.wood += 6;
+      g.removeBuilding(b, false);
+    }
+  }
+}
+
+function inns(g, planner, col, all) {
+  const w = g.world, f = w.foot, pop = g.popOf(col);
+  if (!f || pop < 30 || col.res.wood < 60 || col.res.stone < 15) return false;
+  const others = g.colonies.filter(o => o !== col && o.alive && o.keepWasBuilt);
+  if (!others.length) return false;
+  const innsAll = [...g.buildings.values()].filter(b => b.type === 'inn');
+  if (innsAll.some(b => b.col === col.id && !b.built) || all.filter(b => b.type === 'inn').length >= 1 + Math.floor(pop / 90)) return false;
+  let best = -1, bf = 24;
+  const span = col.ringR + 55;
+  for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
+    if (!w.inb(x, y)) continue;
+    const i = w.idx(x, y); if (f[i] <= bf) continue;
+    if (rIn(col, x, y) < col.ringR + 16) continue;
+    const dMe = Math.hypot(x - col.cx, y - col.cy);
+    if (others.some(o => rIn(o, x, y) < o.ringR + 16 || Math.hypot(x - o.cx, y - o.cy) < dMe)) continue; // our half of the road
+    if (innsAll.some(b => Math.hypot(b.x - x, b.y - y) < 30)) continue;
+    best = i; bf = f[i];
+  }
+  if (best < 0) return false;
+  const s = spotNear(g, planner, 'inn', best % w.W, (best / w.W) | 0, 14, 5); if (!s) return false;
+  const b = g.addBuilding('inn', s.x, s.y, false);
+  const used = new Set(innsAll.map(o => o.name));
+  b.name = g.rng.pick(INN_NAMES.filter(n => !used.has(n))) || 'The Roadside Inn'; b.prioBoost = 0.9; b.guests = 0;
+  g.say(`So many wagons pass along the road out of ${col.name} that a family raises an inn beside it: ${b.name}.`, 'story', { x: s.x, y: s.y });
+  return true;
+}
+
+function outposts(g, planner, col, all) {
+  const w = g.world, pop = g.popOf(col), dirs = col.raidDirs;
+  if (!dirs || pop < 28 || col.res.stone < 40 || col.res.wood < 30) return false;
+  const posts = all.filter(b => b.type === 'outpost');
+  if (posts.some(b => !b.built) || posts.length >= 1 + Math.floor(pop / 60)) return false;
+  let bd = -1, bn = 1;
+  for (let k = 0; k < 8; k++) if (dirs[k] > bn && !posts.some(b => b.dir === k || bin(b.x - col.cx, b.y - col.cy) === k)) { bn = dirs[k]; bd = k; }
+  if (bd < 0) return false;
+  const a = bd * Math.PI / 4, r = col.ringR + 20;
+  const s = spotNear(g, planner, 'outpost', col.cx + Math.cos(a) * r, col.cy + Math.sin(a) * r, 14, 6); if (!s) return false;
+  const b = g.addBuilding('outpost', s.x, s.y, false); b.prioBoost = 1.1; b.dir = bd;
+  b.name = `the ${DIRS[bd]} watch`;
+  g.say(`Raids keep coming on ${col.name} from the ${DIRS[bd]}. A watch post is raised out on that side.`, 'build', { x: s.x, y: s.y });
+  return true;
+}
+
+function chapel(g, planner, col, all) {
+  const pop = g.popOf(col), G = col.graveyard;
+  if (!G || pop < 20 || col.res.stone < 50 || col.res.wood < 30) return false;
+  if (((col.graves || []).length < 8 && (col.dread || 0) < 35) || all.some(b => b.type === 'chapel')) return false;
+  const s = spotNear(g, planner, 'chapel', G.x, G.y, -1e3, 9); if (!s) return false;
+  const b = g.addBuilding('chapel', s.x, s.y, false); b.prioBoost = 1;
+  g.say(`${col.name} builds a chapel beside its graveyard, so the dead may lie quiet and the living sleep.`, 'story', { x: s.x, y: s.y });
+  return true;
+}
+
+// ---------------------------------------------------------------- every few ticks (called by Game.step)
+export function updateBeyond(g) {
+  if (g.tick % 20 !== 13) return;
+  const w = g.world;
+  for (const b of g.buildings.values()) {
+    if (!b.built) continue;
+    // outposts spot raiders early
+    if (b.type === 'outpost') {
+      const col = g.colonies[b.col]; if (!col || !col.alive) continue;
+      const e = g.nearestEnemy(b.x, b.y, 14, e => !e.fleeing && (e.fromCol === undefined || e.goal === col.id));
+      if (e) {
+        if (!(col.warned > g.tick)) g.say(`A horn sounds from ${b.name} of ${col.name}: enemies are coming!`, 'warn', { x: b.x, y: b.y });
+        col.warned = g.tick + 400; col.threatDir = { x: e.x, y: e.y };
+      }
+    }
+    // caravans rest at inns
+    if (b.type === 'inn') for (const v of g.caravans) {
+      if (v.done || v.innAt === b.id || Math.hypot(v.x - b.x, v.y - b.y) > 5) continue;
+      v.innAt = b.id; b.guests = (b.guests || 0) + 1;
+      const col = g.colonies[b.col]; if (!col || !col.alive) continue;
+      col.res.food = (col.res.food || 0) + 4; col.res.wood = (col.res.wood || 0) + 4;
+      g.addFx('chip', b.x + 1, b.y, 20);
+    }
+  }
+  // the land, once a day
+  if (g.tick % DAY_TICKS === 213) landDaily(g);
+}
+
+// called by Game.updateAlert: an outpost's warning keeps the town on its guard
+export function warnedAlert(col, tick) { return col.warned > tick ? 1 : 0; }
+// called by Game.updateAlert when a town's alarm first goes up: remember the side it came from
+export function noteRaidSide(col) {
+  const t = col.threatDir; if (!t) return;
+  const d = col.raidDirs || (col.raidDirs = [0, 0, 0, 0, 0, 0, 0, 0]);
+  d[bin(t.x - col.cx, t.y - col.cy)]++;
+}
+
+// a lit inn or outpost nearby keeps the dark woods back (dread.js)
+export function nearLight(g, x, y) {
+  for (const b of g.buildings.values()) if (b.built && (b.type === 'inn' || b.type === 'outpost' || b.type === 'camp') && Math.abs(b.x - x) < 10 && Math.abs(b.y - y) < 10) return true;
+  return false;
+}
+
+// wanderers come to the inn's door now and then (called daily by Game via landDaily)
+function innWanderers(g) {
+  for (const b of g.buildings.values()) {
+    if (b.type !== 'inn' || !b.built || !g.rng.chance(0.06 + Math.min(0.1, (b.guests || 0) * 0.01))) continue;
+    const col = g.colonies[b.col]; if (!col || !col.alive || col.alert) continue;
+    g.within(col, () => {
+      const c = g.spawnColonist(b.x + 1, b.y + 2.5, {});
+      if (c) g.say(`A traveller, ${c.name}, stays on at ${b.name} and asks to make a life in ${col.name}.`, 'good', { x: b.x, y: b.y });
+    });
+  }
+}
+
+// ---------------------------------------------------------------- the land remembers
+function landDaily(g) {
+  const w = g.world;
+  innWanderers(g);
+  // ruins crumble, and the woods take them
+  const gone = new Map();
+  for (const b of [...g.buildings.values()]) {
+    const col = g.colonies[b.col];
+    if (!col || col.alive || col.resettled !== undefined || col.abandoned) continue;
+    if (b.crop) { g.removeBuilding(b, false); continue; }
+    b.hp -= b.maxHp * 0.05;
+    if (b.hp > 0) continue;
+    for (let y = b.y; y < b.y + b.def.h; y++) for (let x = b.x; x < b.x + b.def.w; x++) {
+      const i = w.idx(x, y);
+      if (w.terrain[i] === T.GRASS || w.terrain[i] === T.DIRT || w.terrain[i] === T.ROAD || w.terrain[i] === T.FERTILE) w.setTerrain(i, g.rng.chance(0.5) ? T.FOREST : T.GRASS, 6);
+    }
+    g.removeBuilding(b, false);
+    gone.set(col.id, col);
+  }
+  for (const col of gone.values()) if (![...g.buildings.values()].some(b => b.col === col.id) && !col.swallowed) {
+    col.swallowed = true;
+    g.say(`Young trees grow through the last walls of ${col.name}. Soon no one will know a town stood there.`, 'story', { x: col.cx, y: col.cy });
+  }
+  // quarries dug below the water flood
+  const pit = w.pit;
+  if (pit && (g.seasonIdx === 0 || g.weather.def.wet)) {
+    let said = false;
+    for (let i = 0; i < w.N; i++) {
+      if (!pit[i] || w.bgrid[i] || w.terrain[i] !== T.DIRT) continue;
+      const x = i % w.W, y = (i / w.W) | 0;
+      if (g.colonies.some(c => c.alive && rIn(c, x, y) < c.ringR + 5)) continue; // never inside a town
+      let n = 0, water = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!w.inb(x + dx, y + dy)) continue; const j = w.idx(x + dx, y + dy); if (pit[j]) n++; if (w.terrain[j] === T.WATER) { n++; water++; } }
+      if (n < 3 || !g.rng.chance(water ? 0.35 : 0.08)) continue;
+      w.setTerrain(i, T.WATER); pit[i] = 0;
+      for (const c of g.colonists) if (!c.dead && Math.round(c.x) === x && Math.round(c.y) === y) g.unstick(c);
+      if (!said) {
+        said = true;
+        const col = g.nearestColony ? g.nearestColony(x, y, c => c.alive) : null;
+        if (g.rng.chance(0.3)) g.say(`Water seeps into the old quarry pits${col ? ' near ' + col.name : ''}; a dark pond is forming.`, 'info', { x, y });
+      }
+    }
+  }
+  // blood-soaked ground comes back rich
+  const blood = w.blood;
+  let rich = 0, rx = 0, ry = 0;
+  for (let i = 0; i < w.N; i++) {
+    if (blood[i] < 90 || w.bgrid[i]) continue;
+    const t = w.terrain[i];
+    if ((t === T.GRASS || t === T.DIRT) && g.rng.chance(0.35)) { w.setTerrain(i, T.FERTILE); rich++; rx = i % w.W; ry = (i / w.W) | 0; }
+  }
+  if (rich >= 12 && g.rng.chance(0.4)) g.say(`Where the dead lay thickest, the grass comes up dark and rich.`, 'story', { x: rx, y: ry });
+}
+
+// mining out a rock tile leaves a pit (colonist.js)
+export function dugOut(w, i) { (w.pit || (w.pit = new Uint8Array(w.N)))[i] = 1; }

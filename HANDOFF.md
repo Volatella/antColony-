@@ -30,6 +30,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   refuge.js                  rout: civilians flee a broken town to a refuge or the wilds
   wild.js                    herds and wolf packs that wear trails; fishing spots and their strain
   dread.js                   bodies, graveyards, the restless dead, dread and the dark woods
+  beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -493,6 +494,32 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     5, which ended in Terror at dread 97); risen 3–51 per seed, 1–10 taken in the woods, starving-wolf raids on 6
     seeds, refugees on 5. Save round-trip identical; old saves load. Tuning knobs if it feels too grim or too
     tame: the rise chance (0.0012 per 20 night ticks) and the woods chance (3% + dread/600) in `dread.js`.
+
+- [x] **Phase 18: Beyond the walls, and a land that remembers** (the user: "more attention to what can be built,
+  outposts and inns beyond the walls"; "the map can slowly change over time based on what is going on").
+  `beyond.js` (imports defs + shape only), run daily per town from the planner (`beyondDaily`, one new building a
+  day at most, never under alarm) and every 20 ticks from `Game.step` (`updateBeyond`).
+  - **Work camps** (`camp`, 2×2, storage, 2 beds, `b.kind` wood|stone|fish): when ≥ 6 chop / ≥ 6 rock / ≥ 4 fishing
+    targets lie > 24 tiles from every store, a camp goes up at their centroid (R+4 out at least), so haulers use it
+    and campers sleep there. Idle 8 days (no work of its kind within 16) → abandoned (removed, a little wood back).
+    Up to 1 + pop/35.
+  - **Inns** (`inn`, 2×2, 4 beds): on the most-trodden tile (foot > 24) at least R+16 from every town and nearer to
+    this town than any other, no other inn within 30, pop ≥ 30; 1 + pop/90. Caravans passing within 5 tiles rest
+    there (+4 food, +4 wood to its town, `b.guests`); now and then a traveller stays on and joins (6% a day + 1%
+    per guest, max 16%).
+  - **Outposts** (`outpost`, 1×1, armed like a small keep: range 8, dmg 6): `noteRaidSide` counts which of 8 sides
+    each alarm came from (`col.raidDirs`); a side with ≥ 2 gets a post at R+20 (`b.dir`). An enemy within 14 of a
+    post sounds its horn (message, `col.threatDir`). 1 + pop/60. Lost posts are rebuilt.
+  - **Chapels** (`chapel`, 2×2): with ≥ 8 graves or dread ≥ 35, beside the graveyard. Each (max 2) takes 3 dread
+    a day off; with one, graves stir only 40% as often.
+  - **Light in the dark**: no one is taken by the woods within 10 tiles of an inn, outpost or camp (`nearLight`).
+  - **The land remembers** (`landDaily`): buildings of dead (not resettled) towns lose 5% hp a day and, when gone,
+    leave forest or grass ("Young trees grow through the last walls of X"); fields of dead towns vanish. Mined-out
+    rock is marked (`w.pit`, `dugOut`); in spring or wet weather pits with 3+ pit/water neighbours (never within
+    R+5 of a town) flood into ponds. Ground soaked with blood (≥ 90) turns fertile. Ash now regrows as fertile 40%
+    of the time. Rich soil tires: each harvest on fertile ground has a 3% chance to turn it to plain grass, so the
+    best fields drift over the years toward land renewed by floods, fire and battle.
+  - Tests: RESULTS18
 
 ## Known gaps / ideas backlog
 
