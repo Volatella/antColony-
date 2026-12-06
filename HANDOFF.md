@@ -946,5 +946,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Renderer `drawDog` (brown; strays grey). 30 days on seed 7: 14 dogs, all owned; save round-trip mid-run OK.
     Seed 5, 26 days: 38 barks, 4 bites.
 
+- [x] **Rats** (not from the plan). `src/sim/rats.js` (imports defs, plague's now-exported `infect`); daily at tick
+  560. `col.rats` is a level 0–100. Rats find a town holding > 120 food (chance food / 2000, ≤ 25%) and breed on
+  plenty (+16%/day above 6 food a head, +8% above 3, none above 1, −30% below; +1.5 above 250 food); winter ×0.88;
+  each of the town's dogs kills 0.4–1.2. They eat min(12%, rats × 0.16%) of the food a day; ≥ 25 sours moods (−2,
+  −5 when ≥ 60); ≥ 40 may start a fever by a storehouse (plague.js `infect`); ≥ 45 with no alarm, 30% a day the
+  townsfolk hold a rat hunt (−40–70%, children +5). The fate card "Rats in the stores" now sets them (purge → 0, let
+  them be → ≥ 30). Colony row "Rats"; renderer `drawRats` runs rats round the storehouses (more at night).
+  Seed 5, 40 days: the capital, sitting on 1500–2000 food, rose to a swarm by day 29, had a fever on day 38, then
+  two rat hunts; the poorer daughters' rats died out.
+
 ## Known gaps / ideas backlog
 

@@ -76,8 +76,9 @@ export const CARDS = {
     when: g => alive(g).length >= 10,
     text: g => `Rats pour out of a cellar in ${g.colony.name}, fat and bold.`,
     choices: [
-      { label: 'Purge them', cost: 6, fn: g => 'A hard frost kills them in their nests.' },
+      { label: 'Purge them', cost: 6, fn: g => { g.colony.rats = 0; return 'A hard frost kills them in their nests.'; } },
       { label: 'Let them be', cost: 0, fn: g => {
+        g.colony.rats = Math.max(g.colony.rats || 0, 30); // they settle in and breed (rats.js)
         g.colony.res.food = Math.round(g.colony.res.food * 0.9);
         if (g.rng.chance(0.5)) { g.director.exec('plague', {}, true); return 'They bring fever with them.'; }
         return 'They eat their fill and move on.'; } },

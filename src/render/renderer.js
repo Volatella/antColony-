@@ -302,6 +302,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    if (z >= 7) for (const col of g.colonies) if (col.alive && col.rats >= 12 && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 20 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 20) this.drawRats(ctx, col);
     for (const d of g.dogs || []) if (d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
@@ -825,6 +826,23 @@ export class Renderer {
   hpBar(ctx, x, y, p, enemy) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 0.35, y - 0.1, 0.7, 0.1);
     ctx.fillStyle = enemy ? '#e85a4a' : p > 0.5 ? '#7bd06b' : '#e6c040'; ctx.fillRect(x - 0.35, y - 0.1, 0.7 * Math.max(0, p), 0.1);
+  }
+
+  // rats scurrying along the walls of the storehouses (more of them as the town's rats grow, and bolder after dark)
+  drawRats(ctx, col) {
+    const g = this.g, t = g.tick, n = Math.min(10, Math.floor(col.rats / (g.isNight() ? 6 : 12)));
+    if (!n) return;
+    const st = [];
+    for (const b of g.buildings.values()) if (b.col === col.id && b.built && b.def.storage) st.push(b);
+    if (!st.length) return;
+    ctx.fillStyle = '#3d342c';
+    for (let k = 0; k < n; k++) {
+      const b = st[k % st.length], per = 2 * (b.def.w + b.def.h), ph = ((t * 0.012 * (1 + (k % 3) * 0.4) + k * 1.7) % 1 + 1) % 1;
+      let s = ph * per, x, y;
+      if (s < b.def.w) { x = b.x + s; y = b.y - 0.12; } else if ((s -= b.def.w) < b.def.h) { x = b.x + b.def.w + 0.12; y = b.y + s; } else if ((s -= b.def.h) < b.def.w) { x = b.x + b.def.w - s; y = b.y + b.def.h + 0.12; } else { s -= b.def.w; x = b.x - 0.12; y = b.y + b.def.h - s; }
+      ctx.beginPath(); ctx.ellipse(x, y, 0.09, 0.05, 0, 0, 7); ctx.fill();
+      ctx.fillRect(x - 0.17, y - 0.008, 0.09, 0.016);
+    }
   }
 
   // a dog: a small brown (strays grey) body, head and a wagging tail
