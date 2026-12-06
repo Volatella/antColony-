@@ -18,6 +18,7 @@ import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
 import { burnStyle, waterNear } from './alight.js';
 import { taleNow } from './tales.js';
+import { rollSnowman } from './snow.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -1020,6 +1021,7 @@ function runTask(g, c) {
       }
       if (t.stage === 'move') { const r = goTo(g, c, rectAt(t.px, t.py, 0), 'w' + t.px + ',' + t.py); if (r !== 'moving') { t.stage = 'wait'; t.t = 0; } return; }
       if (g.tick % 30 === 0) c.x += g.rng.range(-0.2, 0.2);
+      if (t.t === 100 && t.type === 'play') rollSnowman(g, c, Math.round(c.x) + 0.6, Math.round(c.y) - 0.4);
       if (t.t > 120) endTask(g, c);
       return;
     }

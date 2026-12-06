@@ -976,5 +976,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   min(0.7, 0.2 × war tales) to become brave (losing coward), told in the chronicle with the teller's name. An alarm
   ends the tale.
 
+- [x] **Snowmen** (`src/sim/snow.js`, `g.snowmen`; not from the roadmap). In winter a child ending a `play` stint
+  rolls a snowman on the spot (12% while it snows, else 5%; none within 2.5 of another, at most 60): +4 "Built a
+  snowman"; the chronicle notes the children building them at most once in 6 days. Invaders (not flyers or
+  burrowers) tramp them flat ("They smashed my snowman" −2 for its builder), fire melts them. At the thaw all melt,
+  and the oldest (5+ days) is told of. Renderer: two snowballs, coal eyes, a carrot, a hat or scarf.
+
 ## Known gaps / ideas backlog
 

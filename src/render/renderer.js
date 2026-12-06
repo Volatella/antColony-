@@ -302,6 +302,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    if (g.snowmen && z >= 6) for (const s of g.snowmen) if (!s.flat && s.x >= v.x0 && s.x <= v.x1 && s.y >= v.y0 && s.y <= v.y1) this.drawSnowman(ctx, s, z);
     if (g.minstrels && z >= 5) for (const m of g.minstrels) if (m.x >= v.x0 && m.x <= v.x1 && m.y >= v.y0 && m.y <= v.y1) this.drawMinstrel(ctx, m, z);
     if (g.dogs && z >= 6) for (const d of g.dogs) if (!d.dead && d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
@@ -744,6 +745,17 @@ export class Renderer {
     }
   }
 
+  // a snowman (snow.js): two balls, coal eyes, a carrot, a hat or a scarf
+  drawSnowman(ctx, s, z) {
+    const x = s.x, y = s.y;
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(x + 0.05, y + 0.3, 0.26, 0.1, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f6f8ff'; ctx.strokeStyle = 'rgba(120,130,160,0.7)'; ctx.lineWidth = 1 / z;
+    ctx.beginPath(); ctx.arc(x, y + 0.12, 0.22, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y - 0.17, 0.15, 0, 7); ctx.fill(); ctx.stroke();
+    if (z > 10) { ctx.fillStyle = '#222'; ctx.fillRect(x - 0.07, y - 0.21, 0.035, 0.035); ctx.fillRect(x + 0.04, y - 0.21, 0.035, 0.035); ctx.fillStyle = '#e8862a'; ctx.fillRect(x, y - 0.16, 0.12, 0.03); }
+    if (s.hat === 0) { ctx.fillStyle = '#222'; ctx.fillRect(x - 0.12, y - 0.32, 0.24, 0.03); ctx.fillRect(x - 0.08, y - 0.45, 0.16, 0.13); }
+    else if (s.hat === 1) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 0.15, y - 0.05, 0.3, 0.05); }
+  }
   // a wandering minstrel (minstrel.js): a cloaked figure with a feathered cap and a lute, notes while singing
   drawMinstrel(ctx, m, z) {
     const x = m.x + 0.5, y = m.y + 0.5, t = this.g.tick + m.id;
