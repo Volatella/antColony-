@@ -33,6 +33,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
   market.js                  market stalls, market days and fairs; houses (families) across generations
   cult.js                    cults that worship a lair: whispering, night rites, exposure, pacts and tithes
+  wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
@@ -622,7 +623,31 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     town burned two; a steward-led cult made a pact and gave two people to the Weeping Caves. An early version
     sent cultists out before meals and the founder starved; rites now wait for food. Saves identical; old saves load.
 
+- [x] **Phase 22: The wyrm, and two old gaps closed**. `src/sim/wyrm.js` (imports defs, quests, dread, legacy, market).
+  - **Waking**: daily (tick 340), each uncleared cave adds up the days it spends at danger ≥ 70 (`L.full`, never reset; spills keep
+    knocking caves back below 95, so a consecutive count never filled); at ≥ 10, 15% a day, if
+    no wyrm lives and none died in the last 20 days, it wakes (`g.wyrm`, one at a time). The lair gets a hoard
+    (+140 iron, 80 stone, 12 weapons, 6 armor, a relic), stays at danger ≥ 80 while it lives, and is labelled
+    "X, lair of Name". Towns within 160: dread +8.
+  - **Life**: hunger +1 a day; heals 5% a day asleep. At night (0.72) with hunger ≥ 2 it flies (0.22 tiles/tick,
+    drawn with its shadow, orange dot on the minimap) to the nearest herd within 170 and takes up to 4 deer
+    (hunger −2). It raids the nearest town within 150 (pact towns spared) instead if no herd and hunger ≥ 3, if
+    hunger ≥ 5, or 6% of the time, and only above 70% hp.
+  - **Raid**: a `wyrm` enemy (1900 hp, flying boss, `breath`: every 8 ticks within 5 of its mark it sets a 1.6-tile
+    fire and burns those outside, 14 damage) with the wyrm's carried hp. It leaves below 50% hp, after 0.45 day,
+    or when its raid breaks: the enemy is removed and its hp kept.
+  - **Death**: killed in a raid (`wyrmKilled` from killUnit), the town hauls the hoard and relic home; the killer
+    is a `wyrmslayer`, gets a house note and a deed. A party that clears its lair (the wyrm's hp / 8 adds to the
+    lair's defence while it is at home) kills it there. All: +18 thought, dread −15, `g.wyrmsSlain`.
+  - Director power "Wake the Wyrm" (Wrath, key `@`, 120): wakes it in the nearest cave within 40 (or opens one).
+  - **Old gaps closed**: power groups fold (click a group heading; remembered in localStorage). Between midnight
+    and dawn the date reads "Night after day N of …" since the day counter turns at 06:00.
+  - Tests: forced wyrm (seed 3): first version (2600 hp, raids at 20% chance) burned towns every 2–4 days and could
+    not be hurt enough; now it raided once, hunted deer, and a party of five slew it in its lair on day 42 (deed
+    and monument followed). Natural runs (8 seeds × 80 days): every realm survives; a wyrm woke on 4 seeds (once a
+    consecutive-day count at ≥ 95 never filled, since spills keep caves lower) and raided once. Two seeds ended
+    lower than without it (308→194, 141→91) with no wyrm raid, from changed fortunes after the dread of its waking.
+    Saves identical; old saves load; browser shows the wyrm, its lair label, folding groups.
+
 ## Known gaps / ideas backlog
 
-- Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
-- Left power panel scrolls on short screens (more than 40 powers now); consider collapsible groups.

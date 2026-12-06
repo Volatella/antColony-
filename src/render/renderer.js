@@ -3,6 +3,7 @@ import { ringPoint } from '../sim/shape.js';
 import { QUARTER } from '../sim/growth.js';
 import { RNG } from '../sim/rng.js';
 import { STALLS } from '../sim/market.js';
+const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
@@ -245,6 +246,7 @@ export class Renderer {
       ctx.fillStyle = 'rgba(110,10,10,0.5)'; ctx.beginPath(); ctx.ellipse(b.x + 0.4, b.y + 0.7, 0.3, 0.12, 0, 0, 7); ctx.fill();
     }
     for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
+    if (g.wyrm && (g.wyrm.state === 'hunt' || g.wyrm.state === 'return')) this.drawWyrm(ctx, g.wyrm.x + 0.5, g.wyrm.y + 0.5, z, (g.wyrm.state === 'return' ? lairX(g) : g.wyrm.tx) - g.wyrm.x, g.wyrm.id);
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
@@ -561,6 +563,19 @@ export class Renderer {
     if (z >= 12) { ctx.fillStyle = c; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + 0.3 + k * 0.2, y + 0.55, 0.06, 0, 7); ctx.fill(); } }
   }
 
+  drawWyrm(ctx, x, y, z, dir, id) { // Phase 22: a great winged wyrm, high up, its shadow on the ground below
+    const t = this.g.tick, flap = Math.sin((t + id * 7) * 0.12) * 0.6, s = dir >= 0 ? 1 : -1, fy = y - 1.6;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x + 0.6, y + 0.6, 2.2, 0.7, 0, 0, 7); ctx.fill();
+    if (z < 5) { ctx.fillStyle = '#7a2e1c'; ctx.fillRect(x - 1.2, fy - 0.6, 2.4, 1.2); return; }
+    ctx.fillStyle = '#4e1c12';
+    for (const w of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x + w * 2.6, fy - 1.1 - flap); ctx.lineTo(x + w * 2.1, fy + 0.3 - flap * 0.4); ctx.lineTo(x + w * 1.2, fy + 0.1); ctx.fill(); }
+    ctx.fillStyle = '#7a2e1c'; ctx.beginPath(); ctx.ellipse(x, fy, 1.1, 0.45, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7a2e1c'; ctx.lineWidth = 0.32; ctx.beginPath(); ctx.moveTo(x - s * 1, fy); ctx.quadraticCurveTo(x - s * 2, fy + 0.6, x - s * 2.8, fy + 0.2 + Math.sin(t * 0.08) * 0.3); ctx.stroke();
+    ctx.lineWidth = 0.28; ctx.beginPath(); ctx.moveTo(x + s * 0.9, fy - 0.1); ctx.quadraticCurveTo(x + s * 1.5, fy - 0.8, x + s * 1.9, fy - 0.6); ctx.stroke();
+    ctx.fillStyle = '#5a2014'; ctx.beginPath(); ctx.ellipse(x + s * 2.05, fy - 0.6, 0.35, 0.22, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffb030'; ctx.fillRect(x + s * 2.1 - 0.05, fy - 0.7, 0.1, 0.08);
+  }
+
   drawLair(ctx, L, z) { // Phase 19: a cave mouth, a barrow mound, a den, a haunted ruin
     const x = L.x + 0.5, y = L.y + 0.5, lw = 1 / z, live = !L.cleared;
     if (z < 6) { ctx.fillStyle = live ? '#8a3a9a' : '#6a6a6a'; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); return; }
@@ -582,8 +597,9 @@ export class Renderer {
     if (live && L.danger >= 70) { ctx.fillStyle = `rgba(150,40,190,${0.15 + 0.1 * Math.sin(this.g.tick * 0.05 + L.id)})`; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); }
     if (z >= 5) {
       ctx.font = `italic ${Math.max(0.55, 11 / z)}px serif`; ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(L.name, x + lw, y + 1.7 + lw);
-      ctx.fillStyle = live ? '#d8b8e8' : '#bbb'; ctx.fillText(L.name, x, y + 1.7); ctx.textAlign = 'left';
+      const label = L.wyrm && this.g.wyrm ? `${L.name}, lair of ${this.g.wyrm.name}` : L.name;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, x + lw, y + 1.7 + lw);
+      ctx.fillStyle = L.wyrm ? '#ff9a6a' : live ? '#d8b8e8' : '#bbb'; ctx.fillText(label, x, y + 1.7); ctx.textAlign = 'left';
     }
   }
 
@@ -602,6 +618,7 @@ export class Renderer {
 
   drawEnemy(ctx, e, z, ui) {
     const x = e.x + 0.5, y = e.y + 0.5, d = e.def, lw = 1 / z;
+    if (e.type === 'wyrm') { this.drawWyrm(ctx, x, y, z, e.vx || (this.g.tick % 400 < 200 ? 1 : -1), e.id); if (e.hp < e.maxHp) this.hpBar(ctx, x, y - 2.2, e.hp / e.maxHp); if (ui && ui.selected === e) { ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.stroke(); } return; }
     if (e.burrowed) { // a moving mound of earth
       ctx.fillStyle = 'rgba(90,64,40,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, 0.42, 0.26, 0, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(60,42,26,0.9)'; ctx.fillRect(x - 0.1, y - 0.06, 0.2, 0.08);
@@ -885,6 +902,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found) { mc.fillStyle = L.cleared ? '#888' : '#c050e0'; mc.fillRect(L.x - 1, L.y - 1, 3, 3); }
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
+    if (g.wyrm && g.wyrm.state !== 'raid') { mc.fillStyle = '#ff7a30'; mc.fillRect((g.wyrm.x | 0) - 2, (g.wyrm.y | 0) - 2, 5, 5); }
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;
     m.clearRect(0, 0, mcanvas.width, mcanvas.height);

@@ -115,6 +115,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
   dusk and coming back smiling. Others follow. At night the hooded faithful go to the lair and feed it. If they are
   seen, the town drives them out or, if it is terrified, burns them; if the steward is one of them, the town keeps
   faith with the dark instead, and now and then someone is led out at night and not spoken of again.
+- **The wyrm**: a cave left to fester at full danger for days can wake something vast. It hunts the herds by night
+  and, when the game runs short, falls on the towns breathing fire, wheeling home to heal when wounded. Whoever
+  kills it, defenders on the walls or a party in its lair, takes its hoard and is remembered.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

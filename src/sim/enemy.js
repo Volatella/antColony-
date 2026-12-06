@@ -136,6 +136,12 @@ function fly(g, e) {
   else { e.aimB = null; tx = col.cx; ty = col.cy; }
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
   const reach = c ? def.range : (e.aimB ? Math.max(e.aimB.def.w, e.aimB.def.h) / 2 + 0.7 : 0.5);
+  if (def.breath && e.cd <= 0 && d < 5 && (g.tick + e.id) % 8 === 0) { // a wyrm breathes fire on what it swoops at
+    g.fire.igniteArea(Math.round(tx), Math.round(ty), 1.6, 150, 0.45);
+    g.near(g.uhash, tx, ty, 1.8, k => { if (!k.inside) g.damageUnit(k, 14, e, 'burned by wyrm-fire'); });
+    g.addFx('dust', tx, ty, 20);
+    e.cd = def.cd;
+  }
   if (d > reach) { e.x += dx / d * Math.min(sp, d); e.y += dy / d * Math.min(sp, d); return; }
   if (e.cd > 0) return;
   if (c) { g.damageUnit(c, def.dmg * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }

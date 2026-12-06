@@ -9,6 +9,7 @@ import { ERAS } from '../sim/legacy.js';
 import { SCENARIOS, goalList } from '../sim/scenarios.js';
 import { tradeOf, QUARTER } from '../sim/growth.js';
 import { STALLS, surnameOf, livingOf, heirOf } from '../sim/market.js';
+const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -46,7 +47,15 @@ export class UI {
     this.pbtns = {};
     for (const [name, list] of Object.entries(groups)) {
       const div = document.createElement('div'); div.className = 'pgroup';
-      div.innerHTML = `<h4>${name}</h4>`;
+      const shut = shutGroups();
+      if (shut.includes(name)) div.classList.add('shut');
+      div.innerHTML = `<h4 title="Click to fold or unfold">${name} <span class="fold">▾</span></h4>`;
+      div.firstChild.onclick = () => { // fold a group of powers away (the list is long on short screens)
+        div.classList.toggle('shut');
+        const s = new Set(shutGroups());
+        if (div.classList.contains('shut')) s.add(name); else s.delete(name);
+        try { localStorage.setItem('bulwark.shutGroups', JSON.stringify([...s])); } catch (e) { /* private mode */ }
+      };
       for (const p of list) {
         const b = document.createElement('button');
         b.className = `pbtn ${p.group}`; b.title = p.desc + (p.target !== 'none' ? ' (click the map)' : '');
@@ -239,7 +248,7 @@ export class UI {
     $('colonyName').style.color = multi ? g.colony.color : '';
     const age = g.legacy && ERAS[g.legacy.era];
     $('date').title = age ? `${age.name[0].toUpperCase() + age.name.slice(1)}: ${age.desc}` : '';
-    $('date').textContent = `${g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
+    $('date').textContent = `${g.dayFrac >= 0.75 ? 'Night after ' + g.dateStr().replace(/^Day/, 'day') : g.dateStr()}${age && g.legacy.era !== 'founding' ? ' · ' + age.name.replace(/^the /, '').replace(/^./, ch => ch.toUpperCase()) : ''} · ${g.clock()}${g.isNight() ? ' ☾' : ''} · ${g.weather.def.icon} ${g.weather.def.name}${g.fire.burning.size ? ` · 🔥${g.fire.burning.size}` : ''}`;
     const alive = g.colonists.filter(c => !c.dead && c.col === g.colony.id);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const realm = multi ? g.colonists.filter(c => !c.dead).length : 0;

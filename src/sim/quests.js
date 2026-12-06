@@ -227,7 +227,7 @@ function stepQuest(g, q) {
   if (q.stage === 'delve') {
     if (t < (q.round + 1) * 70) return;
     q.round++;
-    const P = party.reduce((a, c) => a + power(c), 0), D = 20 + L.danger * 2.2 + (L.kind === 'cave' ? 15 : 0);
+    const P = party.reduce((a, c) => a + power(c), 0), D = 20 + L.danger * 2.2 + (L.kind === 'cave' ? 15 : 0) + (L.wyrm && g.wyrm && g.wyrm.state !== 'raid' ? g.wyrm.hp / 8 : 0); // the wyrm at home (wyrm.js)
     // each round: someone may fall; the lair is pushed back
     for (const c of party) {
       const hurt = D / (D + P) * 0.5;
@@ -248,6 +248,7 @@ function stepQuest(g, q) {
       const won = L.danger <= 0;
       if (won) {
         L.cleared = true; L.clearedAt = g.day; L.danger = 0;
+        if (L.wyrm) { L.slainBy = `${party[0].name} and companions`; L.slainCol = col.name; for (const c of party) if (!c.dead) c.wyrmslayer = true; }
         q.haul = { ...L.loot, relic: L.relic || null };
         for (const k in L.loot) L.loot[k] = Math.floor(L.loot[k] * 0.2);
         L.relic = null;
