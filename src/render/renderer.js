@@ -302,6 +302,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    for (const d of g.dogs || []) if (d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
@@ -824,6 +825,18 @@ export class Renderer {
   hpBar(ctx, x, y, p, enemy) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 0.35, y - 0.1, 0.7, 0.1);
     ctx.fillStyle = enemy ? '#e85a4a' : p > 0.5 ? '#7bd06b' : '#e6c040'; ctx.fillRect(x - 0.35, y - 0.1, 0.7 * Math.max(0, p), 0.1);
+  }
+
+  // a dog: a small brown (strays grey) body, head and a wagging tail
+  drawDog(ctx, d, z) {
+    const x = d.x + 0.5, y = d.y + 0.62, t = this.g.tick;
+    if (z < 7) { ctx.fillStyle = d.owner ? '#8a6238' : '#777'; ctx.fillRect(x - 0.18, y - 0.1, 0.36, 0.2); return; }
+    const fx = (d.fx = d.lx !== undefined && Math.abs(d.x - d.lx) > 0.001 ? Math.sign(d.x - d.lx) : (d.fx || 1)); d.lx = d.x;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 0.1, 0.2, 0.07, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = d.owner ? '#8a6238' : d.col < 0 ? '#5a5650' : '#8a8580';
+    ctx.beginPath(); ctx.ellipse(x, y, 0.2, 0.1, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + fx * 0.19, y - 0.08, 0.08, 0, 7); ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(x - fx * 0.18, y - 0.02); ctx.lineTo(x - fx * 0.3, y - 0.12 + Math.sin(t * 0.5 + d.id) * 0.05); ctx.stroke();
   }
 
   // a person (or invader) on fire: a flickering tongue of flame and a trail of smoke over them

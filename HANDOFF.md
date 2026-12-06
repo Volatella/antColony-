@@ -929,5 +929,21 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   within 9 tiles, else step out to the nearest cool tile, then roll (burns out twice as fast). Witnesses −4, survivors
   −10 for 3 days. Renderer `drawAflame`. Seed 23 wildfire at the walls: 11+ burned to death before, 7 after.
 
+- [x] **Dogs** (not from the plan; the user asked for new work). `src/sim/dogs.js` (imports defs); `updateDogs` every
+  tick, daily at tick 540, nightly at 0.8 of the day. `g.dogs = [{ id, name, col, owner, x, y, born, hp, cd, trail,
+  mourn, heir, life }]`.
+  - A town with 5+ adults, fewer dogs than adults / 4 and more than 3 food a head takes in a pup (35% a day).
+  - A dog walks its master's own trail (the tiles they stood on, up to 24), so it never needs a path; it waits at the
+    door while they are indoors, and at home while they are on a quest or delving.
+  - It barks at an invader within 11 (every colonist within 10 gets `c.warned`; colonist.js then flees from 12 tiles
+    instead of 6) and goes for one within 5 of its master: 4 damage per bite, 30% a bite to be hit back; dies at 0 hp
+    (master −8), backs off under 10 hp.
+  - The master dies: the dog lies by the body for 1.5 days, then goes to the partner, a child or a friend (opinion >
+    40), or becomes a stray around the keep that anyone may take in later. A fallen town's dogs run wild (`col = -1`).
+  - Nights: dread > 35 → 35% the dogs howl (−2 to all). Dogs near one of the cursed (skin.js) growl at them (25% a
+    night): suspicion +6 in `col.hunt.sus`, and the chronicle says so.
+  - Old age at 10–14 years (a year is 2 days, as for people: 20–28 days). Inspector row "Dog".
+  - Renderer `drawDog` (brown; strays grey). 30 days on seed 7: 14 dogs, all owned; save round-trip mid-run OK.
+
 ## Known gaps / ideas backlog
 

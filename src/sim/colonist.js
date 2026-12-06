@@ -224,7 +224,7 @@ function interrupt(g, c) {
   }
   // immediate danger
   if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight' && tt !== 'escape' && tt !== 'lost') {
-    const e = g.nearestEnemy(c.x, c.y, isChild(c) ? 9 : 6, e => !e.fleeing);
+    const e = g.nearestEnemy(c.x, c.y, (isChild(c) ? 9 : 6) + (g.tick - (c.warned || -1e9) < 120 ? 6 : 0), e => !e.fleeing); // a dog's bark (dogs.js) sends them running sooner
     if (e) {
       if (!isChild(c) && c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
       return setTask(g, c, { type: 'flee' });
