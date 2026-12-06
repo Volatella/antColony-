@@ -519,7 +519,20 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     R+5 of a town) flood into ponds. Ground soaked with blood (≥ 90) turns fertile. Ash now regrows as fertile 40%
     of the time. Rich soil tires: each harvest on fertile ground has a 3% chance to turn it to plain grass, so the
     best fields drift over the years toward land renewed by floods, fire and battle.
-  - Tests: RESULTS18
+  - **Walls don't chase outlying buildings**: `computeRing` ignores camps, inns and outposts (as it does farmsteads).
+    Without that, an outpost 20 tiles out dragged the next wall out to it and stalled the town (seed 7: 76 people
+    instead of 208). Keep any new outlying building type in that list.
+  - **Roads decay** (the user): streets beyond the walls with footfall < 6 are dropped (`wearPaths`), then
+    `landDaily` turns unwalked paving (foot < 4) back to dirt (12% a day), unwalked dirt to grass (5%, not pits),
+    and a bridge with no traffic, > R+12 from any town and not being built, rots into the water (3% a day).
+  - **Dead towns vanish** (the user: a city can be wiped out entirely if not reclaimed quickly): ruins lose 11% hp
+    a day (walls, keep and monuments 7%), so in about two weeks nothing is left; the town is then `swallowed`
+    (titled "forgotten"), its hamlet, quarter and street names are dropped and it can no longer be reclaimed.
+  - **Bigger map** (the user): 380 × 270 (was 300 × 220), up to 8 towns. Herds and packs scale with area.
+  - Tests (8 seeds × 60 days on the big map): all realms survive, 44–226 people; camps on 8 seeds, inns on 8,
+    outposts on 8, chapels on 6, ponds, a town swallowed by the woods. Seed-to-seed variance is large: seeds 9–12
+    gave 832 people on the big map against 586 on the old size, seeds 1/3/6/7 the reverse, so there is no clear map
+    penalty. Seed 1 spiralled into Terror (81 risen) on the big map. Save round-trip identical; old saves load.
 
 ## Known gaps / ideas backlog
 
