@@ -947,5 +947,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   gone, both told in the chronicle when the wait was 2+ days. Renderer: small dogs with a wagging tail and a bark mark.
   Test (2 seeds × 30 days): 8–9 dogs for 116–157 people; saves round-trip with dogs waiting.
 
+- [x] **Orphans** (`src/sim/orphans.js`; not from the roadmap). Every 150 ticks a child with a living parent
+  remembers the family (`c.kin`: grandparents, aunts and uncles with their partners, parents' first names), since
+  the dead leave `g.colonists`. Daily at tick 340 a child whose parents are all dead is placed with brothers and
+  sisters together: a grown sibling (best), a grandparent, an aunt or uncle, a close friend of the dead (opinion ≥ 40,
+  couples preferred), else the steward. `c.ward` = guardian id (`c.wardName`), −1 = the town's ward ("No one to look
+  after me" −6, retried every 3 days). A ward lives in the guardian's home (planner) and goes with them to a daughter
+  town (settlements); opinions +30/+20. A guardian's death: −16 (child) / −12 (grown) and the child is placed again.
+  A ward taken in under 7 may take the guardian's family name on coming of age (45%). Inspector: "Raised by".
+  Test (parents of 3 families struck down, 20 days, save/load midway): all placed, re-placed after a guardian died.
+
 ## Known gaps / ideas backlog
 

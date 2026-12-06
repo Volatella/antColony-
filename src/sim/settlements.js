@@ -161,7 +161,7 @@ export function launchSettlers(g, from, site, forced = false) {
   const couples = g.rng.shuffle(people.filter(c => c.sex === 'f' && c.partner && c.age >= 18 && c.age < 40 && free(c) && byId.get(c.partner) && free(byId.get(c.partner))));
   for (const m of couples.slice(0, 2)) {
     picked.add(m); picked.add(byId.get(m.partner));
-    for (const k of people) if (isChild(k) && k.parents.includes(m.id) && free(k)) picked.add(k);
+    for (const k of people) if (isChild(k) && (k.parents.includes(m.id) || k.ward === m.id || k.ward === m.partner) && free(k)) picked.add(k);
   }
   const soldiers = people.filter(c => c.role === 'soldier' && free(c) && !isChild(c)).sort((a, b) => a.skills.combat - b.skills.combat);
   for (const s of soldiers.slice(0, 2)) picked.add(s);
