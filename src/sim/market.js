@@ -97,7 +97,7 @@ function dailyMarket(g, col) {
   const n = stalls.length;
   if (n >= 4) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'A lively market', Math.min(6, Math.floor(n / 2)), DAY_TICKS - 40);
   // market day
-  if (n >= 5 && (g.day + col.id) % 7 === 0) {
+  if (n >= 5 && (g.day + col.id) % 7 === 0 && !col.pestilence) {
     col.fair = { until: g.tick + Math.floor(DAY_TICKS * 0.35), great: n >= 10 };
     if (n >= 10) {
       g.say(`Fair day in ${col.name}: folk come from all around to buy and sell, dance and quarrel.`, 'good', { x: col.cx, y: col.cy });

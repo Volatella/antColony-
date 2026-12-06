@@ -230,6 +230,11 @@ export class Renderer {
     for (const b of g.buildings.values()) {
       if (b.x + b.def.w < v.x0 || b.x > v.x1 || b.y + b.def.h < v.y0 || b.y > v.y1) continue;
       this.drawBuilding(ctx, b, z, ui);
+      if (b.type === 'keep' && b.built && g.colonies[b.col] && g.colonies[b.col].pestilence && z >= 5) { // the black flag of pestilence
+        ctx.strokeStyle = '#2a2018'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(b.x + 2.6, b.y + 0.4); ctx.lineTo(b.x + 2.6, b.y - 1.4); ctx.stroke();
+        const wv = Math.sin(g.tick * 0.1) * 0.12;
+        ctx.fillStyle = '#0d0d0d'; ctx.beginPath(); ctx.moveTo(b.x + 2.6, b.y - 1.4); ctx.lineTo(b.x + 3.5, b.y - 1.2 + wv); ctx.lineTo(b.x + 2.6, b.y - 0.85); ctx.fill();
+      }
     }
     // Phase 17: graves and the unburied dead
     for (const col of g.colonies) for (const q of col.graves || []) {
