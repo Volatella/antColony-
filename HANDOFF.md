@@ -942,6 +942,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     towns 1 relation. Daughters usually sit at mood 48+, so it fires only in real misery (forced test: 4 families
     moved in 2 days).
   - Tuning: the ill name first ran to 97 in every big town (dread × 0.06, ×0.96); now dread × 0.04, ×0.95.
+  - The byname is drawn small and italic under the town label on the map (renderer `drawLabels`, live).
   - Colony panel row "Name abroad". Tests (4 seeds × 40 days): bynames on all 4 (3 haven by days 25–35, 1 "the
     Grim" at day 36); might reached 48 before the gain was raised. Saves round-trip; old saves load (rep is lazy);
     browser shows no errors.

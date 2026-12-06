@@ -10673,6 +10673,13 @@ class Renderer {
       const text = col.alive ? col.name + (war ? ' ⚔' : '') : `${col.name} (ruins)`;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, sx, sy);
       ctx.fillStyle = !col.alive ? '#999' : war ? '#ff8a7a' : col.color; ctx.fillText(text, sx, sy);
+      if (col.alive && col.epithet) { // the byname travellers give it (repute.js), small and italic under the name
+        const f = ctx.font, fs = Math.round(Math.max(9, Math.min(12, z * 0.85)));
+        ctx.font = `italic ${fs}px serif`;
+        ctx.strokeText(col.epithet.word, sx, sy + fs + 1);
+        ctx.fillStyle = col.epithet.kind === 'ill' ? '#c9a0a0' : '#e2cf9a'; ctx.fillText(col.epithet.word, sx, sy + fs + 1);
+        ctx.font = f;
+      }
     }
     // hamlets: smaller, in italics
     ctx.font = `italic ${Math.round(Math.max(10, Math.min(13, z)))}px sans-serif`;
