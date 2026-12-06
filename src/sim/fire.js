@@ -54,6 +54,7 @@ export class Fire {
 
   update() {
     const g = this.g;
+    if (g.tick % 4 === 0 && this.lit) this.burnUnits();
     if (g.tick % 4 || !this.burning.size) { this.report(); return; }
     const w = g.world, heat = this.heat, wx = g.weather;
     const spreadMult = wx.get('fire'), douse = wx.get('douse', 0);
@@ -78,8 +79,8 @@ export class Fire {
       } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
       // scorch anyone standing in it
       if (h > 90) {
-        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) g.damageUnit(c, 1.5, null, 'burned alive'); });
-        g.near(g.ehash, x, y, 0.7, e => g.damageUnit(e, 1.5, null));
+        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { g.damageUnit(c, 1.5, null, 'burned alive'); this.catchFire(c, h); } });
+        g.near(g.ehash, x, y, 0.7, e => { g.damageUnit(e, 1.5, null); this.catchFire(e, h); });
       }
       // spread
       if (h > 70) {
@@ -96,6 +97,58 @@ export class Fire {
       }
     }
     this.report();
+  }
+
+  // Someone standing in the flames may catch fire and keep burning after they step out of them.
+  // Bucket-line workers are careful (and wet), so they catch far less often.
+  catchFire(u, h) {
+    const g = this.g;
+    if (u.dead || u.inside || u.aflame > 0) return;
+    const careful = u.kind === 'colonist' && u.task && u.task.type === 'extinguish';
+    const p = (careful ? 0.04 : 0.22) * (h / 255) * (g.weather.def.dry ? 1.4 : 1) / (1 + g.weather.get('douse', 0));
+    if (!g.rng.chance(p)) return;
+    u.aflame = g.rng.int(30, 55); u.burnT = 0;
+    this.lit = (this.lit || 0) + 1;
+    if (u.kind === 'colonist') {
+      g.near(g.uhash, u.x, u.y, 8, o => { if (o !== u && !o.dead && o.col === u.col) g.addThought(o, 'Saw someone burning', -4, DAY_TICKS); });
+      if (!this.toldAt || g.tick - this.toldAt > 600) { this.toldAt = g.tick; g.say(`${u.name} has caught fire!`, 'bad', { x: u.x, y: u.y }); }
+    }
+  }
+
+  // Burning units: they take damage until the flames die, rain beats them out or they reach water. A burning body
+  // running through dry grass or a field lights it.
+  burnUnits() {
+    const g = this.g, w = g.world, douse = g.weather.get('douse', 0);
+    let n = 0;
+    const burn = u => {
+      if (!(u.aflame > 0)) return;
+      if (u.dead || u.inside || u.gone) { u.aflame = 0; return; }
+      n++; u.burnT = (u.burnT || 0) + 1;
+      const x = Math.round(u.x), y = Math.round(u.y);
+      let wet = false;
+      for (let dy = -1; dy <= 1 && !wet; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.WATER) { wet = true; break; } }
+      if (wet) return this.putOut(u, 'water');
+      u.aflame -= 1 + douse * 2;
+      g.damageUnit(u, u.kind === 'colonist' ? 0.55 : 0.7, null, 'burned alive');
+      if (u.dead) return;
+      if (w.inb(x, y)) {
+        const i = w.idx(x, y);
+        if (!this.heat[i]) { const f = this.fuel(i); if (f > 0.04 && g.rng.chance(f * 0.06)) { this.heat[i] = 60; this.burning.add(i); } }
+      }
+      if (u.aflame <= 0) this.putOut(u, 'out');
+    };
+    for (const c of g.colonists) burn(c);
+    for (const e of g.enemies) burn(e);
+    this.lit = n;
+  }
+
+  putOut(u, how) {
+    const g = this.g;
+    u.aflame = 0;
+    if (u.kind !== 'colonist' || u.dead) return;
+    g.addThought(u, 'Burned and lived', -10, DAY_TICKS * 3);
+    if (how === 'water' && u.burnT > 4 && g.rng.chance(0.5)) g.say(`${u.name} throws themself into the water and the flames go out.`, 'warn', { x: u.x, y: u.y });
+    g.addFx('splash', u.x, u.y, 12);
   }
 
   report() {

@@ -22,7 +22,7 @@ import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
 // (a small state machine) and re-decides when it finishes or is interrupted.
 // ---------------------------------------------------------------------------
 
-const COMBAT_TASKS = new Set(['fight', 'garrison', 'post', 'flee', 'shelter']);
+const COMBAT_TASKS = new Set(['fight', 'garrison', 'post', 'flee', 'shelter', 'burn']);
 const rectAt = (x, y, r = 0) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
 const rectB = (b, pad = 1) => ({ x0: b.x - pad, y0: b.y - pad, x1: b.x + b.def.w - 1 + pad, y1: b.y + b.def.h - 1 + pad });
 const bCenter = b => ({ x: b.x + b.def.w / 2 - 0.5, y: b.y + b.def.h / 2 - 0.5 });
@@ -210,6 +210,7 @@ function updateNeeds(g, c) {
 // ---- decision making ----
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
+  if (c.aflame > 0 && tt !== 'burn' && !c.inside && !c.delving) { endTask(g, c); return setTask(g, c, { type: 'burn' }); } // on fire: nothing else matters
   if (c.breakUntil > g.tick) return;
   if (c.moveTo != null && tt !== 'move' && tt !== 'fight' && tt !== 'flee' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'move', to: c.moveTo }); }
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
@@ -487,7 +488,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
-  flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+  burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
 function runTask(g, c) {
@@ -849,6 +850,36 @@ function runTask(g, c) {
       const r = goTo(g, c, rectB(k), 'k' + k.id);
       if (r === 'arrived') { enterBuilding(g, c, k, false); t.type = 'shelter'; t.stage = 'in'; }
       else if (r === 'fail' || t.t > 900) { const e = g.nearestEnemy(c.x, c.y, 4); if (e) setTask(g, c, { type: 'fight', target: e.id, militia: true }); else endTask(g, c); }
+      return;
+    }
+    case 'burn': { // on fire (fire.js): run for water if it is close, else get out of the flames, drop and roll
+      if (!(c.aflame > 0)) return endTask(g, c);
+      if (t.stage === 'go') {
+        t.stage = 'roll';
+        const heat = g.fire.heat, x0 = Math.round(c.x), y0 = Math.round(c.y);
+        let best = null, bd = 1e9;
+        for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+          const xx = x0 + dx, yy = y0 + dy; if (!w.inb(xx, yy) || w.terrain[w.idx(xx, yy)] !== T.WATER) continue;
+          const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = { x: xx, y: yy }; }
+        }
+        if (best) { t.stage = 'water'; t.tx = best.x; t.ty = best.y; }
+        else if (w.inb(x0, y0) && heat[w.idx(x0, y0)]) { // step out of the fire first: the coolest open tile nearby
+          let cool = null, cd = 1e9;
+          for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+            const xx = x0 + dx, yy = y0 + dy; if (!w.inb(xx, yy)) continue;
+            const i = w.idx(xx, yy); if (heat[i] || w.cblock[i]) continue;
+            const d = dx * dx + dy * dy + (g.fire.fuel(i) > 0.3 ? 30 : 0); if (d < cd) { cd = d; cool = { x: xx, y: yy }; }
+          }
+          if (cool) { t.stage = 'out'; t.tx = cool.x; t.ty = cool.y; }
+        }
+        return;
+      }
+      if (t.stage === 'water' || t.stage === 'out') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, t.stage === 'water' ? 1 : 0), 'burn' + t.tx + ',' + t.ty);
+        if (r === 'arrived' || r === 'fail' || t.t > 300) { t.stage = 'roll'; c.path = null; }
+        return;
+      }
+      if (g.tick % 4 === 0) c.aflame -= 1; // rolling on the ground smothers the flames faster
       return;
     }
     case 'shelter': {

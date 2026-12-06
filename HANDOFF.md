@@ -83,7 +83,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   buildings. Powers: Wildfire, Rainstorm, Drought, Blizzard; lightning and meteors ignite. Storyteller can start
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
-  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
+  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet (done later: "People on fire").
 - [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
   partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
   family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
@@ -921,6 +921,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
+
+- [x] **People on fire** (the Phase 2 leftover "no burning-unit panic behaviour"). `catchFire` / `burnUnits` in
+  fire.js: anyone scorched by a tile with heat > 90 may catch fire (22% × heat, ×1.4 in drought, less in rain; bucket
+  workers 4%). A burning unit takes 0.55/fire-tick (invaders 0.7) for 30–55 fire-ticks, rain shortens it, water within
+  one tile puts it out, and running over fuel can light it. Colonists drop everything for task `burn`: run to water
+  within 9 tiles, else step out to the nearest cool tile, then roll (burns out twice as fast). Witnesses −4, survivors
+  −10 for 3 days. Renderer `drawAflame`. Seed 23 wildfire at the walls: 11+ burned to death before, 7 after.
 
 ## Known gaps / ideas backlog
 

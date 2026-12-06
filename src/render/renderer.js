@@ -308,6 +308,7 @@ export class Renderer {
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     this.drawFire(ctx, z);
+    if (g.fire.lit) for (const u of [...g.colonists, ...g.enemies]) if (u.aflame > 0 && !u.dead && !u.inside && u.x >= v.x0 && u.x <= v.x1 && u.y >= v.y0 && u.y <= v.y1) this.drawAflame(ctx, u, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
     this.drawWeather(ctx, z);
@@ -823,6 +824,16 @@ export class Renderer {
   hpBar(ctx, x, y, p, enemy) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 0.35, y - 0.1, 0.7, 0.1);
     ctx.fillStyle = enemy ? '#e85a4a' : p > 0.5 ? '#7bd06b' : '#e6c040'; ctx.fillRect(x - 0.35, y - 0.1, 0.7 * Math.max(0, p), 0.1);
+  }
+
+  // a person (or invader) on fire: a flickering tongue of flame and a trail of smoke over them
+  drawAflame(ctx, u, z) {
+    const x = u.x + 0.5, y = u.y + 0.5, f = Math.sin(this.g.tick * 0.7 + u.id) * 0.5 + 0.5;
+    ctx.fillStyle = `rgba(255,${120 + f * 60 | 0},30,0.85)`;
+    ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.quadraticCurveTo(x + (f - 0.5) * 0.25, y - 0.75 - f * 0.2, x + 0.22, y + 0.1); ctx.fill();
+    ctx.fillStyle = `rgba(255,235,140,${0.6 + f * 0.3})`;
+    ctx.beginPath(); ctx.moveTo(x - 0.1, y + 0.05); ctx.quadraticCurveTo(x, y - 0.4 - f * 0.15, x + 0.1, y + 0.05); ctx.fill();
+    if (z > 6) { const ph = (this.g.tick * 0.03 + u.id * 0.31) % 1; ctx.fillStyle = `rgba(60,60,60,${0.4 * (1 - ph)})`; ctx.beginPath(); ctx.arc(x, y - 0.6 - ph * 1.2, 0.15 + ph * 0.35, 0, 7); ctx.fill(); }
   }
 
   drawFire(ctx, z) {
