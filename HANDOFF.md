@@ -938,7 +938,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     gives the whole town −3 for 2 days; death notices and the memorial read "Name, called X"; `remember()` keeps
     them for a street (why 'named'; "Ironhand's Way", or the first name for "the …" by-names) and `famousDeath()`
     raises a cairn for them when they fall in the open ("Greta Cleverhands' Stone"). `poss()` handles s-endings.
-  - UI: inspector line under the name; colony panel row "Named folk".
+  - UI: inspector line under the name; colony panel row "Named folk"; a gold pip on named folk when zoomed in.
   - Tests: first cut named ~10% of people (22 a run, mostly woodcutters and crafters); now 6–7 per 45-day run on
     seeds 1–3, spread over kills, children, fishing, felling, crafting. Smoke (default, POWERS=1, realm) pass; saves
     round-trip; browser loads with no console errors.

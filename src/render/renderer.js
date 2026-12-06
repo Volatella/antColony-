@@ -482,6 +482,7 @@ export class Renderer {
     ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
     const col = this.g.colonies[c.col] || this.g.colony;
     if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }
+    if (c.byname && z > 12) { ctx.fillStyle = '#e2b45a'; ctx.beginPath(); ctx.arc(x + r * 0.75, y - r * 0.75, 0.07, 0, 7); ctx.fill(); } // a named one (byname.js)
     if (c.prophet) { ctx.strokeStyle = c.prophet === 'hope' ? 'rgba(255,240,150,0.8)' : 'rgba(170,90,220,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.12, 0, 7); ctx.stroke(); }
     if (c.role === 'soldier' && z > 12) {
       ctx.strokeStyle = c.weapon === 'bow' ? '#8a5a2a' : '#ccc'; ctx.lineWidth = lw * 1.5; ctx.beginPath();
