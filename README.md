@@ -91,6 +91,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   those who take to it keep at it, live near their work and may give their streets a name (Fishers' Row,
   Hunters' Lane). When a champion, an old captain or a great fighter dies, the town names its busiest street
   after them.
+- **The dark**: the dead are carried to graveyards beyond the walls, and the ones left lying out after nightfall do
+  not always stay down. Fear builds in a town with every death; a terrified town's nights are darker, those caught
+  in the woods after dark may not come home, and its old graves can stir. Wolf packs hunt the deer, and when the
+  game is gone they come for the town. Survivors of a broken town who hid in the wilds may refuse to go back and
+  found a village of their own.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

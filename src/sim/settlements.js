@@ -41,6 +41,43 @@ export function updateSettlements(g) {
   for (const v of g.caravans) moveCaravan(g, v);
   if (g.tick % 30 === 0) g.caravans = g.caravans.filter(v => !v.done);
   if (g.tick % DAY_TICKS === 50) daily(g);
+  if (g.tick % 20 === 11) for (const col of g.colonies) if (col.scatter) { const sc = col.scatter; col.scatter = null; village(g, col, sc); }
+}
+
+// Phase 17: survivors of a broken town who hid in the wilds, with no keep to go back to, won't go back. They raise
+// a rough keep near where they sheltered (a little further from the old walls) and become a free village of their
+// own, carrying the old town's knowledge and a grudge-free memory of it. If everyone hid, the old town is left
+// empty and falls to ruin, to be reclaimed one day. (refuge.updateRout sets col.scatter.)
+function village(g, from, sc) {
+  const w = g.world;
+  const people = sc.ids.map(id => g.colonists.find(c => c.id === id)).filter(c => c && !c.dead && !c.gone && c.col === from.id);
+  const back = () => { if (people.length) g.say(`The survivors of ${from.name} who hid in the wilds creep back to the ashes of their town.`, 'story', { x: from.cx, y: from.cy }); };
+  if (people.filter(c => !isChild(c)).length < 4 || g.colonies.filter(c => c.alive).length >= MAX_SETTLEMENTS + 1) return back();
+  const dx = sc.x - from.cx, dy = sc.y - from.cy, d = Math.hypot(dx, dy) || 1;
+  let site = null;
+  for (const far of [from.ringR + 46, from.ringR + 36, from.ringR + 58]) {
+    site = findSite(g, from, { x: Math.round(from.cx + dx / d * far), y: Math.round(from.cy + dy / d * far) });
+    if (site) break;
+  }
+  if (!site) return back();
+  const col = g.makeColony(site.x, site.y, newName(g), null, { wood: 30, stone: 0, iron: 0, food: Math.min(120, Math.floor((from.res.food || 0) * 0.15)) + 40, weapons: 0, armor: 0 });
+  col.tech.done = from.tech.done.slice();
+  col.refugeOf = from.id;
+  g.within(from, () => { for (const c of people) { releaseClaims(g, c); if (c.inside) leaveBuilding(g, c); } });
+  g.within(col, () => {
+    const kx = col.cx - 1, ky = col.cy - 1;
+    for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const i = w.idx(xx, yy); if (w.terrain[i] === T.FOREST) w.setTerrain(i, T.GRASS); }
+    g.addBuilding('keep', kx, ky, true);
+    for (const c of people) {
+      c.col = col.id; c.task = null; c.path = null; c.home = 0; c.role = 'worker'; c.militia = false;
+      g.addThought(c, 'Started again from nothing', 4, DAY_TICKS * 4);
+    }
+    col.founded = g.tick;
+  });
+  addRelation(g, from, col, 40);
+  const left = alivePeople(g, from).length;
+  g.say(`The survivors of ${from.name} who hid in the wilds will not go back. ${people.length} of them raise a rough keep where they sheltered and call it ${col.name}${left ? '' : '; their old town is left to the crows'}.`, 'story', { x: col.cx, y: col.cy });
+  addDeed(g, col, `${col.name}, raised by the survivors of ${from.name} in Year ${g.year}`);
 }
 
 function daily(g) {

@@ -139,11 +139,21 @@ export class Sound {
       this.nextBird = t + 1500 + Math.random() * 5000;
       this.bird(0.05 + close * 0.05, Math.random() * 1.6 - 0.8);
     }
-    if (night && warm && !wx.wet && t > this.nextCricket) {
+    // Phase 17: a frightened town's nights go quiet but for things far off: a howl, a low moan in the dark
+    const fc = g.colonies[g.focus] || g.colony, dread = (fc && fc.dread) || 0;
+    if (night && warm && !wx.wet && dread < 45 && t > this.nextCricket) {
       this.nextCricket = t + 400 + Math.random() * 1600;
       this.cricket(0.025 + close * 0.02, Math.random() * 1.6 - 0.8);
     }
+    if (night && (dread >= 25 || (g.packs && g.packs.length)) && t > (this.nextHowl || 0)) {
+      this.nextHowl = t + 9000 + Math.random() * 20000 * (1.4 - Math.min(1, dread / 80));
+      const pan = Math.random() * 1.6 - 0.8;
+      if (dread >= 25 && Math.random() < dread / 100) this.moan(0.04 + dread / 2000, pan);
+      else if (g.packs && g.packs.length) this.howl(0.035, pan);
+    }
   }
+  howl(v, pan) { this.tone(392, 2.2, { type: 'sine', vol: v, pan, to: 520, attack: 0.5 }); this.tone(520, 1.6, { type: 'sine', vol: v * 0.7, pan, to: 330, attack: 0.3, at: 2 }); }
+  moan(v, pan) { this.tone(98, 3.2, { type: 'triangle', vol: v, pan, to: 82, attack: 1.2 }); this.tone(147, 3, { type: 'sine', vol: v * 0.5, pan: -pan, to: 123, attack: 1.4, at: 0.3 }); }
 
   onFx(f, L) {
     const { vol, pan } = this.place(f.x + 0.5, f.y + 0.5, L);

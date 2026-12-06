@@ -28,7 +28,8 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   diplomacy.js, specs.js     marriages, alliances, relief columns; town specialisation by site
   scenarios.js               starting scenarios and milestones (no victory)
   refuge.js                  rout: civilians flee a broken town to a refuge or the wilds
-  wild.js                    herds that graze, drink and wear trails; fishing spots and their strain
+  wild.js                    herds and wolf packs that wear trails; fishing spots and their strain
+  dread.js                   bodies, graveyards, the restless dead, dread and the dark woods
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -454,8 +455,38 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Tests (8 seeds × 60 days, sandbox): all survive, 136–272 people (main at the time: 69–267; 1599 vs 1385 in
     all), streets named for the dead on 5 seeds; save round-trip identical; old saves load (herds appear lazily).
   - Still to do from the old list: a market square that grows stalls with traffic; a camera that follows a family
-    across generations; refugees founding a village of their own when no town takes them in; wolves hunting
-    the herds.
+    across generations. (Refugee villages and wolves came in Phase 17.)
+- [x] **Phase 17: The dark** (the user: "start developing in a horror direction"). Horror grows out of the systems,
+  not scripts: what is left unburied, what the town fears, what is out in the woods at night.
+  - **Bodies & graveyards** (`dread.js`, imports defs + shape only): every colonist who dies leaves a body
+    (`g.bodies`, plain data; `Game.killUnit` → `leaveBody`). Folk carry their dead (task `bury`, priority up at
+    dusk and with dread; nobody buries during an alarm) to a graveyard the town lays out just beyond its walls the
+    first time (`col.graveyard`: the most open of 24 points at R+6), digging graves in rows (`w.grave` marks the
+    tile, `col.graves` keeps names). A full graveyard gets a new one. `World.buildable` refuses grave tiles except
+    for walls (`footprintFree` passes `def.wall`), and a building put over a grave removes it (`clearGraves`).
+  - **The restless dead**: at night a body that has lain more than ~0.4 day may rise (≈ 0.16% per 20 ticks, × more
+    with dread, violent deaths, far out in the wilds, and the Age of Omens) as a `risen` undead (burns at dawn
+    like the horrors) named "the thing that was <name>", walking on its own town (or the nearest town if its own
+    is gone). Kin take it hardest. Risen of one night share a raid ("The restless dead").
+  - **Dread** (`col.dread`, 0–100): + per death (4 violent, 1.5 otherwise), + 6 per risen, + 5 per soul taken,
+    + 1.2 a day per body left lying near town; − 4 a day (more with monuments), − 1.5 per burial. Shown in the
+    Colony panel (Calm/Wary/Uneasy/Dread/Terror). At dawn, ≥ 25 gives everyone a mood debuff (dread/12). At
+    midnight: anyone awake and out in the forest beyond the walls (R+10) may be **taken** (6% + dread/500, + 8% in
+    Omens); at ≥ 70 a despairing soul may **walk out into the night** (task `lost`) into the woods and is found
+    dead at dawn (leaving a body out there, which may rise...); at ≥ 55 with 6+ graves the **graveyard may stir**,
+    opening 1–3 graves. A frightened town's nights render darker and redder, crickets fall silent and moans carry
+    on the wind (audio); wolves howl while packs live.
+  - **Wolves** (`wild.js`, `g.packs`): packs roam near a den and hunt the herds (prey within 120 tiles; faster
+    than fleeing deer; kill chance 45% + 6% per wolf). Walkers that stall behind water ask the pathfinder for a
+    route once (`walk` → `wantRoute`); a chase that doesn't close in is given up and that herd skipped for a day.
+    Fed packs grow and split; a pack 3+ days without a kill and no herd in reach comes down on the nearest town
+    as a beast raid ("Starving wolves ... The game they lived on is gone"); otherwise it dwindles. So an
+    over-hunted land breeds wolf raids.
+  - **Refugee villages** (`refuge.js` → `settlements.village`): when a rout ends with the keep gone and 4+ adults
+    still hiding in the wilds, 60% of the time they won't go back: they raise a keep near where they hid (a bit
+    further out), as an independent town with the old town's techs ("Started again from nothing"). If no one
+    else is left the old town falls to ruin (reclaimable later).
+  - Tests: RESULTS17
 
 ## Known gaps / ideas backlog
 
