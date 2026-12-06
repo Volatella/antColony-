@@ -494,7 +494,7 @@ export class Director {
     const table = [
       ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
-      ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 2.5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],

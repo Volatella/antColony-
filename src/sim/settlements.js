@@ -417,27 +417,43 @@ function diplomacy(g, cols) {
 }
 
 // ---------------------------------------------------------------- towns that grow into each other (Phase 15)
-// Nobody plans a merger. Towns grow until their walls nearly touch; then what they already feel for each other
+// Nobody plans a merger. Towns grow until their fields, farmsteads and suburbs run into each other (reach: the
+// least distance between any two of their buildings); then what they already feel for each other
 // decides. Friends (kin, sworn allies, or simply warm) grow into one town: the smaller becomes a quarter of the
 // larger, its walls come down, its people and stores join. Strangers and rivals rub at the border every day
 // until it comes to war.
+function reach(g, a, b, max) {
+  const w = g.world; let best = max;
+  for (const k of g.buildings.values()) {
+    if (k.col !== a.id || Math.hypot(k.x - b.cx, k.y - b.cy) > Math.hypot(a.cx - b.cx, a.cy - b.cy)) continue; // only a's side facing b
+    for (let dy = -best; dy <= best; dy++) for (let dx = -best; dx <= best; dx++) {
+      const x = k.x + dx, y = k.y + dy; if (!w.inb(x, y)) continue;
+      const id = w.bgrid[w.idx(x, y)]; if (!id) continue;
+      const o = g.buildings.get(id);
+      if (o && o.col === b.id) { const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < best) best = d; }
+    }
+    if (best <= 1) break;
+  }
+  return best;
+}
 function borders(g, cols) {
   for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
     const a = cols[i], b = cols[j];
     if (!a.alive || !b.alive) continue;
-    const gap = Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.ringR - b.ringR;
-    if (gap > 30) continue;
+    if (Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.ringR - b.ringR > 60) continue;
+    const gap = reach(g, a, b, 16); // tiles between their nearest buildings (16: not in sight)
+    if (gap >= 16) continue;
     const war = warBetween(g, a, b);
     const kin = a.lord === b.id || b.lord === a.id || (a.lord >= 0 && a.lord === b.lord);
     const friendly = !war && (kin || allied(g, a, b) || relation(g, a, b) >= 45);
     if (friendly) {
-      if (gap < 10 && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) {
+      if (gap <= 3 && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) {
         const cap = g.capital;
         const [big, small] = a === cap ? [a, b] : b === cap ? [b, a] : alivePeople(g, a).length >= alivePeople(g, b).length ? [a, b] : [b, a];
         fuse(g, big, small);
-      } else if (gap < 16 && (!a.metAt || !a.metAt[b.id])) { (a.metAt || (a.metAt = {}))[b.id] = g.day; g.say(`The fields of ${a.name} and ${b.name} now run into each other. Folk walk between the two towns as if they were one.`, 'story', { x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2 }); }
+      } else if (gap <= 8 && (!a.metAt || !a.metAt[b.id])) { (a.metAt || (a.metAt = {}))[b.id] = g.day; g.say(`The fields of ${a.name} and ${b.name} now run into each other. Folk walk between the two towns as if they were one.`, 'story', { x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2 }); }
     } else if (!war) {
-      const v = addRelation(g, a, b, -Math.max(0.5, (30 - gap) / 8)); // quarrels over fields, wood and wells at the border
+      const v = addRelation(g, a, b, -Math.max(0.5, (16 - gap) / 4)); // quarrels over fields, wood and wells at the border
       if (v < -35) { const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a]; declareWar(g, att, def, 'over the crowded land between their walls'); }
     }
   }
