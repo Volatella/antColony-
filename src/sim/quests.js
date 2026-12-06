@@ -2,6 +2,7 @@ import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
 import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
+import { houseNote } from './market.js';
 
 // Phase 19: lairs, adventurers and quests. Like everything else, the dungeons come out of what happens:
 // - Lairs (g.lairs): caves in deep rock (a few from the start; miners can break into new ones), barrows (an old
@@ -272,6 +273,7 @@ function stepQuest(g, q) {
         const R = relicDef(h.relic);
         g.say(`They bring home ${h.relic}. ${R.curse ? 'Those who look at it too long sleep badly.' : 'All of ' + col.name + ' comes out to see it.'}`, R.curse ? 'warn' : 'good', { x: col.cx, y: col.cy });
         addDeed(g, col, `${party[0].name} and companions brought ${h.relic} out of ${L.name} in Year ${g.year}`);
+        houseNote(g, party[0], `${party[0].name} brought ${h.relic} out of ${L.name}`);
       }
       if (q.won) {
         for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, `${L.name} is cleared`, 6, DAY_TICKS * 2);

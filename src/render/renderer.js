@@ -2,6 +2,7 @@ import { T } from '../sim/defs.js';
 import { ringPoint } from '../sim/shape.js';
 import { QUARTER } from '../sim/growth.js';
 import { RNG } from '../sim/rng.js';
+import { STALLS } from '../sim/market.js';
 
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
@@ -243,6 +244,7 @@ export class Renderer {
       ctx.fillStyle = '#e8dccb'; ctx.beginPath(); ctx.arc(b.x + 0.85, b.y + 0.66, 0.1, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(110,10,10,0.5)'; ctx.beginPath(); ctx.ellipse(b.x + 0.4, b.y + 0.7, 0.3, 0.12, 0, 0, 7); ctx.fill();
     }
+    for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
@@ -549,6 +551,15 @@ export class Renderer {
   }
 
   // Phase 17: a wolf pack, loping in a loose file when on the hunt
+  drawStall(ctx, s, z) { // Phase 20: a market stall, its awning striped in the trade's colour
+    const x = s.x, y = s.y, c = (STALLS[s.kind] || {}).color || '#aaa';
+    if (z < 6) { ctx.fillStyle = c; ctx.fillRect(x + 0.2, y + 0.2, 0.6, 0.6); return; }
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x + 0.14, y + 0.45, 0.72, 0.38);
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.14, y + 0.35, 0.06, 0.55); ctx.fillRect(x + 0.8, y + 0.35, 0.06, 0.55);
+    for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#efe6d0' : c; ctx.fillRect(x + 0.08 + k * 0.21, y + 0.1, 0.21, 0.3); }
+    if (z >= 12) { ctx.fillStyle = c; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + 0.3 + k * 0.2, y + 0.55, 0.06, 0, 7); ctx.fill(); } }
+  }
+
   drawLair(ctx, L, z) { // Phase 19: a cave mouth, a barrow mound, a den, a haunted ruin
     const x = L.x + 0.5, y = L.y + 0.5, lw = 1 / z, live = !L.cleared;
     if (z < 6) { ctx.fillStyle = live ? '#8a3a9a' : '#6a6a6a'; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); return; }
