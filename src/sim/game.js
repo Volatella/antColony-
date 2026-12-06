@@ -344,6 +344,11 @@ export class Game {
 
   damageUnit(u, dmg, src, cause) {
     if (u.dead) return;
+    // an invader shot from a manned tower goes for that tower (unless it is an engine or a beast)
+    if (u.kind !== 'colonist' && src && src.kind === 'colonist' && src.inside && !u.twr && !u.def.ranged && !u.def.siege && !u.def.beast && !u.def.flying) {
+      const tw = this.buildings.get(src.inside);
+      if (tw && tw.def.garrison && Math.hypot(tw.x - u.x, tw.y - u.y) < 9) u.twr = tw.id;
+    }
     if (u.kind === 'colonist' && u.col !== this.colony.id && this.colonies[u.col]) return this.within(this.colonies[u.col], () => this.damageUnit(u, dmg, src, cause));
     if (u.kind === 'colonist') {
       if (u.hero) dmg *= 0.5;

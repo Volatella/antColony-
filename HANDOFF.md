@@ -420,6 +420,12 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     in on 6, wars on 7, a Great Host on 3, a fusion on 1 (seed 42).
   - Keep handling: only a town's own keep (`b.id === col.keepId`) triggers "the Keep has fallen" and conquest; an
     absorbed town's old keep is just a building.
+- [x] **Towers can fall** (the user found them unkillable). Invaders broke on the walls and almost never
+  touched a tower (one probe siege: ~35 damage to the town's towers). Now: towers have less hp (watchtower 460,
+  ballista 580, cannon 820; were 700/800/1100); a melee invader shot by a manned tower within 9 tiles goes for
+  that tower (`e.twr`, set in `damageUnit`), and warriors near a manned tower may storm it (`mannedTower`, 3.5
+  tiles); archers shooting at a garrison do 70% damage with a 35% miss (were 50% / 45%). Probe sieges + a warlord
+  now take towers down to 14–17% and sometimes destroy them.
 - [ ] **Phase 16** (ideas) — fishing and a fishing quarter by the water; a market square that grows stalls with
   traffic; statues and street names after heroes; herds wearing their own trails; a camera that follows a family
   across generations; refugees founding a new village of their own when no town takes them in.
