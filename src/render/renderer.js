@@ -295,6 +295,7 @@ export class Renderer {
       ctx.fillStyle = '#e8dccb'; ctx.beginPath(); ctx.arc(b.x + 0.85, b.y + 0.66, 0.1, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(110,10,10,0.5)'; ctx.beginPath(); ctx.ellipse(b.x + 0.4, b.y + 0.7, 0.3, 0.12, 0, 0, 7); ctx.fill();
     }
+    for (const col of g.colonies) if (col.alive && col.holiday && col.holiday.day === g.day && z >= 5 && Math.abs(col.cx - this.cam.x) < (v.x1 - v.x0) / 2 + 8 && Math.abs(col.cy - this.cam.y) < (v.y1 - v.y0) / 2 + 8) this.drawHoliday(ctx, col, z);
     for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
     if (g.wyrm && (g.wyrm.state === 'hunt' || g.wyrm.state === 'return')) this.drawWyrm(ctx, g.wyrm.x + 0.5, g.wyrm.y + 0.5, z, (g.wyrm.state === 'return' ? lairX(g) : g.wyrm.tx) - g.wyrm.x, g.wyrm.id);
     for (const P of g.places || []) if (P.x >= v.x0 - 6 && P.x <= v.x1 + 6 && P.y >= v.y0 - 4 && P.y <= v.y1 + 4) this.drawPlace(ctx, P, z);
@@ -606,6 +607,36 @@ export class Renderer {
   }
 
   // Phase 17: a wolf pack, loping in a loose file when on the hunt
+  drawHoliday(ctx, col, z) { // Phase 30: a feast day hangs bunting from the keep and lights a bonfire; a day of mourning rings it with candles
+    const x = col.cx + 0.5, y = col.cy + 0.5, lw = 1 / z, t = this.g.tick, f = this.g.dayFrac, dark = f > 0.62 || f < 0.08;
+    if (col.holiday.kind === 'feast') {
+      const cols = ['#e2b45a', '#d05a5a', '#5a9ad0', '#7ac06a', '#f0e6d0'];
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * Math.PI * 2 + 0.3, ex = x + Math.cos(a) * 4.2, ey = y + Math.sin(a) * 3.4;
+        ctx.strokeStyle = 'rgba(60,40,20,0.7)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, y - 1.2); ctx.quadraticCurveTo((x + ex) / 2, (y - 1.2 + ey) / 2 + 0.8, ex, ey); ctx.stroke();
+        for (let j = 1; j < 6; j++) {
+          const q = j / 6, px = (1 - q) * (1 - q) * x + 2 * (1 - q) * q * (x + ex) / 2 + q * q * ex, py = (1 - q) * (1 - q) * (y - 1.2) + 2 * (1 - q) * q * ((y - 1.2 + ey) / 2 + 0.8) + q * q * ey;
+          const sway = Math.sin(t * 0.08 + j + k) * 0.05;
+          ctx.fillStyle = cols[(j + k) % cols.length]; ctx.beginPath(); ctx.moveTo(px - 0.14, py); ctx.lineTo(px + 0.14, py); ctx.lineTo(px + sway, py + 0.32); ctx.fill();
+        }
+      }
+      if (dark) { // a bonfire on the green
+        const bx = x + 2.6, by = y + 2.4, fl = 0.8 + 0.2 * Math.sin(t * 0.3);
+        const gr = ctx.createRadialGradient(bx, by, 0, bx, by, 2.6); gr.addColorStop(0, 'rgba(255,190,90,0.45)'); gr.addColorStop(1, 'rgba(255,140,40,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(bx - 0.3, by + 0.2); ctx.quadraticCurveTo(bx, by - 0.8 * fl, bx + 0.3, by + 0.2); ctx.fill();
+        ctx.fillStyle = '#fff1a8'; ctx.beginPath(); ctx.moveTo(bx - 0.12, by + 0.2); ctx.quadraticCurveTo(bx, by - 0.4 * fl, bx + 0.12, by + 0.2); ctx.fill();
+      }
+    } else {
+      for (let k = 0; k < 14; k++) {
+        const a = k / 14 * Math.PI * 2, cx = x + Math.cos(a) * 2.6, cy = y + Math.sin(a) * 2.2, fl = 0.7 + 0.3 * Math.sin(t * 0.25 + k * 1.7);
+        if (dark) { ctx.fillStyle = `rgba(255,210,120,${0.18 * fl})`; ctx.beginPath(); ctx.arc(cx, cy, 0.55, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#efe6cf'; ctx.fillRect(cx - 0.05, cy - 0.1, 0.1, 0.22);
+        ctx.fillStyle = `rgba(255,200,90,${fl})`; ctx.beginPath(); ctx.arc(cx, cy - 0.16, 0.06, 0, 7); ctx.fill();
+      }
+    }
+  }
+
   drawStall(ctx, s, z) { // Phase 20: a market stall, its awning striped in the trade's colour
     const x = s.x, y = s.y, c = (STALLS[s.kind] || {}).color || '#aaa';
     if (z < 6) { ctx.fillStyle = c; ctx.fillRect(x + 0.2, y + 0.2, 0.6, 0.6); return; }

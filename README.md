@@ -151,6 +151,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   masters, and where a town has enough masters of one trade they form a guild: the Masons' Guild, the Brotherhood of
   the Plough, the Miners' Lodge, the Smiths' Guild. Guild work goes faster, but in an unhappy town the guild may lay
   down its tools until the steward pays.
+- **Customs**: towns keep their great days. A victory in the field, a wyrm slain, the day the settlers set out, a
+  hero's death, the town's own founding: each may become a yearly feast or day of mourning, kept with bunting and a
+  bonfire or with candles. Hard years make them skip it, and a custom skipped too often is forgotten; daughter towns
+  carry their mother's customs with them.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

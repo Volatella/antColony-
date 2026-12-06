@@ -863,5 +863,24 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Joins wear down ("Kings" + "stead" → Kingstead, no tripled letters); no two towns share a name or the same first
     four letters (except a daughter with her mother's name).
 
+- [x] **Phase 30: Customs and holidays**. `src/sim/custom.js` (imports defs); daily at tick 520. A year is 24 days.
+  - **Adopting** (`col.customs`, at most 5, never two on one day of the year): new deeds (legacy.js) at 45%: a wyrm
+    slain → Dragon Night; "rode to the aid" → the Day of X's Riders; merger → Union Day; brought to heel → Victory
+    Day; raised from ruin → the Day of Ashes (mourning); relic → Relic Day; settlers sent → Settlers' Day. A named
+    battle (places.js) within 60: the Feast of X if the enemy broke, else the Remembrance of X (mourning); a cairn →
+    X's Day (mourning, 40%). Founding Day at 70% when a town turns a year old (kept on the spot the first time).
+    `col.cseen` remembers the sources already weighed.
+  - **Keeping** on the anniversary: skipped under siege (`alert === 2`), at war, or with food < 1.5 a head + the feast;
+    three skips in a row and it is forgotten. A feast costs 0.3 food a head and gives +5 (+8 once kept 3 times, an
+    old custom); mourning +2/+4 and dread −2/−4. The chronicle tells of it the first time and often after.
+    `col.holiday` marks the day: the renderer hangs bunting from the keep (with a bonfire after dark) or rings it with
+    candles.
+  - **Carried on**: a new daughter town (or survivors' village) takes up to 2 of its mother's kept customs; a merged
+    town's customs move into the joined town (its Founding Day becomes "<Name> Day").
+  - Colony panel row "Customs" (🎉 / 🕯, the date, "today").
+  - Tests (8 seeds × 90 days; 6 finished inside the time limit): first cut had towns forgetting customs after any
+    alarm (2 skips, any alert); now only siege/war/hunger skip and 3 skips forget, and none were forgotten. 1–5
+    customs a town, 1–3 carried to daughters per run, Founding Days kept 2–3 times.
+
 ## Known gaps / ideas backlog
 
