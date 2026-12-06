@@ -1,6 +1,5 @@
 import { DAY_TICKS } from './defs.js';
 import { addDread } from './dread.js';
-import { relation } from './settlements.js';
 
 // Phase 31: omens and old sayings. Nobody in town knows why misfortune comes, so they look for signs. Each day the
 // town notes the signs about it (the weather, which way the wind blows, a raven on the keep, the moon) and the
@@ -152,12 +151,15 @@ function inherit(g) {
   }
 }
 
+// settlements.js relation(), read here to keep omens.js out of the colonist import cycle
+const rel = (g, a, b) => (g.realm && g.realm.rel ? g.realm.rel[Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id)] : undefined) ?? 20;
+
 // sayings travel: a strong saying passes to a friendly town nearby with carters, pedlars and the inns' gossip
 function spread(g) {
   const live = g.colonies.filter(c => c.alive && c.keepWasBuilt);
   for (const col of live) for (const S of col.sayings || []) {
     if (S.faith < 4 || !g.rng.chance(0.04)) continue;
-    const others = live.filter(o => o !== col && Math.hypot(o.cx - col.cx, o.cy - col.cy) < 130 && relation(g, col, o) > 10
+    const others = live.filter(o => o !== col && Math.hypot(o.cx - col.cx, o.cy - col.cy) < 130 && rel(g, col, o) > 10
       && (o.sayings || []).length < MAX && !(o.sayings || []).some(T => T.sign === S.sign));
     if (!others.length) continue;
     const o = g.rng.pick(others);
