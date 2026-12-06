@@ -22,7 +22,7 @@ function infect(g, col, k, x, y) {
 }
 
 // settlements.js: a caravan sets out (does it carry the sickness?)
-export function caravanSick(g, from) { return (from.sickRate || 0) >= 0.06 && g.rng.chance(Math.min(0.8, from.sickRate * 3)); }
+export function caravanSick(g, from) { return (from.sickRate || 0) >= 0.1 && g.rng.chance(Math.min(0.6, from.sickRate * 2)); }
 
 // settlements.js: a caravan reaches a town. Returns true if it is turned away at the gates.
 export function caravanArrives(g, v, from, to) {
@@ -32,7 +32,7 @@ export function caravanArrives(g, v, from, to) {
     return true;
   }
   if (v.sick) {
-    const n = infect(g, to, g.rng.int(1, 3), to.cx, to.cy);
+    const n = infect(g, to, g.rng.int(1, 2), to.cx, to.cy);
     if (n) g.say(`The caravan from ${from.name} brought more than goods to ${to.name}: ${n} fall${n === 1 ? 's' : ''} sick within the week.`, 'bad', { x: to.cx, y: to.cy });
   }
   return false;
@@ -45,8 +45,8 @@ function daily(g) {
     col.sickRate = s / n;
     // rot: the unburied dead near the town
     const rotting = (g.bodies || []).filter(b => !b.carried && b.col === col.id && g.tick - b.tick > DAY_TICKS && Math.hypot(b.x - col.cx, b.y - col.cy) < col.ringR + 12).length;
-    if (rotting && g.rng.chance(Math.min(0.5, rotting * 0.07))) {
-      const k = infect(g, col, 1 + (rotting > 4 ? 1 : 0), col.cx, col.cy);
+    if (rotting >= 2 && g.rng.chance(Math.min(0.25, rotting * 0.03))) {
+      const k = infect(g, col, 1, col.cx, col.cy);
       if (k) g.say(`The dead left lying outside ${col.name} have fouled the water. A fever starts.`, 'bad', { x: col.cx, y: col.cy });
     }
     // crowding: too many without a roof
@@ -64,7 +64,7 @@ function daily(g) {
       col.pestilence = null;
     }
     if (col.pestilence) {
-      addDread(col, 2);
+      addDread(col, 1);
       for (const c of g.colonists) if (!c.dead && c.col === col.id && !c.sick) g.addThought(c, 'Pestilence in the town', -5, DAY_TICKS - 40);
     }
   }
