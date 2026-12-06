@@ -346,6 +346,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     bridges a crossing wished for ≥ 5 times (within R+40): `col.bridge` holds the spans, built one at a time from
     the near bank by the colonists' `bridge` task (6 wood a span) into `T.BRIDGE` (passable, cost 0.8, planks).
     Invaders use bridges too. They are rare on purpose: a lake must stand between people and where they work.
+  - Tests (8 seeds, 60 days, sandbox): all survive; hamlets appeared on 5 seeds (Furrowby, Goosemere, Haywick,
+    Brookfield, Oatbridge), bridges on 2, 5–16 halls per realm. After the farmstead fix, seeds 99 / 3 / 5 had
+    182 / 252 / 108 people at day 46.
 - [ ] **Phase 14** (ideas) — quarters with character from what is near (miners' huts by the quarry, a fishing
   quarter by the water); buildings that decay when nobody uses them; footpaths and fields that shape where the
   next daughter town is founded; rivers that flood their banks; a time-lapse view of a town's growth.
