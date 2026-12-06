@@ -1,7 +1,8 @@
 import { T, DAY_TICKS, SETTLEMENT_NAMES, ENEMIES } from './defs.js';
-import { releaseClaims, leaveBuilding } from './colonist.js';
+import { releaseClaims, leaveBuilding, wear } from './colonist.js';
 import { isChild } from './social.js';
 import { addDeed, eraAdd } from './legacy.js';
+import { ringPoint } from './shape.js';
 
 // Phase 8: many settlements. A crowded, well-fed town sends settlers to found a daughter town; caravans carry
 // trade, tribute and aid along roads they wear into the grass; daughters owe their lord loyalty and may break
@@ -159,8 +160,8 @@ function dirWord(from, to) {
 
 // Leave through the wall ring on the side facing the destination.
 export function gateToward(g, col, to) {
-  const w = g.world, a = Math.atan2(to.y - col.cy, to.x - col.cx), r = col.ringR + 3;
-  const i = w.nearest(Math.round(col.cx + Math.cos(a) * r), Math.round(col.cy + Math.sin(a) * r), j => !w.cblock[j], 8);
+  const w = g.world, a = Math.atan2(to.y - col.cy, to.x - col.cx), p = ringPoint(col, a, col.ringR + 3);
+  const i = w.nearest(Math.round(p.x), Math.round(p.y), j => !w.cblock[j], 8);
   if (i >= 0) return { x: i % w.W, y: (i / w.W) | 0 };
   const k = col.keepId ? g.buildings.get(col.keepId) : null;
   return k ? { x: k.x + 1, y: k.y + 3 } : { x: col.cx, y: col.cy };
@@ -188,8 +189,7 @@ function moveCaravan(g, v) {
   if (d <= sp) {
     v.x = nx; v.y = ny; v.pathI++;
     // the wheels wear a road into the grass
-    const t = w.terrain[n];
-    if ((t === T.GRASS || t === T.FERTILE) && !w.bgrid[n] && g.rng.chance(0.05)) w.setTerrain(n, T.DIRT);
+    wear(w, n, 10);
     if (v.pathI >= v.path.length) arrive(g, v);
   } else { v.x += dx / d * sp; v.y += dy / d * sp; }
   if (g.tick - v.start > DAY_TICKS * 5) { v.hp = 0; } // lost in the wilds
@@ -266,7 +266,7 @@ function reclaim(g, col, ruin) {
     if (b.type === 'monument') { ruin.monuments = Math.max(0, (ruin.monuments || 1) - 1); col.monuments = (col.monuments || 0) + 1; }
   }
   if (col.keepId) col.keepWasBuilt = true;
-  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = ruin.ringR; col.oldRings = ruin.oldRings.slice();
+  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = ruin.ringR; col.oldRings = ruin.oldRings.slice(); if (ruin.edgeNoise) col.edgeNoise = ruin.edgeNoise.map(x => x.slice());
   col.planner.computeRing(col.ringR);
   for (const k in ruin.res) { col.res[k] = (col.res[k] || 0) + Math.floor((ruin.res[k] || 0) * 0.5); ruin.res[k] = 0; }
   for (const t of ruin.tech.done) if (!col.tech.done.includes(t)) col.tech.done.push(t);
@@ -440,8 +440,8 @@ export function raiseLevy(g, att, def, war) {
   const host = g.rng.shuffle(soldiers.slice()).slice(0, n);
   return g.within(def, () => {
     g.ensureFlow(def, true);
-    const w = g.world, a = Math.atan2(def.cy - att.cy, def.cx - att.cx), r = att.ringR + 4;
-    const i = w.nearest(Math.round(att.cx + Math.cos(a) * r), Math.round(att.cy + Math.sin(a) * r), j => w.tpass[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 10);
+    const w = g.world, a = Math.atan2(def.cy - att.cy, def.cx - att.cx), p = ringPoint(att, a, att.ringR + 4);
+    const i = w.nearest(Math.round(p.x), Math.round(p.y), j => w.tpass[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 10);
     if (i < 0) return false;
     const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: 0, alive: 0, start: g.tick, breakAt: 0.22, maxDuration: DAY_TICKS * 2, fleeing: false, men: [] };
     g.raids.set(raid.id, raid);

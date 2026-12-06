@@ -1,6 +1,7 @@
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
+import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -15,31 +16,127 @@ export class Planner {
   // how far this colony's walls may grow before they crowd a neighbour
   maxRing() {
     const g = this.g, col = g.colony; let m = col.parent >= 0 ? 34 : 40;
-    for (const o of g.colonies) if (o !== col && (o.alive || o.keepId)) m = Math.min(m, Math.floor((Math.hypot(o.cx - col.cx, o.cy - col.cy) - o.ringR) * 0.6));
+    for (const o of g.colonies) if (o !== col && (o.alive || o.keepId)) m = Math.min(m, Math.floor((Math.hypot(o.cx - col.cx, o.cy - col.cy) - o.ringR * 1.15) * 0.55));
     return Math.max(11, m);
   }
 
+  // Phase 12: the outline bends with the land. Each of EDGE_BINS directions picks how far out the wall runs (a factor
+  // on R) from a town's own lumpy character (col.edgeNoise, kept across expansions), cheap natural barriers (rock,
+  // water), costly forest, and never cutting through the town's own buildings or a neighbour's walls.
   computeRing(R) {
-    const g = this.g, w = g.world, { cx, cy } = g.colony;
-    const tiles = [];
-    for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) {
-      if (!w.inb(x, y)) continue;
-      if (Math.round(Math.hypot(x - cx, y - cy)) === R) tiles.push({ x, y, a: Math.atan2(y - cy, x - cx), type: 'wall' });
+    const g = this.g, w = g.world, col = g.colony, { cx, cy } = col;
+    if (!col.edgeNoise) col.edgeNoise = [2, 3, 4, 5].map(h => [g.rng.range(0.02, h === 2 ? 0.09 : 0.06), g.rng.range(0, Math.PI * 2)]);
+    const TAU = Math.PI * 2, NB = EDGE_BINS, amp = Math.min(1, R / 17);
+    const base = k => { const a = k / NB * TAU; let f = 1; for (const [h, [m, p]] of col.edgeNoise.entries()) f += m * amp * Math.sin((h + 2) * a + p); return f; };
+    // the town's own buildings in each direction: the wall must pass outside them
+    const need = new Float32Array(NB);
+    for (const b of g.buildings.values()) {
+      if (b.col !== col.id || b.crop || b.def.trap || b.decon) continue;
+      const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
+      for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {
+        const a = Math.atan2(py - cy, px - cx), d = Math.hypot(px - cx, py - cy);
+        const k = Math.round(((a % TAU) + TAU) % TAU / TAU * NB) % NB;
+        for (const kk of [k - 1, k, k + 1]) { const j = (kk + NB) % NB; need[j] = Math.max(need[j], d + pad); }
+      }
+    }
+    const tcost = (x, y) => {
+      x = Math.round(x); y = Math.round(y);
+      if (!w.inb(x, y)) return 9;
+      const i = w.idx(x, y), t = w.terrain[i];
+      let c = !w.tpass[i] ? -0.5 : t === T.FOREST ? 0.5 : t === T.WATER ? -0.5 : 0;
+      const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+      if (b && b.col !== col.id) c += 6;
+      else if (b && !b.def.wall && !b.crop) c += 3;
+      return c;
+    };
+    const S = [];
+    for (let s = 0.8; s <= 1.221; s += 0.035) S.push(s);
+    const pick = new Float32Array(NB);
+    for (let k = 0; k < NB; k++) {
+      const a = k / NB * TAU, f0 = base(k);
+      let best = 1, bc = 1e9;
+      for (const s of S) {
+        const d = R * f0 * s;
+        if (d < need[k] || d < 6) continue;
+        let c = Math.abs(s - 1) * 3;
+        for (const dd of [-1, 0, 1]) c += tcost(cx + Math.cos(a) * (d + dd), cy + Math.sin(a) * (d + dd)) * (dd ? 0.5 : 1);
+        if (c < bc) { bc = c; best = f0 * s; }
+      }
+      if (bc === 1e9) best = Math.max(f0, need[k] / R);
+      pick[k] = best;
+    }
+    // smooth into flowing curves, but never back over the town's buildings
+    let e = Array.from(pick);
+    for (let pass = 0; pass < 3; pass++) {
+      e = e.map((v, k) => 0.25 * e[(k + NB - 1) % NB] + 0.5 * v + 0.25 * e[(k + 1) % NB]);
+      for (let k = 0; k < NB; k++) e[k] = Math.max(e[k], need[k] / R);
+    }
+    col.edge = e.map(v => Math.round(v * 1000) / 1000);
+    for (const b of g.buildings.values()) if (b.suburb && b.col === col.id && rIn(col, b.x, b.y) < R - 1.5) delete b.suburb; // the walls took the suburb in
+    // the wall: an 8-connected outline through the bin points
+    const seen = new Set(), tiles = [];
+    const add = (x, y) => { if (!w.inb(x, y)) return; const i = w.idx(x, y); if (seen.has(i)) return; seen.add(i); tiles.push({ x, y, a: Math.atan2(y - cy, x - cx), type: 'wall' }); };
+    for (let k = 0; k < NB; k++) {
+      const p = ringPoint(col, k / NB * TAU, R), q = ringPoint(col, (k + 1) / NB * TAU, R);
+      line8(p.x, p.y, q.x, q.y, add);
     }
     tiles.sort((p, q) => p.a - q.a);
-    const angDiff = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
+    const angDiff = (a, b) => { let d = Math.abs(a - b) % TAU; return d > Math.PI ? TAU - d : d; };
     const pickNear = (ang, ok) => { let best = null, bd = 9; for (const t of tiles) { const d = angDiff(t.a, ang); if (d < bd && ok(t)) { bd = d; best = t; } } return best; };
-    for (const ang of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const t = pickNear(ang, t => w.tpass[w.idx(t.x, t.y)] || w.terrain[w.idx(t.x, t.y)] === T.FOREST);
-      if (t) t.type = 'gate';
+    // gates face the roads out: the four ways, nudged, and every neighbouring town
+    const want = [];
+    for (const o of g.colonies) if (o !== col && (o.alive || o.keepWasBuilt) && Math.hypot(o.cx - cx, o.cy - cy) < 170) want.push(Math.atan2(o.cy - cy, o.cx - cx));
+    const nudge = col.edgeNoise[0][1] % 0.5 - 0.25;
+    for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) if (!want.some(b => angDiff(a + nudge, b) < 0.8)) want.push(a + nudge);
+    const gates = [];
+    for (const a of want) {
+      if (gates.some(t => angDiff(t.a, a) < 0.7)) continue;
+      const t = pickNear(a, t => t.type === 'wall' && (w.tpass[w.idx(t.x, t.y)] || w.terrain[w.idx(t.x, t.y)] === T.FOREST));
+      if (t) { t.type = 'gate'; gates.push(t); }
     }
-    const nT = Math.max(4, Math.round((Math.PI * 2 * R) / 9));
+    // towers: evenly along the wall, and on the sharpest outward bends
+    const nT = Math.max(4, Math.round(tiles.length / 9));
     for (let k = 0; k < nT; k++) {
-      const t = pickNear(-Math.PI + (k + 0.5) * (Math.PI * 2 / nT), t => t.type === 'wall');
-      if (t) t.type = 'tower';
+      const t = pickNear(-Math.PI + (k + 0.5) * (TAU / nT), t => t.type === 'wall');
+      if (t && !tiles.some(o => o.type === 'gate' && Math.abs(o.x - t.x) + Math.abs(o.y - t.y) < 2)) t.type = 'tower';
     }
-    g.colony.ringPlan = tiles;
+    col.ringPlan = tiles;
     this.ringSet = new Set(tiles.map(t => w.idx(t.x, t.y)));
+    // a town moved (ruins resettled elsewhere): its old street plan no longer applies
+    if (col.streetsAt !== cx + ',' + cy) { col.streets = new Set(); col.pave = new Set(); col.streetsAt = cx + ',' + cy; }
+    // old streets that the new wall line crosses give way to it (except at the gates)
+    for (const t of tiles) if (t.type !== 'gate') { const i = w.idx(t.x, t.y); col.streets.delete(i); col.pave.delete(i); }
+    this.planStreets(gates);
+  }
+
+  // Streets. Only the bare bones are planned: the square around the keep and a clear way through each gate. Every
+  // other lane is worn by feet and wheels and taken up as a street once it is busy (wearPaths). Streets are kept
+  // free of buildings (col.streets) and paved by the workers when there is stone (col.pave).
+  planStreets(gates) {
+    const g = this.g, w = g.world, col = g.colony, { cx, cy } = col;
+    for (let x = cx - 2; x <= cx + 2; x++) { this.street(x, cy - 2); this.street(x, cy + 2); }
+    for (let y = cy - 1; y <= cy + 1; y++) { this.street(cx - 2, y); this.street(cx + 2, y); }
+    for (const t of gates) {
+      const a = Math.atan2(t.y - cy, t.x - cx);
+      this.street(t.x, t.y, true);
+      for (const s of [-1, 1, 2]) this.street(Math.round(t.x + Math.cos(a) * s), Math.round(t.y + Math.sin(a) * s), true);
+    }
+    this.streetVer = (this.streetVer || 0) + 1;
+  }
+  street(x, y, now) {
+    const g = this.g, w = g.world, col = g.colony;
+    if (!w.inb(x, y)) return false;
+    const i = w.idx(x, y);
+    if (!w.tpass[i] && w.terrain[i] !== T.FOREST) return false;
+    if (this.ringSet.has(i) && !col.ringPlan.some(t => t.type === 'gate' && t.x === x && t.y === y)) return false;
+    const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+    if (b && !b.crop && b.type !== 'gate') return false; // flows around what stands
+    if (Math.abs(x - col.cx) <= 1 && Math.abs(y - col.cy) <= 1) return false; // the keep
+    const st = col.streets || (col.streets = new Set()); col.pave = col.pave || new Set();
+    if (st.has(i)) return false;
+    st.add(i);
+    if (now && w.terrain[i] !== T.ROAD && w.terrain[i] !== T.FOREST && !b) w.setTerrain(i, T.DIRT);
+    return true; // paving orders are given daily, from surplus stone (wearPaths)
   }
 
   update() {
@@ -82,11 +179,13 @@ export class Planner {
         if (b.crop) { g.removeBuilding(b); }
         else continue;
       }
+      if (ter === T.ROAD) w.setTerrain(i, T.DIRT); // the wall runs across an old road
       if (!w.buildable(t.x, t.y)) continue;
       // don't trap anyone on the ring tile when building it is fine (they get ejected)
       let type = t.type;
       if (type === 'wall') type = res.stone >= 80 ? 'wall' : 'palisade';
       const nb = g.addBuilding(type, t.x, t.y, false);
+      nb.ring = col.ringR;
       if (type === 'gate' || type === 'tower') nb.prioBoost = 1.3;
       missing++;
     }
@@ -94,7 +193,7 @@ export class Planner {
     // dismantle old rings once the new ring stands
     if (col.oldRings.length && col.ringComplete > 0.97 && col.alert === 0) {
       const R = col.oldRings.shift();
-      for (const b of g.owned()) if (b.def.wall && Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R) b.decon = true;
+      for (const b of g.owned()) if (b.def.wall && (b.ring !== undefined ? b.ring === R : Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R)) b.decon = true;
       g.say('The old walls are being dismantled - the new ring stands.', 'build');
     }
     // stone upgrades
@@ -107,27 +206,68 @@ export class Planner {
     }
   }
 
-  // try to fit a building inside the walls
-  placeInner(type) {
-    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
-    const R = col.ringR - 2.2;
-    for (let r = 2; r <= R; r++) {
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const x = col.cx + dx, y = col.cy + dy;
-        if (this.fits(type, x, y, R)) {
-          // clear crops in the way
-          for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop && b.col === col.id) g.removeBuilding(b); }
-          return g.addBuilding(type, x, y, false);
-        }
-      }
+  // Distance (in steps) from every tile near the town to its nearest street, cached until the streets change.
+  streetDist() {
+    const g = this.g, w = g.world, col = g.colony, st = col.streets;
+    const key = (this.streetVer || 0) + ':' + (st ? st.size : 0) + ':' + col.ringR;
+    if (this.sd && this.sdKey === key) return this.sd;
+    const half = Math.ceil(col.ringR * 1.3) + 14, x0 = col.cx - half, y0 = col.cy - half, n = half * 2 + 1;
+    const d = new Uint8Array(n * n).fill(255), q = [];
+    if (st) for (const i of st) { const x = i % w.W - x0, y = ((i / w.W) | 0) - y0; if (x >= 0 && y >= 0 && x < n && y < n) { d[y * n + x] = 0; q.push(y * n + x); } }
+    for (let h = 0; h < q.length; h++) {
+      const j = q[h], x = j % n, y = (j / n) | 0, v = d[j];
+      if (v >= 12) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue; const k = yy * n + xx; if (d[k] > v + 1) { d[k] = v + 1; q.push(k); } }
     }
-    return null;
+    this.sd = { d, x0, y0, n, at: (x, y) => { x -= x0; y -= y0; return x < 0 || y < 0 || x >= n || y >= n ? 255 : d[y * n + x]; } };
+    this.sdKey = key;
+    return this.sd;
   }
-  fits(type, x, y, R) {
+
+  // Phase 12: find a spot that suits the building. Not the first free square spiralling out from the keep, but the
+  // best-scored one: fronting a street, and in its quarter (stores and the market by the square, barracks and
+  // smithies by the gates, houses in the middle rings, scattered). `outer` places suburbs outside the walls.
+  placeInner(type, outer = false) {
     const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
-    for (const [px, py] of [[x, y], [x + def.w - 1, y], [x, y + def.h - 1], [x + def.w - 1, y + def.h - 1]])
-      if (Math.hypot(px - col.cx, py - col.cy) > R) return false;
+    const R = outer ? col.ringR + 11 : col.ringR - 2.2, minR = outer ? col.ringR + 5.5 : 0;
+    const sd = this.streetDist(), span = Math.ceil(R * 1.25) + 1;
+    const gates = col.ringPlan.filter(t => t.type === 'gate');
+    const gateD = (x, y) => { let m = 99; for (const t of gates) m = Math.min(m, Math.abs(t.x - x) + Math.abs(t.y - y)); return m; };
+    let best = null, bs = 1e9;
+    for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
+      const mx = x + def.w / 2 - 0.5, my = y + def.h / 2 - 0.5, rr = rIn(col, mx, my);
+      if (rr > R || rr < minR) continue;
+      // street frontage: how far the footprint's nearest tile is from a street
+      let front = 255;
+      for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) front = Math.min(front, sd.at(xx, yy));
+      if (outer && front > 2) continue;
+      const rel = rr / col.ringR;
+      let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
+      if (type === 'house') sc += Math.abs(rel - 0.6) * 2.2;
+      else if (type === 'storehouse' || type === 'market' || type === 'library' || type === 'monument' || type === 'keep') sc += rel * 6;
+      else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
+      else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
+      else if (type === 'infirmary' || type === 'well') sc += rel * 2;
+      else sc += rel * 1.5;
+      sc += (((x * 73856093) ^ (y * 19349663) ^ (g.tick * 83492791)) >>> 0) % 1000 / 700; // a little disorder
+      if (sc >= bs) continue;
+      if (!this.fits(type, x, y, R, minR)) continue;
+      bs = sc; best = { x, y };
+    }
+    if (!best) return null;
+    const { x, y } = best;
+    // clear crops in the way
+    for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop && b.col === col.id) g.removeBuilding(b); }
+    const b = g.addBuilding(type, x, y, false);
+    if (outer) b.suburb = true;
+    return b;
+  }
+  fits(type, x, y, R, minR = 0) {
+    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
+    for (const [px, py] of [[x, y], [x + def.w - 1, y], [x, y + def.h - 1], [x + def.w - 1, y + def.h - 1]]) {
+      const r = rIn(col, px, py);
+      if (r > R || r < minR) return false;
+    }
     for (let yy = y - 1; yy <= y + def.h; yy++) for (let xx = x - 1; xx <= x + def.w; xx++) {
       if (!w.inb(xx, yy)) return false;
       const i = w.idx(xx, yy);
@@ -135,6 +275,7 @@ export class Planner {
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
       if (b && (!b.crop || b.col !== col.id)) return false;
       if (inner) {
+        if (col.streets && col.streets.has(i)) return false; // keep the streets clear
         const ter = w.terrain[i];
         if (ter === T.FOREST) { col.chop.add(i); return false; }
         if (!TERRAIN[ter].build) return false;
@@ -174,14 +315,20 @@ export class Planner {
     for (const [type, boost] of wants) {
       const b = this.placeInner(type);
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
-      if (b) b.prioBoost = boost;
-      else if (col.ringR + 6 <= maxR) { this.expand(); break; }
+      if (b) { b.prioBoost = boost; continue; }
+      if (col.ringR + 6 <= maxR) this.expand();
+      // no room inside and the walls can't grow yet: homes spill out along the roads beyond the gates
+      if (type === 'house' && pop >= 24 && col.alert === 0 && g.tick - (col.lastExpand || -1e9) > 60) {
+        const sb = this.placeInner('house', true);
+        if (sb) { sb.prioBoost = boost * 0.8; if (!col.suburbs) { col.suburbs = 1; g.say(`Houses spill out beyond the walls of ${col.name}: a suburb grows along the road.`, 'story', { x: sb.x, y: sb.y }); } }
+      }
+      break;
     }
     // chop every tree inside the walls (space and clear lines of fire)
     const w = g.world, R = col.ringR;
     if (g.tick % 600 === 11) {
       for (let y = col.cy - R - 3; y <= col.cy + R + 3; y++) for (let x = col.cx - R - 3; x <= col.cx + R + 3; x++) {
-        if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R + 3) continue;
+        if (!w.inb(x, y) || rIn(col, x, y) > R + 3) continue;
         const i = w.idx(x, y); if (w.terrain[i] === T.FOREST) col.chop.add(i);
       }
     }
@@ -197,7 +344,7 @@ export class Planner {
     // old outer works now lie inside the walls: fill the ditch, lift the traps
     const w = g.world, R2 = col.ringR + 1;
     for (let y = col.cy - R2; y <= col.cy + R2; y++) for (let x = col.cx - R2; x <= col.cx + R2; x++) {
-      if (!w.inb(x, y) || Math.hypot(x - col.cx, y - col.cy) > R2) continue;
+      if (!w.inb(x, y) || rIn(col, x, y) > R2) continue;
       const i = w.idx(x, y);
       if (w.terrain[i] === T.DITCH) w.setTerrain(i, T.DIRT);
       col.dig.delete(i);
@@ -215,12 +362,12 @@ export class Planner {
     const R = col.ringR;
     let best = null, bs = 0;
     for (let tries = 0; tries < 60; tries++) {
-      const ang = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R + 3, R + 16);
-      const x = Math.round(col.cx + Math.cos(ang) * rr) - 2, y = Math.round(col.cy + Math.sin(ang) * rr) - 2;
+      const ang = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R + 3, R + 16), fp = ringPoint(col, ang, rr);
+      const x = Math.round(fp.x) - 2, y = Math.round(fp.y) - 2;
       let ok = 0, fert = 0;
       for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + 4; xx++) {
         if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy))) continue;
-        if (Math.hypot(xx - col.cx, yy - col.cy) < R + 4) continue;
+        if (rIn(col, xx, yy) < R + 4 || col.streets && col.streets.has(w.idx(xx, yy))) continue;
         ok++; if (w.terrain[w.idx(xx, yy)] === T.FERTILE) fert++;
       }
       const s = ok + fert * 0.8 - rr * 0.15;
@@ -228,7 +375,7 @@ export class Planner {
     }
     if (!best) return;
     for (let yy = best.y; yy < best.y + 4; yy++) for (let xx = best.x; xx < best.x + 4; xx++) {
-      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || Math.hypot(xx - col.cx, yy - col.cy) < R + 4) continue;
+      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || rIn(col, xx, yy) < R + 4 || (col.streets && col.streets.has(w.idx(xx, yy)))) continue;
       g.addBuilding('farm', xx, yy, true);
     }
   }
@@ -255,7 +402,7 @@ export class Planner {
     };
     const workers = g.members().filter(c => c.role === 'worker' && !c.dead).length;
     // prune stale orders when stockpiles are full (except clearing inside the walls)
-    const nearRing = i => Math.hypot(i % w.W - col.cx, ((i / w.W) | 0) - col.cy) < R + 3.5;
+    const nearRing = i => rIn(col, i % w.W, (i / w.W) | 0) < R + 3.5;
     if (res.wood > woodWant * 1.5) for (const i of col.chop) if (!nearRing(i)) col.chop.delete(i);
     if (res.stone > stoneWant * 1.5) for (const i of col.mine) if (w.terrain[i] === T.ROCK) col.mine.delete(i);
     if (res.iron > 240) for (const i of col.mine) if (w.terrain[i] === T.ORE) col.mine.delete(i);
@@ -264,7 +411,7 @@ export class Planner {
     for (const i of col.forage) if (w.terrain[i] !== T.FOREST || nearRing(i)) col.forage.delete(i);
     if (col.forage.size < 24) scan(i => w.terrain[i] === T.FOREST && !col.chop.has(i) && g.rng.chance(0.3), 24, col.forage, R + 3);
     if (res.wood < woodWant) scan(i => w.terrain[i] === T.FOREST, Math.min(50, 6 + workers * 0.5), col.chop, R + 2);
-    const ringBand = i => { const x = i % w.W, y = (i / w.W) | 0, d = Math.hypot(x - col.cx, y - col.cy); return d < R - 1 || d > R + 3; };
+    const ringBand = i => { const d = rIn(col, i % w.W, (i / w.W) | 0); return d < R - 1 || d > R + 3; };
     if (res.stone < stoneWant) scan(i => w.terrain[i] === T.ROCK && ringBand(i) && exposed(i), Math.min(30, 3 + workers * 0.25), col.mine, 4);
     const smithy = g.owned().some(b => b.def.craft);
     let oreN = 0; for (const i of col.mine) if (w.terrain[i] === T.ORE) oreN++;
@@ -327,7 +474,7 @@ export class Planner {
     // war engines on the towers
     const pendingUp = all.filter(b => b.upgradeTo === 'ballista' || b.upgradeTo === 'cannon').length;
     if (pendingUp < 2) {
-      const towers = all.filter(b => b.built && !b.upgradeTo && !b.decon && Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R).sort((a, b) => Math.atan2(a.y - col.cy, a.x - col.cx) - Math.atan2(b.y - col.cy, b.x - col.cx));
+      const towers = all.filter(b => b.built && !b.upgradeTo && !b.decon && (b.ring !== undefined ? b.ring === R : Math.round(rIn(col, b.x, b.y)) === R)).sort((a, b) => Math.atan2(a.y - col.cy, a.x - col.cx) - Math.atan2(b.y - col.cy, b.x - col.cx));
       let n = pendingUp;
       const engines = all.filter(b => b.type === 'ballista' || b.type === 'cannon').length, cannons = all.filter(b => b.type === 'cannon' || b.upgradeTo === 'cannon').length;
       if (hasTech(g, 'gunpowder') && res.iron >= 30 && res.stone >= 40 && cannons < Math.ceil(engines / 2)) for (const b of towers) { if (n >= 2) break; if (b.type === 'ballista') { b.upgradeTo = 'cannon'; n++; break; } }
@@ -339,7 +486,7 @@ export class Planner {
     const gates = col.ringPlan.filter(t => t.type === 'gate').map(t => t.a);
     const angDiff = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
     const gateGap = a => Math.min(...gates.map(ga => angDiff(a, ga)));
-    const okTile = (x, y) => { if (!w.inb(x, y)) return false; const i = w.idx(x, y); const t = w.terrain[i]; return !w.bgrid[i] && w.tpass[i] && t !== T.FOREST && t !== T.DITCH && t !== T.WATER; };
+    const okTile = (x, y) => { if (!w.inb(x, y)) return false; const i = w.idx(x, y); const t = w.terrain[i]; return !w.bgrid[i] && w.tpass[i] && t !== T.FOREST && t !== T.DITCH && t !== T.WATER && t !== T.ROAD && !(col.streets && col.streets.has(i)); };
     // spike traps on the approaches, densest at the gates
     if (hasTech(g, 'traps') && res.iron >= 4 && res.wood >= 20) {
       const traps = all.filter(b => b.def.trap).length;
@@ -347,7 +494,7 @@ export class Planner {
       if (traps < want) {
         const cands = [];
         for (let y = col.cy - R - 4; y <= col.cy + R + 4; y++) for (let x = col.cx - R - 4; x <= col.cx + R + 4; x++) {
-          const d = Math.hypot(x - col.cx, y - col.cy);
+          const d = rIn(col, x, y);
           if (d < R + 1.5 || d > R + 2.6 || !okTile(x, y)) continue;
           cands.push({ x, y, s: gateGap(Math.atan2(y - col.cy, x - col.cx)) * R + g.rng.range(0, 3) });
         }
@@ -359,7 +506,7 @@ export class Planner {
     if (hasTech(g, 'earthworks') && col.dig.size < 40) {
       const win = 2.5 / (R + 3);
       for (let y = col.cy - R - 5; y <= col.cy + R + 5 && col.dig.size < 60; y++) for (let x = col.cx - R - 5; x <= col.cx + R + 5; x++) {
-        const d = Math.round(Math.hypot(x - col.cx, y - col.cy));
+        const d = Math.round(rIn(col, x, y));
         if (d !== R + 3 && d !== R + 4) continue;
         if (gateGap(Math.atan2(y - col.cy, x - col.cx)) < win || !okTile(x, y)) continue;
         const i = w.idx(x, y);
@@ -394,5 +541,39 @@ export class Planner {
       if (lots && g.rng.chance(0.25)) g.say(`Merchants leave the market with ${lots * 40} timber, trading goods in return.`, 'info');
     }
     if (g.seasonIdx === 2 && (g.day - 1) % 6 === 3 && col.res.food < pop * 10) g.say('Winter approaches and the granaries are thin.', 'warn');
+    this.wearPaths();
+  }
+
+  // Phase 12: desire lines. Where people and wagons keep walking, the path becomes a street (houses then front
+  // onto it) and, stone allowing, the town paves it: lanes inside the walls first, the caravan roads beyond later.
+  wearPaths() {
+    const g = this.g, w = g.world, col = g.colony, f = w.foot;
+    if (!f) return;
+    const span = col.ringR + 40, cand = [];
+    for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
+      if (!w.inb(x, y)) continue;
+      const i = w.idx(x, y);
+      if (f[i] < 110 || (col.streets && col.streets.has(i)) || w.bgrid[i] || !w.tpass[i]) continue;
+      const d = rIn(col, x, y);
+      if (d > col.ringR + 40) continue;
+      // nearer towns look after their own stretch of road
+      let mine = true; for (const o of g.colonies) if (o !== col && o.alive && rIn(o, x, y) - o.ringR < d - col.ringR) { mine = false; break; }
+      if (!mine) continue;
+      // a busy lane inside counts at once; a road outside must be busier (wagons, fields, the woods)
+      if (d > col.ringR + 2 && f[i] < 300) continue;
+      cand.push({ i, x, y, s: f[i] / (1 + Math.max(0, d - col.ringR) * 0.1) });
+    }
+    cand.sort((a, b) => b.s - a.s);
+    let n = 0;
+    for (const c of cand) { if (n >= 30) break; if (this.street(c.x, c.y)) n++; }
+    if (n) this.streetVer = (this.streetVer || 0) + 1;
+    // the paving orders: streets not yet paved, once the walls stand and stone is spare (lanes from 160, roads from 280)
+    col.pave = new Set();
+    const walls = (col.ringComplete || 0) > 0.9; // the walls come first
+    if (col.streets && walls && col.res.stone >= 160) for (const i of col.streets) {
+      if (w.terrain[i] === T.ROAD || col.pave.size >= 40) continue;
+      if (col.res.stone < 280 && rIn(col, i % w.W, (i / w.W) | 0) > col.ringR + 2) continue;
+      col.pave.add(i);
+    }
   }
 }

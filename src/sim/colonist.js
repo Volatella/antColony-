@@ -3,6 +3,7 @@ import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
+import { rIn, ringPoint } from './shape.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -96,13 +97,21 @@ function goTo(g, c, rect, key) {
   if (c.carry) sp *= 0.9;
   if (d <= sp) {
     c.x = nx; c.y = ny; c.pathI++;
+    wear(w, n, 1);
     if (c.pathI >= c.path.length) { c.path = null; return 'arrived'; }
   } else { c.x += dx / d * sp; c.y += dy / d * sp; }
   return 'moving';
 }
 
+// Phase 12: every step wears the ground a little. Grass trodden often enough turns to a dirt path; the planner
+// turns the busiest paths into streets and paves them (planner.wearPaths). Nothing lays the lanes out in advance.
+export function wear(w, i, n) {
+  const f = w.foot || (w.foot = new Uint16Array(w.N));
+  const v = f[i] + n; f[i] = v > 65000 ? 65000 : v;
+  if (v >= 45 && v - n < 45 && !w.bgrid[i]) { const t = w.terrain[i]; if (t === T.GRASS || t === T.FERTILE) w.setTerrain(i, T.DIRT); }
+}
 function distTo(c, x, y) { return Math.hypot(c.x - x, c.y - y); }
-function insideRing(g, x, y, pad = 1) { return Math.hypot(x - g.colony.cx, y - g.colony.cy) <= g.colony.ringR - pad; }
+function insideRing(g, x, y, pad = 1) { return rIn(g.colony, x, y) <= g.colony.ringR - pad; }
 
 // ---- attacks ----
 export function colonistDamage(c) {
@@ -261,14 +270,14 @@ function freeTower(g, c, nearThreat) {
 function chooseDefense(g, c) {
   const col = g.colony;
   // enemy already inside the walls: everyone engages
-  const breach = g.nearestEnemy(col.cx, col.cy, col.ringR - 0.5, e => !e.fleeing);
+  const breach = g.nearestEnemy(col.cx, col.cy, col.ringR * 1.25, e => !e.fleeing && rIn(col, e.x, e.y) < col.ringR - 0.5);
   if (breach && distTo(c, breach.x, breach.y) < 40) return setTask(g, c, { type: 'fight', target: breach.id });
   if (c.weapon === 'bow' && c.role === 'soldier') {
     const tw = freeTower(g, c, true);
     if (tw && g.rng.chance(0.7)) return setTask(g, c, { type: 'garrison', bid: tw.id });
     return setTask(g, c, { type: 'post' });
   }
-  const e = g.nearestEnemy(c.x, c.y, 45, e => !e.fleeing && Math.hypot(e.x - col.cx, e.y - col.cy) < col.ringR + 9);
+  const e = g.nearestEnemy(c.x, c.y, 45, e => !e.fleeing && rIn(col, e.x, e.y) < col.ringR + 9);
   if (e) return setTask(g, c, { type: 'fight', target: e.id });
   return setTask(g, c, { type: 'post' });
 }
@@ -323,7 +332,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
     for (const i of g.fire.burning) {
       if (++n > 500) break;
       const x = i % W, y = (i / W) | 0;
-      const dc = Math.hypot(x - col.cx, y - col.cy);
+      const dc = rIn(col, x, y);
       const bld = g.world.bgrid[i] ? g.buildings.get(g.world.bgrid[i]) : null;
       if (dc > col.ringR + 14 && !(bld && !bld.crop)) continue;
       if (insideOnly && !insideRing(g, x, y, 0)) continue;
@@ -341,7 +350,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
       const x = i % W, y = (i / W) | 0;
       if (insideOnly && !insideRing(g, x, y, 0.5)) continue;
-      const clear = !hungry && Math.hypot(x - col.cx, y - col.cy) < col.ringR + 3.5 ? 3 : 1;
+      const clear = !hungry && rIn(col, x, y) < col.ringR + 3.5 ? 3 : 1;
       consider(Math.max(P.chop, 0.6) * clear * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 14), { type: 'chop', i, key, cap: 1, tx: x, ty: y });
     }
     if (col.forage && (P.forage || 0) > 0.05) {
@@ -358,6 +367,17 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
       const x = i % W, y = (i / W) | 0;
       consider(0.9 / (1 + distTo(c, x, y) / 14), { type: 'dig', i, key, cap: 1, tx: x, ty: y });
+    }
+    // Phase 12: paving the streets and roads (a stone a tile)
+    if (col.pave && col.pave.size && col.res.stone >= 120 && !g.colony.alert) {
+      n = 0;
+      for (const i of col.pave) {
+        if (++n > 160) break;
+        const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
+        if (g.world.terrain[i] === T.FOREST) { col.chop.add(i); continue; }
+        const x = i % W, y = (i / W) | 0;
+        consider(0.6 * P.build / (1 + distTo(c, x, y) / 12), { type: 'pave', i, key, cap: 1, tx: x, ty: y });
+      }
     }
     n = 0;
     for (const i of col.mine) {
@@ -385,7 +405,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -575,6 +595,21 @@ function runTask(g, c) {
       }
       return;
     }
+    case 'pave': {
+      if (!col.pave || !col.pave.has(t.i)) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.pave.delete(t.i); return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build);
+      if (g.tick % 20 === 0) g.addFx('dust', t.tx, t.ty, 8);
+      if (t.work >= 45) {
+        col.pave.delete(t.i);
+        const b = w.bgrid[t.i] ? g.buildings.get(w.bgrid[t.i]) : null;
+        if (b && b.crop && b.col === col.id) g.removeBuilding(b);
+        const ter = w.terrain[t.i];
+        if (!w.bgrid[t.i] && w.tpass[t.i] && ter !== T.FOREST && ter !== T.DITCH && col.res.stone >= 1) { w.setTerrain(t.i, T.ROAD); col.res.stone -= 1; }
+        endTask(g, c);
+      }
+      return;
+    }
     case 'forage': {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
       if (t.stage === 'go') {
@@ -623,8 +658,8 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const td = col.threatDir;
         if (!td) return endTask(g, c);
-        const ang = Math.atan2(td.y - col.cy, td.x - col.cx), R = Math.max(2, col.ringR - 2);
-        const px = Math.round(col.cx + Math.cos(ang) * R + g.rng.range(-3, 3)), py = Math.round(col.cy + Math.sin(ang) * R + g.rng.range(-3, 3));
+        const ang = Math.atan2(td.y - col.cy, td.x - col.cx), p = ringPoint(col, ang, Math.max(2, col.ringR - 2));
+        const px = Math.round(p.x + g.rng.range(-3, 3)), py = Math.round(p.y + g.rng.range(-3, 3));
         const i = w.nearest(px, py, j => !w.cblock[j] && insideRing(g, j % w.W, (j / w.W) | 0, 1), 6);
         if (i < 0) return endTask(g, c);
         t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
@@ -695,8 +730,8 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         let px, py;
         if (t.type === 'patrol') {
-          const ang = g.rng.range(0, Math.PI * 2), R = Math.max(2, col.ringR - 2);
-          px = Math.round(col.cx + Math.cos(ang) * R); py = Math.round(col.cy + Math.sin(ang) * R);
+          const p = ringPoint(col, g.rng.range(0, Math.PI * 2), Math.max(2, col.ringR - 2));
+          px = Math.round(p.x); py = Math.round(p.y);
         } else { px = Math.round(c.x + g.rng.int(-6, 6)); py = Math.round(c.y + g.rng.int(-6, 6)); }
         const i = w.nearest(px, py, j => !w.cblock[j], 4);
         if (i < 0) return endTask(g, c);

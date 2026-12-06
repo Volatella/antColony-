@@ -81,6 +81,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Ages & legacy**: each year the world turns to a new age (Plenty, Iron, Wolves, Ash, Kings, Omens, the Long
   Winter) that tilts harvests, weather, the clans and fate. Stewards found ruling houses and pass the seat to their
   children; great deeds are carved into monuments; fallen towns leave ruins that later settlers reclaim.
+- **Organic towns**: like an ant colony's trails, streets are worn by feet and wagon wheels; busy paths become
+  streets, houses front onto them and the town paves them when it has stone to spare. Walls bend with the land,
+  hug rock and water, and suburbs spill out beyond the gates until the next wall takes them in.
 - **Scenarios & goals**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three towns,
   or The Last Stronghold that every clan hates. Each has goals and a victory; achievements are kept in your browser,
   and a summary of the whole tale appears when the realm falls or wins.

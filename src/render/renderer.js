@@ -1,10 +1,11 @@
 import { T } from '../sim/defs.js';
+import { ringPoint } from '../sim/shape.js';
 import { RNG } from '../sim/rng.js';
 
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46], [T.ROAD]: [166, 146, 112],
 };
 
 // What distinguishes one look of a finished building from another (crop growth, armed trap).
@@ -87,6 +88,13 @@ export class Renderer {
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 2, py + 2, TS - 4, TS - 4);
       c.fillStyle = 'rgba(40,28,18,0.6)'; c.fillRect(px + 4, py + 4, TS - 8, TS - 8);
       c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(px + 2, py + 2, TS - 4, 1);
+    } else if (t === T.ROAD) { // cobbles
+      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) {
+        const sh = r.range(-14, 14), ox = (yy & 1) * 2;
+        c.fillStyle = `rgba(${sh > 0 ? 255 : 0},${sh > 0 ? 250 : 0},${sh > 0 ? 240 : 0},${Math.abs(sh) / 140})`;
+        c.fillRect(px + ((xx * 4 + ox) % TS) + 0.5, py + yy * 4 + 0.5, 3, 3);
+      }
+      c.fillStyle = 'rgba(40,32,24,0.18)'; for (let k = 0; k < 4; k++) c.fillRect(px, py + k * 4, TS, 0.6);
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
     }
@@ -188,10 +196,15 @@ export class Renderer {
       const b = w.blood[w.idx(x, y)];
       if (b) { ctx.fillStyle = `rgba(110,10,10,${Math.min(0.6, b / 300)})`; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.25 + b / 600, 0, 7); ctx.fill(); }
     }
+    // footfall: the colony's trails, like an ant nest's scent paths (shown with the plan overlay)
+    if (ui && ui.showPlan && w.foot) for (let y = v.y0; y <= v.y1; y++) for (let x = v.x0; x <= v.x1; x++) {
+      const f = w.foot[w.idx(x, y)];
+      if (f >= 15) { ctx.fillStyle = `rgba(255,170,40,${Math.min(0.55, f / 400)})`; ctx.fillRect(x, y, 1, 1); }
+    }
     // ring plan
     if (ui && ui.showPlan) {
       ctx.strokeStyle = 'rgba(120,200,255,0.4)'; ctx.lineWidth = 2 / z; ctx.setLineDash([4 / z, 4 / z]);
-      for (const col of g.colonies) if (col.alive) { ctx.beginPath(); ctx.arc(col.cx + 0.5, col.cy + 0.5, col.ringR, 0, 7); ctx.stroke(); }
+      for (const col of g.colonies) if (col.alive) { ctx.beginPath(); for (let k = 0; k <= 96; k++) { const p = ringPoint(col, k / 96 * Math.PI * 2); if (k) ctx.lineTo(p.x + 0.5, p.y + 0.5); else ctx.moveTo(p.x + 0.5, p.y + 0.5); } ctx.stroke(); }
       ctx.setLineDash([]);
     }
     this.useLayer = z <= LAYER_Z;

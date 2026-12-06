@@ -52,7 +52,7 @@ export class Pathfinder {
     const w = this.world, W = w.W, H = w.H, cb = w.cblock;
     sx = Math.max(0, Math.min(W - 1, Math.round(sx))); sy = Math.max(0, Math.min(H - 1, Math.round(sy)));
     const start = sy * W + sx;
-    const st = ++this.stamp; const g = this.g, par = this.parent, seen = this.seen, closed = this.closed, heap = this.heap;
+    const st = ++this.stamp, foot = this.world.foot; const g = this.g, par = this.parent, seen = this.seen, closed = this.closed, heap = this.heap;
     heap.clear();
     const x0 = rect.x0, y0 = rect.y0, x1 = rect.x1, y1 = rect.y1;
     const h = (x, y) => {
@@ -79,7 +79,9 @@ export class Pathfinder {
         const ni = ny * W + nx;
         if (cb[ni]) continue;
         if (d >= 4 && (cb[cy * W + nx] || cb[ny * W + cx])) continue;
-        const ng = gc + DC[d] * w.moveCost(ni);
+        // trails attract walkers (as an ant follows the scent): a worn tile costs up to 35% less
+        const fo = foot ? foot[ni] : 0;
+        const ng = gc + DC[d] * w.moveCost(ni) * (fo ? 1 - (fo > 120 ? 0.35 : fo * 0.0029) : 1);
         if (seen[ni] === st && ng >= g[ni]) continue;
         seen[ni] = st; g[ni] = ng; par[ni] = cur;
         heap.push(ni, ng + h(nx, ny) * 1.05);

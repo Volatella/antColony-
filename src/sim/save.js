@@ -18,7 +18,7 @@ export const SAVE_VERSION = 2; // 2: many settlements (v1 saves are migrated on 
 
 const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
 const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
-const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow'], World: ['dirtyTiles'] };
+const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
 
 let statics = null;
 function staticTable() {
