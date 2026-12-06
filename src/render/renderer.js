@@ -312,6 +312,12 @@ export class Renderer {
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     for (const f of g.crows || []) if (f.x >= v.x0 - 3 && f.x <= v.x1 + 3 && f.y >= v.y0 - 3 && f.y <= v.y1 + 3) this.drawCrows(ctx, f, z);
     this.drawFire(ctx, z);
+    for (const c of g.colonists) if (c.task && c.task.type === 'search' && !c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) { // a torch
+      const f = Math.sin(g.tick * 0.6 + c.id) * 0.5 + 0.5, x = c.x + 0.78, y = c.y + 0.2;
+      ctx.fillStyle = 'rgba(255,170,60,0.22)'; ctx.beginPath(); ctx.arc(x, y, 1.1 + f * 0.15, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#5a4128'; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.moveTo(x, y + 0.3); ctx.lineTo(x, y); ctx.stroke();
+      ctx.fillStyle = `rgba(255,${190 + f * 50 | 0},80,0.95)`; ctx.beginPath(); ctx.arc(x, y - 0.05, 0.09 + f * 0.03, 0, 7); ctx.fill();
+    }
     if (g.fire.lit) for (const u of [...g.colonists, ...g.enemies]) if (u.aflame > 0 && !u.dead && !u.inside && u.x >= v.x0 && u.x <= v.x1 && u.y >= v.y0 && u.y <= v.y1) this.drawAflame(ctx, u, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
