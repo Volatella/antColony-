@@ -1,7 +1,7 @@
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
-import { EDGE_BINS, rIn, ringPoint, line4 } from './shape.js';
+import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -73,12 +73,12 @@ export class Planner {
     }
     col.edge = e.map(v => Math.round(v * 1000) / 1000);
     for (const b of g.buildings.values()) if (b.suburb && b.col === col.id && rIn(col, b.x, b.y) < R - 1.5) delete b.suburb; // the walls took the suburb in
-    // the wall: a 4-connected outline through the bin points
+    // the wall: an 8-connected outline through the bin points
     const seen = new Set(), tiles = [];
     const add = (x, y) => { if (!w.inb(x, y)) return; const i = w.idx(x, y); if (seen.has(i)) return; seen.add(i); tiles.push({ x, y, a: Math.atan2(y - cy, x - cx), type: 'wall' }); };
     for (let k = 0; k < NB; k++) {
       const p = ringPoint(col, k / NB * TAU, R), q = ringPoint(col, (k + 1) / NB * TAU, R);
-      line4(p.x, p.y, q.x, q.y, add);
+      line8(p.x, p.y, q.x, q.y, add);
     }
     tiles.sort((p, q) => p.a - q.a);
     const angDiff = (a, b) => { let d = Math.abs(a - b) % TAU; return d > Math.PI ? TAU - d : d; };
@@ -567,12 +567,12 @@ export class Planner {
     let n = 0;
     for (const c of cand) { if (n >= 30) break; if (this.street(c.x, c.y)) n++; }
     if (n) this.streetVer = (this.streetVer || 0) + 1;
-    // the paving orders: streets not yet paved, once the walls stand and stone is spare (lanes from 100, roads from 220)
+    // the paving orders: streets not yet paved, once the walls stand and stone is spare (lanes from 160, roads from 280)
     col.pave = new Set();
     const walls = (col.ringComplete || 0) > 0.9; // the walls come first
-    if (col.streets && walls && col.res.stone >= 100) for (const i of col.streets) {
+    if (col.streets && walls && col.res.stone >= 160) for (const i of col.streets) {
       if (w.terrain[i] === T.ROAD || col.pave.size >= 40) continue;
-      if (col.res.stone < 220 && rIn(col, i % w.W, (i / w.W) | 0) > col.ringR + 2) continue;
+      if (col.res.stone < 280 && rIn(col, i % w.W, (i / w.W) | 0) > col.ringR + 2) continue;
       col.pave.add(i);
     }
   }

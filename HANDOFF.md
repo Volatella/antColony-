@@ -301,11 +301,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     is the "ring distance" (distance from the centre over the outline's factor), so `rIn === ringR` on the wall
     wherever it bulges or pinches; every inside/near-the-walls test uses it (colonists, enemies, sappers, alarms,
     fire, envoys, farms, gathering, traps, the ditch). `ringPoint(col, ang, r)` gives a point on a ring; `line4`
-    rasterises 4-connected (no diagonal leaks). Old saves have no `edge` = a circle until their next expansion.
+    rasterises the wall 8-connected (no one squeezes diagonally between two blocking tiles; 4-connected walls cost a third more stone and stalled growth). Old saves have no `edge` = a circle until their next expansion.
   - **computeRing**: each direction picks a factor in 0.8–1.22 of a town's own lumpy character (`col.edgeNoise`,
     four harmonics, kept across expansions and copied when ruins are resettled) scored for cheap natural barriers
     (rock, water), costly forest, never through its own buildings (`need`: building corners + 2.6, old walls + 1.6,
-    so expansions always run outside the old wall) or a neighbour's; smoothed 3 passes. The wall is a 4-connected
+    so expansions always run outside the old wall) or a neighbour's; smoothed 3 passes. The wall is an 8-connected
     polygon through the 48 points. Gates face every neighbouring town within 170 tiles plus the four ways (nudged
     per town); towers every ~9 wall tiles. Walls carry `b.ring` (the radius they were built for) so old rings are
     dismantled and tower upgrades found by tag. `maxRing` is tighter (`(d − 1.15·R_other)·0.55`) to allow bulges.
@@ -316,8 +316,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     stretch) as streets. **Feedback**: colonist A* (path.js) prices a worn tile up to 35% cheaper (full at 120), so
     walkers converge on trails the way ants follow scent; without it paths stayed diffuse. Unwalked dirt grows back to grass (updateWorld). Like ant trails: what is used is kept.
   - **Paving**: new terrain `T.ROAD` (cost 0.7, not buildable, cobbles in the renderer). Once the walls are 90%
-    up and stone ≥ 100 (≥ 220 for roads outside), up to 40 street tiles a day become paving orders (`col.pave`);
-    workers' `pave` task (stone ≥ 60, no alarm) lays one stone a tile. Early versions paved the founders' stone away
+    up and stone ≥ 160 (≥ 280 for roads outside), up to 40 street tiles a day become paving orders (`col.pave`);
+    workers' `pave` task (stone ≥ 120, no alarm) lays one stone a tile. Early versions paved the founders' stone away
     and lost towns to raids: the walls come first.
   - **Placement** (`placeInner`): not a spiral from the keep but the best-scored spot: street frontage (distance
     map `streetDist`, cached, skipped in saves), and its quarter (stores, market, library, monument by the square;

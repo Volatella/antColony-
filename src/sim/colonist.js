@@ -369,7 +369,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       consider(0.9 / (1 + distTo(c, x, y) / 14), { type: 'dig', i, key, cap: 1, tx: x, ty: y });
     }
     // Phase 12: paving the streets and roads (a stone a tile)
-    if (col.pave && col.pave.size && col.res.stone >= 60 && !g.colony.alert) {
+    if (col.pave && col.pave.size && col.res.stone >= 120 && !g.colony.alert) {
       n = 0;
       for (const i of col.pave) {
         if (++n > 160) break;

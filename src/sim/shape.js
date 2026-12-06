@@ -26,15 +26,17 @@ export function edgeAt(col, ang, r = col.ringR) { return r * edgeF(col, ang); }
 // a point at ring distance r in direction ang (tile coordinates, unrounded)
 export function ringPoint(col, ang, r = col.ringR) { const d = edgeAt(col, ang, r); return { x: col.cx + Math.cos(ang) * d, y: col.cy + Math.sin(ang) * d }; }
 
-// 4-connected line (no diagonal leaks) from a to b, calling fn(x, y) on each tile
-export function line4(ax, ay, bx, by, fn) {
+// 8-connected line (Bresenham). Enough for walls: neither colonists nor invaders may squeeze diagonally between two
+// blocking tiles (path.js), so a diagonal step in the wall is sealed.
+export function line8(ax, ay, bx, by, fn) {
   let x = Math.round(ax), y = Math.round(ay);
-  const tx = Math.round(bx), ty = Math.round(by);
-  const dx = Math.abs(tx - x), dy = Math.abs(ty - y), sx = tx > x ? 1 : -1, sy = ty > y ? 1 : -1;
-  let err = 0; fn(x, y);
-  // walk one axis at a time, choosing whichever keeps us closest to the true line
-  for (let n = dx + dy; n > 0; n--) {
-    if (Math.abs(err + dy) < Math.abs(err - dx) && x !== tx || y === ty) { x += sx; err += dy; } else { y += sy; err -= dx; }
+  const tx = Math.round(bx), ty = Math.round(by), dx = Math.abs(tx - x), dy = -Math.abs(ty - y), sx = x < tx ? 1 : -1, sy = y < ty ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
     fn(x, y);
+    if (x === tx && y === ty) return;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
   }
 }
