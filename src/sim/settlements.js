@@ -12,7 +12,6 @@ import { caravanSick, caravanArrives } from './plague.js';
 // away; settlements that come to hate each other go to war, marching their own soldiers (as "levies", invader
 // units that remember who they are) against each other's walls. State is plain data in g.realm and g.caravans.
 
-const MAX_SETTLEMENTS = 8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const relKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 export const alivePeople = (g, col) => g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone);
@@ -54,7 +53,7 @@ function village(g, from, sc) {
   const w = g.world;
   const people = sc.ids.map(id => g.colonists.find(c => c.id === id)).filter(c => c && !c.dead && !c.gone && c.col === from.id);
   const back = () => { if (people.length) g.say(`The survivors of ${from.name} who hid in the wilds creep back to the ashes of their town.`, 'story', { x: from.cx, y: from.cy }); };
-  if (people.filter(c => !isChild(c)).length < 4 || g.colonies.filter(c => c.alive).length >= MAX_SETTLEMENTS + 1) return back();
+  if (people.filter(c => !isChild(c)).length < 4) return back();
   const dx = sc.x - from.cx, dy = sc.y - from.cy, d = Math.hypot(dx, dy) || 1;
   let site = null;
   for (const far of [from.ringR + 46, from.ringR + 36, from.ringR + 58]) {
@@ -69,7 +68,7 @@ function village(g, from, sc) {
   g.within(col, () => {
     const kx = col.cx - 1, ky = col.cy - 1;
     for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const i = w.idx(xx, yy); if (w.terrain[i] === T.FOREST) w.setTerrain(i, T.GRASS); }
-    g.addBuilding('keep', kx, ky, true);
+    g.addBuilding('longhall', kx, ky, true);
     for (const c of people) {
       c.col = col.id; c.task = null; c.path = null; c.home = 0; c.role = 'worker'; c.militia = false;
       g.addThought(c, 'Started again from nothing', 4, DAY_TICKS * 4);
@@ -78,7 +77,7 @@ function village(g, from, sc) {
   });
   addRelation(g, from, col, 40);
   const left = alivePeople(g, from).length;
-  g.say(`The survivors of ${from.name} who hid in the wilds will not go back. ${people.length} of them raise a rough keep where they sheltered and call it ${col.name}${left ? '' : '; their old town is left to the crows'}.`, 'story', { x: col.cx, y: col.cy });
+  g.say(`The survivors of ${from.name} who hid in the wilds will not go back. ${people.length} of them raise a rough hall where they sheltered and call it ${col.name}${left ? '' : '; their old town is left to the crows'}.`, 'story', { x: col.cx, y: col.cy });
   addDeed(g, col, `${col.name}, raised by the survivors of ${from.name} in Year ${g.year}`);
 }
 
@@ -95,7 +94,7 @@ function daily(g) {
 // ---------------------------------------------------------------- founding
 function foundDaughters(g, cols) {
   const R = g.realm;
-  if (g.tick < R.nextFound || g.colonies.filter(c => c.alive).length >= MAX_SETTLEMENTS) return;
+  if (g.tick < R.nextFound) return;
   if (g.caravans.some(v => v.kind === 'settlers')) return;
   for (const col of g.rng.shuffle(cols.slice())) {
     const pop = alivePeople(g, col).length;
@@ -286,7 +285,7 @@ function settle(g, v, col, from) {
       if (i >= 0) { col.cx = i % w.W; col.cy = (i / w.W) | 0; kx = col.cx - 1; ky = col.cy - 1; col.planner.computeRing(col.ringR); }
     }
     for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const i = w.idx(xx, yy); if (w.terrain[i] === T.FOREST) w.setTerrain(i, T.GRASS); }
-    if (!(col.keepId && g.buildings.has(col.keepId))) g.addBuilding('keep', kx, ky, true);
+    if (!(col.keepId && g.buildings.has(col.keepId))) g.addBuilding('longhall', kx, ky, true);
     for (const [k, n] of Object.entries(v.cargo)) col.res[k] = (col.res[k] || 0) + n;
     for (const c of v.riders) {
       c.x = col.cx + g.rng.range(-3, 3); c.y = col.cy + 2 + g.rng.range(0, 2); c.col = col.id;
@@ -298,7 +297,7 @@ function settle(g, v, col, from) {
   if (ruin) {
     g.say(`Settlers from ${from ? from.name : 'afar'} reclaim the ruins of ${col.name}. Smoke rises from its hearths again.`, 'story', { x: col.cx, y: col.cy });
     addDeed(g, col, `${col.name}, fallen and raised again in Year ${g.year}`);
-  } else g.say(`The settlers raise the keep of ${col.name}. A new settlement is born, sworn to ${from ? from.name : 'no one'}.`, 'story', { x: col.cx, y: col.cy });
+  } else g.say(`The settlers raise the hall of ${col.name}. A new settlement is born, sworn to ${from ? from.name : 'no one'}.`, 'story', { x: col.cx, y: col.cy });
   if (from) addDeed(g, from, `${from.name} sent forth the settlers of ${col.name} in Year ${g.year}`);
 }
 
@@ -308,7 +307,7 @@ function reclaim(g, col, ruin) {
     if (b.col !== ruin.id) continue;
     if (!b.built) { g.removeBuilding(b); continue; }
     b.col = col.id;
-    if (b.type === 'keep') col.keepId = b.id;
+    if (b.type === 'keep' || (b.type === 'longhall' && !col.keepId)) col.keepId = b.id;
     if (b.type === 'monument') { ruin.monuments = Math.max(0, (ruin.monuments || 1) - 1); col.monuments = (col.monuments || 0) + 1; }
   }
   if (col.keepId) col.keepWasBuilt = true;

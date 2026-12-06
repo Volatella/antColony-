@@ -92,6 +92,21 @@ function endTask(g, c) {
   c.task = null; c.path = null;
 }
 
+// where to hide when the bells ring (case 'flee')
+function shelterOf(g, c) {
+  const col = g.colony, R = col.ringR;
+  let best = null, bd = 1e9;
+  const home = c.home ? g.buildings.get(c.home) : null;
+  const opts = [];
+  if (home && home.built && !home.burning && home.col === col.id) opts.push([home, 1]);
+  for (const b of g.owned()) if (b.built && !b.burning && (b.type === 'keep' || b.type === 'longhall' || b.def.storage) && b.def.inside) opts.push([b, b.type === 'keep' ? 0.6 : 1]);
+  for (const [b, f] of opts) {
+    const d = Math.hypot(b.x + b.def.w / 2 - c.x, b.y + b.def.h / 2 - c.y) * f + (rIn(col, b.x, b.y) > R + 1 ? 30 : 0); // a farmstead outside the walls is no refuge
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best || g.keep();
+}
+
 // ---- movement ----
 function goTo(g, c, rect, key) {
   const w = g.world;
@@ -251,6 +266,9 @@ function setTask(g, c, task) {
 
 function chooseTask(g, c) {
   const col = g.colony, night = g.isNight();
+  // even a broken or rioting soul eats when they are starving: hunger was breaking them, and the breakdown kept them
+  // from the larder until they died (a famine spiral with food in the store)
+  if (c.hunger < 12 && col.res.food > 0 && !isChild(c)) return setTask(g, c, { type: 'eat' });
   if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
   if (c.riot && c.riot.until > g.tick) return setTask(g, c, { type: 'riot', bid: c.riot.bid });
   if (isChild(c)) return chooseChild(g, c);
@@ -487,7 +505,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
-  flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+  flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
 function runTask(g, c) {
@@ -496,7 +514,8 @@ function runTask(g, c) {
   c.status = t.type === 'outing' ? OUTING_LABEL[t.kind] || 'Out' : STATUS[t.type] || t.type;
   switch (t.type) {
     case 'eat': {
-      const st = g.nearestOf(g.storages(), c.x, c.y);
+      let st = t.sid ? g.buildings.get(t.sid) : null; // chosen once: the search ran every tick for every eater
+      if (!st || !st.built) { st = g.nearestOf(g.storages(), c.x, c.y); t.sid = st ? st.id : 0; }
       if (!st || col.res.food <= 0) { g.addThought(c, 'Nothing to eat', -8, DAY_TICKS / 2); return endTask(g, c); }
       if (t.stage === 'go') { const r = goTo(g, c, rectB(st), 's' + st.id); if (r === 'arrived') { t.stage = 'eating'; t.t = 0; } else if (r === 'fail') { endTask(g, c); c.idleUntil = g.tick + 40; } return; }
       if (t.t > 25) { col.res.food--; c.hunger = Math.min(100, c.hunger + 60); endTask(g, c); }
@@ -844,7 +863,10 @@ function runTask(g, c) {
       return;
     }
     case 'flee': {
-      const k = g.keep() || g.nearestOf(g.storages(), c.x, c.y);
+      // nobody runs the length of the town to one tower: they bar their own door, or make for the nearest strong
+      // place (hall, keep, storehouse); the keep, once a town has one, is worth a longer run (shelterOf)
+      if (!t.to || !g.buildings.has(t.to)) { const s = shelterOf(g, c); t.to = s ? s.id : 0; }
+      const k = t.to ? g.buildings.get(t.to) : null;
       if (!k) return setTask(g, c, { type: 'fight', target: (g.nearestEnemy(c.x, c.y, 10) || {}).id });
       const r = goTo(g, c, rectB(k), 'k' + k.id);
       if (r === 'arrived') { enterBuilding(g, c, k, false); t.type = 'shelter'; t.stage = 'in'; }

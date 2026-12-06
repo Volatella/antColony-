@@ -60,7 +60,7 @@ function daily(g) {
     // pestilence comes and goes
     if (!col.pestilence && col.sickRate >= 0.15 && s >= 4) {
       col.pestilence = { since: g.day };
-      g.say(`Pestilence in ${col.name}: ${s} of its people lie sick. A black flag is hung on the keep.`, 'bad', { x: col.cx, y: col.cy });
+      g.say(`Pestilence in ${col.name}: ${s} of its people lie sick. A black flag is hung over the hall.`, 'bad', { x: col.cx, y: col.cy });
     } else if (col.pestilence && col.sickRate < 0.04) {
       g.say(`The sickness in ${col.name} has burned itself out after ${g.day - col.pestilence.since} days. The black flag comes down.`, 'good', { x: col.cx, y: col.cy });
       col.pestilence = null;

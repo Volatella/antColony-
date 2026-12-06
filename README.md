@@ -49,8 +49,12 @@ No dependencies, no install. Plain JavaScript and Canvas.
   into workers and soldiers. They grieve their dead, elect a steward and a captain whose traits shape the colony, and
   riot when morale collapses.
 - **Defense**: a share of the population (rising after attacks) serves as soldiers: archers man towers and hold the walls,
-  spearmen intercept and sally out, the keep shoots back, workers flee into the keep, and brave folk join as militia.
-- **Invaders** follow a flow field toward the keep, weighing a detour against bashing through a wall, trample crops,
+  spearmen intercept and sally out, the hall or keep shoots back, folk bar their own doors or make for the nearest
+  strong place, and brave folk join as militia.
+- **Towns grow from a longhall, not a keep**: settlers raise a timber hall; only a big, settled town raises a keep
+  of stone, on strong ground (against rock, over water, by the walls) part way out, and it becomes the seat. There is
+  no cap on how big a town grows or how many towns the realm holds.
+- **Invaders** follow a flow field toward the town's seat, weighing a detour against bashing through a wall, trample crops,
   shoot defenders off towers, and break and flee when their warband is shattered.
 - **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through
   forests, fields and wooden walls; colonists form bucket lines, faster near wells. Fire archers target palisades.

@@ -21,7 +21,11 @@ export const TERRAIN = [
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
+// the seat of a town (col.keepId): its hall at first, its keep once one is raised
+export const SEAT = new Set(['longhall', 'keep']);
 export const BUILDINGS = {
+  // the first seat of a town: a timber longhouse where the founders eat, sleep and hold council (the keep comes later)
+  longhall:  { name: 'Longhall', w: 3, h: 3, hp: 2400, cost: { wood: 50 }, work: 260, blocks: true, eblock: true, storage: true, beds: 6, inside: true, flammable: 0.35, armed: { range: 6, dmg: 6, cd: 30 } },
   keep:      { name: 'Keep', w: 3, h: 3, hp: 4000, cost: { wood: 60, stone: 40 }, work: 400, blocks: true, eblock: true, storage: true, beds: 6, inside: true, armed: { range: 8, dmg: 9, cd: 26 } },
   palisade:  { name: 'Palisade', w: 1, h: 1, hp: 220, cost: { wood: 3 }, work: 30, blocks: true, eblock: true, wall: true , flammable: 0.8 },
   wall:      { name: 'Stone Wall', w: 1, h: 1, hp: 650, cost: { stone: 4 }, work: 55, blocks: true, eblock: true, wall: true },

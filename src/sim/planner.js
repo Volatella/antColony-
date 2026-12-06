@@ -25,9 +25,10 @@ export class Planner {
   }
 
   get pop() { return this.g.members().filter(c => !c.dead && !c.gone).length; }
-  // how far this colony's walls may grow before they crowd a neighbour
+  // how far this colony's walls may grow before they crowd a neighbour (or run off the map). No size of its own:
+  // a town grows as long as it has people for it and room on the land.
   maxRing() {
-    const g = this.g, col = g.colony; let m = col.parent >= 0 ? 34 : 40;
+    const g = this.g, col = g.colony, w = g.world; let m = Math.floor(Math.min(col.cx, col.cy, w.W - 1 - col.cx, w.H - 1 - col.cy) - 8);
     for (const o of g.colonies) {
       if (o === col || !(o.alive || o.keepId)) continue;
       // friendly neighbours may grow right up to each other (and then into one town: settlements.borders)
@@ -266,7 +267,7 @@ export class Planner {
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
       if (type === 'house') sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
       else if (type === 'storehouse') sc += storeScore(g, col, mx, my) + rel * 1.5;
-      else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep') sc += rel * 6;
+      else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep' || type === 'longhall') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
@@ -306,6 +307,39 @@ export class Planner {
     return true;
   }
 
+  // The keep: a town is not born with one. Once it is big and has stood a while (a year, or 70 souls), and has stone
+  // to spare, it raises a keep of stone where the ground favours it: against rock, over water or on the highest
+  // ground inside its walls, part way out from the old hall rather than in the middle of the houses. The keep then
+  // becomes the town's seat (game.js onBuilt); the hall stays, a hall.
+  raiseKeep(pop) {
+    const g = this.g, col = g.colony, w = g.world, all = g.owned();
+    if (all.some(b => b.type === 'keep') || pop < 45 || (col.res.stone || 0) < 160 || col.alert || (col.ringComplete || 0) < 0.9) return;
+    const age = (g.tick - (col.founded || 0)) / DAY_TICKS;
+    if (age < 24 && pop < 70) return;
+    if (!g.rng.chance(0.25)) return;
+    const R = col.ringR, D = BUILDINGS.keep;
+    let best = null, bs = -1e9, why = '';
+    for (let k = 0; k < 160; k++) {
+      const a = g.rng.range(0, Math.PI * 2), rr = R * g.rng.range(0.3, 0.85);
+      const x = Math.round(col.cx + Math.cos(a) * rr) - 1, y = Math.round(col.cy + Math.sin(a) * rr) - 1;
+      if (!w.inb(x - 4, y - 4) || !w.inb(x + D.w + 4, y + D.h + 4) || rIn(col, x + 1, y + 1) > R - 4 || !this.fits('keep', x, y, R - 3, R * 0.25)) continue;
+      let rock = 0, water = 0;
+      for (let yy = y - 4; yy < y + D.h + 4; yy++) for (let xx = x - 4; xx < x + D.w + 4; xx++) {
+        const t = w.terrain[w.idx(xx, yy)];
+        if (t === T.ROCK || t === T.ORE) rock++; else if (t === T.WATER) water++;
+      }
+      // a strong place: rock at its back or water before it; failing that, near the gate the raiders come by
+      const gate = col.threatDir ? Math.hypot(col.threatDir.x - x, col.threatDir.y - y) : 60;
+      const sc = Math.min(8, rock) * 1.2 + Math.min(8, water) * 0.9 - Math.min(60, gate) * 0.02 + g.rng.range(0, 1.5);
+      if (sc > bs) { bs = sc; best = { x, y }; why = rock >= 4 ? 'against the rock' : water >= 4 ? 'over the water' : 'hard by the walls'; }
+    }
+    if (!best) return;
+    for (let yy = best.y; yy < best.y + D.h; yy++) for (let xx = best.x; xx < best.x + D.w; xx++) { const i = w.idx(xx, yy); if (w.terrain[i] === T.FOREST) w.setTerrain(i, T.GRASS); }
+    const b = g.addBuilding('keep', best.x, best.y, false); if (!b) return;
+    b.prioBoost = 1.3; b.keepWhy = why;
+    g.say(`${col.name} has grown past its hall. Masons mark out a keep of stone ${why}.`, 'story', { x: best.x, y: best.y });
+  }
+
   planInner() {
     const g = this.g, col = g.colony;
     const pop = this.pop;
@@ -314,12 +348,12 @@ export class Planner {
     const pending = t => all.some(b => b.type === t && !b.built);
     let beds = 0; for (const b of all) if (b.def.beds && b.type !== 'infirmary') beds += b.def.beds;
     const wants = [];
-    // the keep is the heart of the colony: rebuild it if it falls
-    if (!g.keep() && !pending('keep') && col.alert < 2) {
+    // the hall is the heart of a young town (a keep comes later, raiseKeep): with no seat standing, raise a hall again
+    if (!g.keep() && !pending('keep') && !pending('longhall') && col.alert < 2) {
       const kx = col.cx - 1, ky = col.cy - 1;
       for (let yy = ky; yy < ky + 3; yy++) for (let xx = kx; xx < kx + 3; xx++) { const b = g.buildingAt(xx, yy); if (b && b.col === col.id && (b.crop || !b.built)) g.removeBuilding(b); }
-      if (g.footprintFree('keep', kx, ky)) { const k = g.addBuilding('keep', kx, ky, false); k.prioBoost = 2.5; g.say('The survivors vow to rebuild the keep.', 'story', { x: kx, y: ky }); }
-      else { const k = this.placeInner('keep'); if (k) k.prioBoost = 2.5; }
+      if (g.footprintFree('longhall', kx, ky)) { const k = g.addBuilding('longhall', kx, ky, false); k.prioBoost = 2.5; g.say('The survivors vow to raise their hall again.', 'story', { x: kx, y: ky }); }
+      else { const k = this.placeInner('longhall'); if (k) k.prioBoost = 2.5; }
     }
     if (beds < pop + 3 && !pending('house')) wants.push(['house', 1.6]);
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
@@ -562,6 +596,7 @@ export class Planner {
     const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
     col.threatMemory *= 0.93;
     dailySocial(g);
+    this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
     if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
