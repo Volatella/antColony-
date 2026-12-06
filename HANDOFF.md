@@ -938,13 +938,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     walls (within R + 3) or cut down. Everyone 6+ gets "X is gone": −2 if under 3 days old, else 3 (4 burned) +
     days × 0.5 (to +8), for 2 days (4 if loved). `col.lostTree`, `col.treesLost`; a new tree after 5 + 0.3 × days
     days.
-  - Renderer `drawTree` (crown, shadow, name from zoom 6); colony panel row "Meeting tree".
+  - **Weddings under it** (`wedUnder`, called from social.js): a wedding in a town whose tree stands is held there
+    (the chronicle says so); the couple carve their names (`t.carved`, last 12 kept) and each gets "Wed under X" +4.
+    When the tree is lost, carved people still living get −4 "Our names were cut in X", and with 2+ couples the
+    chronicle counts them and names the last three.
+  - Renderer `drawTree` (crown, shadow, name from zoom 6); colony panel row "Meeting tree" (couples carved; their names in the tooltip); carved notches on the trunk from zoom 12.
   - Tests: trees adopted on day 3 on every seed tried; lost to wildfire, to the walls growing out, and none cut by the
     woodcutters once the burned-vs-cut check was fixed (a burned tile can regrow to grass before the daily check).
     Smoke tests pass; saves round-trip with a tree. A/B vs main (6 seeds) was mixed and noisy: one seed collapsed
     from a drought, two plagues, a blight and a refused tribute, with an early tree fire among them, so the grief
     for a young tree was cut to −2.
-  - Ideas: lovers carving names into it; elections or weddings held under it; a hanging tree in a hard town.
+  - Ideas: elections held under it; a hanging tree in a hard town; seedlings from a loved tree planted in a daughter town.
 
 ## Known gaps / ideas backlog
 

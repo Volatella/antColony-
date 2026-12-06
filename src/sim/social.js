@@ -1,5 +1,6 @@
 import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
+import { wedUnder } from './tree.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
@@ -145,7 +146,8 @@ export function dailySocial(g) {
       c.wedDay = 0;
       if (p) {
         p.wedDay = 0; c.married = p.married = true;
-        g.say(`${c.name} and ${p.name} are wed. ${col.name} celebrates.`, 'good', { x: c.x, y: c.y });
+        const tree = wedUnder(g, col, c, p); // under the meeting tree, names carved in its bark (tree.js)
+        g.say(`${c.name} and ${p.name} are wed${tree ? ' under ' + tree.name : ''}. ${col.name} celebrates.`, 'good', tree ? { x: tree.x, y: tree.y } : { x: c.x, y: c.y });
         for (const o of alive) g.addThought(o, 'Attended a wedding', 5, DAY_TICKS);
         g.addThought(c, 'Just married', 15, DAY_TICKS * 4); g.addThought(p, 'Just married', 15, DAY_TICKS * 4);
         feudWedding(g, c, p);

@@ -668,6 +668,7 @@ export class Renderer {
       ctx.fillStyle = old ? '#2f5a26' : '#3b6b2c';
       for (const [dx, dy, k] of [[-0.45, -0.35, 0.65], [0.45, -0.4, 0.62], [0, -0.85, 0.7], [0, -0.3, 0.75]]) { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, k * r, 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(x - 0.3 * r, y - 0.9 * r, 0.35 * r, 0, 7); ctx.fill();
+      if (t.carved && t.carved.length && z >= 12) { ctx.strokeStyle = 'rgba(240,220,180,0.8)'; ctx.lineWidth = 1 / z; for (let k = 0; k < Math.min(4, t.carved.length); k++) { ctx.beginPath(); ctx.moveTo(x - 0.08, y + 0.05 + k * 0.1); ctx.lineTo(x + 0.08, y + 0.05 + k * 0.1); ctx.stroke(); } }
     }
     if (z >= 6) {
       ctx.font = `italic ${Math.max(0.5, 10 / z)}px serif`; ctx.textAlign = 'center'; ctx.globalAlpha = 0.9;

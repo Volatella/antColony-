@@ -127,7 +127,7 @@ No dependencies, no install. Plain JavaScript and Canvas.
   and travellers at the inns tell their stories.
 - **The meeting tree**: a town takes to an old tree just beyond its walls, a lone one near trodden ground, and names
   it ("Dirk's Yew", "the Crooked Oak"). On fair evenings people stroll out and talk under it; the more of them there
-  are, the better the evening. Nothing protects it from the town itself: when the walls grow out to it the firebreak
+  are, the better the evening. Weddings are held under it and the couples cut their names in the bark. Nothing protects it from the town itself: when the walls grow out to it the firebreak
   takes it, and a wildfire can burn it. A town grieves for the tree, more for one it has had a long while, and in time
   adopts another.
 - **Pestilence travels**: fever comes from the unburied dead left outside the walls, from crowding, rats and

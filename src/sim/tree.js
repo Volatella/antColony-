@@ -75,10 +75,26 @@ function lost(g, col, t) {
   const loved = t.days >= 10, hurt = t.days < 3 ? 2 : (burned ? 4 : 3) + Math.min(8, t.days * 0.5);
   g.say(`${cap(t.name)} ${why}. ${loved ? `The people of ${col.name} weep for it.` : `There is grumbling in ${col.name}.`}`, 'bad', { x: t.x, y: t.y });
   for (const c of g.colonists) if (!c.dead && c.col === col.id && c.age >= 6) g.addThought(c, `${cap(t.name)} is gone`, -Math.round(hurt), DAY_TICKS * (loved ? 4 : 2));
+  const carved = t.carved || [], ids = new Set(carved.flatMap(k => [k.a, k.b]));
+  if (carved.length) {
+    for (const c of g.colonists) if (!c.dead && ids.has(c.id)) g.addThought(c, `Our names were cut in ${t.name}`, -4, DAY_TICKS * 3);
+    if (carved.length >= 2) g.say(`${carved.length} couples had cut their names into its bark${carved.length > 3 ? ', ' + carved.slice(-3).map(k => k.names).join(', ') + ' among them' : ''}.`, 'bad', { x: t.x, y: t.y });
+  }
   col.treesLost = (col.treesLost || 0) + 1;
   col.lostTree = { name: t.name, day: g.day, why: burned ? 'burned' : grown ? 'felled for the walls' : 'cut down' };
   col.tree = null;
   col.treeNext = g.tick + DAY_TICKS * (5 + t.days * 0.3);
+}
+
+// a wedding in a town with a meeting tree is held under it, and the couple cut their names into the bark
+export function wedUnder(g, col, c, p) {
+  const t = treeOf(g, col);
+  if (!t) return null;
+  t.carved = t.carved || [];
+  t.carved.push({ a: c.id, b: p.id, names: `${c.name.split(' ')[0]} & ${p.name.split(' ')[0]}`, day: g.day });
+  if (t.carved.length > 12) t.carved.shift();
+  g.addThought(c, `Wed under ${t.name}`, 4, DAY_TICKS * 3); g.addThought(p, `Wed under ${t.name}`, 4, DAY_TICKS * 3);
+  return t;
 }
 
 export function treeBurned(g, i) {
