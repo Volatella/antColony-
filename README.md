@@ -160,6 +160,12 @@ No dependencies, no install. Plain JavaScript and Canvas.
   The graveyard of a fallen town becomes a place the dead come up out of.
 - **Heaps of the dead**: bodies left heaped outside the walls rot and foul the water, draw carrion wolves that grow
   bold, and get up together in the night.
+- **Bynames**: people come to be known by what happened to them: Folke Wolfbane, Ivo the Burnt, Wilma the Wise,
+  Fenn Alebelly. The name sways what the town thinks of them (and so who is elected steward), travellers at the inns
+  tell of them, children are named for them (or for a dead grandmother or brother), and where they fall outside
+  the walls a cairn may bear their name.
+- **On fire**: someone caught in the flames runs screaming for water or away from the heat, can carry the fire into
+  a field or a wood as they go, and is beaten out by whoever is near.
 - **Free time beyond the walls**: an evening at the inn, a walk by the water with a sweetheart, sitting by a
   mother's grave, herbs for the sick, berries in season, the road to visit a brother in the next town; and the
   dark is out there too.
