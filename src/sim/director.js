@@ -5,6 +5,7 @@ import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween, 
 import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
 import { eraMul, eraEvent } from './legacy.js';
 import { wed, sendRelief, defenders, breakBonds } from './diplomacy.js';
+import { stirLair } from './quests.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -97,6 +98,11 @@ export class Director {
       case 'lightning': this.lightning(t.x, t.y); return true;
       case 'smite': { const u = t.unit; this.lightning(u.x, u.y, 0.4); g.damageUnit(u, 9999, null, 'struck down by the heavens'); return true; }
       case 'meteor': this.meteor(t.x, t.y); return true;
+      case 'deep': {
+        const L = stirLair(g, t.x, t.y); if (!L) return false;
+        g.say(`Something stirs in ${L.name}. The ground there hums at night.`, 'warn', { x: L.x, y: L.y });
+        return true;
+      }
       case 'quake': {
         g.addFx('quake', g.colony.cx, g.colony.cy, 90);
         for (const b of g.owned()) if (b.built && !b.crop) g.damageBuilding(b, b.maxHp * g.rng.range(0.08, 0.4), null);

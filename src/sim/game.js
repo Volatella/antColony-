@@ -23,6 +23,7 @@ import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
+import { updateQuests } from './quests.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -320,7 +321,7 @@ export class Game {
     for (const a of this.uhash) a.length = 0;
     for (const a of this.ehash) a.length = 0;
     const hw = this.hashW;
-    for (const c of this.colonists) if (!c.dead) this.uhash[((c.y / CELL) | 0) * hw + ((c.x / CELL) | 0)].push(c);
+    for (const c of this.colonists) if (!c.dead && !c.delving) this.uhash[((c.y / CELL) | 0) * hw + ((c.x / CELL) | 0)].push(c);
     for (const e of this.enemies) if (!e.dead && !e.burrowed) this.ehash[((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0)].push(e);
   }
   near(hash, x, y, r, fn) {
@@ -448,6 +449,7 @@ export class Game {
     updateWild(this);
     updateDread(this);
     updateBeyond(this);
+    updateQuests(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);

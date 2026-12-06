@@ -1,0 +1,331 @@
+import { T, DAY_TICKS } from './defs.js';
+import { rIn } from './shape.js';
+import { addDread } from './dread.js';
+import { addDeed } from './legacy.js';
+
+// Phase 19: lairs, adventurers and quests. Like everything else, the dungeons come out of what happens:
+// - Lairs (g.lairs): caves in deep rock (a few from the start; miners can break into new ones), barrows (an old
+//   barrow or two from before the founding; a troubled graveyard whose dead keep rising becomes one), ruins (a town
+//   that fell and was forgotten), dens (where a starving wolf pack came from). Each has a danger that grows day by
+//   day; past 70 its things spill out at night on the nearest town. Lairs are hidden until someone wanders near
+//   (hunters, woodcutters, runaways) or something comes out of one.
+// - Quests (g.quests): a town that knows of a lair that threatens it, or that is said to hold treasure, raises a
+//   party of its boldest (soldiers, the brave, veterans; a sellsword from its inn) and sends them. They muster
+//   (at the inn if there is one), march, and go down: rounds of fighting off-screen until the lair is cleared or
+//   they break. The dead stay below (their bodies at the mouth, and a barrow grows stronger on them); survivors
+//   bring home what they found: stores, arms, sometimes a relic (some of them cursed). A cleared lair lies quiet,
+//   until something moves in again.
+// State is plain data. Lair { id, kind, x, y, name, danger, loot, relic, found, cleared, clearedAt, dead }.
+// Quest { id, col, lair, party: [ids], stage: gather|march|delve|return|done, mx, my, since, round, haul, lost }.
+
+export const LAIR = {
+  cave:   { label: 'cave', names: ['the Deep', 'the Hollow Dark', 'the Maw', 'the Weeping Caves', 'the Underway', 'the Long Dark', 'the Echoing Halls'], spill: ['wolf', 'wolf', 'bear'], color: '#3a3a44' },
+  barrow: { label: 'barrow', names: ['the Old King', 'the Nameless', 'the Drowned Lord', 'the Seven', 'the Bone Queen', 'the Last Shepherd'], spill: ['risen'], color: '#4a5a3a' },
+  ruin:   { label: 'ruin', names: [], spill: ['raider', 'raider', 'archer'], color: '#6a5a4a' },
+  den:    { label: 'den', names: ['the Wolf Den', 'Bone Hollow', 'the Howling Den', 'Gnawbone Hollow'], spill: ['wolf'], color: '#5a4a3a' },
+};
+const RELICS = [
+  { name: 'the Crown of Thorns', mood: 4 }, { name: 'the Bone Horn', mood: 3 }, { name: 'the Ashen Blade', mood: 3 }, { name: 'the Saint\'s Lamp', mood: 3, calm: 2 },
+  { name: 'the Black Mirror', mood: 2, curse: 1.5 }, { name: 'the Weeping Idol', mood: 1, curse: 2 }, { name: 'the Silver Bell', mood: 3, calm: 1.5 }, { name: 'the Iron Codex', mood: 2 },
+  { name: 'the Drowned Ring', mood: 2, curse: 1 }, { name: 'the Shepherd\'s Crook', mood: 3, calm: 1 },
+];
+export const relicDef = n => RELICS.find(r => r.name === n) || { name: n, mood: 2 };
+
+const far = (g, x, y, d) => g.colonies.every(c => !(c.alive || c.keepWasBuilt) || Math.hypot(c.cx - x, c.cy - y) > d);
+const open = (w, i) => w.tpass[i] && !w.cblock[i] && !w.bgrid[i] && w.terrain[i] !== T.WATER;
+
+export function lairById(g, id) { return (g.lairs || []).find(l => l.id === id) || null; }
+export function questById(g, id) { return (g.quests || []).find(q => q.id === id) || null; }
+
+// ---------------------------------------------------------------- making lairs
+export function addLair(g, kind, x, y, opts = {}) {
+  const lairs = g.lairs || (g.lairs = []);
+  if (lairs.some(l => Math.hypot(l.x - x, l.y - y) < 14)) return null;
+  const w = g.world;
+  const i = w.nearest(x, y, j => open(w, j), 6); if (i < 0) return null;
+  const K = LAIR[kind], used = new Set(lairs.map(l => l.name));
+  let name = opts.name;
+  if (!name) {
+    if (kind === 'barrow') name = `the Barrow of ${g.rng.pick(K.names.filter(n => !used.has(`the Barrow of ${n}`))) || 'the Forgotten'}`;
+    else name = g.rng.pick(K.names.filter(n => !used.has(n))) || K.names[0];
+  }
+  const loot = kind === 'cave' ? { stone: g.rng.int(40, 120), iron: g.rng.int(20, 70) }
+    : kind === 'barrow' ? { weapons: g.rng.int(3, 10), armor: g.rng.int(1, 5), iron: g.rng.int(10, 40) }
+    : kind === 'ruin' ? { wood: g.rng.int(30, 90), stone: g.rng.int(40, 120), iron: g.rng.int(10, 40), weapons: g.rng.int(2, 8) }
+    : { food: g.rng.int(30, 80) };
+  const relic = (kind === 'barrow' || kind === 'ruin' || (kind === 'cave' && g.rng.chance(0.35))) ? g.rng.pick(RELICS).name : null;
+  const L = { id: g.nextId++, kind, x: i % w.W, y: (i / w.W) | 0, name, danger: opts.danger ?? g.rng.int(15, 40), loot, relic, found: !!opts.found, cleared: false, clearedAt: 0, dead: 0, born: g.day };
+  lairs.push(L);
+  return L;
+}
+
+function initLairs(g) {
+  g.lairs = []; g.quests = [];
+  const w = g.world;
+  // caves where rock meets open ground, far from the first town
+  let n = 0;
+  for (let k = 0; k < 400 && n < 3; k++) {
+    const x = g.rng.int(8, w.W - 9), y = g.rng.int(8, w.H - 9), i = w.idx(x, y);
+    if (w.terrain[i] !== T.ROCK || !far(g, x, y, 70)) continue;
+    let rock = 0; for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.ROCK) rock++;
+    if (rock < 18) continue;
+    if (addLair(g, 'cave', x, y)) n++;
+  }
+  // an old barrow from before anyone remembers
+  for (let k = 0; k < 200; k++) {
+    const x = g.rng.int(10, w.W - 11), y = g.rng.int(10, w.H - 11), i = w.idx(x, y);
+    if (w.terrain[i] !== T.GRASS || !far(g, x, y, 60)) continue;
+    if (addLair(g, 'barrow', x, y, { danger: g.rng.int(25, 45) })) break;
+  }
+}
+
+// event hooks (called from dread.js, wild.js, beyond.js, colonist.js)
+export function graveyardTroubled(g, col) {
+  const G = col.graveyard; if (!G) return;
+  const L = addLair(g, 'barrow', G.x, G.y, { danger: 35, found: true, name: `the Barrow of ${col.name}` });
+  if (L) g.say(`The old graves of ${col.name} will not lie quiet. Folk begin to call the place ${L.name}, and keep away.`, 'warn', { x: L.x, y: L.y });
+}
+export function townForgotten(g, col) {
+  const L = addLair(g, 'ruin', col.cx, col.cy, { danger: 30, name: `the Ruins of ${col.name}` });
+  if (L && (col.graves || []).length >= 6) { L.kind = 'ruin'; L.danger += 15; }
+}
+export function packDen(g, x, y) { if (g.rng.chance(0.5)) addLair(g, 'den', x, y, { danger: 30 }); }
+export function brokeThrough(g, col, x, y) {
+  const w = g.world; let rock = 0;
+  for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.ROCK) rock++;
+  if (rock < 14 || !g.rng.chance(0.015)) return;
+  const L = addLair(g, 'cave', x, y, { danger: g.rng.int(30, 55), found: true });
+  if (L) g.say(`Miners of ${col.name} break through into a cavern that goes down and down. Cold air breathes out of it. They call it ${L.name}.`, 'warn', { x: L.x, y: L.y });
+}
+
+// ---------------------------------------------------------------- the lairs' lives
+function nearestTown(g, x, y, max = 110) {
+  let best = null, bd = max;
+  for (const c of g.colonies) { if (!c.alive || !c.keepWasBuilt) continue; const d = Math.hypot(c.cx - x, c.cy - y); if (d < bd) { bd = d; best = c; } }
+  return best;
+}
+
+function spill(g, L) {
+  const col = nearestTown(g, L.x, L.y); if (!col) return;
+  const K = LAIR[L.kind], n = Math.max(2, Math.round(1 + L.danger / 25));
+  g.within(col, () => {
+    const w = g.world;
+    g.ensureFlow(col, true);
+    const raid = { id: g.nextId++, col: col.id, name: `Things from ${L.name}`, kind: L.kind === 'barrow' ? 'horrors' : 'beasts', size: 0, alive: 0, start: g.tick, breakAt: L.kind === 'barrow' ? 0 : 0.35, maxDuration: DAY_TICKS, fleeing: false, list: [] };
+    let k = 0;
+    for (let j = 0; j < n; j++) {
+      let type = g.rng.pick(K.spill);
+      if (L.kind === 'cave' && L.danger >= 95 && j === 0 && g.rng.chance(0.3)) type = 'troll';
+      const i = w.nearest(L.x + g.rng.int(-2, 2), L.y + g.rng.int(-2, 2), q => w.tpass[q] && !w.cblock[q] && g.pf.dist[q] < 1e8, 8);
+      if (i < 0) continue;
+      g.spawnEnemy(type, (i % w.W) + 0.5, ((i / w.W) | 0) + 0.5, raid.id); raid.list.push(type); k++;
+    }
+    if (!k) return;
+    raid.size = raid.alive = k; g.raids.set(raid.id, raid);
+    const what = L.kind === 'barrow' ? `The dead come up out of ${L.name}` : L.kind === 'ruin' ? `Brigands who lair in ${L.name} come out raiding` : `Beasts pour out of ${L.name}`;
+    g.say(`${what}, ${k} of them, and make for ${col.name}.`, 'bad', { x: L.x, y: L.y });
+  });
+  L.danger = Math.max(0, L.danger - 30);
+  L.found = true;
+}
+
+function dailyLairs(g) {
+  // things the rest of the world left behind for us (to keep the imports one-way)
+  for (const col of g.colonies) {
+    if ((col.stirred || 0) >= 2 && !col.barrowMade) { col.barrowMade = true; graveyardTroubled(g, col); }
+    if (col.swallowed && !col.ruinMade) { col.ruinMade = true; townForgotten(g, col); }
+  }
+  for (const h of g.lairHints || []) if (h.kind === 'den') packDen(g, h.x, h.y);
+  g.lairHints = [];
+  for (const L of g.lairs) {
+    if (L.cleared) {
+      if (g.day - L.clearedAt > 24 && g.rng.chance(0.08)) { L.cleared = false; L.danger = 12; if (L.found) g.say(`Something has moved into the empty dark of ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
+      continue;
+    }
+    const omens = g.legacy && g.legacy.era === 'omens';
+    L.danger = Math.min(100, L.danger + ({ barrow: 0.8 + L.dead * 0.15, ruin: 0.7, cave: 0.55, den: 0.5 }[L.kind]) * (omens && L.kind === 'barrow' ? 1.6 : 1));
+  }
+}
+
+// ---------------------------------------------------------------- quests
+const busy = (g, c) => c.task && ['quest', 'escape', 'lost', 'fight', 'garrison', 'post'].includes(c.task.type);
+function postQuests(g) {
+  for (const col of g.colonies) {
+    if (!col.alive || !col.keepWasBuilt || col.alert || col.rout) continue;
+    if (g.quests.some(q => q.col === col.id && q.stage !== 'done')) continue;
+    if (g.tick - (col.questAt || -1e9) < DAY_TICKS * 3) continue;
+    const pop = g.popOf(col); if (pop < 16) continue;
+    let best = null, bs = 0;
+    for (const L of g.lairs) {
+      if (!L.found || L.cleared || g.quests.some(q => q.lair === L.id && q.stage !== 'done')) continue;
+      const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 110) continue;
+      const threat = L.danger >= 40 && nearestTown(g, L.x, L.y) === col ? L.danger : 0;
+      const greed = (L.relic ? 30 : 0) + Object.values(L.loot).reduce((a, b) => a + b, 0) / 8;
+      const s = (threat * 1.5 + greed) / (1 + d / 40);
+      if (s > bs && s > 12) { bs = s; best = L; }
+    }
+    if (!best) continue;
+    const people = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone && c.age >= 16 && c.age < 56 && c.hp > c.maxHp * 0.7 && c.id !== col.stewardId && !c.sick && !busy(g, c));
+    const score = c => c.skills.combat * 1.5 + (c.role === 'soldier' ? 6 : 0) + (c.traits.includes('brave') ? 5 : 0) + (c.hero ? 12 : 0) + (c.kills || 0) / 3 + (c.quests || 0) * 3 + (c.mood < 40 && c.age < 30 ? 3 : 0) + g.rng.range(0, 4);
+    people.sort((a, b) => score(b) - score(a));
+    const size = Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
+    if (size < 3 || people.length < size) continue;
+    const party = people.slice(0, size);
+    const inn = [...g.buildings.values()].find(b => b.type === 'inn' && b.built && b.col === col.id);
+    const keep = col.keepId ? g.buildings.get(col.keepId) : null;
+    const mx = inn ? inn.x + 1 : keep ? keep.x + 1 : col.cx, my = inn ? inn.y + 3 : keep ? keep.y + 4 : col.cy + 3;
+    // a sellsword drinking at the inn signs on
+    if (inn && g.rng.chance(0.5)) g.within(col, () => {
+      const s = g.spawnColonist(inn.x + 1, inn.y + 2.5, { age: g.rng.range(22, 40) });
+      if (s) { s.role = 'soldier'; s.skills.combat = Math.max(s.skills.combat, 9); party.push(s); g.say(`${s.name}, a sellsword drinking at ${inn.name}, signs on with them for a share.`, 'info', { x: inn.x, y: inn.y }); }
+    });
+    const q = { id: g.nextId++, col: col.id, lair: best.id, party: party.map(c => c.id), stage: 'gather', mx: Math.round(mx), my: Math.round(my), since: g.tick, round: 0, haul: null, lost: [] };
+    g.quests.push(q); col.questAt = g.tick;
+    for (const c of party) { if (c.inside) c.inside = null; c.task = { type: 'quest', q: q.id, t: 0 }; c.path = null; }
+    const why = best.danger >= 40 && nearestTown(g, best.x, best.y) === col ? `to put an end to what comes out of ${best.name}` : `to seek what lies in ${best.name}${best.relic ? ' (they say ' + best.relic + ' is down there)' : ''}`;
+    g.say(`${party.map(c => c.name.split(' ')[0]).join(', ')} of ${col.name} take up arms ${why}. They gather ${inn ? 'at ' + inn.name : 'by the keep'}.`, 'story', { x: q.mx, y: q.my });
+  }
+}
+
+const member = (g, id) => g.colonists.find(c => c.id === id && !c.dead && !c.gone) || null;
+function power(c) { return (10 + c.skills.combat * 2.2 + (c.role === 'soldier' ? 8 : 0) + (c.gear ? 10 : 0) + (c.hero ? 45 : 0)) * Math.max(0.3, c.hp / c.maxHp); }
+
+function stepQuest(g, q) {
+  const col = g.colonies[q.col], L = lairById(g, q.lair);
+  const party = q.party.map(id => member(g, id)).filter(Boolean);
+  const end = (msg, kind = 'story') => {
+    q.stage = 'done';
+    for (const c of party) if (c.task && c.task.type === 'quest') { c.task = null; c.path = null; c.delving = 0; }
+    if (msg) g.say(msg, kind, L ? { x: L.x, y: L.y } : null);
+  };
+  if (!col || !col.alive || !L) return end(null);
+  if (!party.length) {
+    if (q.stage !== 'return') { addDread(col, 8); return end(`No one comes back from ${L.name}. ${col.name} waits for days, and then stops waiting.`, 'death'); }
+    return end(null);
+  }
+  for (const c of party) if (!c.task || c.task.type !== 'quest' || c.task.q !== q.id) { q.party = q.party.filter(id => id !== c.id); }
+  const t = g.tick - q.since;
+  if (q.stage === 'gather') {
+    if (col.alert === 2) return end(`The party bound for ${L.name} stands down: ${col.name} needs every arm at home.`, 'info');
+    const ready = party.filter(c => Math.hypot(c.x - q.mx, c.y - q.my) < 3.5).length;
+    if (ready >= party.length || (t > 500 && ready >= 3)) { q.stage = 'march'; q.since = g.tick; }
+    else if (t > 1400) return end(`The party bound for ${L.name} never quite gathers; the venture is given up.`, 'info');
+    return;
+  }
+  if (q.stage === 'march') {
+    const there = party.filter(c => Math.hypot(c.x - L.x, c.y - L.y) < 3).length;
+    if (there >= party.length || (t > 900 && there >= 2)) {
+      q.stage = 'delve'; q.since = g.tick; q.round = 0;
+      for (const c of party) { c.delving = q.id; c.x = L.x; c.y = L.y; c.path = null; c.hunger = Math.max(c.hunger, 60); }
+      g.say(`The party from ${col.name} lights torches and goes down into ${L.name}.`, 'story', { x: L.x, y: L.y });
+      L.found = true;
+    } else if (t > 3000) return end(`The party bound for ${L.name} loses its way and turns back.`, 'info');
+    return;
+  }
+  if (q.stage === 'delve') {
+    if (t < (q.round + 1) * 70) return;
+    q.round++;
+    const P = party.reduce((a, c) => a + power(c), 0), D = 20 + L.danger * 2.2 + (L.kind === 'cave' ? 15 : 0);
+    // each round: someone may fall; the lair is pushed back
+    for (const c of party) {
+      const hurt = D / (D + P) * 0.5;
+      if (g.rng.chance(hurt)) {
+        c.hp -= c.maxHp * g.rng.range(0.15, 0.4);
+        if (c.hp <= c.maxHp * 0.05 || g.rng.chance(hurt * 0.25)) {
+          c.delving = 0; q.lost.push(c.name);
+          g.killUnit(c, null, `fell in ${L.name}`);
+          L.dead++;
+          if (L.kind === 'barrow') L.danger = Math.min(100, L.danger + 4);
+        }
+      }
+    }
+    L.danger = Math.max(0, L.danger - P / 18);
+    const alive = party.filter(c => !c.dead);
+    const broken = alive.length < 2 || alive.reduce((a, c) => a + c.hp / c.maxHp, 0) / alive.length < 0.35;
+    if (L.danger <= 0 || broken || q.round >= 9) {
+      const won = L.danger <= 0;
+      if (won) {
+        L.cleared = true; L.clearedAt = g.day; L.danger = 0;
+        q.haul = { ...L.loot, relic: L.relic || null };
+        for (const k in L.loot) L.loot[k] = Math.floor(L.loot[k] * 0.2);
+        L.relic = null;
+      } else q.haul = g.rng.chance(0.4) ? Object.fromEntries(Object.entries(L.loot).map(([k, v]) => [k, Math.floor(v * 0.25)])) : null;
+      q.won = won; q.stage = 'return'; q.since = g.tick;
+      for (const c of alive) { c.delving = 0; c.x = L.x + g.rng.range(-1, 1); c.y = L.y + g.rng.range(-1, 1); g.unstick(c); }
+      const lost = q.lost.length ? ` ${q.lost.join(', ')} ${q.lost.length > 1 ? 'do' : 'does'} not come up.` : '';
+      g.say(won ? `The party from ${col.name} comes up out of ${L.name} into the daylight. It is quiet down there now.${lost}` : `The party from ${col.name} flees ${L.name}, beaten.${lost}`, won ? 'good' : 'bad', { x: L.x, y: L.y });
+    }
+    return;
+  }
+  if (q.stage === 'return') {
+    const home = party.filter(c => rIn(col, c.x, c.y) < col.ringR).length;
+    if (home >= party.length || t > 3000) {
+      const h = q.haul || {};
+      const got = [];
+      for (const k of ['food', 'wood', 'stone', 'iron', 'weapons', 'armor']) if (h[k]) { col.res[k] = (col.res[k] || 0) + h[k]; got.push(`${h[k]} ${k}`); }
+      for (const c of party) {
+        c.quests = (c.quests || 0) + 1; c.skills.combat = Math.min(20, c.skills.combat + (q.won ? 2.5 : 1));
+        g.addThought(c, q.won ? `Came back from ${L.name}` : `What we saw in ${L.name}`, q.won ? 12 : -10, DAY_TICKS * 4);
+      }
+      if (h.relic) {
+        (col.relics || (col.relics = [])).push(h.relic);
+        const R = relicDef(h.relic);
+        g.say(`They bring home ${h.relic}. ${R.curse ? 'Those who look at it too long sleep badly.' : 'All of ' + col.name + ' comes out to see it.'}`, R.curse ? 'warn' : 'good', { x: col.cx, y: col.cy });
+        addDeed(g, col, `${party[0].name} and companions brought ${h.relic} out of ${L.name} in Year ${g.year}`);
+      }
+      if (q.won) {
+        for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, `${L.name} is cleared`, 6, DAY_TICKS * 2);
+        addDread(col, -8);
+      }
+      if (got.length) g.say(`The adventurers of ${col.name} are home${q.won ? ' in triumph' : ''}, with ${got.join(', ')}.`, 'info', { x: col.cx, y: col.cy });
+      return end(null);
+    }
+  }
+}
+
+// discovery: someone out and about stumbles on a lair
+function discover(g) {
+  for (const L of g.lairs) {
+    if (L.found) continue;
+    for (const c of g.colonists) {
+      if (c.dead || c.gone || Math.abs(c.x - L.x) > 7 || Math.abs(c.y - L.y) > 7) continue;
+      L.found = true;
+      const col = g.colonies[c.col];
+      const what = L.kind === 'cave' ? 'a cave mouth breathing cold air' : L.kind === 'barrow' ? 'an old barrow, its stone door ajar' : L.kind === 'den' ? 'a den littered with bones' : 'old walls where something lives';
+      g.say(`${c.name}${col ? ' of ' + col.name : ''} stumbles on ${what}: ${L.name}.`, 'story', { x: L.x, y: L.y });
+      break;
+    }
+  }
+}
+
+export function updateQuests(g) {
+  if (!g.lairs) initLairs(g);
+  if (g.tick % 20 === 17) for (const q of g.quests) if (q.stage !== 'done') stepQuest(g, q);
+  if (g.tick % 60 === 29) discover(g);
+  if (g.tick % 30 === 0) g.quests = g.quests.filter(q => q.stage !== 'done' || g.tick - q.since < DAY_TICKS);
+  const f = g.tick % DAY_TICKS;
+  if (f === 260) { dailyLairs(g); postQuests(g); relicsDaily(g); }
+  // the things in a festering lair come out in the night
+  if (f === Math.floor(DAY_TICKS * 0.76)) for (const L of g.lairs) if (!L.cleared && L.danger >= 70 && g.rng.chance((L.danger - 60) / 220)) spill(g, L);
+}
+
+function relicsDaily(g) {
+  for (const col of g.colonies) {
+    if (!col.alive || !col.relics || !col.relics.length) continue;
+    let mood = 0, d = 0;
+    for (const n of col.relics) { const R = relicDef(n); mood += R.mood; d += (R.curse || 0) - (R.calm || 0); }
+    if (d) addDread(col, d);
+    if (mood) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'Our relics', Math.min(8, mood), DAY_TICKS - 40);
+  }
+}
+
+// Director power: stir a lair at a point (wakes the nearest, or opens a new one there)
+export function stirLair(g, x, y) {
+  if (!g.lairs) initLairs(g);
+  let L = g.lairs.filter(l => Math.hypot(l.x - x, l.y - y) < 25).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  if (L) { L.cleared = false; L.danger = Math.min(100, L.danger + 40); L.found = true; return L; }
+  const w = g.world; const i = w.idx(Math.max(0, Math.min(w.W - 1, Math.round(x))), Math.max(0, Math.min(w.H - 1, Math.round(y))));
+  const kind = w.terrain[i] === T.ROCK || w.terrain[i] === T.ORE ? 'cave' : w.terrain[i] === T.FOREST ? 'den' : 'barrow';
+  L = addLair(g, kind, x, y, { danger: 55, found: true });
+  return L;
+}

@@ -101,6 +101,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   side raises a watch post there; a town full of graves builds a chapel. The land keeps a record too: dead towns
   crumble and the woods take them, old quarries flood into ponds, battlefields and burnt land come back rich, and
   overworked fields tire.
+- **Lairs and adventurers**: the wilds hide caves, old barrows, wolf dens and haunted ruins, and new ones come out of
+  what happens (miners break into a cavern, a fallen town's ruins fill with brigands, a troubled graveyard becomes a
+  barrow, starving wolves leave a den). Each lair grows more dangerous until its things spill out at night. A town
+  that knows of one raises a party of its boldest (a sellsword from the inn may sign on), and they go down: some
+  come back with stores, arms and relics (a few of them cursed), some do not come back at all.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

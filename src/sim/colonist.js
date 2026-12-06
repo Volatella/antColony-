@@ -9,6 +9,7 @@ import { dugOut } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
+import { questById, lairById, brokeThrough } from './quests.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -203,6 +204,7 @@ function updateNeeds(g, c) {
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
   if (c.breakUntil > g.tick) return;
+  if (tt === 'quest') { if (col.rout) endTask(g, c); return; } // adventurers keep to their venture (quests.js)
   // the town is routed: everyone but the soldiers runs (those safe inside a standing keep stay put)
   if (col.rout && c.role !== 'soldier' && tt !== 'escape' && tt !== 'lost' && !(c.inside && g.keep())) {
     if (c.inside) leaveBuilding(g, c);
@@ -470,7 +472,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -612,7 +614,7 @@ function runTask(g, c) {
         if (t.type === 'mine') c.skills.mining = Math.min(20, c.skills.mining + 0.02);
         plied(c, t.type === 'chop' ? 'wood' : 'mine', t.tx, t.ty);
         if (w.amount[t.i] <= 0) {
-          if (t.type === 'mine') dugOut(w, t.i);
+          if (t.type === 'mine') { dugOut(w, t.i); if (rIn(col, t.tx, t.ty) > col.ringR + 4) brokeThrough(g, col, t.tx, t.ty); }
           w.setTerrain(t.i, t.type === 'chop' ? T.GRASS : T.DIRT);
           (t.type === 'chop' ? col.chop : col.mine).delete(t.i);
           t.stage = 'carry'; releaseClaims(g, c);
@@ -793,6 +795,16 @@ function runTask(g, c) {
       }
       return;
     }
+    case 'quest': { // Phase 19: muster, march to the lair, come home (quests.js drives the stages)
+      if (c.inside) leaveBuilding(g, c);
+      const q = questById(g, t.q), L = q && lairById(g, q.lair);
+      if (!q || !L || q.stage === 'done') return endTask(g, c);
+      if (c.hunger < 25 || c.rest < 20) { c.hunger = Math.max(c.hunger, 60); c.rest = Math.max(c.rest, 50); } // provisions and camping on the road
+      if (q.stage === 'gather') { if (Math.hypot(c.x - q.mx, c.y - q.my) > 2.5) goTo(g, c, rectAt(q.mx, q.my, 1), 'qm' + q.id); return; }
+      if (q.stage === 'march') { if (Math.hypot(c.x - L.x, c.y - L.y) > 2) { const r = goTo(g, c, rectAt(L.x, L.y, 1), 'ql' + L.id); if (r === 'fail') { c.x += Math.sign(L.x - c.x) * 0.06; c.y += Math.sign(L.y - c.y) * 0.06; g.unstick(c); } } return; }
+      if (q.stage === 'return') { const k = g.keep(); if (k && rIn(col, c.x, c.y) > col.ringR - 3) goTo(g, c, rectB(k), 'k' + k.id); return; }
+      return;
+    }
     case 'lost': { // Phase 17: a terrified soul walks out into the night and does not come back
       if (c.inside) leaveBuilding(g, c);
       const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'lost' + t.tx + ',' + t.ty);
@@ -946,6 +958,7 @@ function runTask(g, c) {
 
 export function updateColonist(g, c) {
   c._g = g;
+  if (c.delving) { c.hunger = Math.max(30, c.hunger); c.rest = Math.max(40, c.rest); return; } // Phase 19: below ground (quests.js)
   updateNeeds(g, c);
   if (c.dead) return;
   if (c.cd > 0) c.cd--;

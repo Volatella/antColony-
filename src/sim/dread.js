@@ -174,7 +174,7 @@ function midnight(g) {
     // the old graves stir
     const graves = (col.graves || []).filter(q => !q.opened);
     if (D >= 60 && graves.length >= 6 && g.tick - (col.stirredAt || -1e9) > DAY_TICKS * 5 && g.rng.chance((D - 50) / 160 * (omens(g) ? 2 : 1) * (col.chapels ? 0.4 : 1))) {
-      col.stirredAt = g.tick;
+      col.stirredAt = g.tick; col.stirred = (col.stirred || 0) + 1;
       const n = Math.min(graves.length, g.rng.int(1, 2 + Math.floor(D / 40)));
       const first = g.rng.pick(graves);
       const near = graves.filter(q => Math.hypot((q.i % w.W) - (first.i % w.W), ((q.i / w.W) | 0) - ((first.i / w.W) | 0)) < 6).slice(0, n);

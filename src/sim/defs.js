@@ -103,6 +103,7 @@ export const POWERS = [
   { id: 'curse',     group: 'Mischief', name: 'Curse a Clan',    cost: 20, target: 'none',  key: '.', desc: 'Sickness sweeps the chosen (or strongest) clan\'s camp.' },
   { id: 'envoy',     group: 'Mischief', name: 'Send an Envoy',   cost: 12, target: 'none',  key: 'n', desc: 'A clan sends an envoy demanding tribute. Will the colony pay?' },
   { id: 'despair',   group: 'Mischief', name: 'Ill Omen',        cost: 10, target: 'none',  key: 'z', desc: 'Dread spreads. Mood falls.' },
+  { id: 'deep',      group: 'Mischief', name: 'Stir the Deep',   cost: 18, target: 'point', key: '`', desc: 'Wake the nearest lair (or open a new one where you touch): its danger swells, and the bold will want to go down after it.' },
   { id: 'smite',     group: 'Mischief', name: 'Smite',           cost: 3,  target: 'unit',  key: 'x', desc: 'Strike down a single creature.' },
   { id: 'found',     group: 'Realm',    name: 'Lead Settlers',   cost: 30, target: 'point', key: '0', desc: 'Guide settlers from the nearest large town to found a new settlement here.' },
   { id: 'sedition',  group: 'Realm',    name: 'Whisper Sedition', cost: 15, target: 'point', key: '[', desc: 'The settlement you touch grows restless: loyalty to its lord and goodwill toward its neighbours fall.' },
