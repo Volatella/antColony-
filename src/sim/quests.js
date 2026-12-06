@@ -24,6 +24,7 @@ export const LAIR = {
   barrow: { label: 'barrow', names: ['the Old King', 'the Nameless', 'the Drowned Lord', 'the Seven', 'the Bone Queen', 'the Last Shepherd'], spill: ['risen'], color: '#4a5a3a' },
   ruin:   { label: 'ruin', names: [], spill: ['raider', 'raider', 'archer'], color: '#6a5a4a' },
   den:    { label: 'den', names: ['the Wolf Den', 'Bone Hollow', 'the Howling Den', 'Gnawbone Hollow'], spill: ['wolf'], color: '#5a4a3a' },
+  camp:   { label: 'outlaw camp', names: ['the Greenwood', 'Thornhollow', 'the Hanged Oak', 'Wolfshead Wood', 'the Briars', "Outlaws' Hollow", 'the Broken Bough', 'Crowmoot'], spill: ['raider', 'raider', 'archer'], color: '#46603a' }, // Phase 27 (outlaw.js keeps its danger)
 };
 const RELICS = [
   { name: 'the Crown of Thorns', mood: 4 }, { name: 'the Bone Horn', mood: 3 }, { name: 'the Ashen Blade', mood: 3 }, { name: 'the Saint\'s Lamp', mood: 3, calm: 2 },
@@ -113,7 +114,7 @@ function spill(g, L) {
   g.within(col, () => {
     const w = g.world;
     g.ensureFlow(col, true);
-    const raid = { id: g.nextId++, col: col.id, name: `Things from ${L.name}`, kind: L.kind === 'barrow' ? 'horrors' : 'beasts', size: 0, alive: 0, start: g.tick, breakAt: L.kind === 'barrow' ? 0 : 0.35, maxDuration: DAY_TICKS, fleeing: false, list: [] };
+    const raid = { id: g.nextId++, col: col.id, name: `Things from ${L.name}`, kind: L.kind === 'barrow' ? 'horrors' : L.kind === 'camp' ? 'raid' : 'beasts', size: 0, alive: 0, start: g.tick, breakAt: L.kind === 'barrow' ? 0 : 0.35, maxDuration: DAY_TICKS, fleeing: false, list: [] };
     let k = 0;
     for (let j = 0; j < n; j++) {
       let type = g.rng.pick(K.spill);
@@ -123,8 +124,8 @@ function spill(g, L) {
       g.spawnEnemy(type, (i % w.W) + 0.5, ((i / w.W) | 0) + 0.5, raid.id); raid.list.push(type); k++;
     }
     if (!k) return;
-    raid.size = raid.alive = k; g.raids.set(raid.id, raid);
-    const what = L.kind === 'barrow' ? `The dead come up out of ${L.name}` : L.kind === 'ruin' ? `Brigands who lair in ${L.name} come out raiding` : `Beasts pour out of ${L.name}`;
+    raid.size = raid.alive = k; g.raids.set(raid.id, raid); L.spillRaid = raid.id;
+    const what = L.kind === 'barrow' ? `The dead come up out of ${L.name}` : L.kind === 'ruin' ? `Brigands who lair in ${L.name} come out raiding` : L.kind === 'camp' ? `Outlaws out of ${L.name} come raiding` : `Beasts pour out of ${L.name}`;
     g.say(`${what}, ${k} of them, and make for ${col.name}.`, 'bad', { x: L.x, y: L.y });
   });
   L.danger = Math.max(0, L.danger - 30);
@@ -141,11 +142,11 @@ function dailyLairs(g) {
   g.lairHints = [];
   for (const L of g.lairs) {
     if (L.cleared) {
-      if (g.day - L.clearedAt > 24 && g.rng.chance(0.08)) { L.cleared = false; L.danger = 12; if (L.found) g.say(`Something has moved into the empty dark of ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
+      if (L.kind !== 'camp' && g.day - L.clearedAt > 24 && g.rng.chance(0.08)) { L.cleared = false; L.danger = 12; if (L.found) g.say(`Something has moved into the empty dark of ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
       continue;
     }
     const omens = g.legacy && g.legacy.era === 'omens';
-    L.danger = Math.min(100, L.danger + ({ barrow: 0.8 + L.dead * 0.15, ruin: 0.7, cave: 0.55, den: 0.5 }[L.kind]) * (omens && L.kind === 'barrow' ? 1.6 : 1));
+    L.danger = Math.min(100, L.danger + ({ barrow: 0.8 + L.dead * 0.15, ruin: 0.7, cave: 0.55, den: 0.5, camp: 0 }[L.kind]) * (omens && L.kind === 'barrow' ? 1.6 : 1));
   }
 }
 
@@ -295,7 +296,7 @@ function discover(g) {
       if (c.dead || c.gone || Math.abs(c.x - L.x) > 7 || Math.abs(c.y - L.y) > 7) continue;
       L.found = true;
       const col = g.colonies[c.col];
-      const what = L.kind === 'cave' ? 'a cave mouth breathing cold air' : L.kind === 'barrow' ? 'an old barrow, its stone door ajar' : L.kind === 'den' ? 'a den littered with bones' : 'old walls where something lives';
+      const what = L.kind === 'cave' ? 'a cave mouth breathing cold air' : L.kind === 'barrow' ? 'an old barrow, its stone door ajar' : L.kind === 'den' ? 'a den littered with bones' : L.kind === 'camp' ? 'the smoke of a hidden camp' : 'old walls where something lives';
       g.say(`${c.name}${col ? ' of ' + col.name : ''} stumbles on ${what}: ${L.name}.`, 'story', { x: L.x, y: L.y });
       break;
     }
