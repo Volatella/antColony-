@@ -2,7 +2,7 @@ import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
-import { storeScore, growDaily } from './growth.js';
+import { storeScore, growDaily, homeWant } from './growth.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -236,6 +236,7 @@ export class Planner {
     const sd = this.streetDist(), span = Math.ceil(R * 1.25) + 1;
     const gates = col.ringPlan.filter(t => t.type === 'gate');
     const gateD = (x, y) => { let m = 99; for (const t of gates) m = Math.min(m, Math.abs(t.x - x) + Math.abs(t.y - y)); return m; };
+    const want = type === 'house' ? homeWant(g, col) : null; // cottages lean towards where the ill-housed work
     let best = null, bs = 1e9;
     for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
       const mx = x + def.w / 2 - 0.5, my = y + def.h / 2 - 0.5, rr = rIn(col, mx, my);
@@ -246,7 +247,7 @@ export class Planner {
       if (outer && front > 2) continue;
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
-      if (type === 'house') sc += Math.abs(rel - 0.6) * 2.2;
+      if (type === 'house') sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
       else if (type === 'storehouse') sc += storeScore(g, col, mx, my) + rel * 1.5;
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
@@ -451,7 +452,17 @@ export class Planner {
       // families live together: partner's or parent's home first
       const kin = [c.partner, ...c.parents].map(id => byId.get(id)).filter(k => k && k.home && cap.get(k.home) > 0);
       let pick = kin.length ? kin[0].home : 0;
-      if (!pick) for (const [id, n] of cap) { if (n <= 0) continue; const b = g.buildings.get(id); if (c.role === 'soldier' && b.type === 'barracks') { pick = id; break; } if (!pick && !(c.role !== 'soldier' && b.type === 'barracks' && everyone.length > 30)) pick = id; }
+      if (!pick) {
+        // otherwise the free bed nearest their work (soldiers: the barracks first)
+        let pd = 1e9;
+        for (const [id, n] of cap) {
+          if (n <= 0) continue; const b = g.buildings.get(id);
+          if (c.role === 'soldier' && b.type === 'barracks') { pick = id; break; }
+          if (c.role !== 'soldier' && b.type === 'barracks' && everyone.length > 30) continue;
+          const d = c.wx === undefined ? 0 : Math.hypot(b.x + 1 - c.wx, b.y + 1 - c.wy);
+          if (d < pd) { pd = d; pick = id; }
+        }
+      }
       if (!pick) for (const [id, n] of cap) if (n > 0) { pick = id; break; }
       if (pick) { c.home = pick; cap.set(pick, cap.get(pick) - 1); }
     }

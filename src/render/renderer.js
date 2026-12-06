@@ -1,5 +1,6 @@
 import { T } from '../sim/defs.js';
 import { ringPoint } from '../sim/shape.js';
+import { QUARTER } from '../sim/growth.js';
 import { RNG } from '../sim/rng.js';
 
 const TS = 16; // terrain cache pixels per tile
@@ -201,6 +202,11 @@ export class Renderer {
       const b = w.blood[w.idx(x, y)];
       if (b) { ctx.fillStyle = `rgba(110,10,10,${Math.min(0.6, b / 300)})`; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.25 + b / 600, 0, 7); ctx.fill(); }
     }
+    // spring floodwater over the low banks
+    if (w.flood) {
+      ctx.fillStyle = `rgba(60,108,160,${0.5 + Math.sin(g.tick * 0.05) * 0.06})`;
+      for (const i of w.flood.tiles) { const x = i % w.W, y = (i / w.W) | 0; if (x >= v.x0 && x <= v.x1 && y >= v.y0 && y <= v.y1) ctx.fillRect(x, y, 1, 1); }
+    }
     // footfall: the colony's trails, like an ant nest's scent paths (shown with the plan overlay)
     if (ui && ui.showPlan && w.foot) for (let y = v.y0; y <= v.y1; y++) for (let x = v.x0; x <= v.x1; x++) {
       const f = w.foot[w.idx(x, y)];
@@ -236,7 +242,7 @@ export class Renderer {
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (g.colonies.length > 1) this.drawLabels(ctx, z, ox, oy);
+    this.drawLabels(ctx, z, ox, oy);
     const flash = g.fx.find(f => f.type === 'lightning' && f.life > f.max - 4);
     if (flash) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, cv.width, cv.height); }
   }
@@ -289,9 +295,16 @@ export class Renderer {
       }
       case 'smithy': ctx.fillStyle = `rgba(255,${120 + Math.random() * 60 | 0},30,0.8)`; ctx.fillRect(x + 1.37, y + 0.2, 0.2, 0.15); break;
     }
+    if (b.derelict) { // an abandoned house: dark, roof falling in
+      ctx.fillStyle = 'rgba(30,26,22,0.45)'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(20,16,12,0.75)'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.3, y + 0.25); ctx.lineTo(x + 0.8, y + 0.9); ctx.lineTo(x + 0.6, y + 1.5); ctx.moveTo(x + 1.5, y + 0.4); ctx.lineTo(x + 1.2, y + 1.1); ctx.stroke();
+    } else if (b.trade && z >= 9 && QUARTER[b.trade]) { // what its folk do: a little sign by the door
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + w - 0.5, y + h - 0.5, 0.4, 0.4);
+      ctx.fillStyle = QUARTER[b.trade].color; ctx.fillRect(x + w - 0.45, y + h - 0.45, 0.3, 0.3);
+    }
     if (b.upgradeTo) { ctx.strokeStyle = 'rgba(140,200,255,0.8)'; ctx.lineWidth = lw; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2); }
     if (b.decon) { ctx.strokeStyle = 'rgba(255,80,60,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.2); ctx.lineTo(x + w - 0.2, y + h - 0.2); ctx.moveTo(x + w - 0.2, y + 0.2); ctx.lineTo(x + 0.2, y + h - 0.2); ctx.stroke(); }
-    if (b.hp < b.maxHp * 0.98 && !b.crop) {
+    if (b.hp < b.maxHp * 0.98 && !b.crop && !b.derelict) {
       const p = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y - 0.22, w, 0.14);
       ctx.fillStyle = p > 0.5 ? '#7bd06b' : p > 0.25 ? '#e6c040' : '#e04a3a'; ctx.fillRect(x, y - 0.22, w * p, 0.14);
@@ -456,7 +469,7 @@ export class Renderer {
   drawLabels(ctx, z, ox, oy) {
     const g = this.g, cv = this.canvas;
     ctx.font = `bold ${Math.round(Math.max(11, Math.min(16, z * 1.2)))}px sans-serif`; ctx.textAlign = 'center';
-    for (const col of g.colonies) {
+    for (const col of g.colonies.length > 1 ? g.colonies : []) {
       if ((!col.alive && !col.keepWasBuilt) || col.resettled !== undefined) continue;
       const sx = (col.cx + 0.5) * z + ox, sy = (col.cy - (z > 12 ? 2.4 : 3)) * z + oy;
       if (sx < -100 || sy < -30 || sx > cv.width + 100 || sy > cv.height + 30) continue;
@@ -472,6 +485,16 @@ export class Renderer {
       if (sx < -80 || sy < -20 || sx > cv.width + 80 || sy > cv.height + 20) continue;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(h.name, sx, sy);
       ctx.fillStyle = '#e8dcc0'; ctx.fillText(h.name, sx, sy);
+    }
+    // quarters: named by what their folk do, in that trade's colour, only when close enough to read streets
+    if (z >= 7) {
+      ctx.font = `${Math.round(Math.max(9, Math.min(12, z * 0.8)))}px sans-serif`;
+      for (const col of g.colonies) for (const q of col.quarters || []) {
+        const sx = (q.x + 0.5) * z + ox, sy = (q.y + 0.5) * z + oy;
+        if (sx < -80 || sy < -20 || sx > cv.width + 80 || sy > cv.height + 20) continue;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(q.name, sx, sy);
+        ctx.fillStyle = (QUARTER[q.trade] || {}).color || '#ddd'; ctx.fillText(q.name, sx, sy);
+      }
     }
     ctx.textAlign = 'start';
   }
@@ -728,6 +751,22 @@ export class Renderer {
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = lw; ctx.strokeRect(h.x, h.y, 1, 1);
     }
+  }
+
+  // a still of the whole map (1 px per tile, terrain and buildings, no people) for the time-lapse
+  snapshot() {
+    const g = this.g, w = g.world, c = document.createElement('canvas');
+    c.width = w.W; c.height = w.H;
+    const x = c.getContext('2d');
+    this.mctx.putImageData(this.miniImg, 0, 0);
+    x.drawImage(this.mini, 0, 0);
+    for (const b of g.buildings.values()) {
+      if (!b.built) continue;
+      x.fillStyle = b.crop ? (b.crop.planted ? '#c9a040' : '#8a6a3a') : b.def.wall ? '#ddd' : b.derelict ? '#6a5a4a' : b.trade && QUARTER[b.trade] ? QUARTER[b.trade].color : '#e0b080';
+      x.fillRect(b.x, b.y, b.def.w, b.def.h);
+    }
+    if (w.flood) { x.fillStyle = 'rgba(60,108,160,0.75)'; for (const i of w.flood.tiles) x.fillRect(i % w.W, (i / w.W) | 0, 1, 1); }
+    return c;
   }
 
   renderMinimap(mcanvas) {

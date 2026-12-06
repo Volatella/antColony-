@@ -7,6 +7,7 @@ import { settlementTitle, relation, warBetween, bondsOf } from '../sim/settlemen
 import { SPECS } from '../sim/specs.js';
 import { ERAS } from '../sim/legacy.js';
 import { SCENARIOS, goalList } from '../sim/scenarios.js';
+import { tradeOf, QUARTER } from '../sim/growth.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -311,6 +312,8 @@ export class UI {
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
         <span>Houses / halls / storehouses</span><span>${cnt('house')} / ${cnt('hall')} / ${cnt('storehouse')}</span>
+        ${(col.quarters || []).length ? `<span>Quarters</span><span>${col.quarters.map(q => esc(q.name)).join(', ')}</span>` : ''}
+        ${bl.some(b => b.derelict) ? `<span>Empty houses</span><span>${bl.filter(b => b.derelict).length} <span class="muted">(falling in)</span></span>` : ''}
         ${bl.some(b => b.farmstead) ? `<span>Farmsteads</span><span>${bl.filter(b => b.farmstead).length}${(col.hamlets || []).length ? ' <span class="muted">(hamlets: ' + col.hamlets.map(h => esc(h.name)).join(', ') + ')</span>' : ''}</span>` : ''}
         ${col.bridge && col.bridge.length ? `<span>Bridge</span><span>${col.bridge.length} span${col.bridge.length > 1 ? 's' : ''} to go</span>` : ''}
         <span>Barracks / infirmary / smithy</span><span>${cnt('barracks')} / ${cnt('infirmary')} / ${cnt('smithy')}</span>
@@ -420,7 +423,7 @@ export class UI {
       <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
       <h3 class="sec">Thoughts</h3>${s.thoughts.length ? s.thoughts.map(t => `<div class="thought"><span>${esc(t.text)}${t.stack > 1 ? ' ×' + t.stack : ''}</span><span class="${t.mood >= 0 ? 'p' : 'n'}">${t.mood > 0 ? '+' : ''}${t.mood}</span></div>`).join('') : '<div class="muted">nothing in particular</div>'}
       <h3 class="sec">Family & friends</h3>${this.social(s)}
-      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}</span><span>Arrived</span><span>day ${s.arrived}</span></div>
+      <div class="kv"><span>Kills</span><span>${s.kills}</span><span>Home</span><span>${home ? home.def.name : 'none'}${home ? (g.colony.quarters || []).filter(q => Math.hypot(q.x - home.x, q.y - home.y) < 9).map(q => ' in ' + esc(q.name)).slice(0, 1).join('') : ''}</span><span>Trade</span><span>${tradeOf(s) ? QUARTER[tradeOf(s)].label.replace(/s$/, '') : '<span class="muted">none yet</span>'}</span><span>Arrived</span><span>day ${s.arrived}</span></div>
       <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="follow">Follow</button><button data-act="hero">Anoint (25)</button><button data-act="smite">Smite (3)</button></div>`;
     } else if (s.kind === 'enemy') {
       const raid = g.raids.get(s.raid);

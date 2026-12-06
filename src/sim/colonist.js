@@ -4,7 +4,7 @@ import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
-import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross } from './growth.js';
+import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied } from './growth.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -322,7 +322,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       if (defensiveOnly) continue;
       if (!b.crop.planted && !winter) consider(P.farm * (hungry ? 2.5 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
       else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
-    } else if (b.hp < b.maxHp * 0.8 && g.tick - (b.lastHit || -999) > 60) {
+    } else if (b.hp < b.maxHp * 0.8 && !b.derelict && g.tick - (b.lastHit || -999) > 60) {
       consider(P.repair * (b.def.wall ? 1.3 : 1) * (1.2 - b.hp / b.maxHp) / (1 + d / 14), { type: 'repair', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     } else if (b.def.research && !defensiveOnly && col.tech.done.length < 9) {
       consider((P.research || 0.7) * skillF(c.skills.craft) / (1 + d / 14), { type: 'research', bid: b.id, key, cap: 2, tx: ctr.x, ty: ctr.y });
@@ -485,7 +485,7 @@ function runTask(g, c) {
         b.progress += sp; b.hp = Math.max(b.hp, b.maxHp * (0.1 + 0.9 * b.progress / b.def.work));
         c.skills.build = Math.min(20, c.skills.build + 0.002);
         if (g.tick % 12 === 0) g.addFx('dust', b.x + g.rng.next() * b.def.w - 0.5, b.y + g.rng.next() * b.def.h - 0.5, 14);
-        if (b.progress >= b.def.work) { g.completeBuilding(b); endTask(g, c); }
+        if (b.progress >= b.def.work) { plied(c, 'build', b.x, b.y, 2); g.completeBuilding(b); endTask(g, c); }
       } else if (t.type === 'repair') {
         b.hp = Math.min(b.maxHp, b.hp + 2.5 * sp);
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
@@ -506,7 +506,7 @@ function runTask(g, c) {
         t.work = (t.work || 0) + sp;
         c.skills.craft = Math.min(20, c.skills.craft + 0.002);
         if (g.tick % 20 === 0) g.addFx('spark', b.x + 1, b.y + 1, 10);
-        if (t.work >= 160) { if (t.armor) col.res.armor = (col.res.armor || 0) + 1; else col.res.weapons++; endTask(g, c); }
+        if (t.work >= 160) { plied(c, 'craft', b.x, b.y, 2); if (t.armor) col.res.armor = (col.res.armor || 0) + 1; else col.res.weapons++; endTask(g, c); }
       }
       return;
     }
@@ -522,12 +522,12 @@ function runTask(g, c) {
       }
       t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants);
       c.skills.plants = Math.min(20, c.skills.plants + 0.002);
-      if (t.type === 'sow' && t.work > 22) { b.crop.planted = true; b.crop.growth = 0; endTask(g, c); }
+      if (t.type === 'sow' && t.work > 22) { plied(c, 'farm', b.x, b.y); b.crop.planted = true; b.crop.growth = 0; endTask(g, c); }
       if (t.type === 'harvest' && t.work > 28) {
         if (!b.crop.planted || b.crop.growth < 1) return endTask(g, c);
         const fert = w.terrain[w.idx(b.x, b.y)] === T.FERTILE;
         const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40) * (hasTech(g, 'agriculture') ? 1.3 : 1));
-        b.crop.planted = false; b.crop.growth = 0;
+        b.crop.planted = false; b.crop.growth = 0; plied(c, 'farm', b.x, b.y);
         c.carry = { type: 'food', n }; t.stage = 'carry';
         releaseClaims(g, c);
       }
@@ -554,6 +554,7 @@ function runTask(g, c) {
         const rtype = t.type === 'chop' ? 'wood' : (ter === T.ORE ? 'iron' : 'stone');
         c.carry = c.carry ? { type: rtype, n: c.carry.n + take } : { type: rtype, n: take };
         if (t.type === 'mine') c.skills.mining = Math.min(20, c.skills.mining + 0.02);
+        plied(c, t.type === 'chop' ? 'wood' : 'mine', t.tx, t.ty);
         if (w.amount[t.i] <= 0) {
           w.setTerrain(t.i, t.type === 'chop' ? T.GRASS : T.DIRT);
           (t.type === 'chop' ? col.chop : col.mine).delete(t.i);
@@ -589,6 +590,7 @@ function runTask(g, c) {
       if (!b || !b.built) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') { enterBuilding(g, c, b, false); t.stage = 'work'; } else if (r === 'fail') markUnreachable(g, c, t.key); return; }
       addResearch(g, 0.028 * workSpeed(c) * skillF(c.skills.craft));
+      if (t.t % 200 === 0) plied(c, 'craft', b.x, b.y);
       c.skills.craft = Math.min(20, c.skills.craft + 0.002);
       if (t.t > 700 || c.hunger < 25 || c.rest < 15) { leaveBuilding(g, c); endTask(g, c); }
       return;
