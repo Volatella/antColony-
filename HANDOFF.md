@@ -624,7 +624,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     sent cultists out before meals and the founder starved; rites now wait for food. Saves identical; old saves load.
 
 - [x] **Phase 22: The wyrm, and two old gaps closed**. `src/sim/wyrm.js` (imports defs, quests, dread, legacy, market).
-  - **Waking**: daily (tick 340), each uncleared cave counts days at danger ≥ 95 (`L.full`); at ≥ 4, 25% a day, if
+  - **Waking**: daily (tick 340), each uncleared cave adds up the days it spends at danger ≥ 80 (`L.full`, never reset; spills keep
+    knocking caves back below 95, so a consecutive count never filled); at ≥ 8, 20% a day, if
     no wyrm lives and none died in the last 20 days, it wakes (`g.wyrm`, one at a time). The lair gets a hoard
     (+140 iron, 80 stone, 12 weapons, 6 armor, a relic), stays at danger ≥ 80 while it lives, and is labelled
     "X, lair of Name". Towns within 160: dread +8.

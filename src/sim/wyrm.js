@@ -128,8 +128,8 @@ function daily(g) {
   }
   for (const L of g.lairs || []) {
     if (L.kind !== 'cave' || L.cleared) { L.full = 0; continue; }
-    L.full = L.danger >= 95 ? (L.full || 0) + 1 : 0;
-    if (L.full >= 4 && g.rng.chance(0.25) && g.day - ((g.wyrmsSlain || []).slice(-1)[0]?.day ?? -99) > 20) { wakeWyrm(g, L); return; }
+    if (L.danger >= 80) L.full = (L.full || 0) + 1; // days the cave has festered (they add up)
+    if (L.full >= 8 && g.rng.chance(0.2) && g.day - ((g.wyrmsSlain || []).slice(-1)[0]?.day ?? -99) > 20) { wakeWyrm(g, L); return; }
   }
 }
 
