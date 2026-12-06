@@ -5,6 +5,7 @@ import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
 import { isFishingSpot } from './wild.js';
 import { beyondDaily } from './beyond.js';
+import { extraWells, wellWant, maybeSlate } from './firelore.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -253,7 +254,7 @@ export class Planner {
     const sd = this.streetDist(), span = Math.ceil(R * 1.25) + 1;
     const gates = col.ringPlan.filter(t => t.type === 'gate');
     const gateD = (x, y) => { let m = 99; for (const t of gates) m = Math.min(m, Math.abs(t.x - x) + Math.abs(t.y - y)); return m; };
-    const want = type === 'house' ? homeWant(g, col) : null; // cottages lean towards where the ill-housed work
+    const want = type === 'house' ? homeWant(g, col) : type === 'well' ? wellWant(col) : null; // cottages lean towards where the ill-housed work
     let best = null, bs = 1e9;
     for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
       const mx = x + def.w / 2 - 0.5, my = y + def.h / 2 - 0.5, rr = rIn(col, mx, my);
@@ -269,6 +270,7 @@ export class Planner {
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
+      else if (type === 'well' && want) sc += rel * 0.5 + Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.12; // dug where the houses burned
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
       else sc += rel * 1.5;
       sc += (((x * 73856093) ^ (y * 19349663) ^ (g.tick * 83492791)) >>> 0) % 1000 / 700; // a little disorder
@@ -282,6 +284,7 @@ export class Planner {
     for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop && b.col === col.id) g.removeBuilding(b); }
     const b = g.addBuilding(type, x, y, false);
     if (outer) b.suburb = true;
+    maybeSlate(g, col, b);
     return b;
   }
   fits(type, x, y, R, minR = 0) {
@@ -325,7 +328,7 @@ export class Planner {
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
-    if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
+    if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) + extraWells(col) && !pending('well')) wants.push(['well', 1.1]);
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
     if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
     if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);

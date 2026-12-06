@@ -35,6 +35,7 @@ import { updateOutlaws } from './outlaw.js';
 import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
+import { onBurnedDown, fireLoreDaily } from './firelore.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -300,6 +301,7 @@ export class Game {
       this.addFx('debris', b.x + b.def.w / 2 - 0.5, b.y + b.def.h / 2 - 0.5, 40, { size: Math.max(b.def.w, b.def.h) });
       if (b.type === 'keep' && b.id === this.colony.keepId) { this.say(`The Keep of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
       else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
+      if (this.tick - (b.burning || -99) < 30 && b.built) onBurnedDown(this, this.colony, b);
       if (b.type === 'storehouse' && this.tick - (b.burning || -99) < 30) { const r = this.colony.res; const lw = Math.floor(r.wood * 0.15), lf = Math.floor(r.food * 0.1); r.wood -= lw; r.food -= lf; this.say(`The flames consumed ${lw} wood and ${lf} food.`, 'bad'); }
     }
   }
@@ -489,6 +491,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
+    if (this.tick % DAY_TICKS === 47) fireLoreDaily(this);
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); updateRout(this, col); }
     this.use(cap);

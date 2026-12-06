@@ -83,7 +83,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   buildings. Powers: Wildfire, Rainstorm, Drought, Blizzard; lightning and meteors ignite. Storyteller can start
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
-  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
+  Left over: (done later: storehouse stock loss; colonists flee the flames.)
 - [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
   partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
   family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
@@ -921,6 +921,20 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
+
+- [x] **Fire lore and fleeing the flames** (not a numbered phase)
+  - **Fleeing the flames**: a colonist scorched by fire (`c.scorched`, set in fire.js) drops whatever they were
+    doing, even a breakdown, and runs (task `outfire`, "Escaping the flames!") to the nearest walkable tile with no
+    heat, preferring tiles with few burning neighbours and upwind (`coolGround` in colonist.js); −5 "Caught in the
+    flames" at most once a day. Closes the Phase 2 left-over "no burning-unit panic".
+  - **Fire lore** (`src/sim/firelore.js`): every non-wall building that burns down leaves a scar (`col.burns`, last
+    10, forgotten after 40 days) and +1 `col.fireLore` (cap 8, −0.1 a day). From lore 2: the town says so in the
+    chronicle, wants up to 2 extra wells (`extraWells`, lore/2) and places them near the newest scar (`wellWant` in
+    `placeInner`), and new cottages get slate roofs (`b.slate`, −6 stone, needs 30) which take 0.35× fuel; once a
+    town has raised one (`col.slateHabit`) it keeps doing so. Renderer: slate houses use the hall's grey roof
+    (`bodyVariant` 's').
+  - A/B 8 seeds × 30 days vs main: 909 vs 752 alive, 23 vs 20 towns, burn deaths 4 vs 10 (most of the pop gap is
+    chaotic divergence; no regression). Saves round-trip; browser loads with no errors.
 
 ## Known gaps / ideas backlog
 

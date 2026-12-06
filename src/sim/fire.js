@@ -21,7 +21,7 @@ export class Fire {
       const b = g.buildings.get(bid);
       if (b) {
         if (b.crop) return b.crop.planted ? (g.weather.def.dry ? 0.9 : 0.55) : 0.02;
-        if (b.def.flammable) return b.built ? b.def.flammable : b.def.flammable * 0.5;
+        if (b.def.flammable) return (b.built ? b.def.flammable : b.def.flammable * 0.5) * (b.slate ? 0.35 : 1);
         return 0;
       }
     }
@@ -78,7 +78,7 @@ export class Fire {
       } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
       // scorch anyone standing in it
       if (h > 90) {
-        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) g.damageUnit(c, 1.5, null, 'burned alive'); });
+        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { c.scorched = g.tick; g.damageUnit(c, 1.5, null, 'burned alive'); } });
         g.near(g.ehash, x, y, 0.7, e => g.damageUnit(e, 1.5, null));
       }
       // spread

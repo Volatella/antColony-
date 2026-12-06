@@ -53,7 +53,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Invaders** follow a flow field toward the keep, weighing a detour against bashing through a wall, trample crops,
   shoot defenders off towers, and break and flee when their warband is shattered.
 - **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through
-  forests, fields and wooden walls; colonists form bucket lines, faster near wells. Fire archers target palisades.
+  forests, fields and wooden walls; colonists form bucket lines, faster near wells; anyone caught in the flames runs for
+  cool ground. A town that has burned remembers: it digs wells where its houses burned and roofs new cottages with slate. Fire archers target palisades.
 - **Research & war engines**: scholars at libraries study technologies chosen by the threats the colony has faced.
   Ballistics and gunpowder turn towers into ballista and cannon towers; spike traps line the approaches; earthworks
   dig a ditch that slows attackers; plate armor, dressed stone, fortification, crop rotation and herbal medicine
