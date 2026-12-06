@@ -195,7 +195,7 @@ export class Director {
       case 'fertility': { g.colony.fertilityUntil = g.tick + DAY_TICKS * 4; g.say(pre + 'A fertile season. Cradles are being carved.', 'good'); return true; }
       case 'discord': { discord(g); g.say(pre + 'Old grudges flare across the colony.', 'bad'); return true; }
       case 'prophet': {
-        const sp = this.edgeSpawn(t.x !== undefined ? t : null); if (!sp) return false;
+        const sp = this.walkIn(this.edgeSpawn(t.x !== undefined ? t : null)); if (!sp) return false;
         const hope = g.rng.chance(0.5);
         const c = g.spawnColonist(sp.x, sp.y, { age: g.rng.range(35, 60), prophet: hope ? 'hope' : 'doom' });
         c.name = 'Prophet ' + c.name.split(' ')[0];
@@ -290,6 +290,16 @@ export class Director {
     g.say(`${pre}The clans have buried their feuds to break the growing realm. A Great Host marches on ${towns.map(t => t.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}!`, 'bad');
     towns.forEach((t, k) => g.within(t, () => this.raid({ clan: clans[k % clans.length], fixed: true }, Math.round(this.raidPoints(k ? 1.2 : 1.8) * scale), k ? 'raid' : 'siege', '')));
     return true;
+  }
+
+  // newcomers on foot are first seen on the road a little way out, on the side they came from: a path from the map's
+  // edge can be longer than a colonist can plan (pathfinder.js caps the search), and they would stand there and starve
+  walkIn(sp) {
+    if (!sp) return null;
+    const g = this.g, w = g.world, col = g.colony, a = Math.atan2(sp.y - col.cy, sp.x - col.cx);
+    const d = Math.min(Math.hypot(sp.x - col.cx, sp.y - col.cy), col.ringR + 30);
+    const i = w.nearest(Math.round(col.cx + Math.cos(a) * d), Math.round(col.cy + Math.sin(a) * d), j => w.tpass[j] && !w.cblock[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 20);
+    return i < 0 ? sp : { x: i % w.W, y: (i / w.W) | 0 };
   }
 
   edgeSpawn(t) {
@@ -491,11 +501,11 @@ export class Director {
 
   migrants(t, n, auto, pre = '') {
     const g = this.g;
-    const sp = this.edgeSpawn(t && t.x !== undefined ? t : null);
+    const sp = this.walkIn(this.edgeSpawn(t && t.x !== undefined ? t : null));
     if (!sp) return false;
     const names = [];
     for (let k = 0; k < n; k++) {
-      const i = g.world.nearest(sp.x + g.rng.int(-2, 2), sp.y + g.rng.int(-2, 2), j => !g.world.cblock[j], 6);
+      const i = g.world.nearest(sp.x + g.rng.int(-2, 2), sp.y + g.rng.int(-2, 2), j => !g.world.cblock[j] && g.world.tpass[j] && g.pf.dist[j] < 1e8, 6);
       if (i < 0) continue;
       const c = g.spawnColonist(i % g.world.W, (i / g.world.W) | 0);
       names.push(c.name.split(' ')[0]);
