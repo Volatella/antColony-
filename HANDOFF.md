@@ -882,5 +882,37 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     alarm (2 skips, any alert); now only siege/war/hunger skip and 3 skips forget, and none were forgotten. 1–5
     customs a town, 1–3 carried to daughters per run, Founding Days kept 2–3 times.
 
+- [x] **Beyond the walls, raids from lairs, corpse heaps** (user requests: more reasons to travel beyond the walls;
+  inns on roads; unburied piles much more of a threat; raids mostly from dungeons, so clearing them matters; raids
+  from the graveyards of ruined towns).
+  - **Raids muster at lairs** (`musterLair` / `mustered` in quests.js, used by `Director.raid`): clan raids gather in
+    a ruin, outlaw camp or cave within 150 tiles (but at least ringR + 35 out), beasts in a den or cave. Weighted by
+    danger / distance; a lair that mustered rests 4 days. The host is ×(0.6 + danger/200) of its points; the lair
+    spends 12 danger and is found ("Scouts … follow the trail back"). The host waits at the lair (`e.muster`,
+    unseen, 45–65% of a day scaled by nearness) before it marches, so close lairs don't cut the warning short. With no
+    lair in reach a raid comes from the map edge at ×0.85. Wyverns and point-targeted raids are unchanged.
+    `newLairs` (6% a day while fewer than 2 + towns live lairs): a cave in rock or an old fort (ruin; names "the Old
+    Fort", "the Broken Tower", …) 60+ tiles from towns. Tests: 80–100% of raids now come out of lairs.
+  - **Graves of fallen towns**: 2 days after a town falls (not merged), a graveyard with ≥ 3 graves becomes a barrow
+    lair "the Graves of X" (danger 25 + 2/grave, found), spilling risen like any barrow.
+  - **Corpse heaps** (dread.js `piles`: ≥ 3 bodies within 4 tiles, lying ≥ 0.3 days): at midnight a heap near a
+    town rises together (min(0.85, 0.07 × n × dread/omens) → up to 3 + n/2 risen at once, bypassing the 3-a-night
+    cap), or with ≥ 4 bodies draws carrion wolves (6% × n: 1 + n/2 wolves raid the town, and gnaw 2 bodies away).
+    Single bodies rise 35% more per neighbour. Dawn: a heap within ringR + 30 gives −(2 + n) "The stench of the
+    unburied dead" (to −10) and dread +n (to 8); lying bodies count ×1.2 (cap 10). Plague: rot counts any body
+    lying 0.6 days within ringR + 25, chance min(0.55, 0.06 n), infecting up to 3. Burial prefers heaps
+    (`b.heap`, +30% a neighbour). Test: a heap of 6 left out of reach: 4 rose together the first night, 29 sick.
+  - **Inns on roads**: `roadside` in beyond.js picks the fitting spot within 5 of the busiest road tile whose
+    footprint is off the road and whose edge runs along it. Tests: every inn built at distance 1 from the road.
+  - **Outings** (`src/sim/outings.js`, task `outing`): an idle grown-up (fed, rested, healthy, no alarm; 7%, soldiers
+    2%) may go: to the nearest inn within 70 in the evening (+6, 1 food; 8% hears of a hidden lair), to a kinsman's
+    grave (+3, eases grief), down to the water with their partner (+6, opinion +4 both ways), into the woods for
+    herbs when people are sick (the two sickest −0.18 sickness), for berries in summer and autumn (+4 food), or along
+    the road to kin in another town within 140 (+7, them +5, town relation +0.5). Tests: 50–150 outings a run, some
+    caught out after dark (a few died out there).
+  - A/B vs main (60 days): seeds 1–6, 9–14 even or better on 10 of 13 after tuning; first cuts collapsed seeds
+    (closer raids with no warning → muster wait; one lair sending host after host → 4-day rest; rot fever too
+    strong → capped). Saves round-trip with outings and musters; old saves load.
+
 ## Known gaps / ideas backlog
 

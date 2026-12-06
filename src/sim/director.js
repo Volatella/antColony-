@@ -5,7 +5,7 @@ import { findSite, launchSettlers, addRelation, declareWar, endWar, warBetween, 
 import { pickClan, clanPoints, clanExtras, noteRaid, clanEdge, clanTitle, liveClans, sendEnvoy, onTruce } from './factions.js';
 import { eraMul, eraEvent } from './legacy.js';
 import { wed, sendRelief, defenders, breakBonds } from './diplomacy.js';
-import { stirLair, addLair } from './quests.js';
+import { stirLair, addLair, musterLair, mustered } from './quests.js';
 import { houseNote } from './market.js';
 import { foundCult } from './cult.js';
 import { wakeWyrm } from './wyrm.js';
@@ -372,7 +372,16 @@ export class Director {
         return g.within(target, () => this.raid({ ...(t || {}), clan, fixed: true }, Math.round(points * scale), kind, pre));
       }
     }
-    const sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null);
+    // most raids muster at a lair near the town (quests.js); with none near, only a weaker band comes from far off
+    const lair = !(t && t.x !== undefined) && kind !== 'wyverns' ? musterLair(g, g.colony, kind) : null;
+    let sp = null;
+    if (lair) {
+      const w = g.world; g.ensureFlow(g.colony, true);
+      const i = w.nearest(lair.x, lair.y, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 12);
+      if (i >= 0) { sp = { x: i % w.W, y: (i / w.W) | 0 }; points = Math.round(points * (0.6 + lair.danger / 100 * 0.5)); }
+    }
+    const fromLair = !!sp;
+    if (!sp) { sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null); if (!(t && t.x !== undefined) && kind !== 'wyverns') points = Math.round(points * 0.85); }
     if (!sp || room <= 0) return false;
     let list;
     const fireA = g.day >= 8 ? 14 : 0;
@@ -393,6 +402,12 @@ export class Director {
     g.raids.set(raid.id, raid);
     if (clan) noteRaid(g, clan, raid);
     this.spawnGroup(sp, list, raid, clan);
+    if (fromLair) {
+      // a host gathers at its lair before it marches: the town hears of it, but the bell rings only when they come
+      raid.lair = lair.id; mustered(g, lair, g.colony, name);
+      const wait = Math.round(DAY_TICKS * g.rng.range(0.45, 0.65) * Math.max(0, 1 - Math.hypot(lair.x - g.colony.cx, lair.y - g.colony.cy) / 160));
+      if (wait > 60) { for (const e of g.enemies) if (e.raid === raid.id) { e.muster = g.tick + wait; e.unseen = true; } raid.start = g.tick + wait; }
+    }
     const dir = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][((Math.round(Math.atan2(sp.y - g.colony.cy, sp.x - g.colony.cx) / (Math.PI / 4)) % 8) + 8) % 8];
     const extra = list.includes('chieftain') ? ` ${raid.chief} rides at their head!` : list.includes('trebuchet') ? ' They drag trebuchets.' : list.includes('siegetower') ? ' Siege towers roll behind them.' : '';
     const what = pre + (kind === 'beasts' ? `A pack of ${list.length} beasts emerges from the ${dir}.`
@@ -402,7 +417,7 @@ export class Director {
       : kind === 'siege' ? `SIEGE! ${name} march from the ${dir} with ${list.length} warriors and battering rams.`
       : kind === 'warlord' ? `${name} marches from the ${dir} with ${list.length - 1} sworn blades.`
       : `${name} raid from the ${dir} - ${list.length} warriors.`) + extra;
-    g.say(what, 'bad', sp);
+    g.say(fromLair ? what.replace(/ from the \w+/, ` from ${lair.name}`) : what, 'bad', sp);
     for (const c of g.members()) if (!c.dead && kind !== 'beasts') g.addThought(c, 'Under attack', -4, DAY_TICKS / 2);
     return true;
   }

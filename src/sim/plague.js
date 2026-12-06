@@ -44,9 +44,9 @@ function daily(g) {
     const { n, s } = sickOf(g, col); if (!n) continue;
     col.sickRate = s / n;
     // rot: the unburied dead near the town
-    const rotting = (g.bodies || []).filter(b => !b.carried && b.col === col.id && g.tick - b.tick > DAY_TICKS && Math.hypot(b.x - col.cx, b.y - col.cy) < col.ringR + 12).length;
-    if (rotting >= 2 && g.rng.chance(Math.min(0.25, rotting * 0.03))) {
-      const k = infect(g, col, 1, col.cx, col.cy);
+    const rotting = (g.bodies || []).filter(b => !b.carried && g.tick - b.tick > DAY_TICKS * 0.6 && Math.hypot(b.x - col.cx, b.y - col.cy) < col.ringR + 25).length;
+    if (rotting >= 2 && g.rng.chance(Math.min(0.55, rotting * 0.06))) {
+      const k = infect(g, col, Math.min(3, Math.max(1, Math.floor(rotting / 4))), col.cx, col.cy);
       if (k) g.say(`The dead left lying outside ${col.name} have fouled the water. A fever starts.`, 'bad', { x: col.cx, y: col.cy });
     }
     // crowding: too many without a roof

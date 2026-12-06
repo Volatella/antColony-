@@ -99,7 +99,7 @@ function rise(g, col, x, y, name, why) {
     e.name = `the thing that was ${name}`;
     raid.size++; raid.alive++;
     g.addFx('burn', e.x, e.y, 40);
-    g.say(why, 'bad', { x: Math.round(e.x), y: Math.round(e.y) });
+    if (why) g.say(why, 'bad', { x: Math.round(e.x), y: Math.round(e.y) });
     addDread(col, 6);
     for (const c of g.colonists) if (!c.dead && c.col === col.id) {
       const sur = c.name.split(' ').slice(1).join(' '), kin = sur && name.endsWith(sur);
@@ -118,6 +118,8 @@ export function updateDread(g) {
     if (!c || c.dead || !c.task || c.task.type !== 'bury' || c.task.body !== b.id) { b.carried = 0; if (c) { b.x = Math.round(c.x); b.y = Math.round(c.y); } }
     else { b.x = Math.round(c.x); b.y = Math.round(c.y); }
   }
+  // how heaped each body is (colonist.js buries heaps first)
+  if (g.tick % 100 === 41) for (const b of bodies) { let n = 0; for (const o of bodies) if (o !== b && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) n++; b.heap = n; }
   // the unburied rise in the dark
   if (night && g.tick % 20 === 9) {
     for (const b of bodies.slice()) {
@@ -126,7 +128,8 @@ export function updateDread(g) {
       const far = col.alive ? rIn(col, b.x, b.y) > col.ringR + 25 : true;
       const home0 = col.alive ? col : null;
       if (home0 && (home0.risenNight || 0) >= 3 && home0.risenOn === g.day) continue; // the dead rise a few at a time
-      let p = 0.0012 * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
+      let p = 0.0012 * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120);
       if (rise(g, home, b.x, b.y, b.name, `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`)) {
@@ -140,9 +143,54 @@ export function updateDread(g) {
   if (f === 70) dawn(g);
 }
 
+// Heaps of the unburied: bodies lying within a few paces of each other (a battlefield nobody cleared, a gate where
+// the defenders fell). A heap is far worse than a body: it rots, it draws the carrion beasts, and the dead in it
+// get up together.
+export function piles(g, minN = 3) {
+  const bodies = (g.bodies || []).filter(b => !b.carried && g.tick - b.tick > DAY_TICKS * 0.3), used = new Set(), out = [];
+  for (const b of bodies) {
+    if (used.has(b)) continue;
+    const near = bodies.filter(o => !used.has(o) && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4);
+    if (near.length < minN) continue;
+    for (const o of near) used.add(o);
+    out.push({ x: Math.round(near.reduce((s, o) => s + o.x, 0) / near.length), y: Math.round(near.reduce((s, o) => s + o.y, 0) / near.length), bodies: near });
+  }
+  return out;
+}
+const townNear = (g, x, y, r) => { let best = null, bd = r; for (const o of g.colonies) { if (!o.alive || !o.keepWasBuilt) continue; const d = Math.hypot(o.cx - x, o.cy - y); if (d < bd) { bd = d; best = o; } } return best; };
+
+function heaps(g) { if (globalThis.process && process.env.NOHEAP) return null; /*ABL*/
+  for (const P of piles(g)) {
+    const n = P.bodies.length, col = townNear(g, P.x, P.y, 140); if (!col) continue;
+    const D = col.dread || 0;
+    // the heap gets up
+    if (g.rng.chance(Math.min(0.85, 0.07 * n * (1 + D / 60) * (omens(g) ? 1.8 : 1)))) {
+      const k = Math.min(n, 3 + Math.floor(n / 2));
+      let up = 0;
+      for (const b of P.bodies.slice(0, k)) if (rise(g, col, b.x, b.y, b.name, up ? '' : `The heap of dead by ${col.name} stirs in the dark. ${k} of them get up together and come for the lights.`)) { removeBody(g, b); up++; }
+      continue;
+    }
+    // or the carrion beasts come to it, and, gorged and bold, go on to the town
+    if (n >= 4 && g.rng.chance(0.06 * n)) g.within(col, () => {
+      const w = g.world; g.ensureFlow(col, true);
+      const raid = { id: g.nextId++, col: col.id, name: 'Carrion wolves', kind: 'beasts', size: 0, alive: 0, start: g.tick, breakAt: 0.5, maxDuration: DAY_TICKS, fleeing: false, list: [] };
+      const m = Math.min(6, 1 + Math.floor(n / 2));
+      for (let j = 0; j < m; j++) {
+        const i = w.nearest(P.x + g.rng.int(-3, 3), P.y + g.rng.int(-3, 3), q => w.tpass[q] && !w.cblock[q] && g.pf.dist[q] < 1e8, 8); if (i < 0) continue;
+        g.spawnEnemy('wolf', (i % w.W) + 0.5, ((i / w.W) | 0) + 0.5, raid.id); raid.list.push('wolf'); raid.size++; raid.alive++;
+      }
+      if (!raid.size) return;
+      g.raids.set(raid.id, raid);
+      for (const b of P.bodies.slice(0, 2)) removeBody(g, b); // gnawed to nothing
+      g.say(`Carrion wolves have been feeding on the dead left heaped outside ${col.name}. Tonight ${raid.size} of them come on, bold with it, for the living.`, 'bad', { x: P.x, y: P.y });
+    });
+  }
+}
+
 // deep in the night: the woods take those out in them; the terrified wander; old graves stir
 function midnight(g) {
   const w = g.world;
+  heaps(g);
   for (const col of g.colonies) {
     if (!col.alive || !col.keepWasBuilt) continue;
     const D = col.dread || 0, R = col.ringR;
@@ -192,10 +240,12 @@ function dawn(g) {
   const bodies = g.bodies || [];
   for (const col of g.colonies) {
     if (!col.alive) continue;
-    const lying = bodies.filter(b => b.col === col.id && rIn(col, b.x, b.y) < col.ringR + 30).length;
+    const lying = bodies.filter(b => !b.carried && rIn(col, b.x, b.y) < col.ringR + 30).length;
+    const heaped = piles(g).filter(P => rIn(col, P.x, P.y) < col.ringR + 30);
+    if (heaped.length) { const n = heaped.reduce((s, P) => s + P.bodies.length, 0); for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'The stench of the unburied dead', -Math.min(10, 2 + n), DAY_TICKS - 40); addDread(col, Math.min(8, n)); }
     const chapels = [...g.buildings.values()].filter(b => b.col === col.id && b.type === 'chapel' && b.built).length;
     col.chapels = chapels;
-    addDread(col, Math.min(6, lying * 1) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2) - Math.min(2, chapels) * 3);
+    addDread(col, Math.min(10, lying * 1.2) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2) - Math.min(2, chapels) * 3);
     const D = col.dread || 0;
     if (D >= 25) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, D >= 70 ? 'Terror of the night' : D >= 45 ? 'Dread of the dark' : 'Uneasy nights', -Math.round(D / 12), DAY_TICKS - 40);
     if (D >= 70 && !col.dreadSaid) { col.dreadSaid = true; g.say(`A terror has settled on ${col.name}. Doors are barred at dusk, and no one goes out after dark if they can help it.`, 'warn', { x: col.cx, y: col.cy }); }
