@@ -18,7 +18,7 @@ import { rIn } from './shape.js';
 export const isNightF = f => f > 0.68 || f < 0.04;
 const omens = g => g.legacy && g.legacy.era === 'omens';
 
-export function addDread(col, n) { col.dread = Math.max(0, Math.min(100, (col.dread || 0) + n)); }
+export function addDread(col, n) { const d = col.dread || 0; if (n > 0) n *= 1 - d / 140; col.dread = Math.max(0, Math.min(100, d + n)); } // fear dulls: each horror adds less to a town already terrified
 
 // called by Game.killUnit for colonists
 export function leaveBody(g, col, u, how) {
@@ -123,10 +123,15 @@ export function updateDread(g) {
       if (b.carried || g.tick - b.tick < DAY_TICKS * 0.4) continue;
       const col = g.colonies[b.col]; if (!col) continue;
       const far = col.alive ? rIn(col, b.x, b.y) > col.ringR + 25 : true;
-      let p = 0.0016 * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      const home0 = col.alive ? col : null;
+      if (home0 && (home0.risenNight || 0) >= 3 && home0.risenOn === g.day) continue; // the dead rise a few at a time
+      let p = 0.0012 * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120);
-      if (rise(g, home, b.x, b.y, b.name, `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`)) removeBody(g, b);
+      if (rise(g, home, b.x, b.y, b.name, `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`)) {
+        removeBody(g, b);
+        if (home.risenOn !== g.day) { home.risenOn = g.day; home.risenNight = 0; } home.risenNight++;
+      }
     }
   }
   const f = g.tick % DAY_TICKS;
@@ -144,14 +149,15 @@ function midnight(g) {
     for (const c of out) {
       let forest = 0;
       for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) { const x = Math.round(c.x) + xx, y = Math.round(c.y) + yy; if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST) forest++; }
-      if (forest < 5 || !g.rng.chance(0.06 + D / 500 + (omens(g) ? 0.08 : 0))) continue;
+      if (forest < 5 || !g.rng.chance(0.03 + D / 600 + (omens(g) ? 0.06 : 0))) continue;
       g.say(`${c.name} went into the woods after dark and did not come back.`, 'death', { x: Math.round(c.x), y: Math.round(c.y) });
       g.killUnit(c, null, 'taken by something in the woods');
       addDread(col, 5);
       for (const k of g.colonists) if (!k.dead && k.col === col.id) g.addThought(k, 'Something in the woods', -5, DAY_TICKS * 2);
     }
     // a soul at the end of their wits walks out into the night
-    if (D >= 70 && g.rng.chance((D - 60) / 120)) {
+    if (D >= 70 && g.tick - (col.lostAt || -1e9) > DAY_TICKS * 3 && g.rng.chance((D - 60) / 150)) {
+      col.lostAt = g.tick;
       const cand = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone && c.age >= 14 && c.role !== 'soldier' && c.mood < 35 && !(c.task && (c.task.type === 'escape' || c.task.type === 'lost')));
       if (cand.length) {
         const c = g.rng.pick(cand);
@@ -166,7 +172,8 @@ function midnight(g) {
     }
     // the old graves stir
     const graves = (col.graves || []).filter(q => !q.opened);
-    if (D >= 55 && graves.length >= 6 && g.rng.chance((D - 45) / 160 * (omens(g) ? 2 : 1))) {
+    if (D >= 60 && graves.length >= 6 && g.tick - (col.stirredAt || -1e9) > DAY_TICKS * 5 && g.rng.chance((D - 50) / 160 * (omens(g) ? 2 : 1))) {
+      col.stirredAt = g.tick;
       const n = Math.min(graves.length, g.rng.int(1, 2 + Math.floor(D / 40)));
       const first = g.rng.pick(graves);
       const near = graves.filter(q => Math.hypot((q.i % w.W) - (first.i % w.W), ((q.i / w.W) | 0) - ((first.i / w.W) | 0)) < 6).slice(0, n);
@@ -185,7 +192,7 @@ function dawn(g) {
   for (const col of g.colonies) {
     if (!col.alive) continue;
     const lying = bodies.filter(b => b.col === col.id && rIn(col, b.x, b.y) < col.ringR + 30).length;
-    addDread(col, lying * 1.2 - 4 - Math.min(4, (col.monuments || 0) * 1.5));
+    addDread(col, Math.min(6, lying * 1) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2));
     const D = col.dread || 0;
     if (D >= 25) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, D >= 70 ? 'Terror of the night' : D >= 45 ? 'Dread of the dark' : 'Uneasy nights', -Math.round(D / 12), DAY_TICKS - 40);
     if (D >= 70 && !col.dreadSaid) { col.dreadSaid = true; g.say(`A terror has settled on ${col.name}. Doors are barred at dusk, and no one goes out after dark if they can help it.`, 'warn', { x: col.cx, y: col.cy }); }

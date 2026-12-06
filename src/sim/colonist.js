@@ -382,7 +382,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
     }
     // Phase 16: fishing from the shore, and hunting the wild herds (wild.js)
     // Phase 17: carrying the dead to the graveyard, before dark if possible (dread.js)
-    if (g.bodies && g.bodies.length && !col.alert && !insideOnly) {
+    if (g.bodies && g.bodies.length && col.alert < 2 && !insideOnly) {
       const dusk = g.dayFrac > 0.5 ? 1.6 : 1;
       for (const b of g.bodies) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
