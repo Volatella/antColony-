@@ -942,5 +942,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     were then raised (120, day 6). Saves round-trip; smoke tests and the browser check pass with no console errors.
   - Ideas left: the planner keeping the tree's tile clear; the dying gathering under the tree; enemies felling it.
 
+- [x] **Phase 32: Bynames** (`src/sim/byname.js`; daily at tick 545; not in the original plan). For each living
+  adult in a living town without one, the first rule that fits gives a byname, with a 20% chance a day, at most one
+  new byname a town a day, and at most 2 living holders of the same byname in a town (otherwise the next rule is
+  tried). Rules, most striking first: 16+ kills "X the Terrible"; 2+ quests "X Far-Walker"; 5+ fires put out
+  "X Firebane" (`c.firesOut`, counted in colonist.js when a douse puts a tile out); 6+ kills "the Red / Ironhand /
+  the Bold"; 4+ children "Mother/Father X" (by sex); 2+ breakdowns "X the Mad" (`c.breaks`); planted the meeting tree
+  12+ days ago (not a cutting) "X of the <Kind>"; age 60+ "Old X"; temper ≤ −1.45 "X Sourface"; ≥ 1.45 "Merry X".
+  Sets `c.byname`, `c.bywhy`; a thought (+4, or −2 for the Mad and Sourface); a chronicle line. `c.name` is unchanged.
+  The inspector header shows the byname, and the line under it gives the real name and the reason.
+  - Tests: 3 seeds × 40 days with the first thresholds gave 0–1 bynames; after tuning against the actual stat spread
+    (day 30: top kills 5–9, fires 4–8, temper ±1.5), 8–15 per run, with no more than 2 of a kind in a town.
+  - Ideas left: bynames in death notices and the story reader; bynames for wyrm-slayers and relic-bringers; mocking
+    bynames from rivals.
+
 ## Known gaps / ideas backlog
 

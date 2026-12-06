@@ -653,7 +653,9 @@ function runTask(g, c) {
         if (r === 'arrived') { t.stage = 'work'; t.bonus = g.fire.waterBonus(t.tx, t.ty); }
         return;
       }
+      const hot = g.fire.heat[t.i];
       g.fire.douse(t.i, 3.2 * t.bonus * workSpeed(c));
+      if (hot && !g.fire.heat[t.i]) c.firesOut = (c.firesOut || 0) + 1; // Phase 32: counts towards a byname
       if (g.tick % 10 === 0) g.addFx('splash', t.tx + g.rng.range(-0.3, 0.3), t.ty + g.rng.range(-0.3, 0.3), 12);
       if (t.t > 900) endTask(g, c);
       return;
@@ -1027,7 +1029,7 @@ export function updateColonist(g, c) {
   // mental breaks
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
     if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
-    if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' }); g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); }
+    if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' }); g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); c.breaks = (c.breaks || 0) + 1; }
   }
   socialTick(g, c);
   if (c.prophet && (g.tick + c.id) % 300 === 0 && !c.inside) {

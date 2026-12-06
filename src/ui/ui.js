@@ -460,7 +460,7 @@ export class UI {
     let h = '';
     if (s.kind === 'colonist') {
       const home = s.home ? g.buildings.get(s.home) : null;
-      h = `<h3 class="sec">${s.hero ? '★ ' : ''}${esc(s.name)}</h3>
+      h = `<h3 class="sec">${s.hero ? '★ ' : ''}${esc(s.byname || s.name)}</h3>${s.byname ? `<div class="muted" title="${esc(s.bywhy || '')}">${esc(s.name)}, called ${esc(s.byname)} for ${esc(s.bywhy || 'reasons of their own')}</div>` : ''}
       <div class="muted">${s.sex === 'f' ? '♀' : '♂'} ${lifeStage(s)}, ${Math.floor(s.age)} · ${s.age < 14 ? 'Child' : s.hero ? 'Champion' : s.role === 'soldier' ? (s.weapon === 'bow' ? 'Archer' : 'Spearman') : s.militia ? 'Militia' : 'Worker'}${s.gear ? ' · forged arms' : ''}${s.id === g.colony.stewardId ? ' · <b style="color:#e2b45a">Steward</b>' : ''}${s.id === g.colony.captainId ? ' · <b style="color:#9fc6ff">Captain</b>' : ''}${s.prophet ? ` · Prophet of ${s.prophet}` : ''}</div>
       <p><b>${esc(s.status)}</b>${s.inside ? ' <span class="muted">(inside)</span>' : ''}</p>
       ${this.bars([['Health', s.hp / s.maxHp * 100, '#7bd06b'], ['Food', s.hunger, '#e8c547'], ['Rest', s.rest, '#7fb0e0'], ['Mood', s.mood, '#c9a6ff']])}

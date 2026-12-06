@@ -160,6 +160,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   Neighbours get on better in its shade and couples marry under it. Once it is old it takes a name from what it has
   seen ("the Wedding Elm"). Fire or a builder who wants the ground can take it, and the town mourns. Daughter towns
   may carry a cutting from it.
+- **Bynames**: people earn nicknames from what they do, and the town decides which one sticks: "Hilde Firebane"
+  after beating out fires, "Tor the Bold" after enough fighting, "Mother Pella" for a big family, "Old Dirk", "Merry
+  Halla", "Bram Sourface", "Runa the Mad", or "Greta of the Ash" for whoever planted the meeting tree. A byname is
+  for life.
 - **Where raids come from**: warbands gather in the ruins, caves and outlaw camps near the town they mean to hit, and
   beasts come out of their dens; scouts follow the trail back. Clear the lairs and the raids grow fewer and weaker.
   The graveyard of a fallen town becomes a place the dead come up out of.
