@@ -957,5 +957,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   A ward taken in under 7 may take the guardian's family name on coming of age (45%). Inspector: "Raised by".
   Test (parents of 3 families struck down, 20 days, save/load midway): all placed, re-placed after a guardian died.
 
+- [x] **Minstrels** (`src/sim/minstrel.js`, `g.minstrels` plain data; not from the roadmap). Daily at tick 360
+  (from day 4, 14%, at most 2 at once) a named singer comes in from a map edge knowing up to 4 of the land's songs,
+  and walks (straight steps, sliding round obstacles, hopping a few tiles when stuck) to up to 4 towns nearest-first,
+  stopping at an inn near the way, then out of the map. At each town (waits while it is besieged, passes it by after
+  ~600 ticks) the singer learns its songs (`col.deeds`, named battles within 60, its famous dead from
+  `stats.memorial`) and stays 0.35 days singing one: a song of the town at war with the hosts (60%, "mocking",
+  relation −3, +4 mood), the town's own (+6, laments +3), or another town's (+3, relation +2). Folk within 14 get the
+  thought; with 3+ listeners the chronicle tells it. Nothing targets a minstrel. Renderer: a purple cloaked figure
+  with a lute, notes rising while singing.
+
 ## Known gaps / ideas backlog
 

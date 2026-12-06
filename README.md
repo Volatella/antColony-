@@ -97,6 +97,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Dogs and fire**: townsfolk take in strays and keep pups; a dog follows its master, barks at raiders, sniffs out
   sappers and things hiding in the lanes, and waits where its master fell. People caught in a blaze can catch fire:
   they run for water, drop and roll, or panic and carry the flames through the fields, unless a neighbour beats them out.
+- **Orphans and minstrels**: children who lose both parents are taken in by kin, friends of the dead or the
+  steward, and may grow up with their guardian's name. Wandering minstrels walk from town to town singing the land's
+  deeds, battles and dead, and warming (or, in war, souring) towns to each other.
 - **The dark**: the dead are carried to graveyards beyond the walls, and the ones left lying out after nightfall do
   not always stay down. Fear builds in a town with every death; a terrified town's nights are darker, those caught
   in the woods after dark may not come home, and its old graves can stir. Wolf packs hunt the deer, and when the

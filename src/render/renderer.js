@@ -302,6 +302,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    if (g.minstrels && z >= 5) for (const m of g.minstrels) if (m.x >= v.x0 && m.x <= v.x1 && m.y >= v.y0 && m.y <= v.y1) this.drawMinstrel(ctx, m, z);
     if (g.dogs && z >= 6) for (const d of g.dogs) if (!d.dead && d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) { this.drawEnemy(ctx, e, z, ui); if (e.aflame > g.tick && !e.burrowed && z >= 7) this.drawFlames(ctx, e.x + 0.5, e.y + 0.5, e.def.r || 0.3, e.id); }
@@ -743,6 +744,17 @@ export class Renderer {
     }
   }
 
+  // a wandering minstrel (minstrel.js): a cloaked figure with a feathered cap and a lute, notes while singing
+  drawMinstrel(ctx, m, z) {
+    const x = m.x + 0.5, y = m.y + 0.5, t = this.g.tick + m.id;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + 0.2, 0.27, 0.13, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7b3f8c'; ctx.beginPath(); ctx.arc(x, y, 0.27, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1 / z; ctx.stroke();
+    ctx.fillStyle = '#2f5f45'; ctx.beginPath(); ctx.ellipse(x, y - 0.18, 0.2, 0.09, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#e8c547'; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.moveTo(x + 0.08, y - 0.22); ctx.lineTo(x + 0.3, y - 0.45); ctx.stroke();
+    ctx.fillStyle = '#b5803e'; ctx.beginPath(); ctx.ellipse(x + 0.26, y + 0.08, 0.13, 0.09, 0.6, 0, 7); ctx.fill();
+    if (m.stay > this.g.tick && z > 8) { ctx.fillStyle = 'rgba(255,240,180,0.9)'; ctx.font = '0.45px serif'; const k = (t % 60) / 60; ctx.globalAlpha = 1 - k; ctx.fillText('♪', x + 0.2 + k * 0.3, y - 0.4 - k * 0.6); ctx.globalAlpha = 1; }
+  }
   // a dog (dogs.js): a little body, a head facing where it goes, a wagging tail
   drawDog(ctx, d, z) {
     const x = d.x + 0.5, y = d.y + 0.55, s = d.pup ? 0.6 : 1, t = this.g.tick + d.id * 13;
