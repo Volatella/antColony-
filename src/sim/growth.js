@@ -28,8 +28,7 @@ export function storeScore(g, col, x, y) {
 
 export function growDaily(g, planner) {
   const col = g.colony;
-  if (!(typeof process !== 'undefined' && process.env.NO_DECAY)) decay(g, col);
-  if (!(typeof process !== 'undefined' && process.env.NO_MOVE)) moveHouse(g, col);
+  decay(g, col);
   quarters(g, col);
   if (col.alert > 0) return;
   farmsteads(g, planner, col);
@@ -161,9 +160,10 @@ export const BRIDGE_WORK = 90;
 
 // ---------------------------------------------------------------- trades, homes and quarters (Phase 14)
 // Each colonist remembers what work they do (c.trade: trade -> recent count) and where (c.wx, c.wy: a moving
-// average of their work places). Homes are handed out nearest the work, single folk move house to be near it,
-// and new cottages are raised where workers live far from their work (homeWant). Nobody zones a miners' quarter;
-// it appears where miners keep ending up living, and is named once it has.
+// average of their work places). Homes are handed out nearest the work, and new cottages are raised where
+// workers live far from it (homeWant). People never move house for it: an early version that let single folk
+// move cost towns half their people. Nobody zones a miners' quarter; it appears where miners keep ending up
+// living, and is named once it has.
 export function plied(c, trade, x, y, n = 1) {
   const tr = c.trade || (c.trade = {});
   tr[trade] = (tr[trade] || 0) + n;
@@ -231,28 +231,6 @@ function quarters(g, col) {
   }
 }
 
-// single folk move house to be near their work, if a nearer bed is free
-function moveHouse(g, col) {
-  const free = new Map();
-  for (const b of g.buildings.values()) if (b.col === col.id && HOMELY(b)) free.set(b.id, b.def.beds);
-  const folk = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone);
-  for (const c of folk) if (c.home && free.has(c.home)) free.set(c.home, free.get(c.home) - 1);
-  const alive = new Set(folk.map(c => c.id));
-  let moves = 0;
-  for (const c of folk) {
-    if (moves >= 3 || c.wx === undefined || c.role === 'soldier' || (c.partner && alive.has(c.partner)) || !tradeOf(c)) continue;
-    if (folk.some(k => k.parents && k.parents.includes(c.id) && k.home === c.home)) continue; // has children at home
-    const h = c.home ? g.buildings.get(c.home) : null;
-    const dNow = h ? Math.hypot(h.x + 1 - c.wx, h.y + 1 - c.wy) : 99;
-    if (dNow < 14) continue;
-    let pick = null, pd = dNow * 0.55;
-    for (const [id, n] of free) { if (n <= 0) continue; const b = g.buildings.get(id), d = Math.hypot(b.x + 1 - c.wx, b.y + 1 - c.wy); if (d < pd) { pd = d; pick = b; } }
-    if (!pick) continue;
-    if (c.home && free.has(c.home)) free.set(c.home, free.get(c.home) + 1);
-    c.home = pick.id; free.set(pick.id, free.get(pick.id) - 1); moves++;
-  }
-}
-
 // ---------------------------------------------------------------- empty houses fall in
 // A house nobody has slept in for days, in a town with beds to spare, is left to the weather: it is not repaired
 // (b.derelict), loses its roof a little each day and at last falls in. A shrinking town thins out from the
@@ -293,7 +271,6 @@ export function floodDaily(g, dayOfSeason, season) {
     return;
   }
   if (season !== 0 || dayOfSeason !== 1 || !g.rng.chance(0.55)) return;
-  if (typeof process !== 'undefined' && process.env.NO_FLOOD) return;
   const reach = g.rng.int(1, 3), dist = new Int8Array(w.N).fill(-1), q = [];
   for (let i = 0; i < w.N; i++) if (w.terrain[i] === T.WATER) { dist[i] = 0; q.push(i); }
   const tiles = [];
