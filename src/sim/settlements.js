@@ -10,7 +10,7 @@ import { wishCross } from './growth.js';
 // away; settlements that come to hate each other go to war, marching their own soldiers (as "levies", invader
 // units that remember who they are) against each other's walls. State is plain data in g.realm and g.caravans.
 
-const MAX_SETTLEMENTS = 6;
+const MAX_SETTLEMENTS = 8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const relKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 export const alivePeople = (g, col) => g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone);
@@ -30,7 +30,7 @@ export function allied(g, a, b) { return bondsOf(g, a, b).some(x => x.kind === '
 export const ARRIVALS = {};
 export function lordOf(g, col) { return col.lord >= 0 ? g.colonies[col.lord] : null; }
 export function settlementTitle(g, col) {
-  if (!col.alive) return col.keepWasBuilt ? 'ruins' : 'lost on the road';
+  if (!col.alive) return col.swallowed ? 'forgotten' : col.keepWasBuilt ? 'ruins' : 'lost on the road';
   if (col.id === g.capital.id && col.lord < 0) return 'capital';
   const lord = lordOf(g, col);
   return lord && lord.alive ? `vassal of ${lord.name}` : 'free town';
@@ -101,7 +101,7 @@ function foundDaughters(g, cols) {
     if (pop < 36 || !crowded || col.alert || col.res.food < pop * 3 || col.res.wood < 150) continue;
     if (!g.rng.chance(0.6)) continue;
     // the ruins of a fallen town call to settlers: walls half-standing, fields gone to seed
-    const ruin = g.colonies.filter(r => !r.alive && r.keepWasBuilt && r.resettled === undefined && !r.abandoned && r.id !== col.id)
+    const ruin = g.colonies.filter(r => !r.alive && r.keepWasBuilt && r.resettled === undefined && !r.abandoned && !r.swallowed && r.id !== col.id)
       .filter(r => { const d = Math.hypot(r.cx - col.cx, r.cy - col.cy); return d > 40 && d < 150 && !g.colonies.some(o => o.alive && o !== col && Math.hypot(o.cx - r.cx, o.cy - r.cy) < 40); })
       .sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
     const site = ruin && g.rng.chance(0.75) ? { x: ruin.cx, y: ruin.cy, ruin } : findSite(g, col);

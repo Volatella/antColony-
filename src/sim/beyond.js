@@ -208,7 +208,8 @@ function landDaily(g) {
     const col = g.colonies[b.col];
     if (!col || col.alive || col.resettled !== undefined || col.abandoned) continue;
     if (b.crop) { g.removeBuilding(b, false); continue; }
-    b.hp -= b.maxHp * 0.05;
+    // a dead town goes fast: wind, fire, scavengers and roots. Unreclaimed for a fortnight or so, nothing is left
+    b.hp -= b.maxHp * (b.def.wall || b.type === 'keep' || b.type === 'monument' ? 0.07 : 0.11);
     if (b.hp > 0) continue;
     for (let y = b.y; y < b.y + b.def.h; y++) for (let x = b.x; x < b.x + b.def.w; x++) {
       const i = w.idx(x, y);
@@ -219,7 +220,8 @@ function landDaily(g) {
   }
   for (const col of gone.values()) if (![...g.buildings.values()].some(b => b.col === col.id) && !col.swallowed) {
     col.swallowed = true;
-    g.say(`Young trees grow through the last walls of ${col.name}. Soon no one will know a town stood there.`, 'story', { x: col.cx, y: col.cy });
+    g.say(`Young trees grow through the last walls of ${col.name}. Nothing is left of it now but a name that fewer and fewer remember.`, 'story', { x: col.cx, y: col.cy });
+    col.hamlets = []; col.quarters = []; col.named = [];
   }
   // quarries dug below the water flood
   const pit = w.pit;
@@ -240,6 +242,24 @@ function landDaily(g) {
         if (g.rng.chance(0.3)) g.say(`Water seeps into the old quarry pits${col ? ' near ' + col.name : ''}; a dark pond is forming.`, 'info', { x, y });
       }
     }
+  }
+  // roads no one uses: paving breaks up, the dirt grasses over, and an old bridge far from any town rots and falls in
+  const foot = w.foot, streets = new Set();
+  for (const c of g.colonies) if (c.streets) for (const i of c.streets) streets.add(i);
+  let bridgeSaid = false;
+  for (let i = 0; i < w.N; i++) {
+    const t = w.terrain[i];
+    if (t !== T.ROAD && t !== T.DIRT && t !== T.BRIDGE) continue;
+    if (w.bgrid[i] || streets.has(i)) continue;
+    const fo = foot ? foot[i] : 0;
+    if (t === T.ROAD) { if (fo < 4 && g.rng.chance(0.12)) w.setTerrain(i, T.DIRT); continue; }
+    if (t === T.DIRT) { if (fo < 3 && !(pit && pit[i]) && g.rng.chance(0.05)) w.setTerrain(i, T.GRASS); continue; }
+    if (fo >= 2 || !g.rng.chance(0.03)) continue;
+    const x = i % w.W, y = (i / w.W) | 0;
+    if (g.colonies.some(c => c.alive && (rIn(c, x, y) < c.ringR + 12 || (c.bridge && c.bridge.includes(i))))) continue;
+    w.setTerrain(i, T.WATER);
+    for (const c of g.colonists) if (!c.dead && Math.round(c.x) === x && Math.round(c.y) === y) g.unstick(c);
+    if (!bridgeSaid && g.rng.chance(0.3)) { bridgeSaid = true; g.say('An old bridge, long unused, rots through and falls into the water.', 'info', { x, y }); }
   }
   // blood-soaked ground comes back rich
   const blood = w.blood;

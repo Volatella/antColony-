@@ -49,7 +49,7 @@ export class Planner {
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
       if (b.col !== col.id || b.crop || b.def.trap || b.decon) continue;
-      if (b.farmstead) continue; // farms never drag the wall out to them (a long wall stalls the whole town)
+      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
       for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {
         const a = Math.atan2(py - cy, px - cx), d = Math.hypot(px - cx, py - cy);
@@ -603,10 +603,14 @@ export class Planner {
       if (d > col.ringR + 2 && f[i] < 300) continue;
       cand.push({ i, x, y, s: f[i] / (1 + Math.max(0, d - col.ringR) * 0.1) });
     }
+    // Phase 18: a road beyond the walls that nobody walks any more is forgotten (and its paving breaks up: Game.updateWorld)
+    let lost = 0;
+    if (col.streets) for (const i of col.streets) if (f[i] < 6 && rIn(col, i % w.W, (i / w.W) | 0) > col.ringR + 2) { col.streets.delete(i); lost++; }
     cand.sort((a, b) => b.s - a.s);
-    let n = 0;
+    let n = lost ? 1 : 0;
     for (const c of cand) { if (n >= 30) break; if (this.street(c.x, c.y)) n++; }
     if (n) this.streetVer = (this.streetVer || 0) + 1;
+    if (lost) n--;
     // the paving orders: streets not yet paved, once the walls stand and stone is spare (lanes from 160, roads from 280)
     col.pave = new Set();
     const walls = (col.ringComplete || 0) > 0.9; // the walls come first

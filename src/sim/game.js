@@ -25,7 +25,7 @@ import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 
 const CELL = 8; // spatial hash cell size in tiles
-export const MAP_W = 300, MAP_H = 220;
+export const MAP_W = 380, MAP_H = 270;
 
 // Many settlements share one world. Every colonist and building belongs to a colony (c.col / b.col, an index
 // into g.colonies). Most of the simulation was written for one colony and reads `g.colony`; the game switches
