@@ -497,6 +497,14 @@ export class Renderer {
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.lineTo(x - 0.22, y - r - 0.45); ctx.stroke();
       ctx.fillStyle = '#c23b3b'; ctx.beginPath(); ctx.moveTo(x - 0.22, y - r - 0.45); ctx.lineTo(x + 0.08, y - r - 0.35); ctx.lineTo(x - 0.22, y - r - 0.25); ctx.fill();
     }
+    if (c.aflame > 0) { // burning panic (ablaze.js): licking flames over the body
+      const t = this.g.tick + c.id * 7;
+      for (let k = 0; k < 3; k++) {
+        const fx = x + Math.sin(t * 0.4 + k * 2.1) * 0.12, h = 0.35 + Math.sin(t * 0.7 + k) * 0.12;
+        ctx.fillStyle = k === 1 ? 'rgba(255,220,90,0.9)' : 'rgba(255,110,30,0.85)';
+        ctx.beginPath(); ctx.moveTo(fx - 0.14, y); ctx.quadraticCurveTo(fx - 0.1, y - h * 0.6, fx, y - h - 0.15); ctx.quadraticCurveTo(fx + 0.1, y - h * 0.6, fx + 0.14, y); ctx.fill();
+      }
+    }
     if (c.breakUntil > this.g.tick) { ctx.fillStyle = '#d070ff'; ctx.font = '0.6px sans-serif'; ctx.fillText('?', x - 0.12, y - 0.4); }
     if (ui && ui.selected === c) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.15, 0, 7); ctx.stroke();

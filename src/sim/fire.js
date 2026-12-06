@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { setAlight } from './ablaze.js';
 
 // Fire: tile heat that grows on fuel, spreads with the wind, burns buildings,
 // forests and crops, and is beaten down by rain and bucket lines.
@@ -78,7 +79,7 @@ export class Fire {
       } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
       // scorch anyone standing in it
       if (h > 90) {
-        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) g.damageUnit(c, 1.5, null, 'burned alive'); });
+        g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { g.damageUnit(c, 1.5, null, 'burned alive'); if (!c.dead && g.rng.chance(h > 160 ? 0.35 : 0.15)) setAlight(g, c); } });
         g.near(g.ehash, x, y, 0.7, e => g.damageUnit(e, 1.5, null));
       }
       // spread

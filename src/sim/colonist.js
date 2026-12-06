@@ -16,6 +16,7 @@ import { pilgrimage, pilgrimDone } from './places.js';
 import { outlawed } from './outlaw.js';
 import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
+import { burnTick, panicGoal } from './ablaze.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -487,7 +488,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
-  flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+  ablaze: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
 function runTask(g, c) {
@@ -843,6 +844,14 @@ function runTask(g, c) {
       } else if (r === 'fail') { t.goal = null; t.fails = (t.fails || 0) + 1; if (t.fails > 4) t.stage = 'hide'; }
       return;
     }
+    case 'ablaze': {
+      if (!(c.aflame > 0)) return endTask(g, c);
+      if (!t.goal || t.t - (t.at || 0) > 50) { t.goal = panicGoal(g, c); t.at = t.t; c.path = null; if (!t.goal) return; }
+      const r = goTo(g, c, rectAt(t.goal.x, t.goal.y, 0), 'burn' + t.goal.x + ',' + t.goal.y);
+      if (r === 'arrived' && t.goal.water) { c.aflame = 0; g.addThought(c, 'Threw themselves into the water, burning', -4, DAY_TICKS * 2); return endTask(g, c); }
+      if (r !== 'moving') t.goal = null;
+      return;
+    }
     case 'flee': {
       const k = g.keep() || g.nearestOf(g.storages(), c.x, c.y);
       if (!k) return setTask(g, c, { type: 'fight', target: (g.nearestEnemy(c.x, c.y, 10) || {}).id });
@@ -1034,6 +1043,16 @@ export function updateColonist(g, c) {
     const hope = c.prophet === 'hope';
     g.near(g.uhash, c.x, c.y, 6, o => { if (o !== c) g.addThought(o, hope ? "Moved by the prophet's words" : 'Prophecies of doom', hope ? 7 : -7, DAY_TICKS); });
     g.addFx('chat', c.x, c.y, 40, { bad: !hope });
+  }
+  // burning panic (ablaze.js): drop everything and run for water or away from the flames
+  if (c.aflame > 0 && !c.delving) {
+    if (c.inside) leaveBuilding(g, c);
+    if (!c.task || c.task.type !== 'ablaze') { endTask(g, c); setTask(g, c, { type: 'ablaze' }); }
+    const out = burnTick(g, c, !!c.path);
+    if (c.dead) return;
+    if (out) { endTask(g, c); c.idleUntil = g.tick + 20; return; }
+    runTask(g, c);
+    return;
   }
   if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
   if (!c.task && (c.idleUntil || 0) > g.tick) return;
