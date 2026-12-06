@@ -1,7 +1,7 @@
 import { RNG } from './rng.js';
 import { World } from './world.js';
 import { Pathfinder } from './path.js';
-import { T, BUILDINGS, ENEMIES, DAY_TICKS, DAYS_PER_SEASON, SEASONS, FIRST_NAMES, LAST_NAMES, TRAITS, SETTLEMENT_COLORS } from './defs.js';
+import { T, BUILDINGS, ENEMIES, DAY_TICKS, DAYS_PER_SEASON, SEASONS, FIRST_NAMES, LAST_NAMES, SUR_A, SUR_B, TRAITS, SETTLEMENT_COLORS } from './defs.js';
 import { updateColonist, releaseClaims, leaveBuilding } from './colonist.js';
 import { updateEnemy } from './enemy.js';
 import { Planner } from './planner.js';
@@ -25,6 +25,7 @@ import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
 import { updateMarket, houseBirth, houseDeath } from './market.js';
+import { updateCults } from './cult.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -205,8 +206,14 @@ export class Game {
       age, sex: r.chance(0.5) ? 'f' : 'm', parents: opts.parents || [], partner: 0, rel: {}, temper: r.range(-1.5, 1.5), prophet: opts.prophet || null,
     };
   }
+  freshSurname() {
+    const used = new Set(this.colonists.filter(c => !c.dead).map(c => c.name.split(' ').slice(1).join(' ')));
+    for (let k = 0; k < 20; k++) { const s = this.rng.chance(0.4) ? this.rng.pick(LAST_NAMES) : this.rng.pick(SUR_A) + this.rng.pick(SUR_B); if (!used.has(s)) return s; }
+    return null;
+  }
   uniqueName(surname) {
     const taken = new Set(this.colonists.filter(c => !c.dead).map(c => c.name));
+    if (!surname && this.houses) surname = this.freshSurname(); // Phase 21: newcomers found their own house
     for (let k = 0; k < 50; k++) { const n = `${this.rng.pick(FIRST_NAMES)} ${surname || this.rng.pick(LAST_NAMES)}`; if (!taken.has(n)) return n; }
     return `${this.rng.pick(FIRST_NAMES)} ${this.rng.pick(LAST_NAMES)} ${this.nextId}`;
   }
@@ -454,6 +461,7 @@ export class Game {
     updateBeyond(this);
     updateQuests(this);
     updateMarket(this);
+    updateCults(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);

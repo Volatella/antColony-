@@ -111,6 +111,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
   charms in a frightened town, curios in one with relics. They close when trade goes quiet. Every seventh day is
   market day; a big market holds a fair, and some visitors stay. Every family is tracked as a house across its
   generations: select anyone and *Follow the house*, and when they die the camera passes to their heir.
+- **Cults**: in a frightened or miserable town with a festering lair nearby, someone unhappy starts walking out at
+  dusk and coming back smiling. Others follow. At night the hooded faithful go to the lair and feed it. If they are
+  seen, the town drives them out or, if it is terrified, burns them; if the steward is one of them, the town keeps
+  faith with the dark instead, and now and then someone is led out at night and not spoken of again.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

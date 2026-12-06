@@ -32,6 +32,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   dread.js                   bodies, graveyards, the restless dead, dread and the dark woods
   beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
   market.js                  market stalls, market days and fairs; houses (families) across generations
+  cult.js                    cults that worship a lair: whispering, night rites, exposure, pacts and tithes
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
@@ -593,9 +594,35 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     market days on every seed, fairs on 7, fair-goers staying on 7; 3 generations in most houses by day 60.
     Save round-trip identical; old saves load; browser: following a house passed to the son on death, no errors.
 
+- [x] **Phase 21: The cults** (continuing the horror direction; ties dread, lairs and quests together). `src/sim/cult.js`
+  imports defs, dread, quests, market. `col.cult = { name, lair, members, since, suspicion, pact, lastTithe, founder }`.
+  - **Founding** (daily, tick 320 of the day; 12 days after the last cult ended; pop ≥ 14): needs an uncleared lair
+    with danger ≥ 30 within 90 and either dread ≥ 30, the lair within 85 at danger ≥ 45, or ≥ 15% of adults with
+    mood < 30. Chance (0.03 + (dread − 30)/400 + misery × 0.2 + 0.02 if near) × 0.4 with a chapel. The founder is
+    the unhappiest adult (doom prophets first), mood ≤ 55.
+  - **Whispering**: each member, 25% a day, draws in a friend (rel > 10) or anyone with mood < 52, up to 20% of the
+    town.
+  - **Rites** (0.8 of the day; not at alert 2): each member 45% (pact 50%) gets `c.riteCall`; colonist.js turns it
+    into a `rite` task if fed (> 35) and not fighting, fleeing, questing or eating. They walk to the lair (drawn
+    hooded), kneel 120 ticks: lair +1.2 danger, +8 "The voice in the dark". Giving up if hunger < 15. Leaving is seen
+    15% (25% with a chapel), kneeling 25% (40%): suspicion +1.
+  - **Exposure** (suspicion ≥ 5, 50% a day): if the steward is a member, a **pact**: dread +12, the lair's spills
+    skip the town (`nearestTown` in quests), the town won't send parties against it, and every 9 days someone
+    non-member is "given to" the lair (killed, lair +6, dread +5). Otherwise, at dread ≥ 55 the members are
+    **burned** (killed, −6 thought for all, dread +6), else **cast out** (`c.exileTo`, task `exile`: they walk
+    away, half the time to the lair, which gains 5 danger each). Everyone gets "Cultists among us".
+  - **Ending**: clearing the lair (an adventuring party) breaks the cult; no members left ends it quietly.
+  - Director power "Whispers in the Dark" (key `~`, 22): forces a cult in the touched town toward the nearest
+    uncleared lair within 120.
+  - Colony panel shows the cult (secret or ruling, members, suspicion).
+  - **Houses fix**: newcomers now get a surname no living colonist has (30 old names plus compounds such as
+    Ashford, Crowley, Whitecroft), so they found their own house instead of joining strangers' (`freshSurname`).
+  - Tests: 8 seeds × 60 days, all survive with 171–319 people; cults formed on 5 seeds (12), one cast out, others
+    broken when parties cleared their lairs. Forced runs: exposure cast out 16 cultists toward the Maw; a terrified
+    town burned two; a steward-led cult made a pact and gave two people to the Weeping Caves. An early version
+    sent cultists out before meals and the founder starved; rites now wait for food. Saves identical; old saves load.
+
 ## Known gaps / ideas backlog
 
 - Clock wraps at midnight but the day counter changes at 06:00 (cosmetic).
-- Surnames come from a pool of 30, so unrelated families can share a house name (newcomers join an existing
-  house). A larger surname pool or per-founder house ids would fix it.
 - Left power panel scrolls on short screens (more than 40 powers now); consider collapsible groups.

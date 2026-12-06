@@ -422,6 +422,7 @@ export class Renderer {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + 0.2, r, r * 0.5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = c.hero ? '#f5c542' : c.role === 'soldier' ? (c.weapon === 'bow' ? '#5aa0ef' : '#2f6fb8') : c.militia ? '#c9a36a' : '#f0d0a8';
     if (c.sick) ctx.fillStyle = '#9ccf6a';
+    if (c.task && (c.task.type === 'rite' || c.task.type === 'exile')) ctx.fillStyle = '#4a3a5c'; // a hooded figure
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
     const col = this.g.colonies[c.col] || this.g.colony;

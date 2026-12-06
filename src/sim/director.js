@@ -7,6 +7,7 @@ import { eraMul, eraEvent } from './legacy.js';
 import { wed, sendRelief, defenders, breakBonds } from './diplomacy.js';
 import { stirLair } from './quests.js';
 import { houseNote } from './market.js';
+import { foundCult } from './cult.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -99,6 +100,13 @@ export class Director {
       case 'lightning': this.lightning(t.x, t.y); return true;
       case 'smite': { const u = t.unit; this.lightning(u.x, u.y, 0.4); g.damageUnit(u, 9999, null, 'struck down by the heavens'); return true; }
       case 'meteor': this.meteor(t.x, t.y); return true;
+      case 'cult': {
+        const col = g.nearestColony(t.x, t.y); if (!col || !col.alive || col.cult) return false;
+        const L = (g.lairs || []).filter(l => !l.cleared).sort((a, b) => Math.hypot(a.x - col.cx, a.y - col.cy) - Math.hypot(b.x - col.cx, b.y - col.cy))[0];
+        if (!L || Math.hypot(L.x - col.cx, L.y - col.cy) > 120) return false;
+        L.danger = Math.max(L.danger, 30);
+        return !!foundCult(g, col, L, true);
+      }
       case 'deep': {
         const L = stirLair(g, t.x, t.y); if (!L) return false;
         g.say(`Something stirs in ${L.name}. The ground there hums at night.`, 'warn', { x: L.x, y: L.y });
