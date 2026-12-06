@@ -974,7 +974,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   colonist.js `interrupt` takes them out of bed into task `search` (nothing else interrupts it but a rout), carrying a
   torch (renderer). They chase the lost one's current tile; within 1.6 they bring them home (lost +8 and mood ≥ 30,
   searchers +8, dread −3). Too late: −8 "Could not reach X in time". The lost now walk at two-thirds speed, as in a
-  dream. The searchers are in the woods at night too, where something may take them. Forced test (4 seeds, dread
+  dream. A lost one with a dog: it whines at the door (+30% for each kinsman to wake) and, following its master as
+  ever, walks out with them. The searchers are in the woods at night too, where something may take them. Forced test (4 seeds, dread
   held at 95): 4 walked out, 1 brought home, 2 found dead at dawn.
 
 - [x] **Named for the dead** (not from the plan). `killUnit` now keeps `g.lately` (the last 80 colonists to die: id, name, parents, col, day). At a birth (social.js), if a
