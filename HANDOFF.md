@@ -922,5 +922,28 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
+- [x] **By-names** (user: "work that is not in the plan"). `src/sim/byname.js` (imports defs); daily at tick 540.
+  - **Tallies**: `c.done` is a lifetime count per deed, kept beside the decaying `c.trade` by `plied()` in growth.js
+    (build, wood, mine, farm, fish, hunt, craft), plus `bury` (colonist.js) and `scars` (game.js `damageUnit` →
+    `wounded`: brought under 20% hp and lived, at most one per half day). Kills, quests, children who lived past 14
+    and age are read as they are.
+  - **Earning**: each day a town gives at most one new by-name, to the grown-up (16+) whose deed is furthest past its
+    mark (kills 12, quests 3, scars 3, build 50 (25 buildings), wood 100, mine 90, farm 120, fish 60, hunt 45, craft
+    100, burials 8, children 5, age 72), and only while it has fewer named folk than max(2, adults / 10). Names
+    depend on the deed (archers "Farshot", fighters "the Red"/"Ironhand", "Stonebreaker", "Greenhand", "the
+    Fruitful", "Gravedigger", "the Unbroken", …); no two living folk in a town share one. `c.byname = { name, why,
+    day, k }`, for life. +6 mood for 4 days to the named one; the chronicle says so ("… has come to be called Kaia
+    Farshot, for 17 foes slain").
+  - **Effects**: every member of a town gets +1 mood per named neighbour (cap 4, `col.bynamed`). A named one's death
+    gives the whole town −3 for 2 days; death notices and the memorial read "Name, called X"; `remember()` keeps
+    them for a street (why 'named'; "Ironhand's Way", or the first name for "the …" by-names) and `famousDeath()`
+    raises a cairn for them when they fall in the open ("Greta Cleverhands' Stone"). `poss()` handles s-endings.
+  - UI: inspector line under the name; colony panel row "Named folk".
+  - Tests: first cut named ~10% of people (22 a run, mostly woodcutters and crafters); now 6–7 per 45-day run on
+    seeds 1–3, spread over kills, children, fishing, felling, crafting. Smoke (default, POWERS=1, realm) pass; saves
+    round-trip; browser loads with no console errors.
+  - Housekeeping: the Phase 2 note "storehouses lose some stock when burned down" is already done (removeBuilding);
+    burning-unit panic is still open.
+
 ## Known gaps / ideas backlog
 

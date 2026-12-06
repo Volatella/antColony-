@@ -1,3 +1,4 @@
+import { tally, poss } from './byname.js';
 import { T, DAY_TICKS } from './defs.js';
 import { rIn, line8 } from './shape.js';
 
@@ -168,6 +169,7 @@ export const BRIDGE_WORK = 90;
 export function plied(c, trade, x, y, n = 1) {
   const tr = c.trade || (c.trade = {});
   tr[trade] = (tr[trade] || 0) + n;
+  tally(c, trade, n);
   let s = 0; for (const k in tr) s += tr[k];
   if (s > 40) for (const k in tr) { tr[k] *= 0.85; if (tr[k] < 0.3) delete tr[k]; }
   if (c.wx === undefined) { c.wx = x; c.wy = y; } else { c.wx = c.wx * 0.85 + x * 0.15; c.wy = c.wy * 0.85 + y * 0.15; }
@@ -241,10 +243,10 @@ function quarters(g, col) {
 // people walk most (w.foot), so the names land on the town's real thoroughfares. col.named = [{ x, y, name, for, day }].
 const WAY = ["'s Way", ' Street', "'s Walk", ' Lane', "'s Row", "'s Rest"];
 export function remember(g, col, c, how) {
-  const why = c.hero ? 'Champion' : c.id === col.stewardId ? 'steward' : c.id === col.captainId ? 'captain' : (c.kills || 0) >= 10 ? 'fighter' : (c.age || 0) >= 70 ? 'elder' : null;
+  const why = c.hero ? 'Champion' : c.id === col.stewardId ? 'steward' : c.id === col.captainId ? 'captain' : (c.kills || 0) >= 10 ? 'fighter' : (c.age || 0) >= 70 ? 'elder' : c.byname ? 'named' : null;
   if (!why) return;
   const f = col.fallen || (col.fallen = []);
-  f.push({ name: c.name, why, how, kills: c.kills || 0, day: g.day });
+  f.push({ name: c.name, why, how, kills: c.kills || 0, day: g.day, by: c.byname ? c.byname.name : null, byWhy: c.byname ? c.byname.why : null });
   if (f.length > 6) f.shift();
 }
 function nameStreet(g, col) {
@@ -262,11 +264,12 @@ function nameStreet(g, col) {
   if (bi < 0) return;
   const p = f.shift(), first = p.name.split(' ')[0];
   const used = new Set(g.colonies.flatMap(c => (c.named || []).map(n => n.name)));
-  const name = g.rng.shuffle(WAY.map(s => first + s)).find(n => !used.has(n)) || p.name + ' Street';
+  const stem = p.by && !/^the /.test(p.by) && !/-/.test(p.by) ? p.by : first; // Ironhand's Way; Mara the Red keeps her first name
+  const name = g.rng.shuffle(WAY.map(s => s[0] === "'" ? poss(stem) + s.slice(2) : stem + s)).find(n => !used.has(n)) || p.name + ' Street';
   const x = bi % w.W, y = (bi / w.W) | 0;
   named.push({ x, y, name, for: p.name, day: g.day });
   const said = p.why === 'Champion' ? 'their Champion' : p.why === 'steward' ? 'the old steward' : p.why === 'captain' ? 'the captain of the guard'
-    : p.why === 'fighter' ? `who killed ${p.kills} of the town's foes` : 'who lived longer than anyone could remember';
+    : p.why === 'fighter' ? `who killed ${p.kills} of the town's foes` : p.why === 'named' ? `whom they called ${p.by}, for ${p.byWhy}` : 'who lived longer than anyone could remember';
   g.say(`The busy street where ${first} walked is called ${name} now, after ${p.name}, ${said}${p.why === 'elder' ? '' : ` (${p.how}, Day ${p.day})`}.`, 'story', { x, y });
   for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'Remembering the fallen', 3, DAY_TICKS);
 }

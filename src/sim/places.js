@@ -1,3 +1,4 @@
+import { called, fullCalled, poss } from './byname.js';
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
 
@@ -63,10 +64,10 @@ export function battleSite(g, r, col) {
 
 // game.js: someone worth remembering died out in the open
 export function famousDeath(g, c, how) {
-  if (!(c.hero || (c.kills || 0) >= 20 || (c.quests || 0) >= 2 || c.wyrmslayer) || !outside(g, c.x, c.y)) return;
+  if (!(c.hero || (c.kills || 0) >= 20 || (c.quests || 0) >= 2 || c.wyrmslayer || c.byname) || !outside(g, c.x, c.y)) return;
   const first = c.name.split(' ')[0], col = g.colonies[c.col];
-  const P = namePlace(g, c.x, c.y, 'rest', `${first}'s ${g.rng.pick(['Rest', 'Cairn', 'Stone', 'Fall'])}`, `${c.name}${c.hero ? ', the Champion' : ''}${col ? ' of ' + col.name : ''} fell there (${how}) in Year ${g.year}`);
-  if (P) g.say(`A cairn is raised where ${c.name} fell. It is called ${P.name}.`, 'story', { x: P.x, y: P.y });
+  const P = namePlace(g, c.x, c.y, 'rest', `${poss(c.byname ? called(c) : first)} ${g.rng.pick(['Rest', 'Cairn', 'Stone', 'Fall'])}`, `${c.name}${c.hero ? ', the Champion' : ''}${col ? ' of ' + col.name : ''} fell there (${how}) in Year ${g.year}`);
+  if (P) g.say(`A cairn is raised where ${fullCalled(c)}${c.byname ? ',' : ''} fell. It is called ${P.name}.`, 'story', { x: P.x, y: P.y });
 }
 
 // wyrm.js: the wyrm died here
