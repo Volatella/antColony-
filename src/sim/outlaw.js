@@ -32,7 +32,7 @@ const camps = g => (g.lairs || []).filter(L => L.kind === 'camp');
 
 // colonist.js: someone has left a town for good, alive. Where do they go?
 export function outlawed(g, c, why) {
-  if (c.age < 15 || !g.lairs) return;
+  if (c.age < 15 || !g.lairs || (typeof process !== 'undefined' && process.env && process.env.NO_OUTLAW)) return;
   const col = g.colonies[c.col];
   const x = c.x, y = c.y;
   let L = camps(g).filter(k => Math.hypot(k.x - x, k.y - y) < 160).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
