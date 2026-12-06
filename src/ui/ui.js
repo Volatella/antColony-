@@ -310,7 +310,9 @@ export class UI {
         ${alive.some(c => c.lentFrom !== undefined) ? `<span>Allied soldiers</span><span>${alive.filter(c => c.lentFrom !== undefined).length} from ${[...new Set(alive.filter(c => c.lentFrom !== undefined).map(c => g.colonies[c.lentFrom].name))].map(esc).join(', ')}</span>` : ''}
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
-        <span>Houses / storehouses</span><span>${cnt('house')} / ${cnt('storehouse')}</span>
+        <span>Houses / halls / storehouses</span><span>${cnt('house')} / ${cnt('hall')} / ${cnt('storehouse')}</span>
+        ${bl.some(b => b.farmstead) ? `<span>Farmsteads</span><span>${bl.filter(b => b.farmstead).length}${(col.hamlets || []).length ? ' <span class="muted">(hamlets: ' + col.hamlets.map(h => esc(h.name)).join(', ') + ')</span>' : ''}</span>` : ''}
+        ${col.bridge && col.bridge.length ? `<span>Bridge</span><span>${col.bridge.length} span${col.bridge.length > 1 ? 's' : ''} to go</span>` : ''}
         <span>Barracks / infirmary / smithy</span><span>${cnt('barracks')} / ${cnt('infirmary')} / ${cnt('smithy')}</span>
         <span>Ballistae / cannons / traps</span><span>${cnt('ballista')} / ${cnt('cannon')} / ${cnt('trap')}</span>
         <span>Libraries / markets</span><span>${cnt('library')} / ${cnt('market')}</span>

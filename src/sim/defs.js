@@ -4,7 +4,7 @@ export const DAY_TICKS = 1800;          // 90 real seconds at 1x
 export const DAYS_PER_SEASON = 6;
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8, DITCH: 9, ROAD: 10 };
+export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8, DITCH: 9, ROAD: 10, BRIDGE: 11 };
 export const TERRAIN = [
   { name: 'Grass', pass: true, cost: 1, build: true },
   { name: 'Forest', pass: true, cost: 2.2, build: false },
@@ -17,6 +17,7 @@ export const TERRAIN = [
   { name: 'Scorched earth', pass: true, cost: 1, build: true },
   { name: 'Ditch', pass: true, cost: 4.5, build: false },
   { name: 'Paved road', pass: true, cost: 0.7, build: false },
+  { name: 'Bridge', pass: true, cost: 0.8, build: false },
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
@@ -27,6 +28,7 @@ export const BUILDINGS = {
   gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true , flammable: 0.5 },
   tower:     { name: 'Watchtower', w: 1, h: 1, hp: 700, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 , flammable: 0.3 },
   house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true , flammable: 0.7 },
+  hall:      { name: 'Stone Hall', w: 2, h: 2, hp: 700, cost: { wood: 20, stone: 40 }, work: 160, blocks: true, eblock: true, beds: 8, inside: true, flammable: 0.3 },
   storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true , flammable: 0.8 },
   barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true , flammable: 0.4 },
   infirmary: { name: 'Infirmary', w: 2, h: 2, hp: 350, cost: { wood: 26, stone: 6 }, work: 120, blocks: true, eblock: true, beds: 4, inside: true, heal: true , flammable: 0.6 },

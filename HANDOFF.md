@@ -326,10 +326,32 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     road; the next wall bends out to take them in.
   - Tests (8 seeds, 60 days, sandbox): all 8 survive (main: 6 of 8); populations 107–338 against main's
     188–389, higher on some seeds and lower on others. Town of seed 4 at day 36: the wall uses a lake as its north side.
-- [ ] **Phase 13: The colony as organism** (ideas, in the ant-colony spirit) — districts with character growing
-  from what is near (a tanners' quarter by the river, miners' huts by the quarry); outlying hamlets and farmsteads
-  that grow from busy fields and later wall themselves; bridges where a path keeps meeting water; buildings
-  replaced and rebuilt bigger as a town ages (cottage → hall); (done: the P overlay now shows footfall as an amber heat map).
+- [x] **Phase 13: The colony as organism** — `growth.js` (imports defs + shape only; planner calls `growDaily`).
+  Every rule reacts to what the colony already does, like an ant nest growing chambers where traffic gathers:
+  - **Storage chambers**: `storeScore` steers new storehouses (in `placeInner`) to where footfall crowds and away
+    from existing stores.
+  - **Farmsteads & hamlets**: a town of ≥ 28 with timber puts a house (`b.farmstead`, also `suburb`) at the edge
+    of a patch of ≥ 10 of its fields lying beyond R+7, the busiest patch first, up to three per patch and one per 14
+    souls. Three farmsteads within 10 tiles become a named hamlet (`col.hamlets = [{ name, x, y, day }]`, drawn in
+    italics on the map). Farmsteads stand at ring distance ≥ R+12 and are left out of the outline's `need`; a
+    later wall that runs through one dismantles it. (Letting them bend the wall out stalled growth badly: seed 99
+    reached 96 people by day 46 against 232 without farmsteads, as the long walls never finished.)
+  - **Halls**: a town at least 18 days old, with ≥ 30 people and ≥ 220 stone, rebuilds the house on its busiest
+    street as a Stone Hall (8 beds, 700 hp, 20 wood + 40 stone) through the existing `upgradeTo` mechanism, one at a
+    time.
+  - **Bridges**: footfall never reaches shores (nobody walks by water for its own sake), so desire is measured
+    instead: whenever a colonist's route is > 1.7× the straight line + 8 (or impossible), or a wagon's > 1.5× + 10
+    (weight 3), `wishCross` follows the straight line and records the first water run of ≤ 4 tiles between land in
+    `w.wish` (Map: first water tile → { n, run, x, y }; ×0.8 daily in game.js). The nearest town with ≥ 80 wood
+    bridges a crossing wished for ≥ 5 times (within R+40): `col.bridge` holds the spans, built one at a time from
+    the near bank by the colonists' `bridge` task (6 wood a span) into `T.BRIDGE` (passable, cost 0.8, planks).
+    Invaders use bridges too. They are rare on purpose: a lake must stand between people and where they work.
+  - Tests (8 seeds, 60 days, sandbox): all survive; hamlets appeared on 5 seeds (Furrowby, Goosemere, Haywick,
+    Brookfield, Oatbridge), bridges on 2, 5–16 halls per realm. After the farmstead fix, seeds 99 / 3 / 5 had
+    182 / 252 / 108 people at day 46.
+- [ ] **Phase 14** (ideas) — quarters with character from what is near (miners' huts by the quarry, a fishing
+  quarter by the water); buildings that decay when nobody uses them; footpaths and fields that shape where the
+  next daughter town is founded; rivers that flood their banks; a time-lapse view of a town's growth.
 
 ## Known gaps / ideas backlog
 

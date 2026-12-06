@@ -83,7 +83,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
   children; great deeds are carved into monuments; fallen towns leave ruins that later settlers reclaim.
 - **Organic towns**: like an ant colony's trails, streets are worn by feet and wagon wheels; busy paths become
   streets, houses front onto them and the town paves them when it has stone to spare. Walls bend with the land,
-  hug rock and water, and suburbs spill out beyond the gates until the next wall takes them in.
+  hug rock and water, and suburbs spill out beyond the gates until the next wall takes them in. Busy fields grow
+  farmsteads that cluster into hamlets, old cottages on busy streets are rebuilt as stone halls, storehouses rise
+  where hauling crowds, and where people keep walking the long way round a lake, they bridge it.
 - **Scenarios & goals**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three towns,
   or The Last Stronghold that every clan hates. Each has goals and a victory; achievements are kept in your browser,
   and a summary of the whole tale appears when the realm falls or wins.

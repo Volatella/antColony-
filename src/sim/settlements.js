@@ -3,6 +3,7 @@ import { releaseClaims, leaveBuilding, wear } from './colonist.js';
 import { isChild } from './social.js';
 import { addDeed, eraAdd } from './legacy.js';
 import { ringPoint } from './shape.js';
+import { wishCross } from './growth.js';
 
 // Phase 8: many settlements. A crowded, well-fed town sends settlers to found a daughter town; caravans carry
 // trade, tribute and aid along roads they wear into the grass; daughters owe their lord loyalty and may break
@@ -172,6 +173,7 @@ export function makeCaravan(g, kind, from, to, start, cargo) {
   const w = g.world;
   const dx = to.cx, dy = to.cy;
   const path = g.pf.find(start.x, start.y, { x0: dx - 4, y0: dy - 4, x1: dx + 4, y1: dy + 4 }, 60000);
+  { const sd = Math.hypot(dx - start.x, dy - start.y); if (sd > 10 && (!path || path.length > sd * 1.5 + 10)) wishCross(g.world, start.x, start.y, dx, dy, 3); } // wagons wish for bridges too
   if (!path || !path.length) return null;
   const v = { id: g.nextId++, kind, from: from.id, to: to.id, x: start.x, y: start.y, path, pathI: 0, cargo, riders: [], hp: 60, maxHp: 60, start: g.tick, leg: 'out', color: from.color };
   g.caravans.push(v);
