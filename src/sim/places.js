@@ -50,6 +50,10 @@ export function battleSite(g, r, col) {
   let top = null, tk = 0;
   for (const [id, n] of Object.entries(r.killers || {})) if (n > tk) { tk = n; top = g.colonistById(Number(id)); }
   const hero = top && tk >= 6 ? top : null;
+  // only a fight people will still talk about in a generation names the land: a great slaughter, or one hand's deed.
+  // Ordinary skirmishes are forgotten, and fields are not named twice over in the same stretch of country.
+  if (!hero && r.kn < 18) return;
+  if (placeNear(g, x, y, 28)) return;
   const name = hero ? `${hero.name.split(' ')[0]}'s ${kind}` : `the ${g.rng.pick(ADJ)} ${kind}`;
   const story = `${r.name.replace(/^The /, 'the ')} ${r.fleeing ? 'broke' : 'died to the last'} there before ${col.name} in Year ${g.year}${hero ? `, and ${hero.name} alone cut down ${tk}` : ''}`;
   const P = namePlace(g, x, y, 'battle', name, story);

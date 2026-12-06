@@ -11,6 +11,7 @@ import { tradeOf, QUARTER } from '../sim/growth.js';
 import { STALLS, surnameOf, livingOf, heirOf } from '../sim/market.js';
 import { moonWord } from '../sim/skin.js';
 import { dreadWord } from '../sim/dread.js';
+import { TRADES } from '../sim/guild.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -339,6 +340,7 @@ export class UI {
         ${col.cult ? `<span>Cult</span><span style="color:#b89ad8">${esc(col.cult.name)} <span class="muted">(${col.cult.members.length}${col.cult.pact ? ', rules the town' : ', in secret'}; suspicion ${col.cult.suspicion}/5)</span></span>` : ''}
         ${(() => { const ps = (g.places || []).filter(P => Math.hypot(P.x - col.cx, P.y - col.cy) < 75).slice(-4); return ps.length ? `<span>Remembered places</span><span>${ps.map(P => `<span title="${esc(P.story || '')}${P.haunt ? (P.haunt.laid ? ' (once haunted; laid to rest)' : ` (haunted by ${esc(P.haunt.why)})`) : ''}">${esc(P.name)}${P.haunt && !P.haunt.laid ? ' 👻' : ''}</span>`).join(', ')}</span>` : ''; })()}
         ${(() => { const here = new Set(g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id).map(surnameOf)); const fs = (g.feuds || []).filter(f => !f.ended && (here.has(f.a) || here.has(f.b))); return fs.length ? `<span>Feuds</span><span>${fs.map(f => `<span title="${esc(f.cause)} (since day ${f.since})"><b style="color:#d07a6a">${esc(f.a)} ⚔ ${esc(f.b)}</b> <span class="muted">${f.blood ? f.blood + ' dead, ' : ''}${f.heat >= 70 ? 'raging' : f.heat >= 40 ? 'bitter' : 'cooling'}</span></span>`).join('<br>')}</span>` : ''; })()}
+        ${(() => { const G = Object.entries(col.guilds || {}); return G.length ? `<span>Guilds</span><span>${G.map(([k, v]) => { const h = g.colonistById(v.head); return `<span title="since day ${v.since}${h ? ', led by ' + esc(h.name) : ''}">${esc(TRADES[k].guild.replace(/^the /, ''))}${v.strike ? ' <b style="color:#d07a6a">on strike</b>' : ''}</span>`; }).join('<br>')}</span>` : ''; })()}
         ${col.hunt && col.hunt.deaths ? `<span>The beast</span><span><b style="color:#d08a5a">${col.hunt.deaths} killed</b> <span class="muted">since day ${col.hunt.since}${col.hunt.hanged.length ? ` · hanged: ${col.hunt.hanged.map(h => esc(h.name) + (h.known ? (h.right ? ' (rightly)' : ' (wrongly)') : '')).join(', ')}` : ''}${(() => { const t = Object.entries(col.hunt.sus).sort((a, b) => b[1] - a[1])[0]; const o = t && g.colonistById(Number(t[0])); return o && !o.dead ? ` · most suspected: ${esc(o.name)}` : ''; })()}</span></span>` : ''}
         ${col.pestilence || (col.closedTo || []).length ? `<span>Sickness</span><span>${col.pestilence ? `<b style="color:#b8c86a">pestilence</b> <span class="muted">(${Math.round((col.sickRate || 0) * 100)}% sick, since day ${col.pestilence.since})</span>` : ''}${(col.closedTo || []).length ? `<span class="muted">${col.pestilence ? ' · ' : ''}gates closed to ${col.closedTo.map(id => esc(g.colonies[id].name)).join(', ')}</span>` : ''}</span>` : ''}
         ${(col.relics || []).length ? `<span>Relics</span><span>${col.relics.map(esc).join(', ')}</span>` : ''}
@@ -444,7 +446,7 @@ export class UI {
     if (!H) return '';
     const living = livingOf(g, H.name).length;
     return `<h3 class="sec">House of ${esc(H.name)}${this.followHouse === H.name ? ' <span class="muted">(followed)</span>' : ''}</h3>
-      <div class="kv"><span>Founder</span><span>${esc(H.founder)} <span class="muted">(day ${H.founded})</span></span><span>Generation</span><span>${s.gen || 1} of ${H.gen}</span><span>Kin</span><span>${living} living, ${H.dead} dead</span></div>
+      <div class="kv"><span>Founder</span><span>${esc(H.founder)} <span class="muted">(day ${H.founded})</span></span><span>Generation</span><span>${s.gen || 1} of ${H.gen}</span><span>Kin</span><span>${living} living, ${H.dead} dead</span>${H.trade && TRADES[H.trade] ? `<span>Trade</span><span>a house of ${TRADES[H.trade].many}</span>` : ''}</div>
       ${H.notes.length ? `<div class="muted" style="font-size:12px">${H.notes.slice(-4).map(n => `day ${n.day}: ${esc(n.text)}`).join('<br>')}</div>` : ''}`;
   }
 
@@ -461,7 +463,7 @@ export class UI {
       ${s.skin ? `<p style="color:#d08a5a" title="Only you can see this.">Carries the curse of the moon (since day ${s.skin.since}; ${s.skin.nights} night${s.skin.nights === 1 ? '' : 's'} abroad, ${s.skin.kills} killed). Nobody knows.</p>` : ''}
       ${s.sick ? `<p class="muted" style="color:#9ccf6a">Sick (${Math.round(s.sick * 100)}%)</p>` : ''}
       <h3 class="sec">Traits</h3><div>${s.traits.map(t => { const d = TRAITS.find(x => x.id === t); return `<span title="${esc(d.desc)}">${d.name}</span>`; }).join(', ') || '<span class="muted">none</span>'}</div>
-      <h3 class="sec">Skills</h3>${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
+      <h3 class="sec">Skills</h3>${s.master && TRADES[s.master] ? `<div class="muted">Master ${TRADES[s.master].one}${(() => { const G = g.colonies[s.col] && g.colonies[s.col].guilds && g.colonies[s.col].guilds[s.master]; return G ? `, of ${TRADES[s.master].guild}${G.head === s.id ? ' (its head)' : ''}` : ''; })()}</div>` : ''}${this.bars(Object.entries(s.skills).map(([k, v]) => [k, v * 5, '#e2b45a']))}
       <h3 class="sec">Thoughts</h3>${s.thoughts.length ? s.thoughts.map(t => `<div class="thought"><span>${esc(t.text)}${t.stack > 1 ? ' ×' + t.stack : ''}</span><span class="${t.mood >= 0 ? 'p' : 'n'}">${t.mood > 0 ? '+' : ''}${t.mood}</span></div>`).join('') : '<div class="muted">nothing in particular</div>'}
       <h3 class="sec">Family & friends</h3>${this.social(s)}
       ${this.houseInfo(s)}

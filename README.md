@@ -143,6 +143,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   the gallows where an innocent was hanged, the outlaws' hanging tree: pale shapes walk there at night. Whoever is
   out near one comes home shaking, the nearest town grows afraid, pilgrims stop going, and now and then someone
   alone is found dead of fright. A town with a chapel may send its priest to lay it to rest, if he can.
+- **Trades in families**: children are apprenticed to the parent best at their trade and start out with some of
+  their skill, so families become known for a trade (a house of masons, a house of smiths). The very skilled become
+  masters, and where a town has enough masters of one trade they form a guild: the Masons' Guild, the Brotherhood of
+  the Plough, the Miners' Lodge, the Smiths' Guild. Guild work goes faster, but in an unhappy town the guild may lay
+  down its tools until the steward pays.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

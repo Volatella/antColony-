@@ -800,5 +800,27 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     (1–2 each), sightings on 2, one laid by a priest. Populations as Phase 27 (67–255). Saves identical with a
     haunting; old saves load; browser shows the 👻 and the shapes, no errors.
 
+- [x] **Phase 29: Trades in families, and guilds**. `src/sim/guild.js` (imports defs, market); daily at tick 500.
+  - **Apprenticeship**: on coming of age (14–16) a child is apprenticed to the parent best at their own trade
+    (trade = highest of build/plants/mining/craft): that skill starts at parent × 0.55 + 2 if the parent had ≥ 6.
+    `c.trained` marks it; the chronicle tells of it now and then (50% for a master parent, 12% otherwise).
+  - **Masters**: skill ≥ 14 (craft ≥ 17, since scholars sharpen craft at the library) sets `c.master`; a house note,
+    sometimes a chronicle line. The inspector shows "Master mason, of the Masons' Guild (its head)".
+  - **House trades**: a house with ≥ 2 grown members (and at least half of them) sharing a trade at ≥ 10 is known for
+    it (`H.trade`, shown in the house box: "a house of smiths").
+  - **Guilds** `col.guilds[trade] = { since, head, strike, struck }`: ≥ 4 masters, pop ≥ 30, a hall to work in (a
+    smithy for smiths, a farm for the Plough), at most 2 per town, 6% a day. Masons' Guild, Brotherhood of the
+    Plough, Miners' Lodge, Smiths' Guild. Members get +3 mood; their work at that trade ×1.15 (`guildMul`, at every
+    skill-scaled work line in colonist.js). It breaks up below 2 masters; the head passes to the best master.
+  - **Strikes**: average member mood < 38 or unrest > 40, ≥ 8 days apart, 15% a day: work ×0.35 for 1–2 days. It ends
+    with bread (30 food, if the town has > 80) or with nothing and a grudge (−6 for 3 days).
+  - Colony panel row "Guilds" (with "on strike").
+  - **Place-name clutter** (user feedback): battles now name the land only with ≥ 18 enemy dead or a hero with ≥ 6
+    kills, and never within 28 tiles of another named place. Plain battlefield names draw only at zoom ≥ 12 (others at
+    ≥ 6, was 4), smaller and fainter. Fixed a bug where place names were drawn only in the shadow colour.
+  - Tests (8 seeds × 60 days): first cut gave every seed a Smiths' Guild by day 12–26 (the library raises craft);
+    now guilds on 5 of 8 seeds (days 40–58), 3–14 masters a run, 2–4 house trades, apprenticeships on most seeds.
+    Saves round-trip; old saves load.
+
 ## Known gaps / ideas backlog
 

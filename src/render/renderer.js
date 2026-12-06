@@ -610,10 +610,14 @@ export class Renderer {
       }
     }
     if (P.kind === 'gallows' && z >= 6) { ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(x - 0.4, y + 0.5); ctx.lineTo(x - 0.4, y - 1); ctx.lineTo(x + 0.4, y - 1); ctx.moveTo(x + 0.35, y - 1); ctx.lineTo(x + 0.35, y - 0.6); ctx.stroke(); }
-    if (z >= 4) {
-      ctx.font = `italic ${Math.max(0.6, 11 / z)}px serif`; ctx.textAlign = 'center';
+    // names only where they matter: a plain battlefield's name shows close up; cairns, stones, bones and haunts a little further out
+    const notable = P.kind !== 'battle' || P.stone || ghost;
+    if (z >= (notable ? 6 : 12)) {
+      ctx.font = `italic ${Math.max(0.5, 10 / z)}px serif`; ctx.textAlign = 'center';
+      ctx.globalAlpha = notable ? 0.9 : 0.6;
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(P.name, x + lw, y + 1.3 + lw);
-      ctx.fillStyle = P.kind === 'wyrm' ? '#f0c890' : ghost ? '#c8dcff' : ctx.fillText(P.name, x, y + 1.3); ctx.textAlign = 'left';
+      ctx.fillStyle = P.kind === 'wyrm' ? '#f0c890' : ghost ? '#c8dcff' : '#e9e1cc'; ctx.fillText(P.name, x, y + 1.3);
+      ctx.globalAlpha = 1; ctx.textAlign = 'left';
     }
   }
 
