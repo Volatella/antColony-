@@ -437,7 +437,7 @@ export class UI {
       <div class="row" style="display:flex;gap:6px"><button data-act="follow">Follow</button><button data-act="smite">Smite (3)</button></div>`;
     } else {
       const b = s;
-      h = `<h3 class="sec">${esc(b.def.name)}</h3>
+      h = `<h3 class="sec">${esc(b.name ? b.name[0].toUpperCase() + b.name.slice(1) : b.def.name)}${b.name ? ` <span class="muted">(${esc(b.def.name)})</span>` : ''}</h3>
       ${g.tick - (b.burning || -99) < 20 ? '<p style="color:#ff9a2a"><b>On fire!</b></p>' : ''}
       ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
       <div class="kv">
@@ -446,6 +446,8 @@ export class UI {
         ${b.def.trap ? `<span>Status</span><span>${b.hp > 1 ? 'armed' : 'sprung — awaiting repair'}</span>` : ''}
         ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
         ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
+        ${b.type === 'inn' ? `<span>Guests</span><span>${b.guests || 0} caravans have rested here</span>` : ''}
+        ${b.type === 'camp' && b.kind ? `<span>Work</span><span>${{ wood: 'Timber', stone: 'Stone', fish: 'Fish' }[b.kind]}</span>` : ''}
         ${b.inscription ? `<span>Inscription</span><span><i>"${esc(b.inscription)}"</i></span>` : ''}
         ${b.crop ? `<span>Crop</span><span>${b.crop.planted ? Math.round(b.crop.growth * 100) + '%' : 'fallow'}</span>` : ''}
         ${!b.built ? `<span>Materials</span><span>${Object.entries(b.def.cost).map(([k, v]) => v + ' ' + k).join(', ') || 'none'}${b.paid ? ' ✓' : ''}</span>` : ''}

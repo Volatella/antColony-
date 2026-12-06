@@ -5,6 +5,7 @@ import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
 import { bodyById, graveSpot, bury } from './dread.js';
+import { dugOut } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
@@ -582,6 +583,7 @@ function runTask(g, c) {
         const fert = w.terrain[w.idx(b.x, b.y)] === T.FERTILE;
         const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40) * (hasTech(g, 'agriculture') ? 1.3 : 1));
         b.crop.planted = false; b.crop.growth = 0; plied(c, 'farm', b.x, b.y);
+        if (fert && g.rng.chance(0.03)) w.setTerrain(w.idx(b.x, b.y), T.GRASS); // Phase 18: rich soil tires with cropping (floods, fire and blood renew it)
         c.carry = { type: 'food', n }; t.stage = 'carry';
         releaseClaims(g, c);
       }
@@ -610,6 +612,7 @@ function runTask(g, c) {
         if (t.type === 'mine') c.skills.mining = Math.min(20, c.skills.mining + 0.02);
         plied(c, t.type === 'chop' ? 'wood' : 'mine', t.tx, t.ty);
         if (w.amount[t.i] <= 0) {
+          if (t.type === 'mine') dugOut(w, t.i);
           w.setTerrain(t.i, t.type === 'chop' ? T.GRASS : T.DIRT);
           (t.type === 'chop' ? col.chop : col.mine).delete(t.i);
           t.stage = 'carry'; releaseClaims(g, c);

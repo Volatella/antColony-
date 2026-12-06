@@ -391,7 +391,7 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e' }[type] || '#777';
+        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', chapel: '#cfc8b8', outpost: '#5a5048' }[type] || '#777';
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
@@ -402,6 +402,10 @@ export class Renderer {
         if (type === 'storehouse') { ctx.fillStyle = '#a77b4a'; ctx.fillRect(x + 0.35, y + 1.15, 0.5, 0.5); ctx.fillRect(x + 1.05, y + 1.15, 0.5, 0.5); }
         if (type === 'library') { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x + 0.45, y + 0.5, 0.45, 0.6); ctx.fillRect(x + 1.1, y + 0.5, 0.45, 0.6); ctx.fillStyle = '#7a5c3a'; ctx.fillRect(x + 0.97, y + 0.45, 0.06, 0.7); }
         if (type === 'market') { for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#e8e0d0' : '#c0392b'; ctx.fillRect(x + 0.15 + k * 0.42, y + 0.15, 0.42, 0.55); } ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.4, y + 1.2, 0.3, 0.3); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 1.1, y + 1.2, 0.4, 0.3); }
+        if (type === 'camp') { ctx.fillStyle = '#5a3f22'; for (let k = 0; k < 3; k++) ctx.fillRect(x + 0.25 + k * 0.5, y + 1.25, 0.35, 0.5); }
+        if (type === 'inn') { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.82, y + 1.45, 0.36, 0.5); ctx.fillStyle = '#f2c14e'; ctx.fillRect(x + 0.3, y + 1.3, 0.25, 0.2); ctx.fillRect(x + 1.45, y + 1.3, 0.25, 0.2); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 1.9, y + 0.9, 0.08, 0.6); ctx.fillStyle = '#c0392b'; ctx.fillRect(x + 1.98, y + 0.95, 0.28, 0.24); }
+        if (type === 'chapel') { ctx.fillStyle = '#8a8478'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, 0.5); ctx.fillStyle = '#3a3630'; ctx.fillRect(x + w / 2 - 0.06, y + 0.55, 0.12, 0.9); ctx.fillRect(x + w / 2 - 0.35, y + 0.8, 0.7, 0.12); ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.3, y + 1.3, 0.2, 0.3); ctx.fillRect(x + 1.5, y + 1.3, 0.2, 0.3); }
+        if (type === 'outpost') { ctx.fillStyle = '#7d7062'; ctx.fillRect(x + 0.15, y + 0.15, 0.7, 0.7); ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.16, 0, 7); ctx.fill(); }
         if (type === 'barracks') { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.2, y + 0.5); ctx.lineTo(x + 1.8, y + 1.5); ctx.moveTo(x + 1.8, y + 0.5); ctx.lineTo(x + 1.2, y + 1.5); ctx.stroke(); }
       }
     }

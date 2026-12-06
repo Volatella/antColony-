@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { nearLight } from './beyond.js';
 
 // Phase 17: the dark. Nothing here is scripted; it grows out of what has already happened.
 // - Bodies: everyone who dies leaves a body where they fell (g.bodies). The town carries its dead to a graveyard
@@ -149,7 +150,7 @@ function midnight(g) {
     for (const c of out) {
       let forest = 0;
       for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) { const x = Math.round(c.x) + xx, y = Math.round(c.y) + yy; if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST) forest++; }
-      if (forest < 5 || !g.rng.chance(0.03 + D / 600 + (omens(g) ? 0.06 : 0))) continue;
+      if (forest < 5 || nearLight(g, Math.round(c.x), Math.round(c.y)) || !g.rng.chance(0.03 + D / 600 + (omens(g) ? 0.06 : 0))) continue;
       g.say(`${c.name} went into the woods after dark and did not come back.`, 'death', { x: Math.round(c.x), y: Math.round(c.y) });
       g.killUnit(c, null, 'taken by something in the woods');
       addDread(col, 5);
@@ -172,7 +173,7 @@ function midnight(g) {
     }
     // the old graves stir
     const graves = (col.graves || []).filter(q => !q.opened);
-    if (D >= 60 && graves.length >= 6 && g.tick - (col.stirredAt || -1e9) > DAY_TICKS * 5 && g.rng.chance((D - 50) / 160 * (omens(g) ? 2 : 1))) {
+    if (D >= 60 && graves.length >= 6 && g.tick - (col.stirredAt || -1e9) > DAY_TICKS * 5 && g.rng.chance((D - 50) / 160 * (omens(g) ? 2 : 1) * (col.chapels ? 0.4 : 1))) {
       col.stirredAt = g.tick;
       const n = Math.min(graves.length, g.rng.int(1, 2 + Math.floor(D / 40)));
       const first = g.rng.pick(graves);
@@ -192,7 +193,9 @@ function dawn(g) {
   for (const col of g.colonies) {
     if (!col.alive) continue;
     const lying = bodies.filter(b => b.col === col.id && rIn(col, b.x, b.y) < col.ringR + 30).length;
-    addDread(col, Math.min(6, lying * 1) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2));
+    const chapels = [...g.buildings.values()].filter(b => b.col === col.id && b.type === 'chapel' && b.built).length;
+    col.chapels = chapels;
+    addDread(col, Math.min(6, lying * 1) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2) - Math.min(2, chapels) * 3);
     const D = col.dread || 0;
     if (D >= 25) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, D >= 70 ? 'Terror of the night' : D >= 45 ? 'Dread of the dark' : 'Uneasy nights', -Math.round(D / 12), DAY_TICKS - 40);
     if (D >= 70 && !col.dreadSaid) { col.dreadSaid = true; g.say(`A terror has settled on ${col.name}. Doors are barred at dusk, and no one goes out after dark if they can help it.`, 'warn', { x: col.cx, y: col.cy }); }
