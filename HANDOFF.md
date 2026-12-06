@@ -425,7 +425,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   ballista 580, cannon 820; were 700/800/1100); a melee invader shot by a manned tower within 9 tiles goes for
   that tower (`e.twr`, set in `damageUnit`), and warriors near a manned tower may storm it (`mannedTower`, 3.5
   tiles); archers shooting at a garrison do 70% damage with a 35% miss (were 50% / 45%). Probe sieges + a warlord
-  now take towers down to 14–17% and sometimes destroy them.
+  now take towers down to 14–17% and sometimes destroy them. 8 seeds × 45 days: all survive (73–207 people).
 - [ ] **Phase 16** (ideas) — fishing and a fishing quarter by the water; a market square that grows stalls with
   traffic; statues and street names after heroes; herds wearing their own trails; a camera that follows a family
   across generations; refugees founding a new village of their own when no town takes them in.
