@@ -107,6 +107,10 @@ export function updateDogs(g) {
     if (d.dead) continue;
     if (d.pup && g.tick - d.born > DAY_TICKS * 4) d.pup = false;
     const o = g.colonistById(d.owner);
+    if (!o && !d.wait) { // riding in a wagon to a new town: trot alongside
+      const v = (g.caravans || []).find(v => v.riders.some(r => r.id === d.owner && !r.dead));
+      if (v) { const dist = Math.hypot(v.x - d.x, v.y - d.y); if (dist > 12) { d.x = v.x + 1; d.y = v.y; } else moveDog(g, d, v.x + 1, v.y + 0.5, 0.2); continue; }
+    }
     if (!o || o.dead || o.gone) {
       if (!d.wait) d.wait = { x: o ? o.x : d.x, y: o ? o.y : d.y, since: g.tick, of: d.owner, name: o ? o.name : 'its master' };
       moveDog(g, d, d.wait.x + 0.6, d.wait.y + 0.3, 0.06);

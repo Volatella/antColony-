@@ -88,6 +88,8 @@ function wards(g) {
         g.say(`${first(c)} ${old}, raised by ${gd.name} since they were small, comes of age and takes the name ${sur(gd)}.`, 'story', { x: c.x, y: c.y });
       }
     }
+    const away = !gd && c.ward > 0 && (g.caravans || []).some(v => v.riders.some(r => r.id === c.ward && !r.dead));
+    if (away || (gd && gd.col !== c.col && isChild(c))) { c.ward = 0; continue; } // the guardian moved away without them: placed again
     if (!gd && c.ward > 0) {
       g.addThought(c, `${(c.wardName || 'My guardian').split(' ')[0]}, who raised me, is dead`, isChild(c) ? -16 : -12, DAY_TICKS * 5);
       c.ward = 0; // a child is placed again
