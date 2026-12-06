@@ -247,6 +247,7 @@ export class Renderer {
     }
     for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
     if (g.wyrm && (g.wyrm.state === 'hunt' || g.wyrm.state === 'return')) this.drawWyrm(ctx, g.wyrm.x + 0.5, g.wyrm.y + 0.5, z, (g.wyrm.state === 'return' ? lairX(g) : g.wyrm.tx) - g.wyrm.x, g.wyrm.id);
+    for (const P of g.places || []) if (P.x >= v.x0 - 6 && P.x <= v.x1 + 6 && P.y >= v.y0 - 4 && P.y <= v.y1 + 4) this.drawPlace(ctx, P, z);
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
@@ -576,6 +577,31 @@ export class Renderer {
     ctx.fillStyle = '#ffb030'; ctx.fillRect(x + s * 2.1 - 0.05, fy - 0.7, 0.1, 0.08);
   }
 
+  drawPlace(ctx, P, z) { // Phase 23: a named place: a cairn, a standing stone, a wyrm's ribs
+    const x = P.x + 0.5, y = P.y + 0.5, lw = 1 / z;
+    if (z >= 6) {
+      if (P.kind === 'wyrm') {
+        ctx.strokeStyle = '#e8e0cc'; ctx.lineWidth = 0.16;
+        for (let k = 0; k < 5; k++) { const bx = x - 1.2 + k * 0.6; ctx.beginPath(); ctx.moveTo(bx, y + 0.4); ctx.quadraticCurveTo(bx + 0.4, y - 1.1, bx + 0.9, y - 0.2); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(x - 1.5, y + 0.4); ctx.lineTo(x + 1.9, y + 0.4); ctx.stroke();
+        ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.ellipse(x + 2.2, y + 0.3, 0.45, 0.25, 0.3, 0, 7); ctx.fill();
+      } else if (P.stone) {
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x + 0.2, y + 0.4, 0.5, 0.18, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8d8a80'; ctx.beginPath(); ctx.moveTo(x - 0.3, y + 0.4); ctx.lineTo(x - 0.22, y - 1.1); ctx.lineTo(x + 0.15, y - 1.25); ctx.lineTo(x + 0.3, y + 0.4); ctx.fill();
+        ctx.strokeStyle = '#5e5b52'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - 0.1, y - 0.6); ctx.lineTo(x + 0.12, y - 0.4); ctx.moveTo(x - 0.1, y - 0.2); ctx.lineTo(x + 0.12, y); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#9a968a';
+        for (const [dx, dy, r] of [[-0.25, 0.25, 0.22], [0.22, 0.28, 0.2], [0, -0.02, 0.2], [0, -0.3, 0.14]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, 7); ctx.fill(); }
+        if (P.kind === 'battle' && z >= 10) { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.5, y + 0.4); ctx.lineTo(x + 0.75, y - 0.6); ctx.stroke(); }
+      }
+    }
+    if (z >= 4) {
+      ctx.font = `italic ${Math.max(0.6, 11 / z)}px serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(P.name, x + lw, y + 1.3 + lw);
+      ctx.fillStyle = P.kind === 'wyrm' ? '#f0c890' : '#ece6d4'; ctx.fillText(P.name, x, y + 1.3); ctx.textAlign = 'left';
+    }
+  }
+
   drawLair(ctx, L, z) { // Phase 19: a cave mouth, a barrow mound, a den, a haunted ruin
     const x = L.x + 0.5, y = L.y + 0.5, lw = 1 / z, live = !L.cleared;
     if (z < 6) { ctx.fillStyle = live ? '#8a3a9a' : '#6a6a6a'; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); return; }
@@ -900,6 +926,7 @@ export class Renderer {
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead && !c.delving) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     for (const v of g.caravans) if (!v.done) { mc.fillStyle = v.color; mc.fillRect((v.x | 0) - 1, (v.y | 0) - 1, 3, 3); }
     for (const L of g.lairs || []) if (L.found) { mc.fillStyle = L.cleared ? '#888' : '#c050e0'; mc.fillRect(L.x - 1, L.y - 1, 3, 3); }
+    mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     if (g.wyrm && g.wyrm.state !== 'raid') { mc.fillStyle = '#ff7a30'; mc.fillRect((g.wyrm.x | 0) - 2, (g.wyrm.y | 0) - 2, 5, 5); }
