@@ -122,3 +122,35 @@ export function passHeirloom(g, c) {
   const col = g.colonies[c.col];
   g.say(`${h.name} passes to ${heir.name}, ${how}${h.gen >= 1 ? ` (the ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][h.gen + 1] || (h.gen + 2) + 'th'} to carry it since ${h.from})` : ''}${col ? ', in ' + col.name : ''}.`, 'story', { x: heir.x, y: heir.y });
 }
+
+// ---------------------------------------------------------------- namesakes
+// A child born within a few days of a loss may be named for the dead: a grandparent, an aunt or uncle, an elder
+// sibling, or anyone in town who had a by-name. Only a first name of the child's own sex is taken. col.mourned keeps
+// the last few grown-up dead of the town (killUnit → noteLoss).
+export function noteLoss(g, c) {
+  const col = g.colonies[c.col];
+  if (!col || c.age < 3) return;
+  const m = col.mourned || (col.mourned = []);
+  m.push({ id: c.id, first: firstName(c), sex: c.sex, parents: (c.parents || []).slice(), by: c.byname ? called(c) : null, day: g.day });
+  while (m.length > 8 || (m.length && g.day - m[0].day > 8)) m.shift();
+}
+export function namesake(g, col, mother, father, baby) {
+  const m = col.mourned; if (!m || !m.length) return null;
+  const kin = d => {
+    if (mother.parents.includes(d.id) || father.parents.includes(d.id)) return 'grandparent';
+    if (d.parents.includes(mother.id) && d.parents.includes(father.id)) return 'sibling';
+    if (d.parents.length && (d.parents.some(p => mother.parents.includes(p)) || d.parents.some(p => father.parents.includes(p)))) return 'kin';
+    return d.by ? 'named' : null;
+  };
+  for (let i = m.length - 1; i >= 0; i--) {
+    const d = m[i];
+    if (d.sex !== baby.sex || g.day - d.day > 8) continue;
+    const k = kin(d); if (!k) continue;
+    if (!g.rng.chance(k === 'named' ? 0.35 : 0.6)) continue;
+    baby.name = `${d.first} ${baby.name.split(' ').slice(1).join(' ')}`;
+    baby.namesake = d.by || d.first;
+    m.splice(i, 1);
+    return { who: d.by || d.first, how: k === 'grandparent' ? 'their grandparent' : k === 'sibling' ? 'the elder child they lost' : k === 'kin' ? 'kin lately dead' : 'the dead of the town' };
+  }
+  return null;
+}

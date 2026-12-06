@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { namesake } from './byname.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 
@@ -166,7 +167,9 @@ export function dailySocial(g) {
       const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
       baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
       g.stats.born++; room--;
-      g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}.`, 'good', { x: c.x, y: c.y });
+      const ns = namesake(g, col, c, p, baby);
+      g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}${ns ? `, named for ${ns.who}, ${ns.how}` : ''}.`, 'good', { x: c.x, y: c.y });
+      if (ns) { g.addThought(c, 'A child to carry the name', 4, DAY_TICKS * 3); g.addThought(p, 'A child to carry the name', 4, DAY_TICKS * 3); }
       g.addThought(c, 'A new child!', 14, DAY_TICKS * 3); g.addThought(p, 'A new child!', 14, DAY_TICKS * 3);
     }
   }

@@ -948,6 +948,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     Carriers pass it on in turn (`c.heirloom = { name, kind, from, gen }`; "the third to carry it since Isak the
     Axe"). Blade ×1.15 damage (`colonistDamage`), tool ×1.1 work (`workSpeed`), keepsake +4 mood. Inspector line.
     1–7 hand-downs per 60-day run on seeds 1–5.
+  - **Namesakes** (`noteLoss` from `killUnit` keeps `col.mourned`, the town's last 8 dead aged 3+, for 8 days;
+    `namesake` from the births in social.js): a baby of the same sex as a recent dead grandparent, aunt/uncle or
+    elder sibling takes their first name (60%), or a named townsperson's (35%). `baby.namesake`; the birth notice
+    says "named for Eir Keen-eye, their grandparent"; parents +4. About one per 60-day run.
   - Housekeeping: the Phase 2 note "storehouses lose some stock when burned down" is already done (removeBuilding);
     burning-unit panic is still open.
 
