@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { bynameTale } from './bynames.js';
 
 // Phase 23: the land names itself. Where something worth remembering happens out in the open, the place takes a
 // name from it, and the name sticks: a great fight becomes "the Bloody Ford" or "Ulf's Field", a champion's death
@@ -94,7 +95,9 @@ function daily(g) {
   for (const b of g.buildings.values()) {
     if (b.type !== 'inn' || !b.built || !g.rng.chance(0.15)) continue;
     const P = g.places.filter(p => p.story && Math.hypot(p.x - b.x, p.y - b.y) < 90).sort(() => g.rng.next() - 0.5)[0];
-    if (P) g.say(`At ${b.name || 'the inn'} travellers tell of ${P.name}: ${P.story}.`, 'story', { x: b.x, y: b.y });
+    const T2 = !P || g.rng.chance(0.4) ? bynameTale(g, b) : null;
+    if (T2) g.say(`At ${b.name || 'the inn'} ${T2}.`, 'story', { x: b.x, y: b.y });
+    else if (P) g.say(`At ${b.name || 'the inn'} travellers tell of ${P.name}: ${P.story}.`, 'story', { x: b.x, y: b.y });
   }
 }
 

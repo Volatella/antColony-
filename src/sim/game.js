@@ -35,6 +35,7 @@ import { updateOutlaws } from './outlaw.js';
 import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
+import { updateBynames } from './bynames.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -396,10 +397,10 @@ export class Game {
       houseDeath(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       famousDeath(this, u, how);
-      this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      this.say(`${u.name}${u.byname ? ' ' + u.byname : ''}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
-      this.stats.memorial.push({ col: this.colony.name, name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
+      this.stats.memorial.push({ col: this.colony.name, name: u.name + (u.byname ? ' ' + u.byname : ''), kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       remember(this, this.colony, u, how);
@@ -409,7 +410,7 @@ export class Game {
       if (src && src.skinOf) beastKill(this, src, u);
     } else {
       this.stats.killed++;
-      if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
+      if (src && src.kind === 'colonist') { src.kills++; if (u.type === 'wolf' || /wolf/i.test(u.def.name || '')) src.wolfKills = (src.wolfKills || 0) + 1; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
@@ -487,6 +488,7 @@ export class Game {
     updateGuilds(this);
     updateCustoms(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
+    if (this.tick % DAY_TICKS === 60) updateBynames(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);

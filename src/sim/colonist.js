@@ -804,7 +804,7 @@ function runTask(g, c) {
       if (g.tick % 25 === 0) g.addFx('chip', gx, gy, 10);
       if (t.work >= 60) {
         if (!g.world.buildable(gx, gy)) { t.spot = graveSpot(g, col); t.work = 0; if (t.spot < 0) { b.carried = 0; return endTask(g, c); } t.stage = 'carry'; return; }
-        bury(g, col, b, t.spot);
+        bury(g, col, b, t.spot); c.burials = (c.burials || 0) + 1;
         for (const k of g.colonists) if (!k.dead && k.col === col.id && Math.hypot(k.x - c.x, k.y - c.y) < 10) g.addThought(k, 'Laid one of our own to rest', 2, DAY_TICKS);
         endTask(g, c);
       }

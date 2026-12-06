@@ -74,6 +74,7 @@ export function outingDone(g, c, t) {
       const inn = g.buildings.get(t.bid);
       g.addThought(c, `An evening at ${inn && inn.name ? inn.name : 'the inn'}`, 6, DAY_TICKS);
       if (col && col.res.food > 2) col.res.food -= 1;
+      c.innNights = (c.innNights || 0) + 1;
       if (inn) inn.guests = (inn.guests || 0) + 0.2;
       // news from the road: travellers' tales of the lairs (quests.js finds them)
       if (R.chance(0.08)) { const L = (g.lairs || []).find(l => !l.found && !l.cleared && Math.hypot(l.x - c.x, l.y - c.y) < 120); if (L) { L.found = true; g.say(`A drover at ${inn && inn.name ? inn.name : 'the inn'} tells ${c.name} of ${L.name}, and what is said to be in it.`, 'info', { x: L.x, y: L.y }); } }

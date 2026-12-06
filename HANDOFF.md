@@ -83,7 +83,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   buildings. Powers: Wildfire, Rainstorm, Drought, Blizzard; lightning and meteors ignite. Storyteller can start
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
-  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
+  Left over: none (storehouse stock loss was done later; burning panic landed with the bynames work).
 - [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
   partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
   family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
@@ -922,5 +922,26 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
+- [x] **Burning panic and bynames** (not in the roadmap; user asked for work outside the plan).
+  - **Burning panic** (`src/sim/ablaze.js`): a colonist scorched in a hot tile (heat > 90) catches alight (15%, 35%
+    above heat 160) for 80 ticks, losing 0.15 hp a tick. They drop everything (task `ablaze`, status "On fire!") and
+    run for the nearest shore within 12 (reaching it puts them out), else away from the heat (cowards, and 30% of
+    others, in blind panic). A burning runner can set dry fuel under them alight (fields, woods, drought grass), so
+    fire spreads through panic as well as wind. Neighbours within 1.6 beat the flames out (+12% a check) and may
+    catch alight (3%); brave folk and rain put themselves out faster. Witnesses within 7 get −3; the chronicle tells
+    of it at most twice a day per town. Renderer: licking flames over the body. Test: wildfire at the walls on 3
+    seeds, 10 caught alight, all put out, none died.
+  - **Bynames** (`src/sim/bynames.js`, daily at tick 60): the first striking thing in a grown townsman's life
+    sticks as a byname, shown in the inspector, family lists, obituaries and the memorial. In order: caught alight
+    in the last 4 days (the Burnt/Firescar/Ashface), 3+ wolves slain (Wolfbane; `c.wolfKills`), 14+ kills (archers
+    Keeneye/Longshot, others the Red/Ironhand), steward 12+ days (`c.ruled`; by trait: the Bold, the Kind, the
+    Grim, the Builder…), 2+ quests (the Wanderer), 6+ children (Mother/Father-of-Many), 7+ inn nights
+    (`c.innNights`; the Thirsty, Alebelly), 12+ burials (`c.burials`; Gravedigger), age 72+ (the Old, Greybeard).
+    No two people in one town share first name + byname. Proud bynames give a mood thought. `known(c)` and
+    `fullName(c)` are exported for other systems to use (tales, feuds, songs: none use them yet).
+
 ## Known gaps / ideas backlog
+
+- Bynames could feed into other systems: tales at the inns, house histories, feuds ("the Butcher" is hated by the
+  families of those slain), children named after famous bynamed forebears.
 
