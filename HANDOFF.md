@@ -451,7 +451,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     busiest of its streets (highest `w.foot`, ≥ 25, 9+ tiles from other names and quarters) after them —
     "Maren's Way", "Gorm Street" — with a chronicle line and a small mood lift. `col.named`, drawn in italics at
     zoom ≥ 7, listed in the Colony panel as "Remembered"; carried over when towns fuse.
-  - Tests: RESULTS
+  - Tests (8 seeds × 60 days, sandbox): all survive, 136–272 people (main at the time: 69–267; 1599 vs 1385 in
+    all), streets named for the dead on 5 seeds; save round-trip identical; old saves load (herds appear lazily).
   - Still to do from the old list: a market square that grows stalls with traffic; a camera that follows a family
     across generations; refugees founding a village of their own when no town takes them in; wolves hunting
     the herds.
