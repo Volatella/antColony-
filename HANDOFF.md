@@ -924,7 +924,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
 - [x] **The meeting tree** (`src/sim/tree.js`; not on the roadmap, added on request for work off the plan).
-  - **Adopting** (daily at tick 700 of the day, from day 2 of a town): the forest tile R + 5..R + 14 out with the most
+  - **Adopting** (daily at tick 700 of the day, from day 2 of a town): the forest tile R + 7..R + 16 out with the most
     trodden ground (dirt/road ×2) and open ground (×0.5) and the fewest trees (×1.2) within 2, nearer preferred; at
     least 6 open or trodden tiles around it. Named for the eldest grown-up (60%: "Dirk's Yew") or "the Old/Great/
     Lone/Crooked/Speaking X". `col.tree = { i, x, y, name, kind, days, since }`; `days` counts up daily; at 10 the
@@ -942,13 +942,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     (the chronicle says so); the couple carve their names (`t.carved`, last 12 kept) and each gets "Wed under X" +4.
     When the tree is lost, carved people still living get −4 "Our names were cut in X", and with 2+ couples the
     chronicle counts them and names the last three.
+  - **Cuttings**: when a daughter town (or survivors' village) first has its keep, and its mother's tree has stood 6+
+    days, the settlers plant a cutting on open grass R + 7..R + 11 out (the tile becomes forest): "X the Younger" or
+    "the Young Oak" (`t.from`; the mother tree counts `cuttings`). Otherwise the town adopts its own from day 2.
   - Renderer `drawTree` (crown, shadow, name from zoom 6); colony panel row "Meeting tree" (couples carved; their names in the tooltip); carved notches on the trunk from zoom 12.
   - Tests: trees adopted on day 3 on every seed tried; lost to wildfire, to the walls growing out, and none cut by the
     woodcutters once the burned-vs-cut check was fixed (a burned tile can regrow to grass before the daily check).
     Smoke tests pass; saves round-trip with a tree. A/B vs main (6 seeds) was mixed and noisy: one seed collapsed
     from a drought, two plagues, a blight and a refused tribute, with an early tree fire among them, so the grief
     for a young tree was cut to −2.
-  - Ideas: elections held under it; a hanging tree in a hard town; seedlings from a loved tree planted in a daughter town.
+  - Ideas: elections held under it; a hanging tree in a hard town; a grove of cuttings around a very old tree.
 
 ## Known gaps / ideas backlog
 

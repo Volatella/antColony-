@@ -28,6 +28,7 @@ export function updateTrees(g) {
       lost(g, col, t);
       continue;
     }
+    if (col.treeFrom === undefined && col.keepWasBuilt) { col.treeFrom = -1; if (cutting(g, col)) continue; }
     if (g.tick - (col.founded || 0) < DAY_TICKS * 2 || (col.treeNext || 0) > g.tick) continue;
     adopt(g, col);
   }
@@ -38,13 +39,13 @@ function cap(s) { return s.replace(/^the /, 'The '); }
 function adopt(g, col) {
   const w = g.world, R = col.ringR;
   let best = -1, bs = -1e9;
-  const r = Math.ceil(R + 14);
+  const r = Math.ceil(R + 16);
   for (let y = col.cy - r; y <= col.cy + r; y++) for (let x = col.cx - r; x <= col.cx + r; x++) {
     if (!w.inb(x, y)) continue;
     const i = w.idx(x, y);
     if (w.terrain[i] !== T.FOREST) continue;
     const d = rIn(col, x, y);
-    if (d < R + 5 || d > R + 14) continue;
+    if (d < R + 7 || d > R + 16) continue;
     // a tree that stands out: few trees around it, open ground and trodden paths nearby
     let trees = 0, worn = 0, open = 0;
     for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) {
@@ -66,6 +67,33 @@ function adopt(g, col) {
   const name = who ? `${who}'s ${kind}` : `the ${g.rng.pick(['Old', 'Great', 'Lone', 'Crooked', 'Speaking'])} ${kind}`;
   col.tree = { i: best, x, y, name, kind, days: 0, since: g.day };
   g.say(`The folk of ${col.name} have taken to meeting under an old ${kind.toLowerCase()} beyond the walls. They call it ${name}.`, 'good', { x, y });
+}
+
+// settlers from a town with a well-loved tree carry a cutting and plant it beyond their new walls
+function cutting(g, col) {
+  const mother = col.lord >= 0 ? g.colonies[col.lord] : col.refugeOf !== undefined ? g.colonies[col.refugeOf] : null;
+  const mt = mother && mother.alive !== false ? treeOf(g, mother) : null;
+  if (!mt || mt.days < 6) return false;
+  const w = g.world, R = col.ringR;
+  let best = -1, bs = -1e9;
+  const r = Math.ceil(R + 11);
+  for (let y = col.cy - r; y <= col.cy + r; y++) for (let x = col.cx - r; x <= col.cx + r; x++) {
+    if (!w.inb(x, y)) continue;
+    const i = w.idx(x, y), tt = w.terrain[i];
+    if ((tt !== T.GRASS && tt !== T.FERTILE) || w.cblock[i] || w.bgrid[i]) continue;
+    const d = rIn(col, x, y);
+    if (d < R + 7 || d > R + 11) continue;
+    const s = -Math.abs(d - R - 8) + g.rng.range(0, 2);
+    if (s > bs) { bs = s; best = i; }
+  }
+  if (best < 0) return false;
+  const x = best % w.W, y = (best / w.W) | 0;
+  w.setTerrain(best, T.FOREST, 25);
+  const name = /^the /.test(mt.name) ? `the Young ${mt.kind}` : `${mt.name} the Younger`;
+  col.tree = { i: best, x, y, name, kind: mt.kind, days: 0, since: g.day, from: mother.id };
+  mt.cuttings = (mt.cuttings || 0) + 1;
+  g.say(`The settlers of ${col.name} brought a cutting of ${mt.name} from ${mother.name} and planted it beyond their walls: ${name}.`, 'good', { x, y });
+  return true;
 }
 
 function lost(g, col, t) {
