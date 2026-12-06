@@ -17,6 +17,7 @@ import { initScenario, scenarioSettlers, setupScenario, updateGoals } from './sc
 import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentLost } from './legacy.js';
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
 import { specMul } from './specs.js';
+import { rIn } from './shape.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 240, MAP_H = 176;
@@ -431,6 +432,7 @@ export class Game {
     updateEnvoys(this);
     updateCards(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
+    if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); }
     this.use(cap);
     updateSettlements(this);
@@ -489,7 +491,7 @@ export class Game {
       const d = Math.hypot(e.x - cx, e.y - cy);
       if (d < nd) { nd = d; nearest = e; }
     }
-    if (nearest) { alert = nd < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
+    if (nearest) { alert = rIn(this.colony, nearest.x, nearest.y) < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
     if (alert === 2 && this.colony.alert < 2) this.say(`Alarm bells${this.colonies.length > 1 ? ' in ' + this.colony.name : ''}! Enemies approach the walls.`, 'warn', { x: nearest.x, y: nearest.y });
     if (alert === 0 && this.colony.alert > 0) this.colony.threatDir = null;
     this.colony.alert = alert;
@@ -612,9 +614,11 @@ export class Game {
         const t = w.terrain[i];
         if (w.terrain[i] === T.FOREST && w.amount[i] < 40) { w.amount[i]++; continue; }
         if (t === T.ASH && this.rng.chance(0.35)) { w.setTerrain(i, T.GRASS); continue; }
+        // footpaths no one walks any more grow over
+        if (t === T.DIRT && !w.bgrid[i] && (!w.foot || w.foot[i] < 3) && this.rng.chance(0.5) && !this.colonies.some(col => col.streets && col.streets.has(i))) { w.setTerrain(i, T.GRASS); continue; }
         if ((t === T.GRASS || t === T.FERTILE) && !w.bgrid[i]) {
           const x = i % w.W, y = (i / w.W) | 0;
-          if (this.colonies.some(col => col.alive && Math.hypot(x - col.cx, y - col.cy) < col.ringR + 6)) continue;
+          if (this.colonies.some(col => col.alive && rIn(col, x, y) < col.ringR + 6)) continue;
           let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.inb(x + dx, y + dy) && w.terrain[w.idx(x + dx, y + dy)] === T.FOREST) n++;
           if (n >= 2 && this.rng.chance(0.25)) w.setTerrain(i, T.FOREST, 8);
         }

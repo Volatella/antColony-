@@ -1,5 +1,6 @@
 import { DAY_TICKS, ENEMIES, RAIDER_CLANS, CLAN_COLORS, CLAN_TEMPERS, CLAN_SPECIALS, CHIEF_NAMES, CHIEF_EPITHETS } from './defs.js';
 import { eraMul } from './legacy.js';
+import { rIn } from './shape.js';
 
 // Raider clans: persistent factions that remember. Each has a home side of the map,
 // a war strength that grows back over time, a grudge (rises when its warriors die or
@@ -165,7 +166,7 @@ export function updateEnvoys(g) {
     const tx = v.stage === 'leave' ? home.x : col.cx, ty = v.stage === 'leave' ? home.y : col.cy;
     const dx = tx - v.x, dy = ty - v.y, d = Math.hypot(dx, dy);
     if (v.stage === 'come') {
-      if (d <= col.ringR + 3) { v.stage = 'wait'; v.t = 0; }
+      if (rIn(col, v.x, v.y) <= col.ringR + 3) { v.stage = 'wait'; v.t = 0; }
       else { const sp = 0.06; v.x += dx / d * sp; v.y += dy / d * sp; }
     } else if (v.stage === 'wait') {
       if (v.t > 140) { decide(g, c, v); v.stage = 'leave'; }

@@ -1,4 +1,5 @@
 import { T, DAY_TICKS } from './defs.js';
+import { rIn } from './shape.js';
 
 // Fire: tile heat that grows on fuel, spreads with the wind, burns buildings,
 // forests and crops, and is beaten down by rain and bucket lines.
@@ -106,7 +107,7 @@ export class Fire {
       let near = null;
       for (const i of this.burning) {
         const x = i % w.W, y = (i / w.W) | 0;
-        if (Math.hypot(x - col.cx, y - col.cy) < col.ringR + 10) { near = { x, y }; break; }
+        if (rIn(col, x, y) < col.ringR + 10) { near = { x, y }; break; }
       }
       const where = g.colonies.length > 1 ? col.name : 'the colony';
       if (near && !rep[col.id] && g.tick - (last[col.id] || -1e9) > DAY_TICKS / 3) {

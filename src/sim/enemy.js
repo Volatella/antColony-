@@ -1,4 +1,5 @@
 import { caravanNear, hitCaravan } from './settlements.js';
+import { rIn } from './shape.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
 export function updateEnemy(g, e) {
@@ -136,7 +137,7 @@ function sap(g, e) {
   const col = g.colony, w = g.world;
   const d = Math.hypot(e.x - col.cx, e.y - col.cy);
   if (!e.burrowed) {
-    if (d > col.ringR + 5) return false;
+    if (rIn(col, e.x, e.y) > col.ringR + 5) return false;
     e.burrowed = true; e.target = null;
     g.addFx('dust', e.x, e.y, 20);
     return true;
@@ -144,7 +145,7 @@ function sap(g, e) {
   const sp = e.def.speed * 0.6;
   e.x += (col.cx - e.x) / d * sp; e.y += (col.cy - e.y) / d * sp;
   if ((g.tick + e.id) % 25 === 0) g.addFx('dust', e.x, e.y, 14);
-  if (d < Math.max(3, col.ringR - 4)) {
+  if (rIn(col, e.x, e.y) < Math.max(3, col.ringR - 4)) {
     const i = w.nearest(Math.round(e.x), Math.round(e.y), j => w.tpass[j] && !w.bgrid[j], 6);
     if (i < 0) return true; // keep digging
     e.x = i % w.W; e.y = (i / w.W) | 0; e.burrowed = false; e.dug = true;
@@ -161,7 +162,7 @@ function unload(g, e, b) {
   e.unloaded = true;
   const a = Math.atan2(b.y - col.cy, b.x - col.cx);
   const lx = Math.round(b.x - Math.cos(a) * 2), ly = Math.round(b.y - Math.sin(a) * 2);
-  const i = w.nearest(lx, ly, j => w.tpass[j] && !w.bgrid[j] && Math.hypot(j % w.W - col.cx, ((j / w.W) | 0) - col.cy) < col.ringR - 0.5, 4);
+  const i = w.nearest(lx, ly, j => w.tpass[j] && !w.bgrid[j] && rIn(col, j % w.W, (j / w.W) | 0) < col.ringR - 0.5, 4);
   if (i < 0) return;
   const raid = g.raids.get(e.raid);
   for (let k = 0; k < e.def.carrier; k++) {

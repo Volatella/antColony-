@@ -4,7 +4,7 @@ export const DAY_TICKS = 1800;          // 90 real seconds at 1x
 export const DAYS_PER_SEASON = 6;
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8, DITCH: 9 };
+export const T = { GRASS: 0, FOREST: 1, ROCK: 2, WATER: 3, SAND: 4, ORE: 5, FERTILE: 6, DIRT: 7, ASH: 8, DITCH: 9, ROAD: 10 };
 export const TERRAIN = [
   { name: 'Grass', pass: true, cost: 1, build: true },
   { name: 'Forest', pass: true, cost: 2.2, build: false },
@@ -16,6 +16,7 @@ export const TERRAIN = [
   { name: 'Dirt', pass: true, cost: 1, build: true },
   { name: 'Scorched earth', pass: true, cost: 1, build: true },
   { name: 'Ditch', pass: true, cost: 4.5, build: false },
+  { name: 'Paved road', pass: true, cost: 0.7, build: false },
 ];
 
 // blocks: blocks colonists. eblock: blocks enemies (they must break it).
