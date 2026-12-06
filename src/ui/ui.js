@@ -6,6 +6,7 @@ import { lifeStage, opinion } from '../sim/social.js';
 import { settlementTitle, relation, warBetween, bondsOf } from '../sim/settlements.js';
 import { SPECS } from '../sim/specs.js';
 import { ERAS } from '../sim/legacy.js';
+import { SCENARIOS, goalList } from '../sim/scenarios.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -268,7 +269,7 @@ export class UI {
       if (l.at) { d.dataset.x = l.at.x; d.dataset.y = l.at.y; }
       d.innerHTML = `<span class="d">D${l.day} ${l.time}</span>${l.at ? '⌖ ' : ''}${esc(l.text)}`;
       box.prepend(d);
-      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again|dawns:|reclaim the ruins|raises a monument|swear an alliance|gallop into|Betrayal!/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text))) this.banner(l.text, l.kind === 'story' || l.kind === 'good');
+      if (g.tick - (l.tick || 0) < 300 && /SIEGE|Warlord|has fallen|Keep of|rises again|dawns:|reclaim the ruins|raises a monument|swear an alliance|gallop into|Betrayal!/.test(l.text) || (l.kind === 'story' && /outgrown/.test(l.text)) || (l.kind === 'goal' && g.tick - (l.tick || 0) < 300)) this.banner(l.text, l.kind === 'story' || l.kind === 'good' || l.kind === 'goal');
     }
     while (box.children.length > 250) box.lastChild.remove();
   }
@@ -318,6 +319,8 @@ export class UI {
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
+      ${g.goals ? `<h3 class="sec">Goals: ${esc(SCENARIOS[g.goals.scenario].name)} <span class="muted" style="text-transform:none;letter-spacing:0">(${Object.keys(g.goals.done).length}/${SCENARIOS[g.goals.scenario].goals.length}${g.goals.victory ? ', won' : ''})</span></h3>
+      <ul class="goals">${goalList(g).map(x => `<li class="${x.done ? 'done' : ''}${x.victory ? ' v' : ''}" title="${esc(x.desc)}">${x.done ? '✔' : '○'} <b>${esc(x.name)}</b> <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('')}</ul>` : ''}
       <h3 class="sec">Legacy</h3>
       ${(() => {
         const age = g.legacy && ERAS[g.legacy.era], rulers = col.rulers || [], mons = bl.filter(b => b.type === 'monument' && b.built);

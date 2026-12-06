@@ -18,6 +18,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   settlements.js             the realm: daughter towns, caravans, roads, loyalty, secession, wars and levies
   legacy.js                  ages (yearly eras), ruling houses & succession, deeds and monuments
   diplomacy.js, specs.js     marriages, alliances, relief columns; town specialisation by site
+  scenarios.js               starting scenarios, goals, victory
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -28,8 +29,9 @@ src/render/renderer.js       Canvas2D renderer: cached terrain + building layer,
 src/ui/ui.js                 DOM panels: powers, chronicle, colony stats, inspector, input
 src/ui/extras.js             saves, story reader, stats, cards, auto-camera, sound controls
 src/ui/audio.js, skip.js     procedural WebAudio; skip-ahead runner
+src/ui/summary.js            scenario picker, achievements, end-of-run summary
 src/updater.js               polls version.json on the hosted build and reloads/offers the new deploy
-tools/smoke.mjs              headless test; tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
+tools/smoke.mjs              headless test (SCENARIO=outpost|realm|stronghold); tools/build.mjs bundles a single-file HTML; tools/serve.mjs dev server
 ```
 
 Settlements: `g.colonies` holds every town; `g.colony` is the *current context*, not "the" colony. Code written for
@@ -260,8 +262,37 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     ally holds back.
   - Ideas left: envoys between towns (trade pacts, demands); allies joining wars; marriage alliances producing
     claims on a town's seat; a town's speciality shaping what it builds (fishing huts, sawmills).
-- [ ] **Phase 11: Scenarios & goals** — starting scenarios (lone outpost, a realm of rival towns, the last
-  stronghold), Director objectives and achievements, an end-of-run summary screen (ideas; pick the best next step).
+- [x] **Phase 11: Scenarios & goals** — starting scenarios, goals with a victory, achievements, a run summary.
+  - **`scenarios.js`** (imports defs + settlements only): static `SCENARIOS` and `GOALS` tables (goal `test(g)`
+    functions are never saved). State is `g.goals = { scenario, done: { goalId: day }, victory: { day, goal } | null,
+    shown }`, initialised lazily so old saves load as The Founding. `updateGoals` runs from `Game.step` every 60
+    ticks, announces each goal (log kind `goal`: gold, bannered, a fanfare) and the victory.
+  - **Game constructor**: `initScenario(opts.scenario)`, then `found(...scenarioSettlers(id))` (`found(n, fams)` is
+    now parametrised), then `setupScenario` tweaks the world.
+  - **Scenarios**: *The Founding* (14 settlers; victory: Year 3). *Lone Outpost* (6 settlers, 2 couples, a thin
+    cart of stores, weak calm clans, the first event on day 5; victory: 100 souls). *A Realm Divided*
+    (capital + two free towns of 15 raised with `makeColony`/`found(11, 2)`: one friendly (+35), one rival (−55);
+    victory "One crown": every living town, at least three, a vassal or sworn ally of the capital). *The Last
+    Stronghold* (28 settlers, rich stores, clans ×1.8 strength with grudges 55–80, the first event on day 2, and a
+    `script` of fated attacks on the capital: warlords on days 16 and 38, a siege on 30, a troll on 44; victory:
+    Year 3). Scripted events go through `director.exec(power, null, true)`; `g.goals.fired` counts them. Goals include Kingslayer (`stats.bossesSlain`), Bulwark (20 attacks), Conqueror and From the
+    Ashes (annal text), dynasties, monuments, alliances, weddings.
+  - **UI**: scenario picker with a blurb on the start screen; a Goals list in the Colony tab; achievements kept in
+    `localStorage['bulwark.achievements']` (`scenario:goal` and `win:scenario`; not recorded in god mode) and shown
+    on the start screen; `src/ui/summary.js` opens a run summary (outcome, goals, realm numbers, ages, houses,
+    heroes; read the chronicle / new world / keep watching) once when the realm falls or the scenario is won
+    (pausing), and on demand from the saves menu ("The tale so far").
+  - Tests (72 days, seeds 7 and 21): Founding won day 49 (seed 7 fell later, day ~55); Stronghold won day 49 both
+    seeds with 47–49 attacks held; Outpost reached 60 souls by day ~56 and peaks at 70–90; Realm towns wed and ally
+    within a week, but One crown needs the rival conquered or won over (left alone it was not won by day 72: the
+    Director's Realm powers are the lever). Warlords flee when their band breaks, so Kingslayer is rare.
+  - Ideas left: per-scenario maps (islands, a river valley); timed goals; a Director score; more scenarios
+    (plague year, the exodus: lead settlers across the map).
+- [ ] **Phase 12: Organic towns** (requested) — make town building dynamic and organic rather than rigid and
+  uniform: walls that follow the land (hills, rivers, forest edges) instead of a fixed octagon ring; a street
+  network (a main road from each gate to the keep, lanes branching to houses, a market square) that buildings
+  cluster along; varied building placement and orientation; roads between towns that are built (paved), not just
+  worn; growth outward in irregular districts, with suburbs outside the walls.
 
 ## Known gaps / ideas backlog
 

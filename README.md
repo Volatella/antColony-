@@ -81,6 +81,9 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Ages & legacy**: each year the world turns to a new age (Plenty, Iron, Wolves, Ash, Kings, Omens, the Long
   Winter) that tilts harvests, weather, the clans and fate. Stewards found ruling houses and pass the seat to their
   children; great deeds are carved into monuments; fallen towns leave ruins that later settlers reclaim.
+- **Scenarios & goals**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three towns,
+  or The Last Stronghold that every clan hates. Each has goals and a victory; achievements are kept in your browser,
+  and a summary of the whole tale appears when the realm falls or wins.
 - **Storyteller** (Silent, Gentle, Fateweaver, Ravager) schedules events on its own, scaled to the colony's strength.
 
 ## Development

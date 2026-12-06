@@ -5,7 +5,7 @@ import { POWERS, DAY_TICKS } from '../src/sim/defs.js';
 
 const days = Number(process.argv[2] || 12);
 const seed = Number(process.argv[3] || 12345);
-const g = new Game({ seed, storyteller: process.argv[4] || 'balanced', sandbox: true });
+const g = new Game({ seed, storyteller: process.argv[4] || 'balanced', sandbox: true, scenario: process.env.SCENARIO });
 const t0 = Date.now();
 let worst = 0;
 for (let d = 0; d < days; d++) {

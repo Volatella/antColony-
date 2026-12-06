@@ -6,6 +6,7 @@ import { startUpdater } from './updater.js';
 import { Extras } from './ui/extras.js';
 import { Sound } from './ui/audio.js';
 import { Skip } from './ui/skip.js';
+import { Summary } from './ui/summary.js';
 
 const $ = id => document.getElementById(id);
 
@@ -36,6 +37,7 @@ startUpdater(app);
 app.extras = new Extras(app);
 app.sound = new Sound();
 app.skip = new Skip(app);
+app.summary = new Summary(app);
 
 function resize() { const c = $('view'); c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize); resize();
@@ -43,7 +45,7 @@ addEventListener('resize', resize); resize();
 $('seedIn').value = (Math.random() * 1e6) | 0;
 $('begin').onclick = () => {
   $('start').classList.add('hidden');
-  app.start({ seed: Number($('seedIn').value) || 1, storyteller: $('storyIn').value, sandbox: $('sandboxIn').checked, colonyName: $('nameIn').value.trim() || 'Hearthmoor' });
+  app.start({ seed: Number($('seedIn').value) || 1, storyteller: $('storyIn').value, sandbox: $('sandboxIn').checked, scenario: $('scenarioIn').value, colonyName: $('nameIn').value.trim() || 'Hearthmoor' });
 };
 
 let last = performance.now(), mmFrame = 0;
@@ -60,6 +62,7 @@ function loop(now) {
     app.renderer.render(app.ui);
     app.ui.update();
     app.extras.update(now);
+    app.summary.update();
     app.sound.update(app.game, app.renderer, app.speed);
     if (++mmFrame % 15 === 0) app.renderer.renderMinimap($('minimap'));
   }

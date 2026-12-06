@@ -17,7 +17,7 @@ function download(name, text, type) {
 }
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'colony';
 
-function mdToHtml(md) {
+export function mdToHtml(md) {
   const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
   return md.split('\n').map(l => {
     if (l.startsWith('### ')) return `<h3>${inline(l.slice(4))}</h3>`;

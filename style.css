@@ -96,3 +96,18 @@ canvas.lightLayer { position: fixed; left: 0; top: 0; pointer-events: none; imag
 #skipBar { height: 100%; width: 0; background: linear-gradient(90deg, #8b6cff, #e8c547); transition: width 0.2s; }
 #skip label.check { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
 #volume { accent-color: #e2b45a; }
+/* Phase 11: scenarios, goals, achievements, run summary */
+.scblurb { margin: -2px 0 6px; font-size: 12px; font-style: italic; min-height: 2.6em; }
+.achbox { margin-top: 10px; font-size: 12px; text-align: center; color: #bbb; }
+.achbox .won { color: var(--accent); }
+#log .goal { color: #ffd76a; font-weight: 600; }
+.goals { list-style: none; padding: 0; margin: 4px 0 8px; font-size: 12px; }
+.goals li { margin: 2px 0; }
+.goals li.done { color: var(--good); }
+.goals li.v b::after { content: ' ★'; color: var(--accent); }
+.summary h2 { margin: 0 0 4px; }
+.summary .outcome { font-size: 20px; color: var(--accent); margin: 4px 0 10px; }
+.summary .outcome.lost { color: var(--bad); }
+.summary .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.summary h3 { margin: 6px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #aaa; }
+.summary ol, .summary ul { margin: 0; padding-left: 18px; font-size: 13px; }
