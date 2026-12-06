@@ -108,7 +108,7 @@ export function musterLair(g, col, kind) { if (globalThis.process && process.env
   const ks = MUSTER[kind === 'beasts' || kind === 'troll' ? 'beasts' : kind === 'horrors' ? 'dead' : 'clan'];
   let best = null, bs = 0;
   for (const L of g.lairs || []) {
-    if (L.cleared || !ks.includes(L.kind) || g.day - (L.musterDay ?? -99) < 4 || (col.cult && col.cult.pact && col.cult.lair === L.id)) continue;
+    if (L.cleared || L.danger < 20 || !ks.includes(L.kind) || g.day - (L.musterDay ?? -99) < 4 || (col.cult && col.cult.pact && col.cult.lair === L.id)) continue;
     const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 150 || d < col.ringR + 35) continue; // too close and they would be seen gathering
     const s = (10 + L.danger) / (1 + d / 50) * g.rng.range(0.6, 1.4);
     if (s > bs) { bs = s; best = L; }

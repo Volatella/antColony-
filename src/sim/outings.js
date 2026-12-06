@@ -27,7 +27,7 @@ const nextTo = (w, j, t) => { const x = j % w.W, y = (j / w.W) | 0; for (const [
 export function pickOuting(g, c, col) { if (globalThis.process && process.env.NOOUT) return null; /*ABL*/
   if (c.age < 15 || c.age > 70 || col.alert || col.rout || c.hp < c.maxHp * 0.7 || c.hunger < 45 || c.rest < 35 || c.outDay === g.day) return null;
   const f = g.dayFrac, w = g.world, R = g.rng;
-  if (!R.chance(c.role === 'soldier' ? 0.02 : 0.07)) return null;
+  if (!R.chance(c.role === 'soldier' ? 0.01 : 0.035)) return null;
   const opts = [];
   // an evening at the inn
   if (f > 0.4 && f < 0.52) {
@@ -54,6 +54,9 @@ export function pickOuting(g, c, col) { if (globalThis.process && process.env.NO
       if (k) { const o = g.colonies[k.col]; opts.push([2.5, { kind: 'visit', tx: o.cx, ty: o.cy + 3, stay: 300, who: k.id, to: o.id }]); }
     }
   }
+  if (!opts.length) return null;
+  const risky = o => g.enemies.some(e => !e.dead && !e.fleeing && Math.hypot(e.x - o.tx, e.y - o.ty) < 40);
+  for (let k = opts.length - 1; k >= 0; k--) if (risky(opts[k][1])) opts.splice(k, 1); // nobody walks out towards trouble they know of
   if (!opts.length) return null;
   let r = R.next() * opts.reduce((s, o) => s + o[0], 0), pick = opts[0][1];
   for (const [wt, o] of opts) { r -= wt; if (r <= 0) { pick = o; break; } }
