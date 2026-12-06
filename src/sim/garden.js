@@ -59,6 +59,10 @@ function daily(g) {
     kept.push(G);
   }
   g.gardens = kept;
+  // orchards are spared by the builders (world.buildable); only a wall goes through one
+  const gv = w.grove && w.grove.length === w.N ? w.grove : (w.grove = new Uint8Array(w.N));
+  gv.fill(0);
+  for (const G of kept) if (G.kind === 'orchard') gv[key(w, G.x, G.y)] = 1;
   for (const id of firstOrchard) {
     const col = g.colonies[id];
     g.say(`Somebody in ${col.name} has planted apple trees behind the house where the beans used to grow. In a few years there will be cider.`, 'good', { x: col.cx, y: col.cy });

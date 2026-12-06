@@ -125,7 +125,7 @@ export class World {
   buildable(x, y, overGraves = false) {
     if (!this.inb(x, y)) return false;
     const i = this.idx(x, y);
-    return TERRAIN[this.terrain[i]].build && this.bgrid[i] === 0 && (overGraves || !this.grave || !this.grave[i]);
+    return TERRAIN[this.terrain[i]].build && this.bgrid[i] === 0 && (overGraves || ((!this.grave || !this.grave[i]) && (!this.grove || !this.grove[i]))); // walls may go over graves and orchards (garden.js), nothing else
   }
 
   // Nearest tile (spiral) satisfying pred.
