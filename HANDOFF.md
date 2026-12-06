@@ -844,5 +844,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Unrest −20, dread ×0.7. Its old steward becomes reeve of the old town (`c.reeve`, +8 thought for 10 days).
   - The chronicle line names what was gained. The Colony panel has a "Union" row while it lasts.
 
+- [x] **Fix: archers did nothing to manned towers** (user report: levy archers do no damage to watchtowers). A ranged
+  invader targeting a tower's garrison shot the soldier inside, and `damageUnit` treats anyone indoors as safe from a
+  plain hit, so every arrow was wasted (tower untouched, garrison untouched). Now `shootTower` (enemy.js): 75% of
+  shots strike the tower (`max(bdmg, dmg × 0.6)`), 25% go for a defender with the cause "shot through an arrow slit"
+  (projectiles now carry `cause`, which lets the hit through). Applies to every ranged invader (raider and levy
+  archers). Test: 6 levy archers vs a manned watchtower for 30 s: before, 25 shots at the garrison, 0 damage; after,
+  the tower 460 → 345 and 2 hits on defenders.
+
 ## Known gaps / ideas backlog
 

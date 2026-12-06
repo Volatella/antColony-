@@ -52,9 +52,9 @@ export function updateEnemy(g, e) {
       const d = Math.hypot(c.x - e.x, c.y - e.y);
       if (d <= def.range) {
         if (e.cd <= 0) {
-          if (c.inside) { // in a tower: hit the tower (melee) or the archer (ranged)
+          if (c.inside) { // in a tower: hit the tower (melee) or shoot at it (ranged)
             const tw = g.buildings.get(c.inside);
-            if (def.ranged) g.shoot(e, c, def.dmg * 0.7, { miss: g.rng.chance(0.35) });
+            if (def.ranged) shootTower(g, e, c, tw);
             else if (tw) g.damageBuilding(tw, def.bdmg, e);
           } else if (def.ranged) g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.3) });
           else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
@@ -103,13 +103,21 @@ export function updateEnemy(g, e) {
       if (def.carrier && !e.unloaded && b.def.wall) unload(g, e, b);
       if (def.ranged) { // archers stand off and shoot defenders or the obstacle
         const c = g.nearestColonist(e.x, e.y, def.range, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)) && !letGo(e, k));
-        if (c && e.cd <= 0) { g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
+        if (c && e.cd <= 0) { if (c.inside) shootTower(g, e, c, g.buildings.get(c.inside)); else g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
       }
       hitBuilding(g, e, b); return;
     }
   }
   const nx = n % w.W, ny = (n - nx) / w.W;
   moveTo(g, e, nx, ny);
+}
+
+// An archer shooting at a manned tower. The garrison is behind stone (game.js keeps people indoors safe from plain
+// hits), so most arrows strike the tower itself, chipping at it; now and then one finds a defender through an arrow slit.
+function shootTower(g, e, c, tw) {
+  const def = e.def, mul = e.dmgMul || 1;
+  if (g.rng.chance(0.25)) g.shoot(e, c, def.dmg * 0.6 * mul, { miss: g.rng.chance(0.5), cause: 'shot through an arrow slit' });
+  else if (tw) g.shoot(e, tw, Math.max(def.bdmg, def.dmg * 0.6) * mul, { miss: g.rng.chance(0.2) });
 }
 
 // ---- special invaders ----
