@@ -35,6 +35,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   cult.js                    cults that worship a lair: whispering, night rites, exposure, pacts and tithes
   plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
+  firelore.js                towns that burned remember: wells dug on the scars, slate roofs
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
