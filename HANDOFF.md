@@ -644,7 +644,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     and dawn the date reads "Night after day N of …" since the day counter turns at 06:00.
   - Tests: forced wyrm (seed 3): first version (2600 hp, raids at 20% chance) burned towns every 2–4 days and could
     not be hurt enough; now it raided once, hunted deer, and a party of five slew it in its lair on day 42 (deed
-    and monument followed). Saves identical; old saves load; browser shows the wyrm, its lair label, folding groups.
+    and monument followed). Natural runs (8 seeds × 80 days): every realm survives; a wyrm woke on 4 seeds (once a
+    consecutive-day count at ≥ 95 never filled, since spills keep caves lower) and raided once. Two seeds ended
+    lower than without it (308→194, 141→91) with no wyrm raid, from changed fortunes after the dread of its waking.
+    Saves identical; old saves load; browser shows the wyrm, its lair label, folding groups.
 
 ## Known gaps / ideas backlog
 
