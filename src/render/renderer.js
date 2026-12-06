@@ -282,6 +282,21 @@ export class Renderer {
       }
     }
     // Phase 17: graves and the unburied dead
+    for (const G of g.gardens || []) { // Phase 31: kitchen gardens (rows of greens) and orchards (fruit trees)
+      const x = G.x, y = G.y; if (x < v.x0 - 1 || x > v.x1 + 1 || y < v.y0 - 1 || y > v.y1 + 1) continue;
+      if (G.kind === 'garden') {
+        const win = this.g.seasonIdx === 3;
+        ctx.fillStyle = '#5a4430'; ctx.fillRect(x + 0.08, y + 0.08, 0.84, 0.84);
+        for (let r = 0; r < 3; r++) { ctx.fillStyle = win ? '#6e5a44' : r === 1 ? '#7fae4a' : '#5f9a3c'; ctx.fillRect(x + 0.16, y + 0.18 + r * 0.26, 0.68, 0.14); }
+        if (z >= 10) { ctx.strokeStyle = '#8a7050'; ctx.lineWidth = 1 / z; ctx.strokeRect(x + 0.06, y + 0.06, 0.88, 0.88); }
+      } else {
+        const s = this.g.seasonIdx, crown = s === 3 ? '#6b5c48' : s === 0 ? '#c9d9a8' : '#3f7a36';
+        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(x + 0.58, y + 0.78, 0.36, 0.14, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#5b4026'; ctx.fillRect(x + 0.45, y + 0.45, 0.1, 0.38);
+        ctx.fillStyle = G.wild ? (s === 3 ? '#5e5244' : '#4d6a34') : crown; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.38, 0.34, 0, 7); ctx.fill();
+        if (s === 2 || s === 1) { ctx.fillStyle = s === 2 ? '#c8402c' : '#e8e0a0'; for (const [ax, ay] of [[0.35, 0.3], [0.62, 0.26], [0.5, 0.5], [0.7, 0.45]]) { ctx.beginPath(); ctx.arc(x + ax, y + ay, 0.055, 0, 7); ctx.fill(); } }
+      }
+    }
     for (const col of g.colonies) for (const q of col.graves || []) {
       const x = q.i % w.W, y = (q.i / w.W) | 0; if (x < v.x0 - 1 || x > v.x1 + 1 || y < v.y0 - 1 || y > v.y1 + 1) continue;
       if (q.opened) { ctx.fillStyle = '#2a1e14'; ctx.fillRect(x + 0.25, y + 0.15, 0.5, 0.75); ctx.fillStyle = '#6a5440'; ctx.fillRect(x + 0.1, y + 0.85, 0.8, 0.12); continue; }

@@ -922,5 +922,25 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
+- [x] **Phase 31: Kitchen gardens and orchards** (unplanned, emergent). `src/sim/garden.js` (imports defs); daily at
+  tick 530, trampling every 20 ticks. State `g.gardens` [{ x, y, col, house, kind: garden|orchard, since, tended, wild }].
+  - **Digging**: a lived-in house or hall (not on alert, not routed, food ≥ 1.5 a resident, not frozen winter) digs a
+    garden on an open tile along its sides (grass/dirt/fertile/sand, no building, grave or worn path > 60): 5% a day
+    + 8% per neighbouring garden within 7 tiles (to +30%), so gardens spread street by street. At most 2 a house.
+  - **Yield**: summer and autumn, while lived in and not under siege: a garden +0.35 food a day, an orchard +0.3
+    (+1.2 in autumn). Mood: +2 per garden, +4 per orchard, at most +4 (`gardenMood`, cached on `b.garden`).
+  - **Orchards**: a garden tended a year (24 days) turns into an orchard at 6% a day; first orchard of a town is told.
+  - **Loss**: built over (planner/walls take the tile), flooded or quarried; burnt (ash) gardens; raiders walking
+    across a garden ruin it (orchards stand); a garden whose house is gone or empty runs to weeds after 6 days.
+  - **Old orchards**: an orchard untended for half a year goes wild and stays for good. A house later built beside it
+    takes it over (told in the chronicle). Deer herds (wild.js) in autumn sometimes walk to a wild orchard within 50
+    of their home ground for windfalls.
+  - Renderer: gardens as rows of greens (brown in winter), orchards as small fruit trees (blossom in spring, red
+    apples in autumn, bare in winter). Colony panel row "Gardens".
+  - Tests: 3 seeds × 45–60 days: 7–16 gardens and 1–2 orchards by day 41–51; smoke and POWERS smoke pass; save
+    round-trip; an orphaned orchard goes wild and an orphaned garden vanishes; browser loads with no errors.
+  - Left over: the planner does not avoid orchards (walls and fields take them), which reads as the town growing over
+    its old gardens but could be softened; gardens do not burn by spreading fire themselves.
+
 ## Known gaps / ideas backlog
 

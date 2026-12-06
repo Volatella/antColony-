@@ -16,6 +16,7 @@ import { pilgrimage, pilgrimDone } from './places.js';
 import { outlawed } from './outlaw.js';
 import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
+import { gardenMood } from './garden.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -192,6 +193,7 @@ function updateNeeds(g, c) {
     if (c.hunger < 20) m -= 15;
     if (c.rest < 15) m -= 10;
     if (!c.home) m -= 6;
+    else m += gardenMood(g, c);
     if (c.sick) m -= 10;
     if (c.hero) m += 15;
     if (c.hp < c.maxHp * 0.5) m -= 8;
