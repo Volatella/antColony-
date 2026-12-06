@@ -953,5 +953,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     - 120-day runs on 3 seeds: no NaN positions or needs; walls reached R 29.
   - A/B, 16 seeds × 50 days: main 208 alive (3.8 towns); this branch 225 (4.0), no seed under 50.
 
+- [x] **Phase 32: towns grow the way their life runs** (user: towns should sprawl around resources and homes, not
+  grow as circles round a fort).
+  - `Planner.pullOf(R)` (used by `computeRing(R, grow = true)` from `expand` only): along each of the 48 directions,
+    from the old wall out 22 tiles, sum worn footpaths (`w.foot`, capped 120 a tile → 0–1), own houses / halls
+    (+1.5), other own buildings (+0.8) and crops (+0.4); smooth; map to 0.78–1.32 of the peak, normalised to mean 1
+    (same area). Multiplies the outline's base factor before the terrain fit. Stays round (all 1) when nothing much
+    happens outside (peak < 0.5) or it is even all round. Tests: capitals' outline factors 0.73–1.41 (main
+    0.82–1.25); a merged neighbour still stretches the wall out to take it in, as on main.
+  - Spill: a town of 30+ with no alarm builds 1 in 5 new houses outside the wall, on a street 5.5–11 out, leaning
+    towards where its ill-housed work (`homeWant`); the next ring takes them in (they pull it their way).
+  - Shelter fix: someone thrown out of a building that came down while sheltering looks for another refuge
+    instead of standing in the open "inside" until the alarm ends (more likely now people hide in 300-hp houses).
+  - Inspector: a town's seat says so ("Seat of X", and for a longhall that a keep will come).
+
 ## Known gaps / ideas backlog
 

@@ -54,6 +54,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Towns grow from a longhall, not a keep**: settlers raise a timber hall; only a big, settled town raises a keep
   of stone, on strong ground (against rock, over water, by the walls) part way out, and it becomes the seat. There is
   no cap on how big a town grows or how many towns the realm holds.
+- **Towns grow the way their life runs**: each new ring of walls leans out along the worn paths to the fields,
+  mines and the next town, and towards the houses that have already spilled out along the roads.
 - **Invaders** follow a flow field toward the town's seat, weighing a detour against bashing through a wall, trample crops,
   shoot defenders off towers, and break and flee when their warband is shattered.
 - **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through
