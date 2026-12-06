@@ -433,7 +433,7 @@ export class Game {
   }
 
   shoot(from, target, dmg, opts = {}) {
-    const p = { x: from.x, y: from.y, target, dmg, src: from, speed: opts.speed || 0.55, kind: opts.kind || 'arrow', team: from.kind === 'enemy' ? 'enemy' : 'colony', life: 120, miss: opts.miss || false, splash: opts.splash || 0, fire: !!opts.fire };
+    const p = { x: from.x, y: from.y, target, dmg, src: from, speed: opts.speed || 0.55, kind: opts.kind || 'arrow', team: from.kind === 'enemy' ? 'enemy' : 'colony', life: 120, miss: opts.miss || false, splash: opts.splash || 0, fire: !!opts.fire, cause: opts.cause };
     if (p.miss) { p.tx = target.x + this.rng.range(-1.5, 1.5); p.ty = target.y + this.rng.range(-1.5, 1.5); }
     this.projectiles.push(p);
   }
@@ -638,7 +638,7 @@ export class Game {
       if (d <= p.speed || p.life <= 0) {
         if (!p.miss) {
           const src = p.src && p.src.ref ? p.src.ref : p.src;
-          if (tgt.kind === 'colonist' || tgt.kind === 'enemy') { if (!tgt.dead) this.damageUnit(tgt, p.dmg, src); }
+          if (tgt.kind === 'colonist' || tgt.kind === 'enemy') { if (!tgt.dead) this.damageUnit(tgt, p.dmg, src, p.cause); }
           else this.damageBuilding(tgt, p.dmg, src);
           if (p.fire && this.rng.chance(tgt.def && tgt.def.w ? 0.4 : 0.15)) this.fire.ignite(Math.round(tx), Math.round(ty), 120);
           if (p.splash) {
