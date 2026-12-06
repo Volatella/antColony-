@@ -691,7 +691,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 
 - [x] **Phase 25: The thing among us** (horror, continued). `src/sim/skin.js` (imports defs, dread, colonist,
   market); the stalking itself is `stalk`/`walk` in enemy.js (enemy `skin`: `stalker`, `bite`).
-  - **The curse**: a bite from anything with `def.bite` (wolf 3%, the skin-changer 30%; ×1.6 in the Ages of Omens
+  - **The curse**: a bite from anything with `def.bite` (wolf 8%, the skin-changer 30%; ×1.6 in the Ages of Omens
     and Wolves) that does not kill sets `c.bitten`; half a day to two days later it rolls once. At most two cursed
     alive in the realm. `c.skin = { since, kills, nights, lastNight, how }` is secret: only the Director sees it (the
     inspector). 40% of the time the chronicle hints ("has not been right since the bite").
