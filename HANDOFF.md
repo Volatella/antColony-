@@ -942,7 +942,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     "Sworn to avenge".
   - Tests (8 seeds × 40–60 days): orphans on about half the seeds, 0–2 fostered at once, wards rare (they are taken
     in within a day or two); saves round-trip; smoke and POWERS smoke pass.
-  - Gap: a fostered child does not follow the fosterer who moves to another town (they are orphaned again instead).
+  - A fosterer who moves to another town (settlers, a feud, a marriage, a refuge) takes the child along: the child
+    walks there with colonist.js's `move` task (`c.moveTo`, `c.moveWhy` for the thought) and moves into their home.
+  - **Bug fix: people moving to another town never got there.** The `move` task (feud exiles, Phase 26) was ended
+    by the hunger check whenever hunger fell below 14; the colonist walked back to the storehouse to eat, set out
+    again, turned back again, and in the end deserted. Movers now eat from food they packed (hunger reset to 75, 1
+    food from the town they left) and the hunger check skips `move`. Test: a mover 64 tiles away arrived in under a
+    day (before: stuck for 2+ days, then deserted).
 
 ## Known gaps / ideas backlog
 

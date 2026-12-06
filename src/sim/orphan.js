@@ -15,6 +15,7 @@ const ADULT = 14;
 const first = c => c.name.split(' ')[0];
 const sur = c => c.name.split(' ').slice(1).join(' ');
 const here = (c, col) => c && !c.dead && !c.gone && c.col === col.id;
+// a child following its fosterer walks with colonist.js's 'move' task (c.moveTo, c.moveWhy)
 
 // game.js killUnit: remember how a child lost a parent (the cause shapes who they grow up to be)
 export function noteOrphaning(g, u, how) {
@@ -111,8 +112,17 @@ function daily(g) {
         }
         continue;
       }
+      if (c.moveTo != null) continue; // on the road to a new home
       if (hasParent(g, c, col)) { c.ward = 0; if (c.guardian && g.rng.chance(0.2)) c.guardian = 0; continue; } // a parent came back
       const gd = c.guardian ? g.colonistById(c.guardian) : null;
+      // the fosterer moves away (settlers, a feud, a marriage, a refuge): the child goes with them
+      if (gd && !gd.dead && !gd.gone && c.moveTo == null && gd.lentFrom === undefined) {
+        const to = gd.moveTo != null ? gd.moveTo : gd.col !== col.id ? gd.col : null;
+        if (to != null && g.colonies[to] && g.colonies[to].alive) {
+          c.moveTo = to; c.moveWhy = `Went with ${first(gd)} to ${g.colonies[to].name}`;
+          continue;
+        }
+      }
       if (here(gd, col)) { if (gd.home && c.home !== gd.home && g.rng.chance(0.5)) c.home = gd.home; continue; }
       if (c.guardian) { // the fosterer died or left: orphaned twice
         c.guardian = 0;
