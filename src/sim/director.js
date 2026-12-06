@@ -378,7 +378,7 @@ export class Director {
     if (lair) {
       const w = g.world; g.ensureFlow(g.colony, true);
       const i = w.nearest(lair.x, lair.y, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 12);
-      if (i >= 0) { sp = { x: i % w.W, y: (i / w.W) | 0 }; points = Math.round(points * (0.45 + lair.danger / 100 * 0.4)); }
+      if (i >= 0) { sp = { x: i % w.W, y: (i / w.W) | 0 }; points = Math.round(points * (0.4 + lair.danger / 100 * 0.35)); }
     }
     const fromLair = !!sp;
     if (!sp) { sp = this.edgeSpawn(t && t.edge ? t.edge : t && t.x !== undefined ? t : clan ? clanEdge(g, clan) : null); if (!(t && t.x !== undefined) && kind !== 'wyverns') points = Math.round(points * 0.85); }

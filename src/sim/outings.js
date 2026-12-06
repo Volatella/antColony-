@@ -60,7 +60,7 @@ export function pickOuting(g, c, col) { if (globalThis.process && process.env.NO
   if (!opts.length) return null;
   let r = R.next() * opts.reduce((s, o) => s + o[0], 0), pick = opts[0][1];
   for (const [wt, o] of opts) { r -= wt; if (r <= 0) { pick = o; break; } }
-  c.outNext = g.day + R.int(3, 7); // free time comes now and then, not every day
+  c.outNext = g.day + R.int(5, 10); // free time comes now and then, not every day
   return { type: 'outing', ...pick, stage: 'go', k: 0 };
 }
 
