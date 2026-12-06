@@ -115,8 +115,8 @@ export function updateOutlaws(g) {
   for (const L of camps(g)) {
     if (L.cleared || (L.outlaws || []).length < 3) continue;
     for (const v of g.caravans) {
-      if (v.done || v.robbed || v.kind === 'settlers' || v.kind === 'aid' || Math.hypot(v.x - L.x, v.y - L.y) > 45) continue;
-      if (g.rng.chance(0.03 + L.outlaws.length * 0.005)) rob(g, L, v);
+      if (v.done || v.robbed || v.kind === 'settlers' || v.kind === 'aid' || Math.hypot(v.x - L.x, v.y - L.y) > 60) continue; // they lie in wait along the roads
+      if (g.rng.chance(0.015 + L.outlaws.length * 0.003)) rob(g, L, v);
     }
   }
 }
