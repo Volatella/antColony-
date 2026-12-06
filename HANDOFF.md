@@ -689,5 +689,43 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     6% sick) cost seeds 1/3/7 a third of their people; now 0–8 pestilences a run, gates closed 2–11 times,
     0–9 caravans turned away, and populations match Phase 23. Saves identical; old saves load.
 
+- [x] **Phase 25: The thing among us** (horror, continued). `src/sim/skin.js` (imports defs, dread, colonist,
+  market); the stalking itself is `stalk`/`walk` in enemy.js (enemy `skin`: `stalker`, `bite`).
+  - **The curse**: a bite from anything with `def.bite` (wolf 8%, the skin-changer 30%; ×1.6 in the Ages of Omens
+    and Wolves) that does not kill sets `c.bitten`; half a day to two days later it rolls once. At most two cursed
+    alive in the realm. `c.skin = { since, kills, nights, lastNight, how }` is secret: only the Director sees it (the
+    inspector). 40% of the time the chronicle hints ("has not been right since the bite").
+  - **The moon**: full on the night after every day with `day % 8 === 4` (`fullMoon`, `moonWord`; the date line
+    shows 🌕 on that night instead of ☾, and "🌕 tonight" in the evening).
+  - **The change**: on a full-moon night between dayFrac 0.72 and 0.9 each cursed soul changes (85%; never with the
+    alarm up): they leave their bed and are hidden (`c.delving = -1`, like a delver); an enemy `skin` (230 hp,
+    20 dmg, fast) is spawned with `skinOf`, `home`, `until` (≈05:30) and `unseen` (`updateAlert` ignores it, so no
+    bells). It hunts colonists of its own town out of doors (nearest, alone if possible, soldiers last); with nobody
+    out it breaks into a house (not its own) and drags a sleeper out. Each strike a victim survives has a 35% chance
+    to raise a scream (`unseen` off → alarm, soldiers turn out). After a kill, or hurt below 35%, or near dawn it
+    walks home (path-finding) and turns back (`returnShape`), keeping its wounds.
+  - **The morning**: each kill is "found at dawn, torn open" (`beastKill`), dread +5, `col.hunt = { since, deaths,
+    sus, hanged, last, quietMoons }`. Suspicion: the beast +1, +2.5 if it came home wounded, 30% +2 (seen coming
+    home); four others get noise, more for cultists, newcomers with no parents, loners/night-owls, the wounded.
+  - **Justice**: daily, once ≥ 2 deaths with dread ≥ 25 (or ≥ 3, or one death at dread ≥ 45), at most every 3 days,
+    the most suspected (score > 2.8) is hanged, with a reason ("came home wounded", "kept bad company", "came from
+    nowhere"). The town only learns whether it was right later: a killing after it → "hanged for nothing" (−8
+    thought for all, dread +6); the full moon passing without a death → "they hanged the right one" (dread −10).
+    Two quiet moons close the hunt anyway. Meanwhile everyone is "Afraid of the night" (−4).
+  - **Slain**: if the beast is killed (`beastSlain`), it is revealed ("when they turn it over in the light it is …"),
+    the colonist dies, kin take −15, the rest +10, dread −12, innocents hanged before are named.
+  - Director power "Curse of the Moon" (Mischief, key `^`, 40): the adult nearest the touch is cursed.
+  - UI: Colony panel "The beast" row (deaths, hangings, most suspected); the inspector shows the curse; the beast is
+    drawn hunched with yellow eyes.
+  - Tests: forced (Curse of the Moon on day 12, seeds 1–4 × 50 days). First version: the curse could miss a night
+    (a 6% roll every 10 ticks) and every soldier could sense the beast, so it died on its first outing in all four.
+    Now the night's hour is drawn once, and `nearestEnemy` ignores an unseen beast beyond 2.5 tiles: seed 2 killed
+    three over three moons, was hanged ("came from nowhere") and the next moon passed quietly; seeds 1 and 3 killed
+    once, then were cut down and unmasked; seed 4's beast found nobody in one town, then was unmasked in another.
+    Natural (8 seeds × 60 days): only 2–5 people a run survive a wolf's bite, so at 3% none were cursed; at 8%, two
+    runs had a curse (one on day 60, prowling that night). Every realm survives, 62–249 people (Phase 24: 68–202; the bite rolls shift
+    each seed's dice, so runs differ: seeds 2 and 5 lost a town each, neither to the beast). Saves identical (also mid-prowl); old
+    saves load; browser shows the beast and the 🌕, no errors.
+
 ## Known gaps / ideas backlog
 
