@@ -833,5 +833,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     serif herald with a dark gradient, instead of a solid red or green slab.
   - Cost: the first full terrain draw on a 380×270 map 0.8 s → 1.2 s; frames unchanged (~5 ms).
 
+- [x] **Mergers pay off for both towns** (user request). `union()` in settlements.js, called from `fuse()`:
+  - `big.union = { with, since, until: day + 12 }`: "many hands", work ×1.12 (`workSpeed` in colonist.js); a mood buff
+    of +10 for 4 days; everyone a +6 thought for 5 days ("Our town and X made one" / "X lives on in Y").
+  - A union feast (0.4 food a head) if the stores can spare it.
+  - Each newcomer (`c.wasOf`) gets +12 opinion with up to 6 old townsfolk, both ways.
+  - The smaller town's speciality carries over as `col.spec2` (`specMul` / `hasSpec` in specs.js, fishery catch in
+    diplomacy.js); the Colony panel lists both.
+  - Its guilds join; the joined town takes on its better relations with the other towns, and its oaths (bonds).
+  - Unrest −20, dread ×0.7. Its old steward becomes reeve of the old town (`c.reeve`, +8 thought for 10 days).
+  - The chronicle line names what was gained. The Colony panel has a "Union" row while it lasts.
+
 ## Known gaps / ideas backlog
 

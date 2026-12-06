@@ -506,7 +506,7 @@ export function fuse(g, big, small) {
   for (const c of g.colonists) {
     if (c.col !== small.id || c.dead || c.gone) continue;
     g.within(small, () => releaseClaims(g, c));
-    c.col = big.id; c.task = null; c.path = null; c.militia = false;
+    c.col = big.id; c.wasOf = small.id; c.task = null; c.path = null; c.militia = false;
   }
   for (const b of g.buildings.values()) {
     if (b.col !== small.id) continue;
@@ -526,8 +526,49 @@ export function fuse(g, big, small) {
   for (const v of g.caravans) { if (v.to === small.id) v.to = big.id; if (v.from === small.id) v.from = big.id; }
   small.alive = false; small.resettled = big.id; small.mergedInto = big.id; small.fellOn = g.day; small.keepId = 0;
   if (big.planner) big.planner.sdKey = null;
-  g.say(`${small.name} and ${big.name} have grown into one another. The walls between them come down, and ${small.name} lives on as a quarter of ${big.name}.`, 'story', { x: small.cx, y: small.cy });
+  const gains = union(g, big, small);
+  g.say(`${small.name} and ${big.name} have grown into one another. The walls between them come down, and ${small.name} lives on as a quarter of ${big.name}.${gains.length ? ' ' + gains.join(' ') : ''}`, 'story', { x: small.cx, y: small.cy });
   addDeed(g, big, `${big.name} and ${small.name} became one town in Year ${g.year}`);
+}
+
+// What both halves gain by becoming one town. Returns the chronicle's sentences about it.
+function union(g, big, small) {
+  const said = [], people = g.colonists.filter(c => !c.dead && !c.gone && c.col === big.id);
+  const fromSmall = new Set(people.filter(c => c.wasOf === small.id).map(c => c.id));
+  // many hands: for a season the joined town works faster, and everybody is glad of it
+  big.union = { with: small.name, since: g.day, until: g.day + 12 };
+  big.moodBuff = Math.max(big.moodBuffUntil > g.tick ? big.moodBuff : 0, 10); big.moodBuffUntil = Math.max(big.moodBuffUntil, g.tick + DAY_TICKS * 4);
+  for (const c of people) g.addThought(c, fromSmall.has(c.id) ? `${small.name} lives on in ${big.name}` : `Our town and ${small.name} made one`, 6, DAY_TICKS * 5);
+  // a union feast, if there is food to spare
+  const feast = Math.round(people.length * 0.4);
+  if ((big.res.food || 0) > feast * 4) { big.res.food -= feast; said.push('There is a feast on the green that lasts until dawn.'); }
+  // the two peoples get to know each other: old neighbours, new townsfolk
+  const olds = people.filter(c => !fromSmall.has(c.id)), news = people.filter(c => fromSmall.has(c.id));
+  for (const a of news) for (let k = 0; k < Math.min(6, olds.length); k++) {
+    const b = olds[g.rng.int(0, olds.length - 1)];
+    a.rel = a.rel || {}; b.rel = b.rel || {};
+    a.rel[b.id] = Math.min(100, (a.rel[b.id] || 0) + 12); b.rel[a.id] = Math.min(100, (b.rel[a.id] || 0) + 12);
+  }
+  // what the smaller town's land was known for, the joined town keeps
+  if (small.spec && small.spec !== big.spec && !big.spec2) { big.spec2 = small.spec; said.push(`${big.name} keeps ${small.name}'s name for ${{ timber: 'timber', quarry: 'stone', granary: 'grain', fishery: 'fish' }[small.spec] || 'its trade'}.`); }
+  // guilds join, and the larger town takes on the smaller one's friends
+  for (const [k, G] of Object.entries(small.guilds || {})) { const bg = big.guilds || (big.guilds = {}); if (!bg[k]) bg[k] = G; }
+  for (const o of g.colonies) {
+    if (o === big || o === small || !o.alive) continue;
+    const rs = relation(g, small, o), rb = relation(g, big, o);
+    if (rs > rb) g.realm.rel[relKey(big.id, o.id)] = Math.round((rs + rb) / 2 + Math.max(0, rs - rb) / 4);
+  }
+  if (g.realm.bonds) for (const x of g.realm.bonds) {
+    if (x.a === small.id) x.a = big.id; if (x.b === small.id) x.b = big.id;
+  }
+  if (g.realm.bonds) g.realm.bonds = g.realm.bonds.filter(x => x.a !== x.b);
+  // quieter streets: grievances and fears are shared out among more people
+  big.unrest = Math.max(0, (big.unrest || 0) - 20);
+  if (big.dread) big.dread *= 0.7;
+  // the old steward keeps a place of honour
+  const st = small.stewardId && g.colonistById(small.stewardId);
+  if (st && !st.dead && !st.gone) { st.reeve = small.name; g.addThought(st, `Reeve of Old ${small.name}`, 8, DAY_TICKS * 10); said.push(`${st.name}, who was ${small.name}'s steward, is made reeve of the old town.`); }
+  return said;
 }
 
 export function declareWar(g, att, def, why) {

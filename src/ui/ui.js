@@ -326,7 +326,8 @@ export class UI {
         <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>
         <span>Couples</span><span>${alive.filter(c => c.partner).length / 2 | 0}</span>
         <span>Unrest</span><span style="color:${(col.unrest || 0) > 50 ? '#ff7a66' : 'inherit'}">${Math.round(col.unrest || 0)}%</span>
-        ${col.spec ? `<span>Known for</span><span title="${esc(SPECS[col.spec].desc)}">${SPECS[col.spec].icon} ${SPECS[col.spec].name}${col.spec === 'fishery' && col.fishCatch ? ` <span class="muted">(${col.fishCatch} food a day)</span>` : ''}</span>` : ''}
+        ${col.spec ? `<span>Known for</span><span title="${esc(SPECS[col.spec].desc)}">${SPECS[col.spec].icon} ${SPECS[col.spec].name}${col.spec === 'fishery' && col.fishCatch ? ` <span class="muted">(${col.fishCatch} food a day)</span>` : ''}${col.spec2 && col.spec2 !== col.spec ? `, <span title="${esc(SPECS[col.spec2].desc)}">${SPECS[col.spec2].icon} ${SPECS[col.spec2].name}</span>` : ''}</span>` : ''}
+        ${col.union && g.day < col.union.until ? `<span>Union</span><span style="color:#8fdc7a" title="Work goes 12% faster until day ${col.union.until}">one town with ${esc(col.union.with)} since day ${col.union.since}: many hands</span>` : ''}
         ${alive.some(c => c.lentFrom !== undefined) ? `<span>Allied soldiers</span><span>${alive.filter(c => c.lentFrom !== undefined).length} from ${[...new Set(alive.filter(c => c.lentFrom !== undefined).map(c => g.colonies[c.lentFrom].name))].map(esc).join(', ')}</span>` : ''}
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
         <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
