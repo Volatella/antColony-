@@ -125,6 +125,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   it: a great fight becomes "the Bloody Ford" or "Halla's Wood", a champion's death "Unn's Rest", a dead wyrm
   "Ashmaw's Bones". The names stay on the map, folk walk out to them on pilgrimage until a standing stone is raised,
   and travellers at the inns tell their stories.
+- **The meeting tree**: a town takes to an old tree just beyond its walls, a lone one near trodden ground, and names
+  it ("Dirk's Yew", "the Crooked Oak"). On fair evenings people stroll out and talk under it; the more of them there
+  are, the better the evening. Nothing protects it from the town itself: when the walls grow out to it the firebreak
+  takes it, and a wildfire can burn it. A town grieves for the tree, more for one it has had a long while, and in time
+  adopts another.
 - **Pestilence travels**: fever comes from the unburied dead left outside the walls, from crowding, rats and
   strangers. A town where many fall sick hangs a black flag; its caravans can carry the sickness to the next town,
   and frightened neighbours close their gates to it (turning its wagons away) until it has burned itself out.

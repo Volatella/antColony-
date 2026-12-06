@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { treeBurned } from './tree.js';
 
 // Fire: tile heat that grows on fuel, spreads with the wind, burns buildings,
 // forests and crops, and is beaten down by rain and bucket lines.
@@ -74,7 +75,7 @@ export class Fire {
         if (b.crop) { if (h > 120 && g.rng.chance(0.2)) { b.crop.planted = false; b.crop.growth = 0; } }
         else { b.burning = g.tick; g.damageBuilding(b, 1 + h / 45, null); }
       } else if (w.terrain[i] === T.FOREST) {
-        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); } }
+        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); treeBurned(g, i); } }
       } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
       // scorch anyone standing in it
       if (h > 90) {

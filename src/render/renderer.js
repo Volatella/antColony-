@@ -299,6 +299,7 @@ export class Renderer {
     for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
     if (g.wyrm && (g.wyrm.state === 'hunt' || g.wyrm.state === 'return')) this.drawWyrm(ctx, g.wyrm.x + 0.5, g.wyrm.y + 0.5, z, (g.wyrm.state === 'return' ? lairX(g) : g.wyrm.tx) - g.wyrm.x, g.wyrm.id);
     for (const P of g.places || []) if (P.x >= v.x0 - 6 && P.x <= v.x1 + 6 && P.y >= v.y0 - 4 && P.y <= v.y1 + 4) this.drawPlace(ctx, P, z);
+    for (const col of g.colonies) { const t = col.alive && col.tree; if (t && g.world.terrain[t.i] === 1 && t.x >= v.x0 - 6 && t.x <= v.x1 + 6 && t.y >= v.y0 - 4 && t.y <= v.y1 + 4) this.drawTree(ctx, t, z); }
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
@@ -659,6 +660,22 @@ export class Renderer {
     ctx.fillStyle = '#ffb030'; ctx.fillRect(x + s * 2.1 - 0.05, fy - 0.7, 0.1, 0.08);
   }
 
+  drawTree(ctx, t, z) { // the meeting tree (tree.js): a broad crown over the woods, a bench of trodden earth, its name
+    const x = t.x + 0.5, y = t.y + 0.5, old = t.days >= 10, r = old ? 1.35 : 1.1;
+    if (z >= 4) {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x + 0.3, y + 0.55, r, r * 0.45, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(x - 0.12, y - 0.1, 0.24, 0.6);
+      ctx.fillStyle = old ? '#2f5a26' : '#3b6b2c';
+      for (const [dx, dy, k] of [[-0.45, -0.35, 0.65], [0.45, -0.4, 0.62], [0, -0.85, 0.7], [0, -0.3, 0.75]]) { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, k * r, 0, 7); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(x - 0.3 * r, y - 0.9 * r, 0.35 * r, 0, 7); ctx.fill();
+    }
+    if (z >= 6) {
+      ctx.font = `italic ${Math.max(0.5, 10 / z)}px serif`; ctx.textAlign = 'center'; ctx.globalAlpha = 0.9;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(t.name, x + 1 / z, y + 1.4 + 1 / z);
+      ctx.fillStyle = '#d8ecc0'; ctx.fillText(t.name, x, y + 1.4);
+      ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    }
+  }
   drawPlace(ctx, P, z) { // Phase 23: a named place: a cairn, a standing stone, a wyrm's ribs
     const x = P.x + 0.5, y = P.y + 0.5, lw = 1 / z;
     if (z >= 6) {

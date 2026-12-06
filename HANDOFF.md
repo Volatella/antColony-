@@ -36,6 +36,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
+  tree.js                    the meeting tree: adopted beyond the walls, evening strolls, lost to fire or the walls
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
@@ -921,6 +922,29 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     full branch 208 (3.8), no seed under 50. Tuning path: ablation flags per system showed lair musters (hidden hosts
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
+
+- [x] **The meeting tree** (`src/sim/tree.js`; not on the roadmap, added on request for work off the plan).
+  - **Adopting** (daily at tick 700 of the day, from day 2 of a town): the forest tile R + 5..R + 14 out with the most
+    trodden ground (dirt/road ×2) and open ground (×0.5) and the fewest trees (×1.2) within 2, nearer preferred; at
+    least 6 open or trodden tiles around it. Named for the eldest grown-up (60%: "Dirk's Yew") or "the Old/Great/
+    Lone/Crooked/Speaking X". `col.tree = { i, x, y, name, kind, days, since }`; `days` counts up daily; at 10 the
+    chronicle notes it is minded and it counts as loved.
+  - **Spared** from ordinary woodcutting: `spared(g, col, i)` drops it from `col.chop` (planner `planGathering`) and
+    a chop task on it ends. It is spared only while beyond R + 3, so when the ring grows the firebreak fells it.
+  - **Evening strolls**: 18:30–22:00 (dayFrac 0.52–0.66), no alarm, not cold weather, grown-ups not sick, once a
+    day each: `chooseTask` sends a fed, rested non-soldier with 18% per decision, an idle wander with 45%. They wait
+    under it up to 260 ticks; arriving gives "An evening under X" +2 + company within 4 (to +4) + 2 if loved.
+  - **Losing it**: fire turning its tile to ash marks it burned (`treeBurned`, fire.js); otherwise felled for the
+    walls (within R + 3) or cut down. Everyone 6+ gets "X is gone": −2 if under 3 days old, else 3 (4 burned) +
+    days × 0.5 (to +8), for 2 days (4 if loved). `col.lostTree`, `col.treesLost`; a new tree after 5 + 0.3 × days
+    days.
+  - Renderer `drawTree` (crown, shadow, name from zoom 6); colony panel row "Meeting tree".
+  - Tests: trees adopted on day 3 on every seed tried; lost to wildfire, to the walls growing out, and none cut by the
+    woodcutters once the burned-vs-cut check was fixed (a burned tile can regrow to grass before the daily check).
+    Smoke tests pass; saves round-trip with a tree. A/B vs main (6 seeds) was mixed and noisy: one seed collapsed
+    from a drought, two plagues, a blight and a refused tribute, with an early tree fire among them, so the grief
+    for a young tree was cut to −2.
+  - Ideas: lovers carving names into it; elections or weddings held under it; a hanging tree in a hard town.
 
 ## Known gaps / ideas backlog
 
