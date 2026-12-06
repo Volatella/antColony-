@@ -147,6 +147,12 @@ export function underTree(g, col, c) {
   if (!t || c.treeDay === g.day) return;
   c.treeDay = g.day;
   let company = 0;
-  g.near(g.uhash, c.x, c.y, 4, o => { if (o !== c && !o.dead && o.col === c.col) company++; });
+  // talk under the tree warms people to each other (a few at a time): friendships, courtships, old quarrels eased
+  const warm = (a, b) => { a.rel = a.rel || {}; a.rel[b.id] = Math.min(100, (a.rel[b.id] || 0) + 2); };
+  g.near(g.uhash, c.x, c.y, 4, o => {
+    if (o === c || o.dead || o.col !== c.col) return;
+    company++;
+    if (company <= 4 && o.age >= 14) { warm(c, o); warm(o, c); }
+  });
   g.addThought(c, `An evening under ${t.name}`, 2 + Math.min(4, company) + (t.days >= 10 ? 2 : 0), DAY_TICKS / 2);
 }

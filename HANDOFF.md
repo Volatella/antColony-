@@ -933,7 +933,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     a chop task on it ends. It is spared only while beyond R + 3, so when the ring grows the firebreak fells it.
   - **Evening strolls**: 18:30–22:00 (dayFrac 0.52–0.66), no alarm, not cold weather, grown-ups not sick, once a
     day each: `chooseTask` sends a fed, rested non-soldier with 18% per decision, an idle wander with 45%. They wait
-    under it up to 260 ticks; arriving gives "An evening under X" +2 + company within 4 (to +4) + 2 if loved.
+    under it up to 260 ticks; arriving gives "An evening under X" +2 + company within 4 (to +4) + 2 if loved; the first 4 grown-ups within 4 and the newcomer warm to each other (opinion +2 both ways).
   - **Losing it**: fire turning its tile to ash marks it burned (`treeBurned`, fire.js); otherwise felled for the
     walls (within R + 3) or cut down. Everyone 6+ gets "X is gone": −2 if under 3 days old, else 3 (4 burned) +
     days × 0.5 (to +8), for 2 days (4 if loved). `col.lostTree`, `col.treesLost`; a new tree after 5 + 0.3 × days
