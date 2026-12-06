@@ -25,7 +25,7 @@ const nextTo = (w, j, t) => { const x = j % w.W, y = (j / w.W) | 0; for (const [
 
 // colonist.js: an idle grown-up may take an outing. Returns a task or null.
 export function pickOuting(g, c, col) { if (globalThis.process && process.env.NOOUT) return null; /*ABL*/
-  if (c.age < 15 || c.age > 70 || col.alert || col.rout || c.hp < c.maxHp * 0.7 || c.hunger < 45 || c.rest < 35 || c.outDay === g.day) return null;
+  if (c.age < 15 || c.age > 70 || col.alert || col.rout || c.hp < c.maxHp * 0.7 || c.hunger < 45 || c.rest < 35 || g.day < (c.outNext || 0)) return null;
   const f = g.dayFrac, w = g.world, R = g.rng;
   if (!R.chance(c.role === 'soldier' ? 0.01 : 0.035)) return null;
   const opts = [];
@@ -60,7 +60,7 @@ export function pickOuting(g, c, col) { if (globalThis.process && process.env.NO
   if (!opts.length) return null;
   let r = R.next() * opts.reduce((s, o) => s + o[0], 0), pick = opts[0][1];
   for (const [wt, o] of opts) { r -= wt; if (r <= 0) { pick = o; break; } }
-  c.outDay = g.day;
+  c.outNext = g.day + R.int(3, 7); // free time comes now and then, not every day
   return { type: 'outing', ...pick, stage: 'go', k: 0 };
 }
 
@@ -98,7 +98,7 @@ export function outingDone(g, c, t) {
       break;
     }
     case 'berries': {
-      if (col) col.res.food = (col.res.food || 0) + 4;
+      if (col) col.res.food = (col.res.food || 0) + 8;
       g.addThought(c, 'Picked berries in the woods', 3, DAY_TICKS);
       break;
     }
