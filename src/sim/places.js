@@ -53,6 +53,7 @@ export function battleSite(g, r, col) {
   const name = hero ? `${hero.name.split(' ')[0]}'s ${kind}` : `the ${g.rng.pick(ADJ)} ${kind}`;
   const story = `${r.name.replace(/^The /, 'the ')} ${r.fleeing ? 'broke' : 'died to the last'} there before ${col.name} in Year ${g.year}${hero ? `, and ${hero.name} alone cut down ${tk}` : ''}`;
   const P = namePlace(g, x, y, 'battle', name, story);
+  if (P) P.kills = r.kn;
   if (P) g.say(`Folk in ${col.name} have started calling the place where ${r.name.replace(/^The /, 'the ')} fell ${P.name}.`, 'story', { x: P.x, y: P.y });
 }
 
@@ -71,7 +72,7 @@ export function wyrmGrave(g, name, x, y, by) {
 }
 
 // ---------------------------------------------------------------- the living remember
-function fame(P) { return (P.kind === 'wyrm' ? 3 : P.kind === 'rest' ? 2 : 1) + P.visits / 10; }
+function fame(P) { return ((P.kind === 'wyrm' ? 3 : P.kind === 'rest' ? 2 : P.kind === 'gallows' ? 0.2 : 1) + P.visits / 10) * (P.haunt && !P.haunt.laid ? 0.25 : 1); } // nobody makes a pilgrimage to a haunted place (haunt.js)
 
 function daily(g) {
   for (const col of g.colonies) {
