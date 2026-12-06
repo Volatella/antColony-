@@ -17,6 +17,7 @@ import { outlawed } from './outlaw.js';
 import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
 import { burnStyle, waterNear } from './alight.js';
+import { taleNow } from './tales.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -215,6 +216,8 @@ function interrupt(g, c) {
   if (c.moveTo != null && tt !== 'move' && tt !== 'fight' && tt !== 'flee' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'move', to: c.moveTo }); }
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
   if (c.riteCall) { const id = c.riteCall; c.riteCall = 0; if (c.hunger > 35 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'rite', lair: id }); } }
+  if (c.taleCall) { c.taleCall = 0; if (taleNow(g, col) && c.hunger > 25 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat|rite|exile|desert|move|burning/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'tell' }); } }
+  if (tt === 'play' && isChild(c) && taleNow(g, col) && !(c.taskHeard === col.tale.until)) { endTask(g, c); return; }
   if (tt === 'quest' || tt === 'rite' || tt === 'exile') { if (col.rout && tt !== 'exile') endTask(g, c); return; } // adventurers keep to their venture (quests.js)
   // the town is routed: everyone but the soldiers runs (those safe inside a standing keep stay put)
   if (col.rout && c.role !== 'soldier' && tt !== 'escape' && tt !== 'lost' && !(c.inside && g.keep())) {
@@ -289,6 +292,8 @@ function chooseChild(g, c) {
   if (c.hunger < 35 && col.res.food > 0) return setTask(g, c, { type: 'eat' });
   if (col.alert === 2) return setTask(g, c, { type: 'shelter' });
   if (c.rest < 30 || g.isNight()) return setTask(g, c, { type: 'sleep' });
+  const tale = taleNow(g, col);
+  if (tale && c.age >= 4 && c.taskHeard !== tale.until && Math.hypot(tale.x - c.x, tale.y - c.y) < 40) { c.taskHeard = tale.until; return setTask(g, c, { type: 'listen' }); }
   return setTask(g, c, { type: 'play' });
 }
 
@@ -486,7 +491,7 @@ function haulTo(g, c) {
 function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = new Map())).set(key, g.tick + 1200); endTask(g, c); }
 
 const STATUS = {
-  burning: 'On fire!',
+  burning: 'On fire!', tell: 'Telling the children a tale', listen: 'Listening to an old tale',
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
@@ -992,6 +997,17 @@ function runTask(g, c) {
       if (t.stage === 'move') { const r = goTo(g, c, rectAt(t.px, t.py, 0), 'f' + t.px + ',' + t.py); if (r !== 'moving') { t.stage = 'browse'; t.t = 0; } if (t.t > 600) endTask(g, c); return; }
       if (g.tick % 40 === c.id % 40) { c.x += g.rng.range(-0.25, 0.25); if (g.rng.chance(0.3)) g.addFx('chat', c.x, c.y, 30, {}); }
       if (t.t > 160) { g.addThought(c, col.fair && col.fair.great ? 'Went to the fair' : 'Market day', col.fair && col.fair.great ? 8 : 4, DAY_TICKS); endTask(g, c); }
+      return;
+    }
+    case 'tell': case 'listen': {
+      const tale = taleNow(g, col);
+      if (!tale) return endTask(g, c);
+      if (t.stage === 'go') {
+        const r = t.type === 'tell' ? goTo(g, c, rectAt(tale.x, tale.y, 0), 'tale' + tale.until) : goTo(g, c, rectAt(tale.x, tale.y, 2), 'tale' + tale.until);
+        if (r === 'arrived') t.stage = 'sit'; else if (r === 'fail') endTask(g, c);
+        return;
+      }
+      if ((g.tick + c.id) % 90 === 0) g.addFx('chat', c.x, c.y, 30, {});
       return;
     }
     case 'play': {

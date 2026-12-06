@@ -100,6 +100,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **Orphans and minstrels**: children who lose both parents are taken in by kin, friends of the dead or the
   steward, and may grow up with their guardian's name. Wandering minstrels walk from town to town singing the land's
   deeds, battles and dead, and warming (or, in war, souring) towns to each other.
+- **Elders' tales**: old folk tell the children of the town's battles, deeds and dead by the keep; children
+  raised on tales of battle may come of age fearless.
 - **The dark**: the dead are carried to graveyards beyond the walls, and the ones left lying out after nightfall do
   not always stay down. Fear builds in a town with every death; a terrified town's nights are darker, those caught
   in the woods after dark may not come home, and its old graves can stir. Wolf packs hunt the deer, and when the

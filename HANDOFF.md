@@ -967,5 +967,14 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   thought; with 3+ listeners the chronicle tells it. Nothing targets a minstrel. Renderer: a purple cloaked figure
   with a lute, notes rising while singing.
 
+- [x] **Elders' tales** (`src/sim/tales.js`; not from the roadmap). Daily at 0.58 of the day (55%, no alarm), a
+  healthy, content townsman of 50+ outdoors is called (`c.taleCall` → task `tell`) to a spot below the keep, and
+  children of 4+ within 40 who choose a task (or are playing) go to listen (`listen`) for 0.09 days. Tales come from
+  the town's deeds, named battles within 70, its memorial (fighters, leaders), its customs, the founding, and the
+  raiders once the realm has killed 10+. Each child within 4.5 at the end: `c.tales`++, `c.taleWar`++ for battle
+  tales, opinion of the teller +6, "Old X's tale" +4; the teller +6. Coming of age with 2+ war tales: chance
+  min(0.7, 0.2 × war tales) to become brave (losing coward), told in the chronicle with the teller's name. An alarm
+  ends the tale.
+
 ## Known gaps / ideas backlog
 
