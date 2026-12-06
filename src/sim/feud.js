@@ -109,7 +109,8 @@ function daily(g) {
   for (const f of feuds(g)) {
     if (f.ended) continue;
     const at = g.colonies[0] ? { x: g.colonies[0].cx, y: g.colonies[0].cy } : undefined;
-    if (!big(g, f.a) || !big(g, f.b) || !adultsOf(g, f.a).length || !adultsOf(g, f.b).length) { endFeud(g, f, `the house of ${big(g, f.a) && adultsOf(g, f.a).length ? f.b : f.a} is no more`, at); continue; }
+    const gone = [f.a, f.b].find(sn => !big(g, sn) || !adultsOf(g, sn).length);
+    if (gone) { endFeud(g, f, big(g, gone) ? `no grown ${gone} is left to carry it on` : `the house of ${gone} is no more`, at); continue; }
     // do they still live near each other?
     const shared = g.colonies.filter(c => c.alive && adultsOf(g, f.a, c.id).length && adultsOf(g, f.b, c.id).length);
     f.heat = Math.max(0, f.heat - (shared.length ? 1 : 4));

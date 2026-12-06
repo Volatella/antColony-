@@ -10,6 +10,7 @@ import { SCENARIOS, goalList } from '../sim/scenarios.js';
 import { tradeOf, QUARTER } from '../sim/growth.js';
 import { STALLS, surnameOf, livingOf, heirOf } from '../sim/market.js';
 import { moonWord } from '../sim/skin.js';
+import { dreadWord } from '../sim/dread.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
