@@ -245,7 +245,23 @@ export class Director {
     let towers = 0, walls = 0; for (const b of g.owned()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
     return alive.filter(c => c.role === 'soldier').length * 14 + alive.length * 4 + towers * 12 + walls * 0.6 + g.day * 3;
   }
-  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul')); }
+  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul') * this.realmMul()); }
+  // Phase 15: a growing realm draws ever greater hosts, whichever town they fall on: the clans fear and covet it
+  realmMul() {
+    const g = this.g; let all = 0;
+    for (const c of g.colonists) if (!c.dead && !c.gone) all++;
+    return Math.min(2.2, 1 + Math.max(0, all - g.popOf(g.colony)) * 0.003 + Math.max(0, all - 120) * 0.0015);
+  }
+  // the clans unite against a great realm and fall on its biggest towns at once
+  greatHost(scale, pre = 'Fate: ') {
+    const g = this.g;
+    const clans = liveClans(g).sort((a, b) => b.strength - a.strength).slice(0, 3);
+    const towns = g.liveColonies().filter(c => c.keepWasBuilt).sort((a, b) => g.popOf(b) - g.popOf(a)).slice(0, Math.max(1, Math.min(3, clans.length)));
+    if (!clans.length || !towns.length) return false;
+    g.say(`${pre}The clans have buried their feuds to break the growing realm. A Great Host marches on ${towns.map(t => t.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}!`, 'bad');
+    towns.forEach((t, k) => g.within(t, () => this.raid({ clan: clans[k % clans.length], fixed: true }, Math.round(this.raidPoints(k ? 1.2 : 1.8) * scale), k ? 'raid' : 'siege', '')));
+    return true;
+  }
 
   edgeSpawn(t) {
     const g = this.g, w = g.world;
@@ -478,7 +494,7 @@ export class Director {
     const table = [
       ['raid', 30 * B], ['beasts', 12 * B], ['storm', 5 * B],
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
-      ['siege', day >= 12 ? 9 * B : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
+      ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 2.5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
@@ -488,7 +504,7 @@ export class Director {
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
     const scale = st.mult;
-    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll'];
+    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll', 'host'];
     // give the colony room to breathe between attacks, more so while it is young
     const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
     if (attacks.includes(pick) && g.tick - (g.colony.lastAttack || this.lastAttack || -1e9) < minGap) {
@@ -506,6 +522,7 @@ export class Director {
         break;
       }
       case 'beasts': ok = this.raid(null, Math.round(this.raidPoints(0.6) * scale), 'beasts'); break;
+      case 'host': ok = this.greatHost(scale); break;
       case 'troll': ok = this.raid(null, Math.round(this.raidPoints(1.2) * scale), 'troll'); break;
       case 'envoy': { const c = pickClan(g); ok = c ? sendEnvoy(g, c) : false; break; }
       case 'horrors': ok = this.horrors(this.raidPoints(0.8) * scale); break;
