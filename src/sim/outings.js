@@ -24,7 +24,7 @@ function spot(g, col, pred, rMin, rMax) {
 const nextTo = (w, j, t) => { const x = j % w.W, y = (j / w.W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inb(w, x + dx, y + dy) && w.terrain[w.idx(x + dx, y + dy)] === t) return true; return false; };
 
 // colonist.js: an idle grown-up may take an outing. Returns a task or null.
-export function pickOuting(g, c, col) { if (globalThis.process && process.env.NOOUT) return null; /*ABL*/
+export function pickOuting(g, c, col) {
   if (c.age < 15 || c.age > 70 || col.alert || col.rout || c.hp < c.maxHp * 0.7 || c.hunger < 45 || c.rest < 35 || g.day < (c.outNext || 0)) return null;
   const f = g.dayFrac, w = g.world, R = g.rng;
   if (!R.chance(c.role === 'soldier' ? 0.01 : 0.035)) return null;

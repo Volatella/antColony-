@@ -104,7 +104,7 @@ export function brokeThrough(g, col, x, y) {
 // a cave or an outlaw camp within reach of the town it means to hit, beasts come out of their dens and caves, and the
 // stronger the lair the bigger the host. So every lair cleared is fewer raids, and smaller ones.
 const MUSTER = { clan: ['ruin', 'camp', 'cave'], beasts: ['den', 'cave'], dead: ['barrow'] };
-export function musterLair(g, col, kind) { if (globalThis.process && process.env.NOLAIR) return null; /*ABL*/
+export function musterLair(g, col, kind) {
   const ks = MUSTER[kind === 'beasts' || kind === 'troll' ? 'beasts' : kind === 'horrors' ? 'dead' : 'clan'];
   let best = null, bs = 0;
   for (const L of g.lairs || []) {
@@ -123,7 +123,7 @@ export function mustered(g, L, col, who) {
 }
 
 // the wilds fill up again: new lairs are found where there are too few (a robber band in an old fort, a cave)
-function newLairs(g) { if (globalThis.process && process.env.NONEW) return null; /*ABL*/
+function newLairs(g) {
   const live = (g.lairs || []).filter(L => !L.cleared).length, towns = g.colonies.filter(c => c.alive && c.keepWasBuilt).length;
   if (live >= 2 + towns || !g.rng.chance(0.06)) return;
   const w = g.world;

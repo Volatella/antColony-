@@ -159,7 +159,7 @@ export function piles(g, minN = 3) {
 }
 const townNear = (g, x, y, r) => { let best = null, bd = r; for (const o of g.colonies) { if (!o.alive || !o.keepWasBuilt) continue; const d = Math.hypot(o.cx - x, o.cy - y); if (d < bd) { bd = d; best = o; } } return best; };
 
-function heaps(g) { if (globalThis.process && process.env.NOHEAP) return null; /*ABL*/
+function heaps(g) {
   for (const P of piles(g)) {
     const n = P.bodies.length, col = townNear(g, P.x, P.y, 140); if (!col) continue;
     const D = col.dread || 0;
