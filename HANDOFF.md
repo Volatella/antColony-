@@ -33,6 +33,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   beyond.js                  camps, inns, outposts, chapels beyond the walls; ruins, flooded quarries, renewed soil
   market.js                  market stalls, market days and fairs; houses (families) across generations
   cult.js                    cults that worship a lair: whispering, night rites, exposure, pacts and tithes
+  places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
@@ -648,6 +649,28 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     consecutive-day count at ≥ 95 never filled, since spills keep caves lower) and raided once. Two seeds ended
     lower than without it (308→194, 141→91) with no wyrm raid, from changed fortunes after the dread of its waking.
     Saves identical; old saves load; browser shows the wyrm, its lair label, folding groups.
+
+- [x] **Phase 23: The land names itself**. `src/sim/places.js` (imports defs, shape). `g.places = [{ id, x, y,
+  name, kind: battle|rest|wyrm, day, year, story, visits, stone, lastPil }]`; no two within 10 tiles; a repeated
+  name gets a suffix ("the Second", "Beyond", …).
+  - **Battlefields**: `noteKill` (from killUnit) adds each enemy killed outside every town's ring + 2 to its raid
+    (`kx/ky/kn`, `killers[id]`). When the raid is reported over (`updateRaids`), `battleSite` names the centroid if
+    ≥ 8 fell there (not levy wars): "<First>'s <Lie>" when one colonist killed ≥ 6 of them, else "the <Bloody|Red|
+    Weeping|Black|Ravens'|Crows'|Broken|Grim|Bitter> <Lie>", Lie from the ground in 7×7 (Ford with some water,
+    Wood, Crag, Field/Hill/Meadow). The story names the raid, the town, the year and the hero.
+  - **Cairns**: `famousDeath` (killUnit, colonists): a champion, ≥ 20 kills, ≥ 2 quests or a wyrmslayer dying outside
+    the walls gets "<First>'s Rest|Cairn|Stone|Fall".
+  - **Wyrm bones**: `wyrmGrave` from wyrm.js where it died (over the town, or beside its lair): "<Name>'s Bones",
+    drawn as great ribs.
+  - **Pilgrimage**: daily (tick 360) each calm town of ≥ 12, 20% (+ up to 20% with dread) picks its most famous place
+    within 75 (wyrm 3, rest 2, battle 1, + visits/10) not visited in 3 days: `col.pilgrim` for half a day; adults
+    take task `pilgrim` (8%, soldiers 3%, once a day, under 65, hp > 60%), stand there 90 ticks: +4/+6 thought,
+    visits +1. At 25 visits a standing stone is raised (drawn tall and carved).
+  - **Tales**: each built inn, 15% a day, tells the story of a place within 90 in the chronicle.
+  - UI: names in italics on the map, minimap dots, Colony panel "Remembered places" (story as tooltip).
+  - Tests (8 seeds × 60 days): all survive, 111–214 people; 2–5 places a run (battlefields on every seed, a cairn,
+    inn tales on 7), the favourite place drawing up to 15 pilgrims by day 60. Saves identical; old saves load;
+    browser shows "Bodil's Field" (now within the grown town, which keeps the name), no errors.
 
 ## Known gaps / ideas backlog
 

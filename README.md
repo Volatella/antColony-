@@ -118,6 +118,10 @@ No dependencies, no install. Plain JavaScript and Canvas.
 - **The wyrm**: a cave left to fester at full danger for days can wake something vast. It hunts the herds by night
   and, when the game runs short, falls on the towns breathing fire, wheeling home to heal when wounded. Whoever
   kills it, defenders on the walls or a party in its lair, takes its hoard and is remembered.
+- **Places with names**: where something worth remembering happens out in the open, the land takes its name from
+  it: a great fight becomes "the Bloody Ford" or "Halla's Wood", a champion's death "Unn's Rest", a dead wyrm
+  "Ashmaw's Bones". The names stay on the map, folk walk out to them on pilgrimage until a standing stone is raised,
+  and travellers at the inns tell their stories.
 - **Scenarios & milestones**: begin with The Founding, a Lone Outpost of six souls, A Realm Divided between three
   towns, or The Last Stronghold that every clan hates. There is no winning: only survival and growth. Each scenario
   has milestones to watch for (kept in your browser), and a summary of the whole tale appears if the realm falls

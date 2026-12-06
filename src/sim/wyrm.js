@@ -3,6 +3,7 @@ import { lairById } from './quests.js';
 import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
 import { houseNote } from './market.js';
+import { wyrmGrave } from './places.js';
 
 // Phase 22: the wyrm. A cave left to fester at full danger for days wakes something old in the deep. There is only
 // ever one wyrm at a time. State: g.wyrm = { id, name, lair, hp, maxHp, x, y, state: sleep|hunt|return|raid, hunger,
@@ -66,6 +67,7 @@ export function wyrmKilled(g, e, src) {
     if (got.length) g.say(`${col.name} sends wagons to ${L.name} and brings back the hoard: ${got.join(', ')}.`, 'good', { x: col.cx, y: col.cy });
   }
   slain(g, W, who ? who.name : `the defenders of ${col ? col.name : 'the realm'}`, col, `over ${col ? col.name : 'the walls'}`);
+  wyrmGrave(g, W.name, e.x, e.y, who ? who.name : `the defenders of ${col ? col.name : 'the realm'}`);
 }
 
 function raid(g, W, col) {
@@ -84,6 +86,7 @@ function step(g, W) {
   if (!L) { g.wyrm = null; return; }
   if (L.cleared && W.state !== 'raid') { // a party went down and killed it in its sleep
     slain(g, W, L.slainBy || 'adventurers', g.colonies.find(c => c.name === L.slainCol) || null, `in ${L.name}`);
+    wyrmGrave(g, W.name, L.x + 4, L.y + 3, L.slainBy || 'adventurers');
     return;
   }
   if (W.state === 'hunt' || W.state === 'return') {

@@ -27,6 +27,7 @@ import { updateQuests } from './quests.js';
 import { updateMarket, houseBirth, houseDeath } from './market.js';
 import { updateCults } from './cult.js';
 import { updateWyrm, wyrmKilled } from './wyrm.js';
+import { updatePlaces, noteKill, battleSite, famousDeath } from './places.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -386,6 +387,7 @@ export class Game {
       if (u.inside) leaveBuilding(this, u);
       houseDeath(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
+      famousDeath(this, u, how);
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
@@ -400,6 +402,7 @@ export class Game {
       this.stats.killed++;
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
+      noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
       if (u.wyrm) wyrmKilled(this, u, src);
       if (u.def.boss && !u.wyrm && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
@@ -465,6 +468,7 @@ export class Game {
     updateMarket(this);
     updateCults(this);
     updateWyrm(this);
+    updatePlaces(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
@@ -555,6 +559,7 @@ export class Game {
             rc.threatMemory += r.size / 10;
             if (r.kind !== 'horrors') for (const c of this.colonists) if (c.col === rc.id) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
             this.within(rc, () => r.levy ? onLevyEnd(this, r) : onRaidEnd(this, r));
+            if (rc.alive) battleSite(this, r, rc);
             if (!r.levy && rc.alive && (r.kind === 'siege' || r.kind === 'warlord' || r.size >= 45)) addDeed(this, rc, `${rc.name} held against ${r.name.replace(/^The /, 'the ')} in Year ${this.year}`);
             if (r.levy && !r.won && rc.alive) addDeed(this, rc, `${rc.name} threw back the host of ${(this.colonies[r.fromCol] || rc).name} in Year ${this.year}`);
           }
