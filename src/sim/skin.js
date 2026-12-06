@@ -2,6 +2,7 @@ import { DAY_TICKS } from './defs.js';
 import { addDread } from './dread.js';
 import { leaveBuilding } from './colonist.js';
 import { houseNote } from './market.js';
+import { wrongfulDeath } from './feud.js';
 
 // Phase 25: the thing among us. A bite can carry a curse: someone a wolf mauled (or the beast itself) may come home
 // changed, and nobody knows. On the nights the moon is full they slip out of bed and walk the lanes in another
@@ -68,7 +69,7 @@ function returnShape(g, c, e) {
     }
     const wrong = H.hanged.filter(h => !h.right && !h.known);
     if (wrong.length) {
-      for (const h of wrong) h.known = true;
+      for (const h of wrong) { h.known = true; wrongfulDeath(g, col, h.name); }
       g.say(`The killing in ${col.name} goes on. ${wrong.map(h => h.name).join(' and ')} ${wrong.length > 1 ? 'were' : 'was'} hanged for nothing.`, 'death', { x: col.cx, y: col.cy });
       addDread(col, 6);
       for (const o of g.colonists) if (!o.dead && o.col === col.id) g.addThought(o, 'We hanged an innocent', -8, DAY_TICKS * 4);
@@ -105,7 +106,7 @@ export function beastSlain(g, e, src) {
     if (c.parents.some(p => o.parents.includes(p)) || o.parents.includes(c.id) || c.parents.includes(o.id)) g.addThought(o, 'My own kin was the beast', -15, DAY_TICKS * 4);
     else g.addThought(o, 'The beast is dead', 10, DAY_TICKS * 3);
   }
-  if (H) for (const h of H.hanged) if (!h.right && !h.known) { h.known = true; g.say(`So ${h.name} died for nothing.`, 'warn', { x: col.cx, y: col.cy }); }
+  if (H) for (const h of H.hanged) if (!h.right && !h.known) { h.known = true; wrongfulDeath(g, col, h.name); g.say(`So ${h.name} died for nothing.`, 'warn', { x: col.cx, y: col.cy }); }
   col.hunt = null;
 }
 

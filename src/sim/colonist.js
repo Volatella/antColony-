@@ -207,6 +207,7 @@ function updateNeeds(g, c) {
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
   if (c.breakUntil > g.tick) return;
+  if (c.moveTo != null && tt !== 'move' && tt !== 'fight' && tt !== 'flee' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'move', to: c.moveTo }); }
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
   if (c.riteCall) { const id = c.riteCall; c.riteCall = 0; if (c.hunger > 35 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'rite', lair: id }); } }
   if (tt === 'quest' || tt === 'rite' || tt === 'exile') { if (col.rout && tt !== 'exile') endTask(g, c); return; } // adventurers keep to their venture (quests.js)
@@ -480,7 +481,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -929,6 +930,18 @@ function runTask(g, c) {
       if (!L || L.cleared || t.t > 2200 || c.hunger < 15) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(L.x, L.y, 2), 'rite' + L.id); if (r === 'arrived') { t.stage = 'kneel'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
       if (t.stage === 'kneel' && ++t.k > 120) { riteDone(g, c, L); endTask(g, c); }
+      return;
+    }
+    case 'move': { // Phase 26: a family leaving town because of a feud (feud.js)
+      const to = g.colonies[t.to];
+      if (!to || !to.alive) { c.moveTo = null; return endTask(g, c); }
+      if (c.inside) leaveBuilding(g, c);
+      const r = rIn(to, c.x, c.y) < to.ringR - 1 ? 'arrived' : goTo(g, c, rectAt(to.cx, to.cy + 3, 2), 'mv' + to.id);
+      if (r === 'arrived' || r === 'fail' || t.t > 5000) {
+        endTask(g, c); releaseClaims(g, c);
+        c.col = to.id; c.home = 0; c.role = 'worker'; c.militia = false; c.moveTo = null;
+        g.addThought(c, 'Left home over the feud', -6, DAY_TICKS * 3);
+      }
       return;
     }
     case 'exile': { // Phase 21: cast out of the town; they walk away and are not seen again

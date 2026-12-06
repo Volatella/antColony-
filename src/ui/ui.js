@@ -10,6 +10,7 @@ import { SCENARIOS, goalList } from '../sim/scenarios.js';
 import { tradeOf, QUARTER } from '../sim/growth.js';
 import { STALLS, surnameOf, livingOf, heirOf } from '../sim/market.js';
 import { moonWord } from '../sim/skin.js';
+import { dreadWord } from '../sim/dread.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -337,6 +338,7 @@ export class UI {
         ${(col.stalls || []).length ? `<span>Market</span><span>${col.stalls.length} stall${col.stalls.length > 1 ? 's' : ''} <span class="muted">(${[...new Set(col.stalls.map(t => STALLS[t.kind].label))].slice(0, 5).join(', ')})${col.fair && col.fair.until > g.tick ? ' · market day!' : ''}</span></span>` : ''}
         ${col.cult ? `<span>Cult</span><span style="color:#b89ad8">${esc(col.cult.name)} <span class="muted">(${col.cult.members.length}${col.cult.pact ? ', rules the town' : ', in secret'}; suspicion ${col.cult.suspicion}/5)</span></span>` : ''}
         ${(() => { const ps = (g.places || []).filter(P => Math.hypot(P.x - col.cx, P.y - col.cy) < 75).slice(-4); return ps.length ? `<span>Remembered places</span><span>${ps.map(P => `<span title="${esc(P.story || '')}">${esc(P.name)}</span>`).join(', ')}</span>` : ''; })()}
+        ${(() => { const here = new Set(g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id).map(surnameOf)); const fs = (g.feuds || []).filter(f => !f.ended && (here.has(f.a) || here.has(f.b))); return fs.length ? `<span>Feuds</span><span>${fs.map(f => `<span title="${esc(f.cause)} (since day ${f.since})"><b style="color:#d07a6a">${esc(f.a)} ⚔ ${esc(f.b)}</b> <span class="muted">${f.blood ? f.blood + ' dead, ' : ''}${f.heat >= 70 ? 'raging' : f.heat >= 40 ? 'bitter' : 'cooling'}</span></span>`).join('<br>')}</span>` : ''; })()}
         ${col.hunt && col.hunt.deaths ? `<span>The beast</span><span><b style="color:#d08a5a">${col.hunt.deaths} killed</b> <span class="muted">since day ${col.hunt.since}${col.hunt.hanged.length ? ` · hanged: ${col.hunt.hanged.map(h => esc(h.name) + (h.known ? (h.right ? ' (rightly)' : ' (wrongly)') : '')).join(', ')}` : ''}${(() => { const t = Object.entries(col.hunt.sus).sort((a, b) => b[1] - a[1])[0]; const o = t && g.colonistById(Number(t[0])); return o && !o.dead ? ` · most suspected: ${esc(o.name)}` : ''; })()}</span></span>` : ''}
         ${col.pestilence || (col.closedTo || []).length ? `<span>Sickness</span><span>${col.pestilence ? `<b style="color:#b8c86a">pestilence</b> <span class="muted">(${Math.round((col.sickRate || 0) * 100)}% sick, since day ${col.pestilence.since})</span>` : ''}${(col.closedTo || []).length ? `<span class="muted">${col.pestilence ? ' · ' : ''}gates closed to ${col.closedTo.map(id => esc(g.colonies[id].name)).join(', ')}</span>` : ''}</span>` : ''}
         ${(col.relics || []).length ? `<span>Relics</span><span>${col.relics.map(esc).join(', ')}</span>` : ''}

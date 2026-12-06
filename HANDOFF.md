@@ -727,5 +727,30 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     each seed's dice, so runs differ: seeds 2 and 5 lost a town each, neither to the beast). Saves identical (also mid-prowl); old
     saves load; browser shows the beast and the 🌕, no errors.
 
+- [x] **Phase 26: Blood feuds**. `src/sim/feud.js` (imports defs, market); daily at tick 440. `g.feuds = [{ id, a, b,
+  since, cause, heat, blood, owes, lastBlood, ended, how }]` between houses (surnames, market.js); `g.grudges`.
+  - **How one starts** (only between houses with ≥ 3 adults each; at most 3 burning at once): a brawl that kills
+    (`brawled` from social.js; the dead one's house is owed); brawls between two houses' people (grudge +1 each,
+    ×0.93 a day, a feud at 3); an innocent hanged as the beast (skin.js `wrongfulDeath`: the hanged one's house
+    blames the steward's).
+  - **While it burns** (heat starts at 70, −1 a day while they share a town, −4 when they don't, +6 per brawl
+    between them): in `socialTick` meetings between the houses sour (−4), brawls come easier (opinion < −25, mood
+    < 60, 20%), love is rarer (5%); members −3 a day; a steward from one house: unrest +3, the other −4.
+  - **Vendetta**: heat ≥ 50, ≥ 4 days since the last, chance heat/500 a day: the house that is owed (or either) has
+    its best fighter knife one of the other's adults out of doors in a shared town ("found in an alley with a knife
+    in the back"); then the debt passes to the other side.
+  - **Moving away**: heat ≥ 70 and ≥ 2 dead, 15% a day: the weaker house in a shared town (≤ 5 adults) moves to the
+    nearest other town without the enemy (`c.moveTo` → colonist task `move`: walk there, then join it).
+  - **Endings**: a wedding across it (`feudWedding`, 60%; else "neither house came", heat −20); a blood price (a
+    steward from neither house, heat < 60, 6% a day, 40 food); one house gone ("is no more") or with no adults left
+    ("no grown … left"); heat < 5 ("forgotten", or "with miles between them").
+  - UI: Colony panel "Feuds" row (houses present in the town; dead; raging/bitter/cooling; cause as tooltip). House
+    notes record it. **Old gap fixed**: the Colony panel threw "dreadWord is not defined" since Phase 17 (no import).
+  - Tests (8 seeds × 60 days): first version (any house, threshold 3, no decay) made 11–32 feuds a run, nearly all
+    between one- or two-person houses that died out within days; second had none of those but vendettas every
+    ~2 days. Now feuds on 2 of 8 seeds: seed 2's Vale–Ravensworth feud (from day 9) cost five lives over 40 days
+    before the Ravensworths moved to Wyndham. Every realm survives (107–249). Saves identical with a live feud; old
+    saves load; browser shows the row, no errors.
+
 ## Known gaps / ideas backlog
 
