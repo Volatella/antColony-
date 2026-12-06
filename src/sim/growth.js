@@ -221,7 +221,7 @@ function quarters(g, col) {
   for (const b of homes) {
     if (!b.trade) continue;
     const near = homes.filter(o => o.trade === b.trade && Math.hypot(o.x - b.x, o.y - b.y) < 8);
-    if (near.length < 3 || qs.some(q => q.trade === b.trade && Math.hypot(q.x - b.x, q.y - b.y) < 12)) continue;
+    if (near.length < (b.trade === 'guard' ? 5 : 3) || qs.some(q => q.trade === b.trade && Math.hypot(q.x - b.x, q.y - b.y) < 12)) continue;
     const used = new Set(g.colonies.flatMap(c => (c.quarters || []).map(q => q.name)));
     const Q = QUARTER[b.trade], name = g.rng.pick(Q.names.filter(n => !used.has(n))) || `${col.name} ${Q.label}`;
     const x = Math.round(near.reduce((s, o) => s + o.x + 1, 0) / near.length), y = Math.round(near.reduce((s, o) => s + o.y + 1, 0) / near.length);
