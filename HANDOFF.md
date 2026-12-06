@@ -486,7 +486,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     still hiding in the wilds, 60% of the time they won't go back: they raise a keep near where they hid (a bit
     further out), as an independent town with the old town's techs ("Started again from nothing"). If no one
     else is left the old town falls to ruin (reclaimable later).
-  - Tests: RESULTS17
+  - Balance: an early version (no caps) let one seed spiral (dread 100, 40 risen, the realm fell). Now dread gains
+    shrink as dread rises (× 1 − dread/140), at most 3 risen a night per town, graves stir at most every 5 days,
+    the lost at most every 3, risen are weak (60 hp, 7 dmg), and burial goes on under a distant alarm (alert 1).
+  - Tests (8 seeds × 60 days, sandbox): all realms survive, 124–229 people (Phase 16: 136–272), one town fell (seed
+    5, which ended in Terror at dread 97); risen 3–51 per seed, 1–10 taken in the woods, starving-wolf raids on 6
+    seeds, refugees on 5. Save round-trip identical; old saves load. Tuning knobs if it feels too grim or too
+    tame: the rise chance (0.0012 per 20 night ticks) and the woods chance (3% + dread/600) in `dread.js`.
 
 ## Known gaps / ideas backlog
 
