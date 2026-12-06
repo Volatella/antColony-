@@ -27,6 +27,8 @@ export function updateEnemy(g, e) {
     const aggro = def.beast ? 10 : def.siege ? 0 : def.ranged ? def.range + 1 : 6;
     const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => (e.fromCol === undefined || c.col === e.goal) && (!c.inside || isTowerGarrison(g, c)) && !letGo(e, c)) : null;
     e.target = t ? t.id : null;
+    // a manned tower that has been shooting at them draws the fury of the warriors near it
+    if (!t && !def.ranged && !def.siege && !def.beast && !e.twr && g.rng.chance(0.6)) { const tw = mannedTower(g, e, 3.5); if (tw) e.twr = tw.id; }
     // trample crops
     const b = g.buildingAt(Math.round(e.x), Math.round(e.y));
     if (b && b.crop && b.crop.planted) { b.crop.planted = false; b.crop.growth = 0; }
@@ -50,7 +52,7 @@ export function updateEnemy(g, e) {
         if (e.cd <= 0) {
           if (c.inside) { // in a tower: hit the tower (melee) or the archer (ranged)
             const tw = g.buildings.get(c.inside);
-            if (def.ranged) g.shoot(e, c, def.dmg * 0.5, { miss: g.rng.chance(0.45) });
+            if (def.ranged) g.shoot(e, c, def.dmg * 0.7, { miss: g.rng.chance(0.35) });
             else if (tw) g.damageBuilding(tw, def.bdmg, e);
           } else if (def.ranged) g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.3) });
           else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); }
@@ -62,6 +64,14 @@ export function updateEnemy(g, e) {
     }
   }
 
+  // storming a tower: close in and hack at it
+  if (e.twr) {
+    const tw = g.buildings.get(e.twr);
+    if (!tw || !tw.built || !tw.garrison.length) e.twr = 0;
+    else if (Math.hypot(tw.x - e.x, tw.y - e.y) <= Math.max(1.4, def.range + 0.3)) { hitBuilding(g, e, tw); return; }
+    else if (!stepToward(g, e, tw.x + Math.sign(e.x - tw.x) * 0.9, tw.y + Math.sign(e.y - tw.y) * 0.9)) e.twr = 0;
+    else return;
+  }
   // fire archers loose burning arrows at anything wooden in range
   if (def.fire && e.cd <= 0 && (g.tick + e.id) % 6 === 0) {
     const b = flammableNear(g, e, def.range);
@@ -189,6 +199,15 @@ function siegeTarget(g, e, r) {
   return best;
 }
 
+function mannedTower(g, e, r) {
+  let best = null, bd = r;
+  for (let y = Math.floor(e.y - r); y <= Math.ceil(e.y + r); y++) for (let x = Math.floor(e.x - r); x <= Math.ceil(e.x + r); x++) {
+    const b = g.buildingAt(x, y);
+    if (!b || !b.built || !b.def.garrison || !b.garrison.length || (e.fromCol !== undefined && b.col !== e.goal)) continue;
+    const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
 function isTowerGarrison(g, c) { const b = c.inside ? g.buildings.get(c.inside) : null; return !!(b && b.def.garrison); }
 function clampI(v, m) { return Math.max(0, Math.min(m - 1, Math.round(v))); }
 
