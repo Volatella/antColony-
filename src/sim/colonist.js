@@ -266,6 +266,9 @@ function setTask(g, c, task) {
 
 function chooseTask(g, c) {
   const col = g.colony, night = g.isNight();
+  // even a broken or rioting soul eats when they are starving: hunger was breaking them, and the breakdown kept them
+  // from the larder until they died (a famine spiral with food in the store)
+  if (c.hunger < 12 && col.res.food > 0 && !isChild(c)) return setTask(g, c, { type: 'eat' });
   if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
   if (c.riot && c.riot.until > g.tick) return setTask(g, c, { type: 'riot', bid: c.riot.bid });
   if (isChild(c)) return chooseChild(g, c);
@@ -511,7 +514,8 @@ function runTask(g, c) {
   c.status = t.type === 'outing' ? OUTING_LABEL[t.kind] || 'Out' : STATUS[t.type] || t.type;
   switch (t.type) {
     case 'eat': {
-      const st = g.nearestOf(g.storages(), c.x, c.y);
+      let st = t.sid ? g.buildings.get(t.sid) : null; // chosen once: the search ran every tick for every eater
+      if (!st || !st.built) { st = g.nearestOf(g.storages(), c.x, c.y); t.sid = st ? st.id : 0; }
       if (!st || col.res.food <= 0) { g.addThought(c, 'Nothing to eat', -8, DAY_TICKS / 2); return endTask(g, c); }
       if (t.stage === 'go') { const r = goTo(g, c, rectB(st), 's' + st.id); if (r === 'arrived') { t.stage = 'eating'; t.t = 0; } else if (r === 'fail') { endTask(g, c); c.idleUntil = g.tick + 40; } return; }
       if (t.t > 25) { col.res.food--; c.hunger = Math.min(100, c.hunger + 60); endTask(g, c); }

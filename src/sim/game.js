@@ -153,7 +153,7 @@ export class Game {
   ensureFlow(col, force = false) {
     const w = this.world;
     if (!col.fdist) { col.fdist = new Float32Array(w.N).fill(1e9); col.flowVersion = -1; force = true; }
-    if (col.flowVersion !== w.version && (force || this.tick - col.flowTick > 30)) {
+    if (col.flowVersion !== w.version && (force || this.tick - col.flowTick > 60)) {
       col.flowTick = this.tick;
       const goals = [];
       const k = col.keepId ? this.buildings.get(col.keepId) : null;
@@ -335,7 +335,14 @@ export class Game {
     }
   }
   buildingAt(x, y) { const w = this.world; if (!w.inb(x, y)) return null; const id = w.bgrid[w.idx(x, y)]; return id ? this.buildings.get(id) : null; }
-  storages() { const out = [], id = this.colony.id; for (const b of this.buildings.values()) if (b.built && b.def.storage && b.col === id) out.push(b); return out; }
+  // the current colony's built storage buildings; asked for by every hauler and eater, so kept for the tick
+  storages() {
+    const id = this.colony.id, C = this._stC || (this._stC = { tick: -1, by: new Map() });
+    if (C.tick !== this.tick) { C.tick = this.tick; C.by.clear(); }
+    let out = C.by.get(id);
+    if (!out) { out = []; for (const b of this.buildings.values()) if (b.built && b.def.storage && b.col === id) out.push(b); C.by.set(id, out); }
+    return out;
+  }
   nearestOf(list, x, y) {
     let best = null, bd = 1e9;
     for (const b of list) { const d = Math.abs(b.x + b.def.w / 2 - x) + Math.abs(b.y + b.def.h / 2 - y); if (d < bd) { bd = d; best = b; } }
