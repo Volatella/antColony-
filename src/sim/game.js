@@ -26,6 +26,7 @@ import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
 import { updateMarket, houseBirth, houseDeath } from './market.js';
 import { updateCults } from './cult.js';
+import { updateWyrm, wyrmKilled } from './wyrm.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -400,8 +401,9 @@ export class Game {
       if (src && src.kind === 'colonist') { src.kills++; src.skills.combat = Math.min(20, src.skills.combat + 0.15); }
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
-      if (u.def.boss && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
-      if (u.def.boss) { this.stats.bossesSlain = (this.stats.bossesSlain || 0) + 1; if (!u.def.chief) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
+      if (u.wyrm) wyrmKilled(this, u, src);
+      if (u.def.boss && !u.wyrm && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
+      if (u.def.boss) { this.stats.bossesSlain = (this.stats.bossesSlain || 0) + 1; if (!u.def.chief && !u.wyrm) this.say(`The ${u.def.name} has been slain${src && src.name ? ' by ' + src.name : ''}!`, 'good', { x: u.x, y: u.y }); for (const c of this.colonists) if (c.col === u.goal) this.addThought(c, `The ${u.def.name.toLowerCase()} is dead!`, 15, DAY_TICKS * 3); }
     }
   }
   addThought(c, text, mood, dur) {
@@ -462,6 +464,7 @@ export class Game {
     updateQuests(this);
     updateMarket(this);
     updateCults(this);
+    updateWyrm(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);

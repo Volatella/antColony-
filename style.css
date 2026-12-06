@@ -24,6 +24,10 @@ select, input { font: inherit; color: var(--fg); background: #1c1e25; border: 1p
 .influence .bar { height: 8px; background: #2a2c33; border-radius: 4px; overflow: hidden; margin: 4px 0 10px; }
 #infBar { height: 100%; background: linear-gradient(90deg, #8a5cf0, #e2b45a); width: 0; }
 .pgroup { margin-bottom: 8px; }
+.pgroup h4 { cursor: pointer; user-select: none; }
+.pgroup h4 .fold { display: inline-block; transition: transform .15s; }
+.pgroup.shut h4 .fold { transform: rotate(-90deg); }
+.pgroup.shut .pbtn { display: none; }
 .pgroup h4 { margin: 4px 0 3px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
 .pbtn { display: flex; width: 100%; justify-content: space-between; align-items: center; margin-bottom: 2px; text-align: left; padding: 3px 8px; font-size: 12.5px; }
 .pbtn .k { color: var(--muted); font-size: 11px; margin-right: 6px; min-width: 10px; display: inline-block; }
