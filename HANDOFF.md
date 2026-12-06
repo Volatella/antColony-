@@ -416,6 +416,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     as a dead colony with `resettled = mergedInto = big.id` (so it is neither ruin nor town). Friendly towns'
     rings may also grow closer (`maxRing` factor 0.85 instead of 0.55 for friends). Rivals within 16 tiles lose
     relation every day (more the closer) and go to war below −35.
+  - Tests (8 seeds, 70 days, sandbox): all survive, 130–316 people, 3–6 towns; routs on 7 seeds, refugees taken
+    in on 6, wars on 7, a Great Host on 3, a fusion on 1 (seed 42).
   - Keep handling: only a town's own keep (`b.id === col.keepId`) triggers "the Keep has fallen" and conquest; an
     absorbed town's old keep is just a building.
 - [ ] **Phase 16** (ideas) — fishing and a fishing quarter by the water; a market square that grows stalls with
