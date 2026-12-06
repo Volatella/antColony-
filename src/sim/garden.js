@@ -43,8 +43,10 @@ function daily(g) {
   // tend, feed, rot, grow into orchards
   for (const G of g.gardens) {
     const i = key(w, G.x, G.y);
-    if (w.bgrid[i] || !OKT.has(w.terrain[i]) && w.terrain[i] !== T.ASH) continue; // built over, flooded, quarried
-    if (w.terrain[i] === T.ASH && G.kind === 'garden') continue; // burnt
+    if (w.bgrid[i] || !OKT.has(w.terrain[i])) { // built over, flooded, quarried, or burnt
+      if (w.terrain[i] === T.ASH && G.kind === 'orchard' && !G.wild) { const col = g.colonies[G.col]; if (col && col.alive && g.day !== col.orchardBurnt) { col.orchardBurnt = g.day; g.say(`The apple trees of ${col.name} burned with the rest. Somebody is already talking about planting again.`, 'bad', { x: G.x, y: G.y }); } }
+      continue;
+    }
     const b = houses.get(G.house), col = b ? g.colonies[b.col] : null, lived = b && homeCount.get(b.id) > 0 && col && col.alive;
     if (lived) {
       G.tended = g.day; G.col = col.id;

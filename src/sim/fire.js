@@ -27,6 +27,7 @@ export class Fire {
     }
     const t = w.terrain[i];
     if (t === T.FOREST) return 0.9;
+    if (w.grove && w.grove[i]) return g.weather.def.dry ? 0.7 : 0.4; // an orchard (garden.js)
     if (t === T.GRASS || t === T.FERTILE) return g.weather.def.dry ? 0.12 : g.seasonIdx === 1 ? 0.05 : 0.025;
     return 0;
   }

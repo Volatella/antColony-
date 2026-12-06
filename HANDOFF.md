@@ -941,8 +941,9 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     round-trip; an orphaned orchard goes wild and an orphaned garden vanishes; browser loads with no errors.
   - Builders spare orchards: `world.grove` (Uint8Array, rebuilt daily from `g.gardens`) makes `world.buildable`
     refuse orchard tiles like graves, so only walls (`overGraves`) go through one. Gardens are still built over.
-  - Left over: gardens do not catch fire from spreading flames themselves (only burnt ground clears them); many
-    orchards inside an old ring could crowd its building space over long runs (not seen in 60-day tests).
+  - Fire: orchard tiles are fuel (0.4, 0.7 in drought; fire.js reads `world.grove`); an orchard on scorched ground is
+    lost, told once a day per town. Gardens burn as the grass under them does.
+  - Left over: many orchards inside an old ring could crowd its building space over long runs (not seen in 60-day tests).
 
 ## Known gaps / ideas backlog
 
