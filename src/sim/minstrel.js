@@ -13,6 +13,7 @@ const NAMES = ['Wenna the Lark', 'Old Tobin', 'Cadoc Fairhand', 'Ysolde of the F
 
 function learn(g, m, col) {
   const songs = m.songs, has = t => songs.some(s => s.text === t);
+  if (!has(`the founding of ${col.name}`)) songs.push({ of: col.id, text: `the founding of ${col.name}`, kind: 'deed' });
   for (const d of col.deeds || []) {
     const mem = /^In memory of /.test(d.text), t = mem ? d.text.replace(/^In memory of /, 'the memory of ') : 'how ' + d.text;
     if (!has(t)) songs.push({ of: col.id, text: t, kind: mem ? 'lament' : 'deed' });
@@ -65,10 +66,11 @@ function arrive(g) {
 function sing(g, m, col) {
   learn(g, m, col);
   if (!m.songs.length) return;
-  const war = m.songs.filter(s => s.of !== col.id && g.colonies[s.of] && warBetween(g, col, g.colonies[s.of]));
-  const own = m.songs.filter(s => s.of === col.id);
-  const other = m.songs.filter(s => s.of !== col.id && !war.includes(s));
-  const song = war.length && g.rng.chance(0.6) ? war[0] : own.length && g.rng.chance(0.5) ? g.rng.pick(own) : other.length ? g.rng.pick(other) : g.rng.pick(m.songs);
+  const real = m.songs.filter(s => !/^the founding of /.test(s.text)), pool = real.length && g.rng.chance(0.85) ? real : m.songs;
+  const war = pool.filter(s => s.of !== col.id && g.colonies[s.of] && warBetween(g, col, g.colonies[s.of]));
+  const own = pool.filter(s => s.of === col.id);
+  const other = pool.filter(s => s.of !== col.id && !war.includes(s));
+  const song = war.length && g.rng.chance(0.6) ? war[0] : own.length && g.rng.chance(0.5) ? g.rng.pick(own) : other.length ? g.rng.pick(other) : g.rng.pick(pool);
   const of = g.colonies[song.of];
   const mock = war.includes(song), ours = song.of === col.id;
   const thought = mock ? `A mocking song about ${of.name}` : ours ? (song.kind === 'lament' ? 'They sing of our dead' : 'They sing of us!') : (song.kind === 'deed' ? `A song from ${of ? of.name : 'afar'}` : `The song of ${song.text.replace(/^the /, '')}`).slice(0, 60);
@@ -79,11 +81,33 @@ function sing(g, m, col) {
   m.heard += n;
   const text = mock ? `In ${col.name}, ${m.name} sings a mocking song about ${of.name}, and the crowd roars.`
     : ours ? `${m.name} sings in ${col.name} of ${song.text}${song.kind === 'lament' ? '. Some weep.' : ', and the town stands taller.'}`
-      : `${m.name} sings in ${col.name} of ${song.text}${of ? ', done in ' + of.name : ''}.`;
+      : `${m.name} sings in ${col.name} of ${song.text}${of && !song.text.includes(of.name) ? ', in ' + of.name : ''}.`;
   if (n >= 3) g.say(text, 'story', { x: m.x, y: m.y });
 }
 
+// a town that is happy, fed and at peace may keep its singer
+function settle(g, m, col) {
+  const folk = g.colonists.filter(c => !c.dead && c.col === col.id);
+  if (folk.length < 10 || folk.some(c => c.bard) || col.alert || col.res.food < folk.length * 2) return;
+  const mood = folk.reduce((s, c) => s + c.mood, 0) / folk.length;
+  if (mood < 62 || !g.rng.chance(0.3)) return;
+  const c = g.within(col, () => g.spawnColonist(Math.round(m.x), Math.round(m.y), { name: m.name, age: g.rng.range(24, 50) }));
+  c.bard = true; m.gone = true; m.farewell = true;
+  g.say(`${m.name} likes ${col.name} so well that the minstrel stays, and sings in its square of an evening.`, 'good', { x: m.x, y: m.y });
+}
+
+// a settled bard sings each evening to those nearby
+function evening(g) {
+  for (const b of g.colonists) {
+    if (!b.bard || b.dead || b.inside || b.delving) continue;
+    let n = 0;
+    for (const c of g.colonists) if (c !== b && !c.dead && c.col === b.col && Math.hypot(c.x - b.x, c.y - b.y) < 12) { g.addThought(c, "The bard's evening song", 3, DAY_TICKS * 0.8); n++; }
+    if (n) g.addFx('chat', b.x, b.y, 60, {});
+  }
+}
+
 export function updateMinstrels(g) {
+  if (g.tick % DAY_TICKS === Math.round(DAY_TICKS * 0.63)) evening(g);
   if (!g.minstrels) g.minstrels = [];
   if (g.tick % DAY_TICKS === 360 && g.minstrels.length < 2 && g.day > 3 && g.colonies.some(c => c.alive) && g.rng.chance(0.14)) arrive(g);
   if (!g.minstrels.length || g.tick % 2) return;
@@ -102,7 +126,7 @@ export function updateMinstrels(g) {
     if (d < (col ? 3 : 1.2)) {
       m.plan.shift();
       if (goal.out) { m.gone = true; continue; }
-      if (col) { m.stay = g.tick + DAY_TICKS * 0.35; sing(g, m, col); }
+      if (col) { m.stay = g.tick + DAY_TICKS * 0.35; sing(g, m, col); settle(g, m, col); }
       else if (goal.inn) { m.stay = g.tick + DAY_TICKS * 0.2; const inn = g.buildings.get(goal.inn); const hc = inn && g.colonies[inn.col]; if (hc && hc.alive) learn(g, m, hc); }
       continue;
     }
@@ -114,8 +138,8 @@ export function updateMinstrels(g) {
       if (i >= 0) { m.x = i % w.W; m.y = (i / w.W) | 0; }
       m.bestT = g.tick; m.bestD = Math.min(m.bestD, Math.hypot(goal.x - m.x, goal.y - m.y));
     }
-    if (g.tick - m.legT > DAY_TICKS * 3) { m.plan.shift(); m.leg = null; if (goal.out) m.gone = true; continue; }
-    const sp = 0.07 * g.weather.get('move');
+    if (g.tick - m.legT > DAY_TICKS * 5) { m.plan.shift(); m.leg = null; if (goal.out) m.gone = true; continue; }
+    const sp = 0.11 * g.weather.get('move');
     const nx = m.x + dx / d * Math.min(sp, d), ny = m.y + dy / d * Math.min(sp, d);
     const pass = (x, y) => { const rx = Math.round(x), ry = Math.round(y); return w.inb(rx, ry) && !w.cblock[w.idx(rx, ry)]; };
     if (pass(nx, ny)) { m.x = nx; m.y = ny; m.stuck = 0; }
