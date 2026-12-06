@@ -14,6 +14,7 @@ import { fairGoing, fairSpot } from './market.js';
 import { riteDone } from './cult.js';
 import { pilgrimage, pilgrimDone } from './places.js';
 import { outlawed } from './outlaw.js';
+import { guildMul } from './guild.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -538,7 +539,7 @@ function runTask(g, c) {
         if (r === 'arrived') { t.stage = 'work'; if (c.carry && c.carry.forBuild) c.carry = null; }
         return;
       }
-      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build);
+      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build) * guildMul(col, t.type === 'craft' ? 'craft' : 'build');
       if (t.type === 'build' && b.upgradeTo) {
         b.upProgress = (b.upProgress || 0) + sp;
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
@@ -587,7 +588,7 @@ function runTask(g, c) {
         if (r === 'arrived') t.stage = 'work';
         return;
       }
-      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.plants) * guildMul(col, 'plants');
       c.skills.plants = Math.min(20, c.skills.plants + 0.002);
       if (t.type === 'sow' && t.work > 22) { plied(c, 'farm', b.x, b.y); b.crop.planted = true; b.crop.growth = 0; endTask(g, c); }
       if (t.type === 'harvest' && t.work > 28) {
@@ -613,7 +614,7 @@ function runTask(g, c) {
         return;
       }
       const skill = t.type === 'chop' ? c.skills.plants * 0.5 + 5 : c.skills.mining;
-      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type) * (t.type === 'mine' ? guildMul(col, 'mining') : 1);
       if (g.tick % 15 === 0) g.addFx(t.type === 'chop' ? 'chip' : 'spark', t.tx, t.ty, 10);
       if (t.work >= 30) {
         t.work = 0;
@@ -667,7 +668,7 @@ function runTask(g, c) {
     case 'dig': {
       if (!col.dig.has(t.i)) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.dig.delete(t.i); return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
-      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.mining);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.mining) * guildMul(col, 'mining');
       if (g.tick % 15 === 0) g.addFx('dust', t.tx, t.ty, 12);
       if (t.work >= 70) {
         col.dig.delete(t.i);
@@ -679,7 +680,7 @@ function runTask(g, c) {
     case 'bridge': {
       if (bridgeNext(col) !== t.i) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.bridge = []; return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
-      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build) * guildMul(col, 'build');
       if (g.tick % 18 === 0) g.addFx('dust', t.tx, t.ty, 8);
       if (t.work >= BRIDGE_WORK) { bridgeDone(g, col, t.i); endTask(g, c); }
       return;
@@ -700,7 +701,7 @@ function runTask(g, c) {
     case 'pave': {
       if (!col.pave || !col.pave.has(t.i)) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.pave.delete(t.i); return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
-      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build) * guildMul(col, 'build');
       if (g.tick % 20 === 0) g.addFx('dust', t.tx, t.ty, 8);
       if (t.work >= 45) {
         col.pave.delete(t.i);
