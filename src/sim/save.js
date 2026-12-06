@@ -131,7 +131,7 @@ export const loadString = str => deserialize(JSON.parse(str));
 function migrateV1(g, flow) {
   const col = g.colony;
   Object.assign(col, { id: 0, parent: -1, founded: 0, alive: !g.fallen, color: SETTLEMENT_COLORS[0], keepWasBuilt: true, lord: -1, loyalty: 100, planner: g.__planner, fdist: flow.dist, flowVersion: flow.flowVersion, flowTick: flow.flowTick });
-  if (!col.keepId) { const k = [...g.buildings.values()].find(b => b.type === 'keep'); col.keepId = k ? k.id : 0; }
+  if (!col.keepId) { const k = [...g.buildings.values()].find(b => b.type === 'keep' || b.type === 'longhall'); col.keepId = k ? k.id : 0; }
   delete g.__planner;
   g.colonies = [col]; g.focus = 0;
   for (const c of g.colonists) c.col = 0;

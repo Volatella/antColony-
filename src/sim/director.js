@@ -206,7 +206,7 @@ export class Director {
       case 'blizzard': { g.weather.set('blizzard', 1.2, false); g.say(pre + 'A killing blizzard descends.', 'bad'); return true; }
       case 'found': {
         const from = g.colony;
-        if (!from.keepWasBuilt || g.colonies.filter(c => c.alive).length >= 6 || g.caravans.some(v => v.kind === 'settlers' && !v.done)) return false;
+        if (!from.keepWasBuilt || g.caravans.some(v => v.kind === 'settlers' && !v.done)) return false;
         if (Math.hypot(t.x - from.cx, t.y - from.cy) < 40) return false;
         const site = findSite(g, from, t);
         if (!site || !launchSettlers(g, from, site, true)) return false;

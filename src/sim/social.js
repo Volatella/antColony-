@@ -182,7 +182,7 @@ function riot(g, alive) {
   const col = g.colony;
   const angry = alive.filter(c => !isChild(c) && c.mood < 30 && !c.inside).sort((a, b) => a.mood - b.mood).slice(0, Math.max(2, Math.round(alive.length * 0.15)));
   if (angry.length < 2) return;
-  const targets = g.owned().filter(b => b.built && !b.def.wall && !b.crop && b.type !== 'keep');
+  const targets = g.owned().filter(b => b.built && !b.def.wall && !b.crop && b.type !== 'keep' && b.type !== 'longhall');
   if (!targets.length) return;
   const tgt = g.rng.pick(targets);
   for (const c of angry) {

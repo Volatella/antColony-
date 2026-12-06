@@ -92,6 +92,21 @@ function endTask(g, c) {
   c.task = null; c.path = null;
 }
 
+// where to hide when the bells ring (case 'flee')
+function shelterOf(g, c) {
+  const col = g.colony, R = col.ringR;
+  let best = null, bd = 1e9;
+  const home = c.home ? g.buildings.get(c.home) : null;
+  const opts = [];
+  if (home && home.built && !home.burning && home.col === col.id) opts.push([home, 1]);
+  for (const b of g.owned()) if (b.built && !b.burning && (b.type === 'keep' || b.type === 'longhall' || b.def.storage) && b.def.inside) opts.push([b, b.type === 'keep' ? 0.6 : 1]);
+  for (const [b, f] of opts) {
+    const d = Math.hypot(b.x + b.def.w / 2 - c.x, b.y + b.def.h / 2 - c.y) * f + (rIn(col, b.x, b.y) > R + 1 ? 30 : 0); // a farmstead outside the walls is no refuge
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best || g.keep();
+}
+
 // ---- movement ----
 function goTo(g, c, rect, key) {
   const w = g.world;
@@ -844,7 +859,10 @@ function runTask(g, c) {
       return;
     }
     case 'flee': {
-      const k = g.keep() || g.nearestOf(g.storages(), c.x, c.y);
+      // nobody runs the length of the town to one tower: they bar their own door, or make for the nearest strong
+      // place (hall, keep, storehouse); the keep, once a town has one, is worth a longer run (shelterOf)
+      if (!t.to || !g.buildings.has(t.to)) { const s = shelterOf(g, c); t.to = s ? s.id : 0; }
+      const k = t.to ? g.buildings.get(t.to) : null;
       if (!k) return setTask(g, c, { type: 'fight', target: (g.nearestEnemy(c.x, c.y, 10) || {}).id });
       const r = goTo(g, c, rectB(k), 'k' + k.id);
       if (r === 'arrived') { enterBuilding(g, c, k, false); t.type = 'shelter'; t.stage = 'in'; }

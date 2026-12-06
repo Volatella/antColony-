@@ -1,7 +1,7 @@
 import { RNG } from './rng.js';
 import { World } from './world.js';
 import { Pathfinder } from './path.js';
-import { T, BUILDINGS, ENEMIES, DAY_TICKS, DAYS_PER_SEASON, SEASONS, FIRST_NAMES, LAST_NAMES, SUR_A, SUR_B, TRAITS, SETTLEMENT_COLORS } from './defs.js';
+import { T, BUILDINGS, ENEMIES, DAY_TICKS, DAYS_PER_SEASON, SEASONS, FIRST_NAMES, LAST_NAMES, SUR_A, SUR_B, TRAITS, SETTLEMENT_COLORS, SEAT } from './defs.js';
 import { updateColonist, releaseClaims, leaveBuilding } from './colonist.js';
 import { updateEnemy } from './enemy.js';
 import { Planner } from './planner.js';
@@ -174,7 +174,7 @@ export class Game {
   found(n = 14, fams = 3) {
     const { cx, cy } = this.colony;
     const first = this.colonists.length;
-    const keep = this.addBuilding('keep', cx - 1, cy - 1, true);
+    const keep = this.addBuilding('longhall', cx - 1, cy - 1, true); // the founders' hall: the keep comes later (planner.js)
     this.colony.keepId = keep.id;
     for (let k = 0; k < n; k++) {
       const i = this.world.nearest(cx + this.rng.int(-5, 5), cy + this.rng.int(-5, 5), j => !this.world.cblock[j]);
@@ -269,7 +269,16 @@ export class Game {
   }
   onBuilt(b, initial) {
     const col = this.colonies[b.col];
-    if (b.type === 'keep' && col) { const again = col.keepWasBuilt; col.keepId = b.id; col.keepWasBuilt = true; if (!initial) this.say(again ? `The keep of ${col.name} rises again from the ashes.` : `The keep of ${col.name} is raised. A new settlement is born.`, 'good', { x: b.x, y: b.y }); }
+    if (SEAT.has(b.type) && col) {
+      const seat = col.keepId ? this.buildings.get(col.keepId) : null, again = col.keepWasBuilt;
+      // a keep always becomes the seat; a hall only when the town has no seat standing
+      if (b.type === 'keep' || !seat || seat === b || !seat.built) {
+        const had = seat && seat !== b && seat.built;
+        col.keepId = b.id; col.keepWasBuilt = true;
+        if (!initial) this.say(b.type === 'keep' ? (had ? `${col.name} raises a keep of stone${b.keepWhy ? ' ' + b.keepWhy : ''}. The steward moves out of the old hall.` : again ? `The keep of ${col.name} rises again from the ashes.` : `The keep of ${col.name} is raised. A new settlement is born.`)
+          : again ? `The hall of ${col.name} rises again from the ashes.` : `The hall of ${col.name} is raised. A new settlement is born.`, 'good', { x: b.x, y: b.y });
+      }
+    }
     if (b.type === 'monument' && !initial) onMonumentBuilt(this, b);
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`A ${b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
@@ -298,7 +307,12 @@ export class Game {
     this.colony.claims.delete('b' + b.id);
     if (destroyed) {
       this.addFx('debris', b.x + b.def.w / 2 - 0.5, b.y + b.def.h / 2 - 0.5, 40, { size: Math.max(b.def.w, b.def.h) });
-      if (b.type === 'keep' && b.id === this.colony.keepId) { this.say(`The Keep of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
+      if (SEAT.has(b.type) && b.id === this.colony.keepId) {
+        // the seat falls: if the town still has its hall (or a keep), that becomes the seat and the town fights on
+        const other = [...this.buildings.values()].find(o => o !== b && o.built && o.col === b.col && SEAT.has(o.type));
+        if (other) { this.colony.keepId = other.id; this.say(`The ${b.def.name.toLowerCase()} of ${this.colony.name} has fallen! Its people hold out in the ${other.def.name.toLowerCase()}.`, 'bad', { x: b.x, y: b.y }); }
+        else { this.say(`The ${b.def.name} of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
+      }
       else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
       if (b.type === 'storehouse' && this.tick - (b.burning || -99) < 30) { const r = this.colony.res; const lw = Math.floor(r.wood * 0.15), lf = Math.floor(r.food * 0.1); r.wood -= lw; r.food -= lf; this.say(`The flames consumed ${lw} wood and ${lf} food.`, 'bad'); }
     }
@@ -309,10 +323,10 @@ export class Game {
     if (col && col !== this.colony) return this.within(col, () => this.damageBuilding(b, dmg, src));
     if (this.director.shieldUntil > this.tick) dmg *= 0.15;
     b.hp -= dmg; b.lastHit = this.tick;
-    if (b.def.wall || b.type === 'keep') { this.colony.threatDir = { x: b.x, y: b.y }; }
+    if (b.def.wall || SEAT.has(b.type)) { this.colony.threatDir = { x: b.x, y: b.y }; }
     if (b.hp <= 0) {
       // a rival settlement's host razes the keep: the town submits
-      const raid = b.type === 'keep' && b.id === (this.colonies[b.col] || {}).keepId ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
+      const raid = SEAT.has(b.type) && b.id === (this.colonies[b.col] || {}).keepId ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
       if (raid) {
         const att = this.colonies[raid.fromCol];
         if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }

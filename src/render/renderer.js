@@ -275,7 +275,7 @@ export class Renderer {
     for (const b of g.buildings.values()) {
       if (b.x + b.def.w < v.x0 || b.x > v.x1 || b.y + b.def.h < v.y0 || b.y > v.y1) continue;
       this.drawBuilding(ctx, b, z, ui);
-      if (b.type === 'keep' && b.built && g.colonies[b.col] && g.colonies[b.col].pestilence && z >= 5) { // the black flag of pestilence
+      if ((b.type === 'keep' || b.type === 'longhall') && b.built && g.colonies[b.col] && g.colonies[b.col].pestilence && z >= 5) { // the black flag of pestilence
         ctx.strokeStyle = '#2a2018'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(b.x + 2.6, b.y + 0.4); ctx.lineTo(b.x + 2.6, b.y - 1.4); ctx.stroke();
         const wv = Math.sin(g.tick * 0.1) * 0.12;
         ctx.fillStyle = '#0d0d0d'; ctx.beginPath(); ctx.moveTo(b.x + 2.6, b.y - 1.4); ctx.lineTo(b.x + 3.5, b.y - 1.2 + wv); ctx.lineTo(b.x + 2.6, b.y - 0.85); ctx.fill();
@@ -362,6 +362,11 @@ export class Renderer {
         ctx.fillStyle = '#e2b45a'; ctx.beginPath(); ctx.moveTo(x + 0.88, y + 0.42); ctx.lineTo(x + 1.0, y + 0.2); ctx.lineTo(x + 1.12, y + 0.42); ctx.fill();
         break;
       }
+      case 'longhall': { // a little banner over the door
+        ctx.strokeStyle = '#4a3420'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 2.6, y + 2.2); ctx.lineTo(x + 2.6, y + 0.9); ctx.stroke();
+        ctx.fillStyle = '#b03a2e'; const wv = Math.sin(g.tick * 0.1) * 0.05; ctx.beginPath(); ctx.moveTo(x + 2.6, y + 0.9); ctx.lineTo(x + 3.15, y + 1.0 + wv); ctx.lineTo(x + 2.6, y + 1.15); ctx.fill();
+        break;
+      }
       case 'keep': {
         ctx.fillStyle = '#b03a2e'; const wave = Math.sin(g.tick * 0.1) * 0.06; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 0.6); ctx.lineTo(x + 2.3, y - 0.45 + wave); ctx.lineTo(x + 1.5, y - 0.25); ctx.fill();
         break;
@@ -446,6 +451,16 @@ export class Renderer {
         ctx.fillStyle = '#6d6d6d'; for (let k = 0; k < 5; k++) { ctx.fillRect(x + 0.2 + k * 0.56, y + 0.2, 0.3, 0.3); ctx.fillRect(x + 0.2 + k * 0.56, y + 2.5, 0.3, 0.3); }
         ctx.fillStyle = '#a8a8a8'; ctx.fillRect(x + 0.9, y + 0.9, 1.2, 1.2);
         ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 1.5); ctx.lineTo(x + 1.5, y - 0.6); ctx.stroke();
+        break;
+      }
+      case 'longhall': { // the founders' hall: a long timber house under a steep thatch, smoke from the roof-hole
+        ctx.fillStyle = '#5a4128'; ctx.fillRect(x + 0.05, y + 0.35, 2.9, 2.3);
+        ctx.fillStyle = '#a5843f'; ctx.beginPath(); ctx.moveTo(x - 0.05, y + 0.55); ctx.lineTo(x + 1.5, y + 0.05); ctx.lineTo(x + 3.05, y + 0.55); ctx.lineTo(x + 3.05, y + 2.0); ctx.lineTo(x - 0.05, y + 2.0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x - 0.05, y + 1.1, 3.1, 0.9);
+        ctx.strokeStyle = '#6e5226'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.1, y + 0.55); ctx.lineTo(x + 2.9, y + 0.55); ctx.stroke();
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.25, y + 2.05, 0.5, 0.55);
+        ctx.fillStyle = '#e8b04a'; ctx.fillRect(x + 1.33, y + 2.12, 0.34, 0.2); ctx.fillRect(x + 0.4, y + 2.15, 0.25, 0.2); ctx.fillRect(x + 2.35, y + 2.15, 0.25, 0.2);
+        ctx.fillStyle = '#2e2418'; ctx.fillRect(x + 1.38, y + 0.6, 0.24, 0.2);
         break;
       }
       default: {
@@ -967,6 +982,7 @@ export class Renderer {
       if (!b.built) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
+      else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);
       else if (b.type === 'tower' || b.def.armed && b.type !== 'keep') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);
