@@ -51,6 +51,7 @@ export const ENEMIES = {
   firearcher: { name: 'Fire Archer', hp: 50, speed: 0.055, dmg: 6, cd: 50, range: 7, bdmg: 2, cost: 16, color: '#ff8c2a', r: 0.3, ranged: true, fire: true },
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
+  risen:   { name: 'Risen Dead', hp: 60, speed: 0.045, dmg: 7, cd: 30, range: 1.1, bdmg: 4, cost: 12, color: '#8a9a78', r: 0.32, undead: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
   sapper:  { name: 'Sapper', hp: 55, speed: 0.05, dmg: 5, cd: 30, range: 1.1, bdmg: 14, cost: 14, color: '#a0784a', r: 0.28, sapper: true },
   trebuchet: { name: 'Trebuchet', hp: 450, speed: 0.022, dmg: 0, cd: 230, range: 15, bdmg: 170, cost: 70, color: '#6d4c2f', r: 0.6, siege: true, artillery: true },

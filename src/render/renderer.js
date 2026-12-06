@@ -229,6 +229,21 @@ export class Renderer {
       if (b.x + b.def.w < v.x0 || b.x > v.x1 || b.y + b.def.h < v.y0 || b.y > v.y1) continue;
       this.drawBuilding(ctx, b, z, ui);
     }
+    // Phase 17: graves and the unburied dead
+    for (const col of g.colonies) for (const q of col.graves || []) {
+      const x = q.i % w.W, y = (q.i / w.W) | 0; if (x < v.x0 - 1 || x > v.x1 + 1 || y < v.y0 - 1 || y > v.y1 + 1) continue;
+      if (q.opened) { ctx.fillStyle = '#2a1e14'; ctx.fillRect(x + 0.25, y + 0.15, 0.5, 0.75); ctx.fillStyle = '#6a5440'; ctx.fillRect(x + 0.1, y + 0.85, 0.8, 0.12); continue; }
+      ctx.fillStyle = '#4e3e2c'; ctx.fillRect(x + 0.28, y + 0.45, 0.44, 0.45);
+      ctx.fillStyle = '#a9a59a'; ctx.beginPath(); ctx.moveTo(x + 0.3, y + 0.5); ctx.lineTo(x + 0.3, y + 0.2); ctx.arc(x + 0.5, y + 0.2, 0.2, Math.PI, 0); ctx.lineTo(x + 0.7, y + 0.5); ctx.fill();
+      if (z >= 14) { ctx.fillStyle = '#6d6a62'; ctx.fillRect(x + 0.45, y + 0.12, 0.1, 0.3); ctx.fillRect(x + 0.37, y + 0.2, 0.26, 0.07); }
+    }
+    for (const b of g.bodies || []) {
+      if (b.carried || b.x < v.x0 - 1 || b.x > v.x1 + 1 || b.y < v.y0 - 1 || b.y > v.y1 + 1) continue;
+      ctx.fillStyle = '#d8cdb8'; ctx.beginPath(); ctx.ellipse(b.x + 0.5, b.y + 0.55, 0.36, 0.14, 0.3, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e8dccb'; ctx.beginPath(); ctx.arc(b.x + 0.85, b.y + 0.66, 0.1, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(110,10,10,0.5)'; ctx.beginPath(); ctx.ellipse(b.x + 0.4, b.y + 0.7, 0.3, 0.12, 0, 0, 7); ctx.fill();
+    }
+    for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
@@ -524,6 +539,20 @@ export class Renderer {
     }
   }
 
+  // Phase 17: a wolf pack, loping in a loose file when on the hunt
+  drawPack(ctx, k, z) {
+    const t = this.g.tick, hunting = !!k.prey;
+    for (let j = 0; j < k.n; j++) {
+      const a = j * 2.399 + k.id, r = hunting ? 0.35 + j * 0.3 : Math.sqrt(j + 0.5) * 0.6;
+      const x = k.x + 0.5 + Math.cos(a) * r, y = k.y + 0.5 + Math.sin(a) * r * 0.8;
+      if (z < 6) { ctx.fillStyle = '#5d6466'; ctx.fillRect(x - 0.22, y - 0.18, 0.44, 0.36); continue; }
+      const dir = k.nx >= k.x ? 1 : -1, still = k.rest > t;
+      ctx.fillStyle = '#6b7275'; ctx.beginPath(); ctx.ellipse(x, y, 0.3, 0.13, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#555c5e'; ctx.beginPath(); ctx.moveTo(x + dir * 0.22, y - 0.05); ctx.lineTo(x + dir * 0.45, y - (still ? 0.02 : 0.1)); ctx.lineTo(x + dir * 0.25, y + 0.08); ctx.fill();
+      ctx.strokeStyle = '#4a5052'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(x - dir * 0.28, y); ctx.lineTo(x - dir * 0.48, y + (still ? 0.12 : -0.06)); ctx.stroke();
+    }
+  }
+
   drawEnemy(ctx, e, z, ui) {
     const x = e.x + 0.5, y = e.y + 0.5, d = e.def, lw = 1 / z;
     if (e.burrowed) { // a moving mound of earth
@@ -726,7 +755,8 @@ export class Renderer {
     l.globalCompositeOperation = 'source-over';
     l.setTransform(1, 0, 0, 1, 0, 0);
     l.clearRect(0, 0, L.width, L.height);
-    l.fillStyle = `rgba(8,12,38,${0.62 * dark})`; l.fillRect(0, 0, L.width, L.height);
+    const fc = g.colonies[g.focus] || g.colony, dr = Math.min(1, ((fc && fc.dread) || 0) / 80);
+    l.fillStyle = `rgba(${8 + dr * 6},${12 - dr * 6},${38 - dr * 22},${Math.min(0.88, (0.62 + dr * 0.24) * dark)})`; l.fillRect(0, 0, L.width, L.height);
     l.globalCompositeOperation = 'destination-out';
     l.setTransform(z / S, 0, 0, z / S, ox / S, oy / S);
     const v = this.view;
@@ -805,6 +835,7 @@ export class Renderer {
     mc.fillStyle = '#ff8a1a'; for (const i of g.fire.burning) mc.fillRect(i % w.W, (i / w.W) | 0, 1, 1);
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     for (const v of g.caravans) if (!v.done) { mc.fillStyle = v.color; mc.fillRect((v.x | 0) - 1, (v.y | 0) - 1, 3, 3); }
+    mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;

@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+const isChild = c => c.age < 14;
 
 // Phase 15: when the walls break. A town whose defence collapses (its keep is down, or the enemy inside the walls
 // far outnumbers the soldiers still standing) is routed: its civilians stop hiding and run. They make for the
@@ -35,6 +36,13 @@ export function updateRout(g, col) {
     if (near) { col.rout.quiet = 0; return; }
     if ((col.rout.quiet += ROUT_CHECK) < 240) return;
     const r = col.rout; col.rout = null;
+    // Phase 17: those who hid in the wilds, with no keep to go back to, may stay where they are and start again
+    const hid = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone && c.task && c.task.type === 'escape' && (c.task.stage === 'hide' || (c.task.goal && c.task.goal.town < 0)));
+    const keepGone = !col.keepId || !g.buildings.has(col.keepId);
+    if (keepGone && hid.filter(c => !isChild(c)).length >= 4 && g.rng.chance(0.6)) {
+      col.scatter = { x: Math.round(hid.reduce((a, c) => a + c.x, 0) / hid.length), y: Math.round(hid.reduce((a, c) => a + c.y, 0) / hid.length), ids: hid.map(c => c.id), at: g.tick };
+      return;
+    }
     const back = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone).length;
     if (back) g.say(`The raiders are gone. ${back} of the folk of ${col.name} creep back to ${col.keepId && g.buildings.has(col.keepId) ? 'their battered walls' : 'the ashes of their town'}${r.safe ? `; ${r.safe} found refuge elsewhere` : ''}.`, 'story', { x: col.cx, y: col.cy });
     return;

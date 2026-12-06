@@ -122,10 +122,10 @@ export class World {
 
   moveCost(i) { return TERRAIN[this.terrain[i]].cost || 1; }
 
-  buildable(x, y) {
+  buildable(x, y, overGraves = false) {
     if (!this.inb(x, y)) return false;
     const i = this.idx(x, y);
-    return TERRAIN[this.terrain[i]].build && this.bgrid[i] === 0;
+    return TERRAIN[this.terrain[i]].build && this.bgrid[i] === 0 && (overGraves || !this.grave || !this.grave[i]);
   }
 
   // Nearest tile (spiral) satisfying pred.

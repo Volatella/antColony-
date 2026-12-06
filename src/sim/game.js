@@ -21,6 +21,7 @@ import { rIn } from './shape.js';
 import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
+import { updateDread, leaveBody, clearGraves } from './dread.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 300, MAP_H = 220;
@@ -223,13 +224,14 @@ export class Game {
     for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) {
       const i = w.idx(xx, yy); w.bgrid[i] = b.id; w.refreshTile(i);
     }
+    if (w.grave) clearGraves(this, b);
     w.version++;
     if (built) this.onBuilt(b, true);
     return b;
   }
   footprintFree(type, x, y) {
     const def = BUILDINGS[type];
-    for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) if (!this.world.buildable(xx, yy)) return false;
+    for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) if (!this.world.buildable(xx, yy, def.wall)) return false;
     return true;
   }
   completeBuilding(b) {
@@ -378,6 +380,7 @@ export class Game {
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       remember(this, this.colony, u, how);
+      leaveBody(this, this.colony, u, how);
       if (u.hero) addDeed(this, this.colony, `In memory of ${u.name}, Champion of ${this.colony.name}`);
       if (src && src.kind === 'colonist') src.kills++;
     } else {
@@ -442,6 +445,7 @@ export class Game {
     updateEnvoys(this);
     updateCards(this);
     updateWild(this);
+    updateDread(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
