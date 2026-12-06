@@ -1,4 +1,5 @@
 import { caravanNear, hitCaravan } from './settlements.js';
+import { letGo } from './refuge.js';
 import { rIn } from './shape.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
@@ -24,7 +25,7 @@ export function updateEnemy(g, e) {
   if (--e.think <= 0) {
     e.think = 12;
     const aggro = def.beast ? 10 : def.siege ? 0 : def.ranged ? def.range + 1 : 6;
-    const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => (e.fromCol === undefined || c.col === e.goal) && (!c.inside || isTowerGarrison(g, c))) : null;
+    const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => (e.fromCol === undefined || c.col === e.goal) && (!c.inside || isTowerGarrison(g, c)) && !letGo(e, c)) : null;
     e.target = t ? t.id : null;
     // trample crops
     const b = g.buildingAt(Math.round(e.x), Math.round(e.y));
@@ -89,7 +90,7 @@ export function updateEnemy(g, e) {
     if (b && b.built && b.def.eblock) {
       if (def.carrier && !e.unloaded && b.def.wall) unload(g, e, b);
       if (def.ranged) { // archers stand off and shoot defenders or the obstacle
-        const c = g.nearestColonist(e.x, e.y, def.range, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)));
+        const c = g.nearestColonist(e.x, e.y, def.range, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)) && !letGo(e, k));
         if (c && e.cd <= 0) { g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.35) }); e.cd = def.cd; return; }
       }
       hitBuilding(g, e, b); return;
@@ -114,7 +115,7 @@ function fly(g, e) {
   }
   if (--e.think <= 0) {
     e.think = 15;
-    const c = g.nearestColonist(e.x, e.y, 30, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)));
+    const c = g.nearestColonist(e.x, e.y, 30, k => (e.fromCol === undefined || k.col === e.goal) && (!k.inside || isTowerGarrison(g, k)) && !letGo(e, k));
     e.target = c ? c.id : null;
     if (!c && !e.aimB) e.aimB = g.nearestOf([...g.buildings.values()].filter(b => b.built && !b.crop && !b.def.trap), col.cx + g.rng.range(-8, 8), col.cy + g.rng.range(-8, 8));
   }

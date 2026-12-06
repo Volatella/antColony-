@@ -19,9 +19,10 @@ import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
 import { specMul } from './specs.js';
 import { rIn } from './shape.js';
 import { fadeWishes, floodDaily } from './growth.js';
+import { updateRout } from './refuge.js';
 
 const CELL = 8; // spatial hash cell size in tiles
-export const MAP_W = 240, MAP_H = 176;
+export const MAP_W = 300, MAP_H = 220;
 
 // Many settlements share one world. Every colonist and building belongs to a colony (c.col / b.col, an index
 // into g.colonies). Most of the simulation was written for one colony and reads `g.colony`; the game switches
@@ -273,7 +274,7 @@ export class Game {
     this.colony.claims.delete('b' + b.id);
     if (destroyed) {
       this.addFx('debris', b.x + b.def.w / 2 - 0.5, b.y + b.def.h / 2 - 0.5, 40, { size: Math.max(b.def.w, b.def.h) });
-      if (b.type === 'keep') { this.say(`The Keep of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
+      if (b.type === 'keep' && b.id === this.colony.keepId) { this.say(`The Keep of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
       else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
       if (b.type === 'storehouse' && this.tick - (b.burning || -99) < 30) { const r = this.colony.res; const lw = Math.floor(r.wood * 0.15), lf = Math.floor(r.food * 0.1); r.wood -= lw; r.food -= lf; this.say(`The flames consumed ${lw} wood and ${lf} food.`, 'bad'); }
     }
@@ -287,7 +288,7 @@ export class Game {
     if (b.def.wall || b.type === 'keep') { this.colony.threatDir = { x: b.x, y: b.y }; }
     if (b.hp <= 0) {
       // a rival settlement's host razes the keep: the town submits
-      const raid = b.type === 'keep' ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
+      const raid = b.type === 'keep' && b.id === (this.colonies[b.col] || {}).keepId ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
       if (raid) {
         const att = this.colonies[raid.fromCol];
         if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
@@ -436,7 +437,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
-    for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); }
+    for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); updateRout(this, col); }
     this.use(cap);
     updateSettlements(this);
     updateDiplomacy(this);

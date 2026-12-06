@@ -214,7 +214,8 @@ function quarters(g, col) {
   const qs = col.quarters || (col.quarters = []);
   // quarters fade when their trade moves away
   for (let k = qs.length - 1; k >= 0; k--) {
-    const q = qs[k], n = homes.filter(b => b.trade === q.trade && Math.hypot(b.x - q.x, b.y - q.y) < 9).length;
+    const q = qs[k]; if (!QUARTER[q.trade]) continue; // an old town grown into this one keeps its name
+    const n = homes.filter(b => b.trade === q.trade && Math.hypot(b.x - q.x, b.y - q.y) < 9).length;
     if (n >= 2) { q.miss = 0; continue; }
     if ((q.miss = (q.miss || 0) + 1) >= 6) { qs.splice(k, 1); g.say(`The ${QUARTER[q.trade].label} have left ${q.name} in ${col.name}; only the name lingers on old lips.`, 'story', { x: q.x, y: q.y }); }
   }

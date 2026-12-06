@@ -5,6 +5,7 @@ import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
+import { escapeGoal, takeIn } from './refuge.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -199,8 +200,14 @@ function updateNeeds(g, c) {
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
   if (c.breakUntil > g.tick) return;
+  // the town is routed: everyone but the soldiers runs (those safe inside a standing keep stay put)
+  if (col.rout && c.role !== 'soldier' && tt !== 'escape' && !(c.inside && g.keep())) {
+    if (c.inside) leaveBuilding(g, c);
+    endTask(g, c); c.militia = false;
+    return setTask(g, c, { type: 'escape' });
+  }
   // immediate danger
-  if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight') {
+  if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight' && tt !== 'escape') {
     const e = g.nearestEnemy(c.x, c.y, isChild(c) ? 9 : 6, e => !e.fleeing);
     if (e) {
       if (!isChild(c) && c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
@@ -214,8 +221,8 @@ function interrupt(g, c) {
     }
     if (col.alert === 0 && c.militia) c.militia = false;
   }
-  if (tt && c.hunger < 14 && col.res.food > 0 && !c.inside && tt !== 'eat' && tt !== 'flee' && tt !== 'desert' && !(tt === 'fight' && c.hunger > 5)) { endTask(g, c); return; }
-  if (c.task && c.task.t > 3200 && tt !== 'shelter' && tt !== 'garrison' && tt !== 'desert') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return; }
+  if (tt && c.hunger < 14 && col.res.food > 0 && !c.inside && tt !== 'eat' && tt !== 'flee' && tt !== 'desert' && tt !== 'escape' && !(tt === 'fight' && c.hunger > 5)) { endTask(g, c); return; }
+  if (c.task && c.task.t > 3200 && tt !== 'shelter' && tt !== 'garrison' && tt !== 'desert' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return; }
   if (col.alert === 2 && c.role !== 'soldier' && !c.militia && c.task && c.task.tx !== undefined && !insideRing(g, c.task.tx, c.task.ty, 0)) endTask(g, c);
   if (tt === 'shelter' && col.alert < 2) { leaveBuilding(g, c); endTask(g, c); }
 }
@@ -432,7 +439,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
-  flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+  flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
 function runTask(g, c) {
@@ -674,6 +681,21 @@ function runTask(g, c) {
         c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n }; t.work = 0;
         if (c.carry.n >= 8) { t.stage = 'carry'; releaseClaims(g, c); }
       }
+      return;
+    }
+    case 'escape': { // Phase 15: running from a routed town (refuge.js)
+      if (!col.rout) return endTask(g, c);
+      if (!t.goal) t.goal = escapeGoal(g, col, c, (t.fails || 0) >= 2);
+      if (t.stage === 'hide') return;
+      const G = t.goal, to = G.town >= 0 ? g.colonies[G.town] : null;
+      if (to && (!to.alive || to.rout)) { t.goal = null; t.fails = 2; return; }
+      const r = to && rIn(to, c.x, c.y) < to.ringR - 1 ? 'arrived' : goTo(g, c, rectAt(G.x, G.y, 2), 'esc' + G.x + ',' + G.y);
+      if (r === 'arrived') {
+        if (!to) { t.stage = 'hide'; return; }
+        endTask(g, c);
+        g.addThought(c, 'Fled a fallen home', -12, DAY_TICKS * 6);
+        takeIn(g, col, to, c);
+      } else if (r === 'fail') { t.goal = null; t.fails = (t.fails || 0) + 1; if (t.fails > 4) t.stage = 'hide'; }
       return;
     }
     case 'flee': {

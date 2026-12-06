@@ -27,6 +27,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   legacy.js                  ages (yearly eras), ruling houses & succession, deeds and monuments
   diplomacy.js, specs.js     marriages, alliances, relief columns; town specialisation by site
   scenarios.js               starting scenarios and milestones (no victory)
+  refuge.js                  rout: civilians flee a broken town to a refuge or the wilds
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
   planner.js                 colony governor: wall rings, inner buildings, farms, gathering, roles, homes, growth
@@ -392,10 +393,36 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   starts and their goals, now called milestones (`g.goals.done`, 'goal' log kind, a chime and banner); there is no
   `victory` field, no VICTORY message, and the summary opens by itself only when the realm falls. Don't add
   victories back.
-- [ ] **Phase 15** (ideas) — fishing and a fishing quarter by the water (no fishing work exists yet, so no
-  quarter can form there; miners' quarters are rare for the same reason: quarries are far); a market square that
-  grows stalls with traffic; old towns that remember their founders (statues, street names after heroes);
-  wandering herds that wear their own trails; a "follow a family" camera across generations.
+- [x] **Phase 15: Rout, rising threats, a bigger land, towns that fuse or feud** (asked for by the user)
+  - **Rout & escape** (`refuge.js`, imports defs + shape only): every 20 ticks a town under full alarm is checked;
+    with ≥ 3 invaders inside the walls and either its keep down or them outnumbering its standing defenders 3:1
+    (and ≥ 5), it is routed (`col.rout = { since, quiet, to, safe }`). Everyone but soldiers drops what they do
+    (those sheltering in a standing keep stay) and takes the `escape` task: to the nearest town not at war, not
+    itself under attack, within 150 tiles (kin and allies preferred), where they are taken in (`takeIn`: they
+    become its people, a sad thought); or, with no refuge or no path, to open ground 20–32 tiles beyond the walls
+    on the side away from the enemy, where they hide. Raiders don't chase runners more than 2.2 tiles off
+    (`letGo` in enemy targeting). After 240 quiet ticks the rout ends and the hidden creep home (a keepless town
+    raises a new keep through the planner as before). 60-day batch: routs on 6 of 8 seeds, refugees on 4.
+  - **Threats grow with the realm**: `Director.realmMul()` = 1 + 0.003 per soul in the realm's other towns +
+    0.0015 per soul beyond 120 (cap 2.2) multiplies every raid's points, whichever town it falls on. The
+    **Great Host** storyteller event (day ≥ 30, realm ≥ 150 souls): the three strongest clans fall on the three
+    biggest towns at once (a siege on the largest). The Colony panel shows the threat (Quiet/Rising/Grave/Dire).
+  - **Bigger map**: 300 × 220 (was 240 × 176); up to 6 towns (was 5).
+  - **Fuse or feud** (`settlements.borders`, daily): `reach` = least distance between the two towns' buildings
+    (fields and farmsteads included) on the sides facing each other. Friends (kin, allies, relation ≥ 45, no
+    war): at ≤ 8 tiles a note that their fields run together; at ≤ 3, 25% a day, they **fuse** (`fuse`): the
+    capital or the bigger absorbs the other's people, buildings (its walls marked for dismantling), stores,
+    techs, deeds and hamlets; the smaller becomes a quarter `Old <name>` (trade 'old', never fades) and is kept
+    as a dead colony with `resettled = mergedInto = big.id` (so it is neither ruin nor town). Friendly towns'
+    rings may also grow closer (`maxRing` factor 0.85 instead of 0.55 for friends). Rivals within 16 tiles lose
+    relation every day (more the closer) and go to war below −35.
+  - Tests (8 seeds, 70 days, sandbox): all survive, 130–316 people, 3–6 towns; routs on 7 seeds, refugees taken
+    in on 6, wars on 7, a Great Host on 3, a fusion on 1 (seed 42).
+  - Keep handling: only a town's own keep (`b.id === col.keepId`) triggers "the Keep has fallen" and conquest; an
+    absorbed town's old keep is just a building.
+- [ ] **Phase 16** (ideas) — fishing and a fishing quarter by the water; a market square that grows stalls with
+  traffic; statues and street names after heroes; herds wearing their own trails; a camera that follows a family
+  across generations; refugees founding a new village of their own when no town takes them in.
 
 ## Known gaps / ideas backlog
 

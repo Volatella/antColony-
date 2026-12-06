@@ -7,6 +7,15 @@ import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
 // directly - only influences it through events.
+// kin, sworn allies or simply warm, and not at war (read straight from the realm's plain data)
+function friendly(g, a, b) {
+  const R = g.realm; if (!R) return false;
+  if (R.wars.some(w => (w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) return false;
+  if (a.lord === b.id || b.lord === a.id || (a.lord >= 0 && a.lord === b.lord)) return true;
+  if ((R.bonds || []).some(x => x.kind === 'alliance' && ((x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)))) return true;
+  return (R.rel[a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`] ?? 20) >= 45;
+}
+
 export class Planner {
   constructor(g) {
     this.g = g;
@@ -17,7 +26,12 @@ export class Planner {
   // how far this colony's walls may grow before they crowd a neighbour
   maxRing() {
     const g = this.g, col = g.colony; let m = col.parent >= 0 ? 34 : 40;
-    for (const o of g.colonies) if (o !== col && (o.alive || o.keepId)) m = Math.min(m, Math.floor((Math.hypot(o.cx - col.cx, o.cy - col.cy) - o.ringR * 1.15) * 0.55));
+    for (const o of g.colonies) {
+      if (o === col || !(o.alive || o.keepId)) continue;
+      // friendly neighbours may grow right up to each other (and then into one town: settlements.borders)
+      const k = o.alive && friendly(g, col, o) ? 0.85 : 0.55, d = Math.hypot(o.cx - col.cx, o.cy - col.cy);
+      m = Math.min(m, Math.floor((d - o.ringR * (k > 0.6 ? 1 : 1.15)) * k));
+    }
     return Math.max(11, m);
   }
 
@@ -87,7 +101,7 @@ export class Planner {
     const pickNear = (ang, ok) => { let best = null, bd = 9; for (const t of tiles) { const d = angDiff(t.a, ang); if (d < bd && ok(t)) { bd = d; best = t; } } return best; };
     // gates face the roads out: the four ways, nudged, and every neighbouring town
     const want = [];
-    for (const o of g.colonies) if (o !== col && (o.alive || o.keepWasBuilt) && Math.hypot(o.cx - cx, o.cy - cy) < 170) want.push(Math.atan2(o.cy - cy, o.cx - cx));
+    for (const o of g.colonies) if (o !== col && (o.alive || o.keepWasBuilt) && o.resettled === undefined && Math.hypot(o.cx - cx, o.cy - cy) < 170) want.push(Math.atan2(o.cy - cy, o.cx - cx));
     const nudge = col.edgeNoise[0][1] % 0.5 - 0.25;
     for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) if (!want.some(b => angDiff(a + nudge, b) < 0.8)) want.push(a + nudge);
     const gates = [];

@@ -10,7 +10,7 @@ import { wishCross } from './growth.js';
 // away; settlements that come to hate each other go to war, marching their own soldiers (as "levies", invader
 // units that remember who they are) against each other's walls. State is plain data in g.realm and g.caravans.
 
-const MAX_SETTLEMENTS = 5;
+const MAX_SETTLEMENTS = 6;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const relKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 export const alivePeople = (g, col) => g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone);
@@ -50,6 +50,7 @@ function daily(g) {
   trade(g, cols);
   loyalty(g, cols);
   diplomacy(g, cols);
+  borders(g, g.liveColonies().filter(c => c.keepWasBuilt));
 }
 
 // ---------------------------------------------------------------- founding
@@ -413,6 +414,76 @@ function diplomacy(g, cols) {
     const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];
     if (raiseLevy(g, att, def, war)) war.nextHost = g.day + g.rng.int(2, 4);
   }
+}
+
+// ---------------------------------------------------------------- towns that grow into each other (Phase 15)
+// Nobody plans a merger. Towns grow until their fields, farmsteads and suburbs run into each other (reach: the
+// least distance between any two of their buildings); then what they already feel for each other
+// decides. Friends (kin, sworn allies, or simply warm) grow into one town: the smaller becomes a quarter of the
+// larger, its walls come down, its people and stores join. Strangers and rivals rub at the border every day
+// until it comes to war.
+function reach(g, a, b, max) {
+  const w = g.world; let best = max;
+  for (const k of g.buildings.values()) {
+    if (k.col !== a.id || Math.hypot(k.x - b.cx, k.y - b.cy) > Math.hypot(a.cx - b.cx, a.cy - b.cy)) continue; // only a's side facing b
+    for (let dy = -best; dy <= best; dy++) for (let dx = -best; dx <= best; dx++) {
+      const x = k.x + dx, y = k.y + dy; if (!w.inb(x, y)) continue;
+      const id = w.bgrid[w.idx(x, y)]; if (!id) continue;
+      const o = g.buildings.get(id);
+      if (o && o.col === b.id) { const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < best) best = d; }
+    }
+    if (best <= 1) break;
+  }
+  return best;
+}
+function borders(g, cols) {
+  for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
+    const a = cols[i], b = cols[j];
+    if (!a.alive || !b.alive) continue;
+    if (Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.ringR - b.ringR > 60) continue;
+    const gap = reach(g, a, b, 16); // tiles between their nearest buildings (16: not in sight)
+    if (gap >= 16) continue;
+    const war = warBetween(g, a, b);
+    const kin = a.lord === b.id || b.lord === a.id || (a.lord >= 0 && a.lord === b.lord);
+    const friendly = !war && (kin || allied(g, a, b) || relation(g, a, b) >= 45);
+    if (friendly) {
+      if (gap <= 3 && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) {
+        const cap = g.capital;
+        const [big, small] = a === cap ? [a, b] : b === cap ? [b, a] : alivePeople(g, a).length >= alivePeople(g, b).length ? [a, b] : [b, a];
+        fuse(g, big, small);
+      } else if (gap <= 8 && (!a.metAt || !a.metAt[b.id])) { (a.metAt || (a.metAt = {}))[b.id] = g.day; g.say(`The fields of ${a.name} and ${b.name} now run into each other. Folk walk between the two towns as if they were one.`, 'story', { x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2 }); }
+    } else if (!war) {
+      const v = addRelation(g, a, b, -Math.max(0.5, (16 - gap) / 4)); // quarrels over fields, wood and wells at the border
+      if (v < -35) { const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a]; declareWar(g, att, def, 'over the crowded land between their walls'); }
+    }
+  }
+}
+
+export function fuse(g, big, small) {
+  for (const c of g.colonists) {
+    if (c.col !== small.id || c.dead || c.gone) continue;
+    g.within(small, () => releaseClaims(g, c));
+    c.col = big.id; c.task = null; c.path = null; c.militia = false;
+  }
+  for (const b of g.buildings.values()) {
+    if (b.col !== small.id) continue;
+    b.col = big.id;
+    if ((b.def.wall || b.ring) && b.built && b.type !== 'gate') b.decon = true; // the walls between them come down
+  }
+  for (const k in small.res) { big.res[k] = (big.res[k] || 0) + (small.res[k] || 0); small.res[k] = 0; }
+  for (const t of small.tech.done) if (!big.tech.done.includes(t)) big.tech.done.push(t);
+  big.monuments = (big.monuments || 0) + (small.monuments || 0);
+  big.deeds = (big.deeds || []).concat(small.deeds || []);
+  (big.quarters || (big.quarters = [])).push({ trade: 'old', name: `Old ${small.name}`, x: small.cx, y: small.cy, day: g.day });
+  if (small.hamlets) (big.hamlets || (big.hamlets = [])).push(...small.hamlets);
+  for (const o of g.colonies) if (o.lord === small.id) o.lord = big.id;
+  for (const w of g.realm.wars.slice()) if (w.a === small.id || w.b === small.id) endWar(g, w, null);
+  for (const e of g.enemies) if (e.goal === small.id) e.goal = big.id;
+  for (const v of g.caravans) { if (v.to === small.id) v.to = big.id; if (v.from === small.id) v.from = big.id; }
+  small.alive = false; small.resettled = big.id; small.mergedInto = big.id; small.fellOn = g.day; small.keepId = 0;
+  if (big.planner) big.planner.sdKey = null;
+  g.say(`${small.name} and ${big.name} have grown into one another. The walls between them come down, and ${small.name} lives on as a quarter of ${big.name}.`, 'story', { x: small.cx, y: small.cy });
+  addDeed(g, big, `${big.name} and ${small.name} became one town in Year ${g.year}`);
 }
 
 export function declareWar(g, att, def, why) {
