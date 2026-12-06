@@ -2,7 +2,7 @@ import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
-import { storeScore, growDaily, homeWant } from './growth.js';
+import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -152,6 +152,7 @@ export class Planner {
     else if (ph === 41) this.planRoles();
     else if (ph === 51) this.planPriorities();
     else if (ph === 56 && (g.tick + g.colony.id * 7) % 300 === 56) this.planDefenses();
+    else if (ph === 46 && (g.tick + g.colony.id * 7) % 600 === 46) scanStains(g, g.colony);
     if (g.tick % DAY_TICKS === 30 + g.colony.id) this.daily();
   }
 

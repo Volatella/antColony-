@@ -294,3 +294,21 @@ export function floodDaily(g, dayOfSeason, season) {
   const near = g.colonies.filter(c => c.alive && tiles.some(i => rIn(c, i % w.W, (i / w.W) | 0) < c.ringR + 24));
   if (near.length) g.say(`Meltwater lifts the lakes over their banks${near.length === 1 ? ' near ' + near[0].name : ''}.${drowned.size ? ` ${[...drowned.values()].reduce((a, b) => a + b, 0)} sown fields are drowned.` : ''}`, 'warn');
 }
+
+// ---------------------------------------------------------------- cleaning up
+// After a fight the town scrubs its own streets: blood and ash inside the walls (and on its streets outside) are
+// noted every few hours (col.stains) and idle hands wash them away (the colonists' 'scrub' task).
+export function scanStains(g, col) {
+  const w = g.world, R = col.ringR + 2, span = Math.ceil(R * 1.4) + 2, st = col.stains || (col.stains = new Set());
+  st.clear();
+  for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
+    if (!w.inb(x, y)) continue;
+    const i = w.idx(x, y);
+    if (w.blood[i] < 30 && w.terrain[i] !== T.ASH) continue;
+    if (rIn(col, x, y) > R && !(col.streets && col.streets.has(i))) continue;
+    if (w.terrain[i] === T.ASH && g.fire.heat && g.fire.heat[i]) continue;
+    st.add(i);
+    if (st.size >= 120) return;
+  }
+}
+export function scrubbed(g, i) { const w = g.world; w.blood[i] = 0; if (w.terrain[i] === T.ASH) w.setTerrain(i, T.DIRT); }

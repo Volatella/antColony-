@@ -374,6 +374,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Tests (8 seeds, 60 days, sandbox): all survive, 95–381 people (seeds 1/2/3/4/5/99: 1,552 in all against
     1,049 after Phase 13); 1–8 quarters per realm (mostly farmers and woodcutters), 9–25 houses fell in, floods on
     5 seeds, hamlets on 7.
+- [x] **Phase 14b: No starting roads; cleaning up** (asked for by the user)
+  - The map used to be generated with four dirt roads from the centre to the edges, only to guarantee that every
+    edge (where invaders come from) can be walked to. That was a drawn-in layout, against the vision. Now
+    `World.connect()` labels open regions and links each one of ≥ 30 tiles cut off by water or rock to the heart of
+    the map by its cheapest crossing (Dijkstra, blocked tiles cost 14): a sandy ford or a gravel pass, usually
+    0–20 tiles on a whole map. Every path is now worn by feet and wheels.
+  - Blood: rain washes it (−4 every 20 ticks, storms −6, so a shower clears a battlefield), on top of the old slow
+    fade. Cleaning: every 600 ticks `scanStains` lists blood ≥ 30 and ash inside the walls or on the town's streets
+    (`col.stains`, ≤ 120); when there's no alarm idle colonists take a low-priority `scrub` task (25 work, clears
+    the tile and its neighbours; ash becomes dirt).
 - [ ] **Phase 15** (ideas) — fishing and a fishing quarter by the water (no fishing work exists yet, so no
   quarter can form there; miners' quarters are rare for the same reason: quarries are far); a market square that
   grows stalls with traffic; old towns that remember their founders (statues, street names after heroes);

@@ -629,5 +629,7 @@ export class Game {
     }
     if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, T.GRASS); }
     if (this.tick % 40 === 0) for (let k = 0; k < 200; k++) { const i = this.rng.int(0, w.N - 1); if (w.blood[i]) w.blood[i] = Math.max(0, w.blood[i] - 8); }
+    // rain washes the blood away (a storm faster), over a day or so
+    if (this.tick % 20 === 0 && this.weather.def.wet) { const d = this.weather.def.lightning ? 6 : 4, b = w.blood; for (let i = 0; i < b.length; i++) if (b[i]) b[i] = b[i] > d ? b[i] - d : 0; }
   }
 }

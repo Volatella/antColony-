@@ -49,24 +49,57 @@ export class World {
         this.terrain[i] = rng.chance(0.18) ? T.ORE : T.ROCK; this.amount[i] = this.terrain[i] === T.ORE ? 30 : 40;
       }
     }
-    // Dirt roads to the four edges guarantee the map is connected.
-    const roads = [[0, cy], [W - 1, cy], [cx, 0], [cx, H - 1]];
-    for (const [tx, ty] of roads) {
-      let x = cx, y = cy, wob = 0;
-      while (Math.abs(x - tx) > 0.5 || Math.abs(y - ty) > 0.5) {
-        const dx = tx - x, dy = ty - y, len = Math.hypot(dx, dy);
-        wob += rng.range(-0.35, 0.35); wob *= 0.9;
-        x += dx / len + (dy / len) * wob * 0.5; y += dy / len - (dx / len) * wob * 0.5;
-        x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y));
-        for (let oy = 0; oy <= 1; oy++) for (let ox = 0; ox <= 1; ox++) {
-          const xx = Math.round(x) + ox, yy = Math.round(y) + oy;
-          if (!this.inb(xx, yy)) continue;
-          const i = this.idx(xx, yy);
-          if (this.terrain[i] !== T.FERTILE) { this.terrain[i] = this.terrain[i] === T.WATER ? T.SAND : T.DIRT; this.amount[i] = 0; }
+    this.connect();
+    for (let i = 0; i < this.N; i++) this.refreshTile(i);
+  }
+
+  // The map has no roads at the start: people and wagons wear their own (footfall, Phase 12). It must still be
+  // possible to walk from the heart of the map to every sizeable stretch of open land (invaders come from the
+  // edges), so each one cut off by water or rock gets the cheapest crossing there is: a sandy ford through
+  // shallows or a gravel pass through rock, as short as the land allows.
+  connect() {
+    const { W, H, N } = this, t = this.terrain;
+    const open = i => t[i] !== T.WATER && t[i] !== T.ROCK && t[i] !== T.ORE;
+    const comp = new Int32Array(N).fill(-1), size = [];
+    for (let s = 0; s < N; s++) {
+      if (comp[s] >= 0 || !open(s)) continue;
+      const id = size.length, q = [s]; comp[s] = id;
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h], x = i % W, y = (i / W) | 0;
+        if (x > 0 && comp[i - 1] < 0 && open(i - 1)) { comp[i - 1] = id; q.push(i - 1); }
+        if (x < W - 1 && comp[i + 1] < 0 && open(i + 1)) { comp[i + 1] = id; q.push(i + 1); }
+        if (y > 0 && comp[i - W] < 0 && open(i - W)) { comp[i - W] = id; q.push(i - W); }
+        if (y < H - 1 && comp[i + W] < 0 && open(i + W)) { comp[i + W] = id; q.push(i + W); }
+      }
+      size.push(q.length);
+    }
+    const main = comp[this.idx(W >> 1, H >> 1)];
+    if (main < 0) return;
+    const joined = new Uint8Array(size.length); joined[main] = 1;
+    for (let guard = 0; guard < 60; guard++) {
+      // Dijkstra (bucket queue) from everything joined so far; open ground costs 1, a blocked tile 14
+      const dist = new Int32Array(N).fill(1 << 30), from = new Int32Array(N).fill(-1), buckets = [[]];
+      for (let i = 0; i < N; i++) if (comp[i] >= 0 && joined[comp[i]]) { dist[i] = 0; buckets[0].push(i); }
+      let hit = -1;
+      for (let d = 0; d < buckets.length && hit < 0; d++) {
+        const bq = buckets[d]; if (!bq) continue;
+        for (let k = 0; k < bq.length && hit < 0; k++) {
+          const i = bq[k]; if (dist[i] !== d) continue;
+          if (comp[i] >= 0 && !joined[comp[i]] && size[comp[i]] >= 30) { hit = i; break; }
+          const x = i % W, y = (i / W) | 0;
+          for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) {
+            if (j < 0) continue;
+            const nd = d + (open(j) ? 1 : 14);
+            if (nd < dist[j]) { dist[j] = nd; from[j] = i; (buckets[nd] || (buckets[nd] = [])).push(j); }
+          }
         }
       }
+      if (hit < 0) return;
+      for (let i = hit; i >= 0 && dist[i] > 0; i = from[i]) if (!open(i)) { t[i] = t[i] === T.WATER ? T.SAND : T.DIRT; this.amount[i] = 0; }
+      joined[comp[hit]] = 1;
+      // anything the new crossing touched is joined now too
+      for (let i = 0; i < N; i++) if (comp[i] >= 0 && !joined[comp[i]]) { const x = i % W, y = (i / W) | 0; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && open(j) && comp[j] < 0) { joined[comp[i]] = 1; break; } }
     }
-    for (let i = 0; i < this.N; i++) this.refreshTile(i);
   }
 
   refreshTile(i) {

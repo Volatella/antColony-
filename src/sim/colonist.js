@@ -4,7 +4,7 @@ import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
-import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied } from './growth.js';
+import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -378,6 +378,16 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       const key = 'b' + bi;
       if (!col.claims.has(key) && ok(key)) { const x = bi % W, y = (bi / W) | 0; consider(0.8 * P.build / (1 + distTo(c, x, y) / 16), { type: 'bridge', i: bi, key, cap: 1, tx: x, ty: y }); }
     }
+    // cleaning up: blood and ash in the town's streets, when nothing presses
+    if (col.stains && col.stains.size && !g.colony.alert) {
+      n = 0;
+      for (const i of col.stains) {
+        if (++n > 40) break;
+        const key = 't' + i; if (col.claims.has(key) || !ok(key)) continue;
+        const x = i % W, y = (i / W) | 0;
+        consider(0.5 / (1 + distTo(c, x, y) / 10), { type: 'scrub', i, key, cap: 1, tx: x, ty: y });
+      }
+    }
     // Phase 12: paving the streets and roads (a stone a tile)
     if (col.pave && col.pave.size && col.res.stone >= 120 && !g.colony.alert) {
       n = 0;
@@ -415,7 +425,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', shelter: 'Sheltering in the keep', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -613,6 +623,19 @@ function runTask(g, c) {
       t.work = (t.work || 0) + workSpeed(c) * skillF(c.skills.build);
       if (g.tick % 18 === 0) g.addFx('dust', t.tx, t.ty, 8);
       if (t.work >= BRIDGE_WORK) { bridgeDone(g, col, t.i); endTask(g, c); }
+      return;
+    }
+    case 'scrub': {
+      if (!col.stains || !col.stains.has(t.i)) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key); if (r === 'fail') { col.stains.delete(t.i); return markUnreachable(g, c, t.key); } if (r === 'arrived') t.stage = 'work'; return; }
+      t.work = (t.work || 0) + workSpeed(c);
+      if (t.work >= 25) {
+        col.stains.delete(t.i); scrubbed(g, t.i);
+        // and the stains next to it while here
+        const x = t.i % g.world.W, y = (t.i / g.world.W) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = g.world.idx(x + dx, y + dy); if (g.world.inb(x + dx, y + dy) && col.stains.has(j)) { col.stains.delete(j); scrubbed(g, j); } }
+        endTask(g, c);
+      }
       return;
     }
     case 'pave': {
