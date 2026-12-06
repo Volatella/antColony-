@@ -180,7 +180,7 @@ export class UI {
       else ok = g.director.use(p.id, { x: tx, y: ty });
       if (!ok) this.hint({
         found: 'No settlers can go there: pick open land at least 40 tiles from the nearest town (at most 6 towns, one expedition at a time).',
-        feud: 'No war: that town needs a raised keep and a neighbour it is not already fighting.',
+        feud: 'No war: that town needs a raised hall or keep and a neighbour it is not already fighting.',
         sedition: 'Sedition needs more than one settlement.',
         match: 'No match: the town needs a neighbour at peace with it and an unwed young adult on either side.',
         banners: 'No one answers: the town has no allies, lord or vassals with soldiers to spare.',
@@ -482,6 +482,7 @@ export class UI {
       const b = s;
       h = `<h3 class="sec">${esc(b.name ? b.name[0].toUpperCase() + b.name.slice(1) : b.def.name)}${b.name ? ` <span class="muted">(${esc(b.def.name)})</span>` : ''}</h3>
       ${g.tick - (b.burning || -99) < 20 ? '<p style="color:#ff9a2a"><b>On fire!</b></p>' : ''}
+      ${g.colonies[b.col] && g.colonies[b.col].keepId === b.id ? `<p class="muted">Seat of ${esc(g.colonies[b.col].name)}${b.type === 'longhall' ? ': the founders\' hall. A keep of stone will come when the town is big enough.' : ''}</p>` : ''}
       ${b.built ? this.bars([['Integrity', b.hp / b.maxHp * 100, '#7bd06b']]) : this.bars([['Construction', b.progress / b.def.work * 100, '#6aa0ff']])}
       <div class="kv">
         ${b.def.garrison ? `<span>Garrison</span><span>${b.garrison.length} / ${garrisonCap(g, b.def)}</span>` : ''}

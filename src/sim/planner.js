@@ -38,14 +38,45 @@ export class Planner {
     return Math.max(11, m);
   }
 
+  // Phase 32: a town grows the way its life runs. Just beyond the present wall, in each direction, count the worn paths
+  // (where people walk to their fields, mines, fishing and the next town), the houses that have spilled out along the
+  // roads, and the crops. The new wall reaches out towards that and draws in where nothing happens, keeping about the
+  // same area: towns string out along roads and rivers and lean towards their ore and fields instead of growing in
+  // rings. A new town (no paths yet) gets the old round outline. Returns a factor per EDGE_BINS bin, mean 1.
+  pullOf(R) {
+    const g = this.g, w = g.world, col = g.colony, NB = EDGE_BINS, TAU = Math.PI * 2, f = w.foot;
+    const raw = new Float32Array(NB);
+    const r0 = R - 6; // the wall before this expansion (expand() adds 6)
+    for (let k = 0; k < NB; k++) {
+      const a = k / NB * TAU, ca = Math.cos(a), sa = Math.sin(a);
+      for (let s = 0; s <= 22; s += 1.5) {
+        const p = ringPoint(col, a, r0), x = Math.round(p.x + ca * s), y = Math.round(p.y + sa * s);
+        if (!w.inb(x, y)) continue;
+        const i = w.idx(x, y);
+        if (f) raw[k] += Math.min(120, f[i]) / 120;
+        const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+        if (b && b.col === col.id) raw[k] += b.type === 'house' || b.type === 'hall' ? 1.5 : b.crop ? 0.4 : b.def.wall ? 0 : 0.8;
+      }
+    }
+    // smooth over neighbouring directions, then map to 0.78–1.32 around the mean
+    let sm = Array.from(raw);
+    for (let p = 0; p < 3; p++) sm = sm.map((v, k) => 0.25 * sm[(k + NB - 1) % NB] + 0.5 * v + 0.25 * sm[(k + 1) % NB]);
+    const mx = Math.max(...sm), mean = sm.reduce((a, b) => a + b, 0) / NB;
+    if (mx < 0.5 || mx < mean * 1.25) return new Float32Array(NB).fill(1); // nothing much going on, or all round: stay round
+    const out = sm.map(v => 0.78 + 0.54 * (v / mx));
+    const m2 = out.reduce((a, b) => a + b, 0) / NB;
+    return out.map(v => v / m2);
+  }
+
   // Phase 12: the outline bends with the land. Each of EDGE_BINS directions picks how far out the wall runs (a factor
   // on R) from a town's own lumpy character (col.edgeNoise, kept across expansions), cheap natural barriers (rock,
   // water), costly forest, and never cutting through the town's own buildings or a neighbour's walls.
-  computeRing(R) {
+  computeRing(R, grow = false) {
     const g = this.g, w = g.world, col = g.colony, { cx, cy } = col;
     if (!col.edgeNoise) col.edgeNoise = [2, 3, 4, 5].map(h => [g.rng.range(0.02, h === 2 ? 0.09 : 0.06), g.rng.range(0, Math.PI * 2)]);
     const TAU = Math.PI * 2, NB = EDGE_BINS, amp = Math.min(1, R / 17);
-    const base = k => { const a = k / NB * TAU; let f = 1; for (const [h, [m, p]] of col.edgeNoise.entries()) f += m * amp * Math.sin((h + 2) * a + p); return f; };
+    const pull = grow ? this.pullOf(R) : new Float32Array(EDGE_BINS).fill(1); // only a growing town leans (expand)
+    const base = k => { const a = k / NB * TAU; let f = 1; for (const [h, [m, p]] of col.edgeNoise.entries()) f += m * amp * Math.sin((h + 2) * a + p); return f * pull[k]; };
     // the town's own buildings in each direction: the wall must pass outside them
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
@@ -369,6 +400,10 @@ export class Planner {
     const maxR = this.maxRing();
     if (pop > col.ringR * col.ringR * 0.3 && col.ringR + 6 <= maxR) this.expand();
     for (const [type, boost] of wants) {
+      // a growing town does not wait to fill its walls: now and then a family builds outside, along the road towards
+      // their work (homeWant), and the next ring takes them in (pullOf leans the wall their way)
+      const spill = type === 'house' && pop >= 30 && col.alert === 0 && g.rng.chance(0.2) ? this.placeInner('house', true) : null;
+      if (spill) { spill.prioBoost = boost * 0.9; continue; }
       const b = this.placeInner(type);
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
       if (b) { b.prioBoost = boost; continue; }
@@ -396,7 +431,7 @@ export class Planner {
     col.lastExpand = g.tick;
     col.oldRings.push(col.ringR);
     col.ringR += 6;
-    this.computeRing(col.ringR);
+    this.computeRing(col.ringR, true);
     // old outer works now lie inside the walls: fill the ditch, lift the traps
     const w = g.world, R2 = col.ringR + 1;
     for (let y = col.cy - R2; y <= col.cy + R2; y++) for (let x = col.cx - R2; x <= col.cx + R2; x++) {
