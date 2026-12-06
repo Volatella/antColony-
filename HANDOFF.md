@@ -779,5 +779,26 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     the dice shifting, not the outlaws.
     Saves identical with camps; old saves load; browser shows the camp, no errors.
 
+- [x] **Phase 28: Hauntings**. `src/sim/haunt.js` (imports defs, dread, places); daily at tick 480, sightings at
+  dayFrac 0.86. A haunting is `P.haunt = { since, why, power, laid, tries, tried }` on a remembered place.
+  - **Where**: a battlefield 3+ days old (1.2% a day × min(4, kills/8); `battleSite` now stores `P.kills`), a cairn
+    (1.2% a day), ×2.5 in the Age of Omens: "Shepherds will not take their flocks past …". The gallows (new place
+    kind `gallows`, drawn as a gibbet) where an innocent was hanged as the beast (`hangedInnocent` from skin.js,
+    power 45; another innocent adds 20). The outlaws' "Hanging Tree" (`hangingTree` from outlaw.js, 50% when ≥ 3 were
+    hanged, power 30).
+  - **Its life**: power +0.8 a day; the nearest town within 70 takes dread power/200 a day. Pilgrims shun it
+    (`fame` ×0.25 in places.js; gallows have little fame anyway).
+  - **At night**: everyone out of doors within 10 tiles has a 30% + power/300 chance to see it: −8 thought, their
+    town's dread +0.7; the chronicle mentions it 35% of nights. A lone witness at power ≥ 50: 2% + (power − 50)/1500
+    to be "found at dawn … without a mark on them" (dread +4).
+  - **Laying it**: a town within 70 with a built chapel, at peace, every ≥ 4 days at 12%: its priest goes out; 85%
+    (45% at power ≥ 70) it is laid (dread −6), else "came back white" (dread +4, power +10). Fear builds chapels
+    (beyond.js), so hauntings breed their own cure.
+  - Drawn as three pale drifting shapes (faint by day, plain at night), the place name in pale blue; the Colony
+    panel's Remembered places mark it 👻, the tooltip names who walks there.
+  - Tests (8 seeds × 60 days): first rate (0.4% a day) gave one haunting in six runs; now hauntings on 4 of 8 seeds
+    (1–2 each), sightings on 2, one laid by a priest. Populations as Phase 27 (67–255). Saves identical with a
+    haunting; old saves load; browser shows the 👻 and the shapes, no errors.
+
 ## Known gaps / ideas backlog
 
