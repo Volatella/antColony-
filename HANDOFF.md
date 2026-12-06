@@ -922,5 +922,25 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     close in, no warning) and daily outings were the costs; fever 19 → 2 outbreaks after the rot change. Saves
     round-trip with outings and musters; old saves load; browser loads with no errors.
 
+- [x] **Phase 31: The meeting tree** (`src/sim/tree.js`; daily at tick 535; not in the original plan).
+  - **Where the talk is**: every chat (social.js `socialTick`) inside ringR − 1 adds to `col.chatHeat`, keyed by
+    4×4 cell; each day without a planting the counts fall to ×0.85, so only a spot used day after day builds up. On
+    or after day 6, with 12+ people and a cell at ≥ 120 (≥ 160 to replace a lost tree), the adult nearest the spot
+    (industrious ones preferred) plants a sapling there, on a free grass, dirt or fertile tile, avoiding the
+    most-walked tiles: `col.tree { x, y, kind, name: "<First>'s <Kind>", by, day, weds, cutting, old?, lost? }`.
+  - **Effects**: a chat within 3 tiles gets +0.8 to the opinion change (+1.6 once old) and sometimes the thought
+    "Sat under X" (+2/+4). Weddings take place under it (+4 for the couple; `t.weds`, the chronicle mentions the
+    first and 1 in 5 after). After 1.5 years it grows old and is renamed: the Wedding <Kind> (4+ weddings), the Old
+    Men's <Kind> (3+ elders) or the Old <Kind>.
+  - **Loss**: fire heat > 60 or ash on its tile burns it; a building on its tile means it was cut down. Every
+    townsperson gets −(2 + age/8, at most 8). The stump stays for 48 days, and later the talk plants a new tree.
+  - **Cuttings**: a daughter town whose mother has a tree tries once (50%) to plant a cutting near its keep.
+  - Renderer `drawMeetTree` (crown grows with age; spring/summer/autumn colours, bare in winter, yews evergreen,
+    a dark stump once lost); colony panel row "Meeting tree".
+  - Tests: 4 seeds × 40 days with the first thresholds (90 chats, from day 2): every town had a tree, 1–3 cuttings
+    a run, one tree cut down for a well and replaced; capitals reached 10–11 weddings under their tree. Thresholds
+    were then raised (120, day 6). Saves round-trip; smoke tests and the browser check pass with no console errors.
+  - Ideas left: the planner keeping the tree's tile clear; the dying gathering under the tree; enemies felling it.
+
 ## Known gaps / ideas backlog
 

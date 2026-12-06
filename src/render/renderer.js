@@ -3,6 +3,7 @@ import { ringPoint } from '../sim/shape.js';
 import { QUARTER } from '../sim/growth.js';
 import { RNG } from '../sim/rng.js';
 import { STALLS } from '../sim/market.js';
+import { treeSize } from '../sim/tree.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
 const TS = 16; // terrain cache pixels per tile
@@ -295,6 +296,7 @@ export class Renderer {
       ctx.fillStyle = '#e8dccb'; ctx.beginPath(); ctx.arc(b.x + 0.85, b.y + 0.66, 0.1, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(110,10,10,0.5)'; ctx.beginPath(); ctx.ellipse(b.x + 0.4, b.y + 0.7, 0.3, 0.12, 0, 0, 7); ctx.fill();
     }
+    for (const col of g.colonies) { const t = col.tree; if (t && (col.alive || !t.lost) && t.x > v.x0 - 3 && t.x < v.x1 + 3 && t.y > v.y0 - 3 && t.y < v.y1 + 3) this.drawMeetTree(ctx, t, z); }
     for (const col of g.colonies) if (col.alive && col.holiday && col.holiday.day === g.day && z >= 5 && Math.abs(col.cx - this.cam.x) < (v.x1 - v.x0) / 2 + 8 && Math.abs(col.cy - this.cam.y) < (v.y1 - v.y0) / 2 + 8) this.drawHoliday(ctx, col, z);
     for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
     if (g.wyrm && (g.wyrm.state === 'hunt' || g.wyrm.state === 'return')) this.drawWyrm(ctx, g.wyrm.x + 0.5, g.wyrm.y + 0.5, z, (g.wyrm.state === 'return' ? lairX(g) : g.wyrm.tx) - g.wyrm.x, g.wyrm.id);
@@ -607,6 +609,28 @@ export class Renderer {
   }
 
   // Phase 17: a wolf pack, loping in a loose file when on the hunt
+  drawMeetTree(ctx, t, z) { // Phase 31: the meeting tree; grows with the town, turns with the seasons, a black stump once lost
+    const g = this.g, x = t.x + 0.5, y = t.y + 0.5;
+    if (t.lost) {
+      if (g.day - t.lost > 48) return;
+      ctx.fillStyle = '#2a2420'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 0.32, 0.18, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3d342c'; ctx.fillRect(x - 0.18, y - 0.25, 0.36, 0.45); return;
+    }
+    const s = treeSize(g, t), r = 0.5 + s * 1.25, si = g.seasonIdx | 0, sway = Math.sin(g.tick * 0.02 + t.x) * 0.04 * r;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x + 0.35 * r, y + 0.45 * r, r * 0.95, r * 0.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5a3f28'; ctx.fillRect(x - 0.08 - s * 0.14, y - 0.2 * r, 0.16 + s * 0.28, 0.2 * r + 0.35);
+    const leaf = t.kind === 'Yew' ? ['#2f5a34', '#2f5a34', '#2f5a34', '#2a4f30'][si] : ['#7fb860', '#4f8f40', '#c08a3a', null][si];
+    if (!leaf) { // bare in winter: a few branches
+      ctx.strokeStyle = '#5a4634'; ctx.lineWidth = Math.max(1 / z, 0.06 + s * 0.06);
+      for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k - 2.5) * 0.4; ctx.beginPath(); ctx.moveTo(x, y - 0.2 * r); ctx.lineTo(x + Math.cos(a) * r * 0.9 + sway, y - 0.2 * r + Math.sin(a) * r * 0.9); ctx.stroke(); }
+      return;
+    }
+    const blobs = [[0, -0.35, 0.75], [-0.45, -0.1, 0.55], [0.45, -0.1, 0.55], [-0.2, -0.65, 0.5], [0.25, -0.6, 0.5]];
+    ctx.globalAlpha = 0.88; for (const [bx, by, br] of blobs) { ctx.fillStyle = leaf; ctx.beginPath(); ctx.arc(x + bx * r + sway, y + by * r, br * r, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,220,0.13)'; ctx.beginPath(); ctx.arc(x - 0.2 * r + sway, y - 0.6 * r, 0.42 * r, 0, 7); ctx.fill();
+    if (si === 2) { ctx.fillStyle = '#d8a04a'; for (let k = 0; k < 5; k++) ctx.fillRect(x + Math.sin(k * 7 + t.x) * r, y + 0.3 + Math.cos(k * 5) * 0.3, 0.08, 0.08); }
+  }
+
   drawHoliday(ctx, col, z) { // Phase 30: a feast day hangs bunting from the keep and lights a bonfire; a day of mourning rings it with candles
     const x = col.cx + 0.5, y = col.cy + 0.5, lw = 1 / z, t = this.g.tick, f = this.g.dayFrac, dark = f > 0.62 || f < 0.08;
     if (col.holiday.kind === 'feast') {

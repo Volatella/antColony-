@@ -155,6 +155,11 @@ No dependencies, no install. Plain JavaScript and Canvas.
   hero's death, the town's own founding: each may become a yearly feast or day of mourning, kept with bunting and a
   bonfire or with candles. Hard years make them skip it, and a custom skipped too often is forgotten; daughter towns
   carry their mother's customs with them.
+- **The meeting tree**: nobody plans it. Where people keep stopping to talk inside the walls, someone plants a
+  sapling, named for whoever planted it ("Halla's Oak"). It grows with the town and changes with the seasons.
+  Neighbours get on better in its shade and couples marry under it. Once it is old it takes a name from what it has
+  seen ("the Wedding Elm"). Fire or a builder who wants the ground can take it, and the town mourns. Daughter towns
+  may carry a cutting from it.
 - **Where raids come from**: warbands gather in the ruins, caves and outlaw camps near the town they mean to hit, and
   beasts come out of their dens; scouts follow the trail back. Clear the lairs and the raids grow fewer and weaker.
   The graveyard of a fallen town becomes a place the dead come up out of.

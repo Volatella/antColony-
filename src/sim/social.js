@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { noteChat, shade, treeWedding } from './tree.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 
@@ -40,7 +41,8 @@ export function socialTick(g, c) {
   const o = other;
   const fd = feudBetween(g, c, o);
   const clash = (fd ? -4 : 0) + (Math.abs((c.temper || 0) - (o.temper || 0)) > 1.6 ? -2.2 : 0);
-  const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0);
+  const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0) + shade(g, c);
+  noteChat(g, c);
   addOpinion(c, o, d); addOpinion(o, c, d * 0.8);
   if (g.rng.chance(0.25)) g.addFx('chat', c.x, c.y, 30, { bad: d < 0 });
   const oc = opinion(c, o), oo = opinion(o, c);
@@ -149,6 +151,7 @@ export function dailySocial(g) {
         for (const o of alive) g.addThought(o, 'Attended a wedding', 5, DAY_TICKS);
         g.addThought(c, 'Just married', 15, DAY_TICKS * 4); g.addThought(p, 'Just married', 15, DAY_TICKS * 4);
         feudWedding(g, c, p);
+        treeWedding(g, col, c, p);
       }
     }
   }
