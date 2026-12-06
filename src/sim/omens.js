@@ -1,5 +1,6 @@
 import { DAY_TICKS } from './defs.js';
 import { addDread } from './dread.js';
+import { relation } from './settlements.js';
 
 // Phase 31: omens and old sayings. Nobody in town knows why misfortune comes, so they look for signs. Each day the
 // town notes the signs about it (the weather, which way the wind blows, a raven on the keep, the moon) and the
@@ -151,12 +152,26 @@ function inherit(g) {
   }
 }
 
+// sayings travel: a strong saying passes to a friendly town nearby with carters, pedlars and the inns' gossip
+function spread(g) {
+  const live = g.colonies.filter(c => c.alive && c.keepWasBuilt);
+  for (const col of live) for (const S of col.sayings || []) {
+    if (S.faith < 4 || !g.rng.chance(0.04)) continue;
+    const others = live.filter(o => o !== col && Math.hypot(o.cx - col.cx, o.cy - col.cy) < 130 && relation(g, col, o) > 10
+      && (o.sayings || []).length < MAX && !(o.sayings || []).some(T => T.sign === S.sign));
+    if (!others.length) continue;
+    const o = g.rng.pick(others);
+    (o.sayings || (o.sayings = [])).push({ sign: S.sign, kind: S.kind, good: S.good, faith: 2, since: g.year, proven: 0, from: col.name });
+    g.say(`Carters from ${col.name} have taught ${o.name} their old saying: "${sayingText(S).toLowerCase()}."`, 'info', { x: o.cx, y: o.cy });
+  }
+}
+
 // outings.js: nobody goes wandering on an ill-omened day
 export const illOmen = (g, col) => !!(col && col.omenToday && !col.omenToday.good && col.omenToday.day === g.day);
 
 export function updateOmens(g) {
   const t = g.tick % DAY_TICKS;
   if (t % 100 === 7) noteSigns(g);
-  if (t === DAY_TICKS - 40) { dusk(g); inherit(g); }
+  if (t === DAY_TICKS - 40) { dusk(g); inherit(g); spread(g); }
   if (t === 60) { noteSigns(g, true); dawn(g); }
 }

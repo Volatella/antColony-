@@ -938,6 +938,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - **Dawn** (tick 60): a saying whose sign is about takes hold (`col.omenToday`): ill: −2 (−4 at faith ≥ 5) mood,
     dread +1.5/+3, no outings that day (`illOmen` in outings.js); lucky: +3, dread −2.
   - A new daughter town carries its mother's strongest saying (`col.sayFrom`). Colony panel row "Sayings".
+  - **Spreading**: a saying with faith ≥ 4 has 4% a day to pass to a friendly town (relation > 10) within 130
+    tiles with room for it ("Carters from X have taught Y their old saying"), at faith 2.
   - Tests: 4 seeds × 45 days: 0–3 sayings a town (fog/thunderstorm/rain bring the raiders, lucky winds); first cut
     let every wind change through the day count and gave nearly every town lucky-wind sayings, so wind is now dawn
     only and counts half. Save round-trip ok; `POWERS=1` smoke ok; browser loads with no errors.
