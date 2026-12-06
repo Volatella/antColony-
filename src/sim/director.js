@@ -406,7 +406,7 @@ export class Director {
       // a host gathers at its lair before it marches: the town hears of it, but the bell rings only when they come
       raid.lair = lair.id; mustered(g, lair, g.colony, name);
       const wait = Math.round(DAY_TICKS * g.rng.range(0.45, 0.65) * Math.max(0, 1 - Math.hypot(lair.x - g.colony.cx, lair.y - g.colony.cy) / 160));
-      if (wait > 60) { for (const e of g.enemies) if (e.raid === raid.id) { e.muster = g.tick + wait; e.unseen = true; } raid.start = g.tick + wait; }
+      if (wait > 60) { for (const e of g.enemies) if (e.raid === raid.id) { e.muster = g.tick + wait; } raid.start = g.tick + wait; }
     }
     const dir = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][((Math.round(Math.atan2(sp.y - g.colony.cy, sp.x - g.colony.cx) / (Math.PI / 4)) % 8) + 8) % 8];
     const extra = list.includes('chieftain') ? ` ${raid.chief} rides at their head!` : list.includes('trebuchet') ? ' They drag trebuchets.' : list.includes('siegetower') ? ' Siege towers roll behind them.' : '';

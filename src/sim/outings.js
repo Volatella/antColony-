@@ -30,12 +30,12 @@ export function pickOuting(g, c, col) { if (globalThis.process && process.env.NO
   if (!R.chance(c.role === 'soldier' ? 0.02 : 0.07)) return null;
   const opts = [];
   // an evening at the inn
-  if (f > 0.52 && f < 0.7) {
-    let inn = null, bd = 70;
+  if (f > 0.4 && f < 0.52) {
+    let inn = null, bd = 45;
     for (const b of g.buildings.values()) if (b.type === 'inn' && b.built) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (d < bd) { bd = d; inn = b; } }
-    if (inn) opts.push([3, { kind: 'inn', tx: inn.x + 1, ty: inn.y + 2, stay: 260, bid: inn.id }]);
+    if (inn) opts.push([3, { kind: 'inn', tx: inn.x + 1, ty: inn.y + 2, stay: 200, bid: inn.id }]);
   }
-  if (f > 0.1 && f < 0.6) {
+  if (f > 0.1 && f < 0.5) {
     // a kinsman's grave
     const sur = surname(c), gr = (col.graves || []).filter(q => !q.opened && surname({ name: q.name }) === sur);
     if (gr.length) { const q = R.pick(gr); opts.push([2, { kind: 'grave', tx: q.i % w.W, ty: ((q.i / w.W) | 0) + 1, stay: 120, who: q.name }]); }

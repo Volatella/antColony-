@@ -957,6 +957,7 @@ function runTask(g, c) {
     }
     case 'outing': { // free time beyond the walls (outings.js)
       if (t.t > (t.kind === 'visit' ? 5000 : 2400)) return endTask(g, c);
+      if (col.alert || (g.isNight() && t.kind !== 'visit')) return endTask(g, c); // the bell, or the dark: home
       if (c.inside) leaveBuilding(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'out' + t.tx + ',' + t.ty); if (r === 'arrived') { t.stage = 'stay'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
       if (++t.k > t.stay) { outingDone(g, c, t); endTask(g, c); }
