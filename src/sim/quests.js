@@ -231,7 +231,7 @@ function postQuests(g) {
     g.quests.push(q); col.questAt = g.tick;
     for (const c of party) { if (c.inside) c.inside = null; c.task = { type: 'quest', q: q.id, t: 0 }; c.path = null; }
     const why = best.danger >= 40 && nearestTown(g, best.x, best.y) === col ? `to put an end to what comes out of ${best.name}` : `to seek what lies in ${best.name}${best.relic ? ' (they say ' + best.relic + ' is down there)' : ''}`;
-    g.say(`${party.map(c => c.name.split(' ')[0]).join(', ')} of ${col.name} take up arms ${why}. They gather ${inn ? 'at ' + inn.name : 'by the keep'}.`, 'story', { x: q.mx, y: q.my });
+    g.say(`${party.map(c => c.name.split(' ')[0]).join(', ')} of ${col.name} take up arms ${why}. They gather ${inn ? 'at ' + inn.name : 'in the square'}.`, 'story', { x: q.mx, y: q.my });
   }
 }
 

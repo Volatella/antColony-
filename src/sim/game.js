@@ -170,7 +170,7 @@ export class Game {
   }
 
   // ---------- setup ----------
-  // raise the keep and settle the founders (n settlers, `fams` couples with a child each)
+  // raise the longhall and settle the founders (n settlers, `fams` couples with a child each)
   found(n = 14, fams = 3) {
     const { cx, cy } = this.colony;
     const first = this.colonists.length;
@@ -193,7 +193,7 @@ export class Game {
       const kid = this.spawnColonist(m.x, m.y, { surname: m.name.split(' ').slice(1).join(' '), age: this.rng.range(3, 12), parents: [m.id, f.id] });
       this.unstick(kid);
     }
-    this.say(`The settlers of ${this.colony.name} raise their keep. The Director watches.`, 'story');
+    this.say(`The settlers of ${this.colony.name} raise their longhall. The Director watches.`, 'story');
   }
 
   makeColonistData(x, y, opts = {}) {

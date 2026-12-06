@@ -77,7 +77,7 @@ function village(g, from, sc) {
   });
   addRelation(g, from, col, 40);
   const left = alivePeople(g, from).length;
-  g.say(`The survivors of ${from.name} who hid in the wilds will not go back. ${people.length} of them raise a rough keep where they sheltered and call it ${col.name}${left ? '' : '; their old town is left to the crows'}.`, 'story', { x: col.cx, y: col.cy });
+  g.say(`The survivors of ${from.name} who hid in the wilds will not go back. ${people.length} of them raise a rough hall where they sheltered and call it ${col.name}${left ? '' : '; their old town is left to the crows'}.`, 'story', { x: col.cx, y: col.cy });
   addDeed(g, col, `${col.name}, raised by the survivors of ${from.name} in Year ${g.year}`);
 }
 

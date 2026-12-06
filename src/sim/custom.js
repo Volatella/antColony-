@@ -124,7 +124,7 @@ function keepDay(g) {
       if (say) {
         const how = C.kind === 'feast'
           ? g.rng.pick(['there is dancing on the green until the fires burn down', 'the bells ring and the children run wild', 'every table is laid in the square', 'the old songs are sung'])
-          : g.rng.pick(['candles burn at every door', 'the town goes quietly out to the graves', 'the names are read out at the keep', 'nobody works until noon']);
+          : g.rng.pick(['candles burn at every door', 'the town goes quietly out to the graves', 'the names are read out in the hall', 'nobody works until noon']);
         g.say(C.kept === 1 ? `${col.name} keeps ${C.name} for the first time: ${how}.` : `${col.name} keeps ${C.name}, as it has every year since Year ${C.since}: ${how}.`, C.kind === 'feast' ? 'good' : 'info', { x: col.cx, y: col.cy });
       }
     }
