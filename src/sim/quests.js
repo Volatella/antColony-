@@ -3,6 +3,7 @@ import { rIn } from './shape.js';
 import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
 import { houseNote } from './market.js';
+import { goWild } from './wild.js';
 
 // Phase 19: lairs, adventurers and quests. Like everything else, the dungeons come out of what happens:
 // - Lairs (g.lairs): caves in deep rock (a few from the start; miners can break into new ones), barrows (an old
@@ -191,7 +192,10 @@ function dailyLairs(g) {
       continue;
     }
     const omens = g.legacy && g.legacy.era === 'omens';
-    L.danger = Math.min(100, L.danger + ({ barrow: 0.8 + L.dead * 0.15, ruin: 0.7, cave: 0.55, den: 0.5, camp: 0 }[L.kind]) * (omens && L.kind === 'barrow' ? 1.6 : 1));
+    // Phase 42: stolen sheep (flock.js) kept in the lair: while they last the things in it are fed and stir more slowly
+    const fed = L.sheep > 0 && L.kind !== 'barrow' ? 0.4 : 1;
+    if (L.sheep > 0 && g.rng.chance(0.3)) L.sheep--;
+    L.danger = Math.min(100, L.danger + ({ barrow: 0.8 + L.dead * 0.15, ruin: 0.7, cave: 0.55, den: 0.5, camp: 0 }[L.kind]) * (omens && L.kind === 'barrow' ? 1.6 : 1) * fed);
   }
 }
 
@@ -298,6 +302,9 @@ function stepQuest(g, q) {
         q.haul = { ...L.loot, relic: L.relic || null };
         for (const k in L.loot) L.loot[k] = Math.floor(L.loot[k] * 0.2);
         L.relic = null;
+        // sheep still penned in there are turned out; they wander the hills until a fold rounds them up (flock.js)
+        if (L.sheep >= 2) { goWild(g, L.x, L.y, L.sheep); g.say(`${party[0].name} turns ${L.sheep} stolen sheep out of ${L.name} onto the hills.`, 'info', { x: L.x, y: L.y }); }
+        L.sheep = 0;
       } else q.haul = g.rng.chance(0.4) ? Object.fromEntries(Object.entries(L.loot).map(([k, v]) => [k, Math.floor(v * 0.25)])) : null;
       q.won = won; q.stage = 'return'; q.since = g.tick;
       for (const c of alive) { c.delving = 0; c.x = L.x + g.rng.range(-1, 1); c.y = L.y + g.rng.range(-1, 1); g.unstick(c); }
