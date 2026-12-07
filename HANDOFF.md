@@ -993,5 +993,23 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Watermill (2×2, 420 hp, 45 wood 15 stone, 2 beds, flammable): brown roof and a wheel.
   - Text: named buildings burn/complete by name ("Nethermill burned down"); "An infirmary", "An aid caravan".
 
+- [x] **Phase 35: flocks** (people out on the grass every day; the wolves have something near the towns to want).
+  - `src/sim/flock.js` (imports defs, wild). `g.flocks = [{ id, col, fold, x, y, nx, ny, n, go, rest, flee, graze,
+    gate, shep, taken }]` (plain data; moves with wild.js `walk`, now exported, with no town avoidance).
+  - beyond.js `folds`: a town of 20+ (another fold per 80 more), 50 wood, 60 food, 6+ days since its last fold:
+    a Sheepfold (2×2 pen, 30 wood, 200 hp) 10–20 tiles past the wall on open grass away from the fields.
+  - Daily (tick 70): a built fold with no flock gets four ewes and a ram for 20 food (not within 10 days of the
+    town losing a flock to wolves, `col.flockLost`); lambing in spring/summer (35%/day, up to 12); losses in
+    winter; at 7+ the town takes 1 (2 at 10+) for +14 food each (`taken`). Fold gone → the sheep scatter.
+  - By day the flock grazes 3–11 tiles round the fold, drifting spot to spot; at dusk or on any alarm it walks back
+    to the fold's gate and is penned for the night.
+  - Shepherd: each flock keeps one (`shep`): a grown non-soldier, the one least use in the fields. When idle in
+    daylight with no alarm (85%), `shepherdTask` sends them out to stand by the flock ("Tending the flock").
+  - Wolves (wild.js): packs hunt flocks like deer (`herdById` finds both; kill odds ×0.7, ×0.5 with the
+    shepherd within 6, none while penned). A pack with sheep near is not "out of game", so it does not turn
+    on the town. Chronicle: "Wolves take a sheep from the flock of X".
+  - Renderer: white sheep with dark faces (`drawFlock`), a hurdle pen, white dots on the minimap. Inspector on
+    a fold: flock size, shepherd, how many taken.
+
 ## Known gaps / ideas backlog
 
