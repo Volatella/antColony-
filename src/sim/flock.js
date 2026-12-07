@@ -81,9 +81,18 @@ function dailyFlocks(g) {
   for (const b of g.buildings.values()) {
     if (b.type !== 'fold' || !b.built || flocks.some(f => f.fold === b.id)) continue;
     const col = g.colonies.find(c => c.id === b.col);
-    if (!col || !col.alive || (col.res.food || 0) < 40 || g.day - (col.flockLost ?? -99) < 10) continue; // after losing one, they wait a while
-    col.res.food -= 20;
+    if (!col || !col.alive) continue;
     const gt = gateOf(g, b); if (!gt) continue;
+    // Phase 40: sheep gone wild (wild.js goWild) grazing within a morning's walk are rounded up into the empty fold
+    const wildS = (g.herds || []).find(h => h.sheep && h.n >= 2 && Math.hypot(h.x - b.x, h.y - b.y) < 45);
+    if (wildS) {
+      const n = Math.min(wildS.n, 8); wildS.n -= n;
+      flocks.push({ id: g.nextId++, col: col.id, fold: b.id, x: gt.x, y: gt.y, nx: gt.x, ny: gt.y, n, go: null, rest: 0, flee: 0, best: 1e9, stuck: 0, shep: 0 });
+      g.say(`Shepherds of ${col.name} round up ${n} sheep gone wild in the hills and drive them into the fold.`, 'info', { x: b.x, y: b.y });
+      continue;
+    }
+    if ((col.res.food || 0) < 40 || g.day - (col.flockLost ?? -99) < 10) continue; // after losing one, they wait a while
+    col.res.food -= 20;
     flocks.push({ id: g.nextId++, col: col.id, fold: b.id, x: gt.x, y: gt.y, nx: gt.x, ny: gt.y, n: 4, go: null, rest: 0, flee: 0, best: 1e9, stuck: 0, shep: 0 });
     g.say(`${col.name} buys four ewes and a ram for the new fold. A shepherd takes them out to the grass.`, 'info', { x: b.x, y: b.y });
   }

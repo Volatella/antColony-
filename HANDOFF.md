@@ -1039,9 +1039,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   a wild herd (wild.js `goWild`): it grazes far from towns, is hunted and preyed on like deer, and is drawn white
   (`h.sheep`, kept when it splits).
 
+- [x] **Phase 40: round-ups**. A built fold with no flock first looks for sheep gone wild (`h.sheep`, 2+) within 45
+  tiles. If there are some, its shepherds round up to 8 of them into the fold for free, with a chronicle line, before
+  the town spends food on ewes.
+
 ## Known gaps / ideas backlog
 
-- Stolen sheep go to the raiders' lair; a town might round up a wild white herd into a new fold.
+- Stolen sheep go to the raiders' lair (a lair that keeps sheep is less hungry for raids).
 - A mill on a river shared by two towns is a reason to quarrel (feud.js) or to marry.
 - The dark (dread.js) creeps into a planted wood once it is old; outlaws (outlaw.js) may camp in one.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
