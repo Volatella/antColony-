@@ -725,7 +725,7 @@ export class Renderer {
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x + 0.2, y + 0.4, 0.5, 0.18, 0, 0, 7); ctx.fill();
         ctx.fillStyle = '#8d8a80'; ctx.beginPath(); ctx.moveTo(x - 0.3, y + 0.4); ctx.lineTo(x - 0.22, y - 1.1); ctx.lineTo(x + 0.15, y - 1.25); ctx.lineTo(x + 0.3, y + 0.4); ctx.fill();
         ctx.strokeStyle = '#5e5b52'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - 0.1, y - 0.6); ctx.lineTo(x + 0.12, y - 0.4); ctx.moveTo(x - 0.1, y - 0.2); ctx.lineTo(x + 0.12, y); ctx.stroke();
-      } else {
+      } else if (P.kind !== 'wood') { // a planted wood (beyond.js) needs no cairn: its name is enough
         ctx.fillStyle = '#9a968a';
         for (const [dx, dy, r] of [[-0.25, 0.25, 0.22], [0.22, 0.28, 0.2], [0, -0.02, 0.2], [0, -0.3, 0.14]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, 7); ctx.fill(); }
         if (P.kind === 'battle' && z >= 10) { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.5, y + 0.4); ctx.lineTo(x + 0.75, y - 0.6); ctx.stroke(); }
