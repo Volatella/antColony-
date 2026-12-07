@@ -1295,6 +1295,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   (`coldFelt` in the mood tally; the thought reads "Cold, but glad of the cloak"). In winter each cloak has a 1%
   daily chance to wear out. On the last day of autumn, cloaks beyond 10 sell for 3 food each.
 - Drawn as a wool-brown band on the body in autumn and winter; town panel "Wool" row.
+- Seeds 4/9/21 at day 70: 36-91 cloaked at peak. A/B at day 50 over 32 seeds: alive 195.6 vs 196.4 (no change).
 
 ## Known gaps / ideas backlog
 
