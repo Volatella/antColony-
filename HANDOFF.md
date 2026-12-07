@@ -1145,6 +1145,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   in despair. That is the threat escalation of Phase 15b working as designed, but worth a look if long games feel
   too grim.
 
+## Phase 48: fosterage
+
+- `social.js` `fosterage` (in `dailySocial`): a child with no parent alive in the town is taken in by a household
+  there. Scoring: same family name +6, a partner +3, a home +2, −1.5 per child already raised, plus opinion; no
+  randomness. Sets `c.foster` and moves the child to their home. Thoughts on both sides; at most one chronicle line
+  per town per day. Re-fostered if the foster parent dies or leaves; cleared when the child comes of age.
+- `onDeath`: a foster child grieves ("X, who took me in, died", −12).
+- `ui.js` colonist panel: "Raised by" and "Fostering" rows.
+- A/B: 185.6 vs 195.7 (seeds 15–30), 193.6 vs 192.8 (seeds 31–46): noise.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches

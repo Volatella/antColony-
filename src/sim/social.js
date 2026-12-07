@@ -68,6 +68,7 @@ export function onDeath(g, u) {
     if (c.partner === u.id) { c.partner = 0; g.addThought(c, `Lost my beloved ${u.name.split(' ')[0]}`, -22, DAY_TICKS * 6); }
     else if (u.parents.includes(c.id)) g.addThought(c, `My child ${u.name.split(' ')[0]} died`, -20, DAY_TICKS * 6);
     else if (c.parents.includes(u.id)) g.addThought(c, `My parent ${u.name.split(' ')[0]} died`, -14, DAY_TICKS * 4);
+    else if (c.foster === u.id) g.addThought(c, `${u.name.split(' ')[0]}, who took me in, died`, -12, DAY_TICKS * 4);
     else if (opinion(c, u) >= 40) g.addThought(c, `My friend ${u.name.split(' ')[0]} died`, -9, DAY_TICKS * 3);
     else if (opinion(c, u) <= -40) g.addThought(c, `My rival ${u.name.split(' ')[0]} died`, 3, DAY_TICKS);
     else if (c.col === u.col) g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
@@ -170,12 +171,41 @@ export function dailySocial(g) {
       g.addThought(c, 'A new child!', 14, DAY_TICKS * 3); g.addThought(p, 'A new child!', 14, DAY_TICKS * 3);
     }
   }
+  fosterage(g, col, alive);
   // seasonal elections, or when a post is empty
   if ((g.day - 1) % 6 === 0 || !col.stewardId || !col.captainId) elect(g, alive);
   updatePolicy(g);
   // unrest
   col.unrest = Math.max(0, Math.min(100, (col.unrest || 0) + (mood < 33 ? (33 - mood) * 1.6 : -12)));
   if (col.unrest > 60 && g.rng.chance(0.5)) riot(g, alive);
+}
+
+// Phase 48: fosterage. A child whose parents are dead or gone from the town is taken in by a household there: kin
+// first (the same family name), then a couple, then whoever has the fewest children of their own already. The child
+// moves into their home and grieves them as a parent if they die. No randomness (the A/B seeds stay comparable).
+function fosterage(g, col, alive) {
+  let said = false;
+  const here = id => { const p = alive.find(o => o.id === id); return p && !p.dead && !p.gone ? p : null; };
+  for (const c of alive) {
+    if (!isChild(c)) { if (c.foster) c.foster = 0; continue; }
+    if (c.parents.some(here)) continue;
+    if (c.foster && here(c.foster)) continue;
+    const sn = surname(c);
+    let best = null, bs = -1e9;
+    for (const o of alive) {
+      if (isChild(o) || o.age > 62 || o.role === 'soldier' || o === c) continue;
+      const kids = alive.filter(k => isChild(k) && (k.parents.includes(o.id) || k.foster === o.id)).length;
+      const s = (surname(o) === sn ? 6 : 0) + (o.partner ? 3 : 0) + (o.home ? 2 : 0) - kids * 1.5 + opinion(c, o) / 20 - o.id * 1e-9;
+      if (s > bs) { bs = s; best = o; }
+    }
+    if (!best) continue;
+    const first = !c.foster;
+    c.foster = best.id; if (best.home) c.home = best.home;
+    const p = best.partner ? alive.find(o => o.id === best.partner) : null;
+    g.addThought(c, first ? 'Taken in by a new family' : 'Taken in again', 6, DAY_TICKS * 4);
+    g.addThought(best, 'Took in an orphan', 4, DAY_TICKS * 3);
+    if (!said) { said = true; g.say(`${c.name}, ${c.parents.length ? 'whose parents are gone' : 'who has no one'}, is taken in by ${best.name}${p ? ` and ${p.name.split(' ')[0]}` : ''}.`, 'info', { x: c.x, y: c.y }); }
+  }
 }
 
 function riot(g, alive) {
