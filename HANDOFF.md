@@ -1254,13 +1254,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   are all settled the search runs only 40 further and stops (invaders step downhill only). Unreached tiles stay
   1e9; a fleeing invader that climbs past the edge leaves the map, as it would at the edge.
 - Same save, 900 ticks: flow time 1534 ms -> 638 ms.
+- `storages()` swept every building in the realm once per town per tick (towns x buildings); each town's list is now
+  kept 30 ticks, rebuilt early if a listed storehouse is gone, unbuilt or changed hands, and dropped when a new one
+  is finished (`onBuilt`). Day-100 save, 1800 ticks:
+  ~4.5 s -> ~4.1 s (more with more towns).
 
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
-  vs 0.03 at 450). After the flow fix the cost is spread over per-colonist work (updateNeeds, runTask, haulers'
-  `nearestOf(storages())`, which scans every storehouse of a big town). Candidates: a per-town spatial index of
-  storages, thinking less often for idle colonists far from the camera.
+  vs 0.03 at 450). After the flow and storehouse fixes the cost is spread over per-colonist work (needs, task
+  running, job search). Candidate: idle colonists far from the camera thinking less often.
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
   when the difference is under ~30 alive).
 
