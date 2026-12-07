@@ -1310,6 +1310,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Seeds 9 and 21: a clan raids a paddock, comes back three days later with 5-7 riders, and the towns catch the
   loose horses. A/B at day 50 over 32 seeds: alive 199.7 vs 195.6 (no harm).
 
+## Phase 60: the tourney
+
+- `tourney.js` `tourneyDaily` (tick 600 of the day, summer days 3-5, once a year realm-wide, `g.realm.tourneyYear`):
+  the most populous town at peace with 40+ souls, 4+ horses (horse.js) and 60+ food hosts. Soldiers aged 16-50 in
+  good health from it and every town within 140 that is not closed to it (`closedTo`), the best 16 (with some luck),
+  ride a knockout: combat skill + 0..8 each bout. Losers take 5-25 damage, and one in the whole tourney has a 3%
+  chance a bout to be killed in the lists. Every rider gets +0.3 combat and a thought; the champion +1 combat,
+  `c.tourneys`, a deed in their own town's hall (`addDeed`). The host keeps a feast day (`col.holiday`, bunting),
+  pays 3 food a rider; each riding town's relation with it rises by 3. Inspector row "Tourneys".
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
