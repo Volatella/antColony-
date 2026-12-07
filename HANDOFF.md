@@ -1335,6 +1335,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Forced eclipse on seed 9 (day 23): 8 horrors come out, survive the dark and burn after. A/B at day 50 over 32
   seeds against main #85: alive 215.1 vs 203.7 (no harm).
 
+## Phase 62: locusts
+
+- `locust.js` `updateLocusts`: during a summer drought (from day 15, 60+ days after the last swarm), a 25% roll at
+  tick 310 of a day raises a swarm `g.swarm` { x, y, dx, dy, r, seen, hit } at the map's edge, aimed straight
+  over a living town (with up to 20 tiles of slack). It flies on at 0.05 tiles a tick (about 90 a day), and its
+  radius (11 at the start) shrinks by 12% each day. Every 10 ticks, sown fields under it are stripped
+  (`crop.planted` false); orchards lose that year's leaves and fruit (`b.stripYear`, read by orchard.js). A
+  town it comes within ringR+45 of is warned. When it leaves the map, each town it stripped is told how many
+  fields and gets "The locusts ate the fields" (-5, 2 days).
+- Drawn as a brown haze of drifting specks (`drawSwarm`) and on the minimap.
+- Forced swarm over the capital, seeds 9 and 21 (day 33): 13-16 fields stripped, the swarm gone in about 4.5 days.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
