@@ -4,7 +4,7 @@ import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains, hamletHome } from './growth.js';
 import { isFishingSpot } from './wild.js';
-import { beyondDaily, MILL_R } from './beyond.js';
+import { beyondDaily, MILL_R, inLot } from './beyond.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -336,8 +336,9 @@ export class Planner {
       if (b && (!b.crop || b.col !== col.id)) return false;
       if (inner) {
         if (col.streets && col.streets.has(i)) return false; // keep the streets clear
+        if (col.lots && inLot(col, i, w.W)) return false; // Phase 36: and the saplings
         const ter = w.terrain[i];
-        if (ter === T.FOREST) { col.chop.add(i); return false; }
+        if (ter === T.FOREST) { if (!inLot(col, i, w.W)) col.chop.add(i); return false; }
         if (!TERRAIN[ter].build) return false;
       } else if (!w.tpass[i] && w.terrain[i] !== T.FOREST) return false;
     }
@@ -470,7 +471,7 @@ export class Planner {
       }
       let ok = 0, fert = 0;
       for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + 4; xx++) {
-        if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy))) continue;
+        if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || inLot(col, w.idx(xx, yy), w.W)) continue;
         if (rIn(col, xx, yy) < R + 4 || col.streets && col.streets.has(w.idx(xx, yy))) continue;
         ok++; if (w.terrain[w.idx(xx, yy)] === T.FERTILE) fert++;
       }
@@ -480,7 +481,7 @@ export class Planner {
     }
     if (!best) return;
     for (let yy = best.y; yy < best.y + 4; yy++) for (let xx = best.x; xx < best.x + 4; xx++) {
-      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || rIn(col, xx, yy) < R + 4 || (col.streets && col.streets.has(w.idx(xx, yy)))) continue;
+      if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy)) || inLot(col, w.idx(xx, yy), w.W) || rIn(col, xx, yy) < R + 4 || (col.streets && col.streets.has(w.idx(xx, yy)))) continue;
       g.addBuilding('farm', xx, yy, true);
     }
   }
@@ -490,7 +491,7 @@ export class Planner {
     const pop = this.pop;
     const R = col.ringR;
     // forget designations that are no longer valid
-    for (const i of col.chop) if (w.terrain[i] !== T.FOREST) col.chop.delete(i);
+    for (const i of col.chop) if (w.terrain[i] !== T.FOREST || inLot(col, i, w.W)) col.chop.delete(i); // Phase 36: a growing woodlot is let be
     for (const i of col.mine) if (w.terrain[i] !== T.ROCK && w.terrain[i] !== T.ORE) col.mine.delete(i);
     const woodWant = 220 + pop * 4, stoneWant = 200 + pop * 3;
     const exposed = i => { const x = i % w.W, y = (i / w.W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (w.inb(x + dx, y + dy) && !w.cblock[w.idx(x + dx, y + dy)]) return true; } return false; };
@@ -519,7 +520,7 @@ export class Planner {
     col.fishing = col.fishing || new Set();
     for (const i of col.fishing) if (!isFishingSpot(w, i)) col.fishing.delete(i);
     if (col.fishing.size < 12) scan(i => isFishingSpot(w, i) && g.rng.chance(0.5), 12, col.fishing, 2);
-    if (res.wood < woodWant) scan(i => w.terrain[i] === T.FOREST, Math.min(50, 6 + workers * 0.5), col.chop, R + 2);
+    if (res.wood < woodWant) scan(i => w.terrain[i] === T.FOREST && !inLot(col, i, w.W), Math.min(50, 6 + workers * 0.5), col.chop, R + 2);
     const ringBand = i => { const d = rIn(col, i % w.W, (i / w.W) | 0); return d < R - 1 || d > R + 3; };
     if (res.stone < stoneWant) scan(i => w.terrain[i] === T.ROCK && ringBand(i) && exposed(i), Math.min(30, 3 + workers * 0.25), col.mine, 4);
     const smithy = g.owned().some(b => b.def.craft);

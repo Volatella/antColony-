@@ -5,7 +5,7 @@ import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
 import { bodyById, graveSpot, bury } from './dread.js';
-import { dugOut, millFor } from './beyond.js';
+import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
@@ -632,7 +632,7 @@ function runTask(g, c) {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
       const want = t.type === 'chop' ? T.FOREST : null;
       const ter = w.terrain[t.i];
-      if ((t.type === 'chop' && ter !== T.FOREST) || (t.type === 'mine' && ter !== T.ROCK && ter !== T.ORE)) { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return endTask(g, c); }
+      if ((t.type === 'chop' && (ter !== T.FOREST || lotTile(g, t.i))) || (t.type === 'mine' && ter !== T.ROCK && ter !== T.ORE)) { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return endTask(g, c); }
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key);
         if (r === 'fail') { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return markUnreachable(g, c, t.key); }

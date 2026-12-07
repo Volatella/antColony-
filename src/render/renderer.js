@@ -302,6 +302,15 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    for (const col of g.colonies) for (const l of col.lots || []) { // Phase 36: saplings in a woodlot still growing
+      if (l.grown || l.x < v.x0 - 4 || l.x > v.x1 + 4 || l.y < v.y0 - 4 || l.y > v.y1 + 4) continue;
+      for (const i of l.tiles) {
+        if (g.world.terrain[i] === T.FOREST) continue;
+        const x = i % g.world.W, y = (i / g.world.W) | 0;
+        ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x + 0.47, y + 0.45, 0.06, 0.3);
+        ctx.fillStyle = '#3f8a3a'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.42, 0.17, 0, 7); ctx.fill();
+      }
+    }
     for (const h of g.flocks || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawFlock(ctx, h, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);

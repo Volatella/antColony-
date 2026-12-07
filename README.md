@@ -62,6 +62,8 @@ No dependencies, no install. Plain JavaScript and Canvas.
   there yield more, and new fields gather round it.
 - **Flocks**: towns keep sheep in a fold out on the grass; a shepherd takes them out by day and pens them at
   night, and hungry wolves come for them.
+- **Woodlots**: a town that has cut down every tree within an easy walk plants saplings beyond its walls, and in
+  a season they are a young wood.
 - **Invaders** follow a flow field toward the town's seat, weighing a detour against bashing through a wall, trample crops,
   shoot defenders off towers, and break and flee when their warband is shattered.
 - **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through

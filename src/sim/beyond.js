@@ -66,7 +66,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {
@@ -188,6 +188,57 @@ function folds(g, planner, col, all) {
   return true;
 }
 
+// Phase 36: woodlots. Forest only creeps back from forest, so an old town ends ringed by bare land and its
+// woodcutters walk further every year. When little wood stands within an easy walk, the town plants saplings on a
+// patch of open grass beyond the walls (col.lots: { x, y, tiles, day, grown }); landDaily grows them, tile by tile,
+// into young forest over a season, and the woodcutters have trees near home again.
+function woodlot(g, col) {
+  const w = g.world, pop = g.popOf(col), R = col.ringR;
+  if (pop < 30 || g.day - (col.lastLot ?? -99) < 12 || g.seasonIdx === 3 || (col.lots || []).some(l => !l.grown)) return false;
+  let wood = 0; const span = R + 20;
+  for (let y = col.cy - span; y <= col.cy + span; y += 2) for (let x = col.cx - span; x <= col.cx + span; x += 2) if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST && rIn(col, x, y) < R + 20) wood++;
+  if (wood >= 30) return false;
+  const open = i => { const t = w.terrain[i]; return (t === T.GRASS || t === T.FERTILE || t === T.DIRT) && !w.bgrid[i] && !(col.streets && col.streets.has(i)) && (!w.foot || w.foot[i] < 20); };
+  let best = null, bs = 0;
+  for (let k = 0; k < 30; k++) {
+    const a = g.rng.range(0, Math.PI * 2), r = R + g.rng.range(12, 20);
+    const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+    if (!w.inb(x, y) || rIn(col, x, y) < R + 10) continue;
+    let ok = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) <= 3.2 && w.inb(x + dx, y + dy) && open(w.idx(x + dx, y + dy))) ok++;
+    if (ok > bs && ok >= 22) { bs = ok; best = { x, y }; }
+  }
+  if (!best) return false;
+  const tiles = [];
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = best.x + dx, y = best.y + dy; if (Math.hypot(dx, dy) <= 3.2 && w.inb(x, y) && open(w.idx(x, y))) tiles.push(w.idx(x, y)); }
+  (col.lots || (col.lots = [])).push({ x: best.x, y: best.y, tiles, day: g.day, grown: false });
+  col.lastLot = g.day; col.res.wood = Math.max(0, col.res.wood - 10);
+  g.say(`The woodcutters of ${col.name} walk half a morning to find a standing tree now. The town plants a woodlot of saplings out to the ${DIRS[bin(best.x - col.cx, best.y - col.cy)]}.`, 'story', { x: best.x, y: best.y });
+  return true;
+}
+// colonist.js: no one fells a sapling in anyone's woodlot
+export function lotTile(g, i) { for (const col of g.colonies) if (col.lots && inLot(col, i, g.world.W)) return true; return false; }
+// planner.js: a tile of a woodlot still growing (no fields on it)
+export function inLot(col, i, W) {
+  if (!col.lots) return false;
+  const x = i % W, y = (i / W) | 0;
+  for (const l of col.lots) if (!l.grown && Math.abs(x - l.x) <= 3 && Math.abs(y - l.y) <= 3 && l.tiles.includes(i)) return true;
+  return false;
+}
+function growLots(g) {
+  const w = g.world;
+  for (const col of g.colonies) for (const l of col.lots || []) {
+    if (l.grown) continue;
+    let left = 0;
+    l.tiles = l.tiles.filter(i => { const t = w.terrain[i]; return t === T.FOREST || ((t === T.GRASS || t === T.FERTILE || t === T.DIRT) && !w.bgrid[i]); }); // built over or burnt: lost
+    for (const i of l.tiles) {
+      if (w.terrain[i] === T.FOREST) continue;
+      if (g.seasonIdx !== 3 && g.rng.chance(0.09)) w.setTerrain(i, T.FOREST, 10); else left++;
+    }
+    if (left <= l.tiles.length * 0.1) { l.grown = true; if (l.tiles.length && col.alive) g.say(`The woodlot ${col.name} planted has grown into a young wood.`, 'info', { x: l.x, y: l.y }); }
+  }
+}
+
 // colonist.js harvest: a standing mill of the farm's town near enough to grind it
 export function millFor(g, b) {
   let best = null, bd = MILL_R;
@@ -305,6 +356,7 @@ function innWanderers(g) {
 
 // ---------------------------------------------------------------- the land remembers
 function landDaily(g) {
+  growLots(g);
   const w = g.world;
   innWanderers(g);
   // ruins crumble, and the woods take them

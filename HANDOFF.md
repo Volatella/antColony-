@@ -1011,5 +1011,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Renderer: white sheep with dark faces (`drawFlock`), a hurdle pen, white dots on the minimap. Inspector on
     a fold: flock size, shepherd, how many taken.
 
+- [x] **Phase 36: woodlots** (an old town ends ringed by bare land; it plants trees again).
+  - beyond.js `woodlot` (in the beyondDaily chain): a town of 30+, not in winter, 12+ days since its last, no lot
+    still growing, with fewer than 30 forest samples (every 2nd tile) within R + 20: plants a round patch (r 3.2,
+    22+ open tiles) of grass/dirt 12–20 tiles past the wall, off streets and worn paths. `col.lots = [{ x, y, tiles,
+    day, grown }]`; costs 10 wood.
+  - landDaily `growLots`: each sapling tile turns to forest (amount 10) at 9% a day outside winter; tiles built over
+    or burnt drop out; grown at 90%. Chronicle at both ends.
+  - Saplings are left alone: `inLot` keeps fields (planFarms) and buildings (fits) off a growing lot and its trees out
+    of `col.chop` (planGathering, fits); `lotTile` stops a chop task on any town's lot (colonist.js).
+  - Renderer: little saplings on lot tiles not yet forest.
+
 ## Known gaps / ideas backlog
 
