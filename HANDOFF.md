@@ -1022,12 +1022,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     of `col.chop` (planGathering, fits); `lotTile` stops a chop task on any town's lot (colonist.js).
   - Renderer: little saplings on lot tiles not yet forest.
 
+- [x] **Phase 37: the flock and the mill reach the square; raiders take sheep**
+  - flock.js: every 30 ticks a flock checks for an enemy within 3 tiles. If one is there, the flock bolts (flee 160
+    ticks) and 50% of the time loses a sheep (`f.stolen`). One chronicle line per raid: raiders drive sheep off, beasts
+    drag them down, the dead leave them torn. A flock driven off to the last sheep counts as lost (`col.flockLost`).
+  - market.js `stallKinds`: a standing mill adds a second baker; a fold adds a wool-merchant (new stall `wool`).
+
 ## Known gaps / ideas backlog
 
-- Raiders and flocks: a passing warband drives off sheep (the flock is loot), and a burnt fold's sheep turn up
-  later in another town's fold.
-- Mills and the market: a mill sells flour at the square (a baker's stall follows a mill); a mill on a river
-  shared by two towns is a reason to quarrel (feud.js) or to marry.
+- A burnt fold's sheep turn up later in another town's fold; stolen sheep go to the raiders' lair.
+- A mill on a river shared by two towns is a reason to quarrel (feud.js) or to marry.
 - Woodlots age into named woods (places.js), and the dark (dread.js) creeps into a wood once it is old.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
   own from its first year.
