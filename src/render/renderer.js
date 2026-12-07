@@ -862,6 +862,7 @@ export class Renderer {
 
   drawEnemy(ctx, e, z, ui) {
     const x = e.x + 0.5, y = e.y + 0.5, d = e.def, lw = 1 / z;
+    if ((e.mounted || e.stolen) && z >= 7) this.drawHorse(ctx, x, y + 0.22, e.id % 2 ? -1 : 1, '#3e2c1e', Math.sin(this.g.tick * 0.35 + e.id) * 0.06, false, lw); // Phase 59: a rider
     if (e.type === 'wyrm') { this.drawWyrm(ctx, x, y, z, e.vx || (this.g.tick % 400 < 200 ? 1 : -1), e.id); if (e.hp < e.maxHp) this.hpBar(ctx, x, y - 2.2, e.hp / e.maxHp); if (ui && ui.selected === e) { ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.stroke(); } return; }
     if (e.burrowed) { // a moving mound of earth
       ctx.fillStyle = 'rgba(90,64,40,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, 0.42, 0.26, 0, 0, 7); ctx.fill();

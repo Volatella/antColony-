@@ -324,7 +324,7 @@ function nearestStructure(g, e, r) {
 
 function speedOf(g, e) {
   const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
-  return e.def.speed / w.moveCost(i) * g.weather.get('move') * (e.slowUntil > g.tick ? 0.5 : 1);
+  return e.def.speed / w.moveCost(i) * g.weather.get('move') * (e.slowUntil > g.tick ? 0.5 : 1) * (e.mounted || e.stolen ? 1.4 : 1);
 }
 
 function moveTo(g, e, tx, ty) {

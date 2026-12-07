@@ -1297,6 +1297,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Drawn as a wool-brown band on the body in autumn and winter; town panel "Wool" row.
 - Seeds 4/9/21 at day 70: 36-91 cloaked at peak. A/B at day 50 over 32 seeds: alive 195.6 vs 196.4 (no change).
 
+## Phase 59: horse thieves
+
+- `horse.js` `thieves` (every 20 ticks): a clan raider, archer or fire archer marching on a town comes within 10
+  of its paddock: a 12% chance per check that he cuts out a horse (`col.horses--`, `clan.horses++`,
+  `clan.horseFrom`) and rides off (`e.stolen`, fleeing). The first theft in a raid is announced.
+- `mountRaiders` (director.js, after a clan host spawns): as many of its raiders, archers and fire archers as the
+  clan has horses (up to 12) ride (`e.mounted`): ×1.4 speed in `speedOf`, drawn on a horse. The first mounted host
+  of a clan is announced. Clan horses foal in spring (6% a day with 2+, up to 20) and are lost when it shatters.
+- `riderFell` (game.js `killUnit`): a dead rider costs his clan the horse, and 45% of the time the town he
+  marched on catches it (`col.horses++`).
+- Seeds 9 and 21: a clan raids a paddock, comes back three days later with 5-7 riders, and the towns catch the
+  loose horses. A/B at day 50 over 32 seeds: alive 199.7 vs 195.6 (no harm).
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
