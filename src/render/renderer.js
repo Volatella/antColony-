@@ -302,6 +302,7 @@ export class Renderer {
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    for (const h of g.flocks || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawFlock(ctx, h, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
@@ -451,6 +452,14 @@ export class Renderer {
         ctx.fillStyle = '#6d6d6d'; for (let k = 0; k < 5; k++) { ctx.fillRect(x + 0.2 + k * 0.56, y + 0.2, 0.3, 0.3); ctx.fillRect(x + 0.2 + k * 0.56, y + 2.5, 0.3, 0.3); }
         ctx.fillStyle = '#a8a8a8'; ctx.fillRect(x + 0.9, y + 0.9, 1.2, 1.2);
         ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 1.5); ctx.lineTo(x + 1.5, y - 0.6); ctx.stroke();
+        break;
+      }
+      case 'fold': { // a hurdle pen round trodden ground, a lean-to in one corner
+        ctx.fillStyle = '#7d6a48'; ctx.fillRect(x + 0.08, y + 0.08, w - 0.16, h - 0.16);
+        ctx.strokeStyle = '#a5844f'; ctx.lineWidth = lw * 2; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
+        ctx.fillStyle = '#5e4a30'; for (let k = 0; k <= 4; k++) { ctx.fillRect(x + 0.06 + k * (w - 0.2) / 4, y + 0.04, 0.08, 0.16); ctx.fillRect(x + 0.06 + k * (w - 0.2) / 4, y + h - 0.2, 0.08, 0.16); }
+        ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x + 0.2, y + 0.2, 0.75, 0.55);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.2, y + 0.62, 0.75, 0.13);
         break;
       }
       case 'longhall': { // the founders' hall: a long timber house under a steep thatch, smoke from the roof-hole
@@ -613,6 +622,20 @@ export class Renderer {
   }
 
   // Phase 16: a herd of deer, each animal at a fixed spot in the group, grazing heads down when resting
+  drawFlock(ctx, h, z) { // Phase 35: a town's sheep, woolly white with dark faces
+    const t = this.g.tick, still = h.rest > t, spread = h.flee > t ? 1.5 : still ? 1.2 : 0.9;
+    for (let k = 0; k < h.n; k++) {
+      const a = k * 2.399 + h.id, r = Math.sqrt(k + 0.5) * 0.45 * spread;
+      const x = h.x + 0.5 + Math.cos(a) * r, y = h.y + 0.5 + Math.sin(a) * r * 0.8;
+      if (z < 6) { ctx.fillStyle = '#eeeae0'; ctx.fillRect(x - 0.22, y - 0.18, 0.44, 0.36); continue; }
+      const dir = h.nx >= h.x ? 1 : -1, bob = still ? Math.sin(t * 0.04 + k) * 0.03 : 0;
+      ctx.fillStyle = '#efeadc'; ctx.beginPath(); ctx.ellipse(x, y, 0.24, 0.17, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2e2a26'; ctx.beginPath(); ctx.arc(x + dir * 0.24, y - 0.04 + bob, 0.08, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#2e2a26'; ctx.lineWidth = 0.035;
+      ctx.beginPath(); ctx.moveTo(x - 0.12, y + 0.12); ctx.lineTo(x - 0.12, y + 0.25); ctx.moveTo(x + 0.12, y + 0.12); ctx.lineTo(x + 0.12, y + 0.25); ctx.stroke();
+    }
+  }
+
   drawHerd(ctx, h, z) {
     const t = this.g.tick, still = h.rest > t, spread = h.flee > t ? 1.6 : still ? 1.3 : 1;
     for (let k = 0; k < h.n; k++) {
@@ -1055,6 +1078,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
+    mc.fillStyle = '#eeeae0'; for (const h of g.flocks || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     if (g.wyrm && g.wyrm.state !== 'raid') { mc.fillStyle = '#ff7a30'; mc.fillRect((g.wyrm.x | 0) - 2, (g.wyrm.y | 0) - 2, 5, 5); }
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
     m.imageSmoothingEnabled = false;

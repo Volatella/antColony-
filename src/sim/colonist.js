@@ -16,6 +16,7 @@ import { pilgrimage, pilgrimDone } from './places.js';
 import { outlawed } from './outlaw.js';
 import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
+import { shepherdTask, flockById } from './flock.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -286,6 +287,7 @@ function chooseTask(g, c) {
   if (c.fairDay && c.fairDay !== g.day) c.fairDay = 0;
   { const P = pilgrimage(g, col); if (P && c.pilDay !== g.day && c.age < 65 && c.hp > c.maxHp * 0.6 && g.rng.chance(c.role === 'soldier' ? 0.03 : 0.08)) { c.pilDay = g.day; return setTask(g, c, { type: 'pilgrim', place: P.id }); } }
   { const o = pickOuting(g, c, col); if (o) return setTask(g, c, o); } // free time beyond the walls (outings.js)
+  { const s = shepherdTask(g, c, col); if (s) return setTask(g, c, s); } // out with the flock (flock.js)
   if (c.role === 'soldier') {
     // peacetime duties
     const r = g.rng.next();
@@ -504,7 +506,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -986,6 +988,21 @@ function runTask(g, c) {
       if (c.inside) leaveBuilding(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'out' + t.tx + ',' + t.ty); if (r === 'arrived') { t.stage = 'stay'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
       if (++t.k > t.stay) { outingDone(g, c, t); endTask(g, c); }
+      return;
+    }
+    case 'shepherd': { // Phase 35: out on the grass with the town's flock (flock.js)
+      const F = flockById(g, t.fid);
+      if (!F || F.shep !== c.id || col.alert || g.isNight() || t.t > 1400) return endTask(g, c);
+      if (c.inside) leaveBuilding(g, c);
+      const fx = Math.round(F.x), fy = Math.round(F.y);
+      if (t.stage === 'go' || Math.hypot(fx - (t.fx ?? fx), fy - (t.fy ?? fy)) > 5) {
+        if (t.stage !== 'go') { t.stage = 'go'; c.path = null; }
+        t.fx = fx; t.fy = fy;
+        const r = goTo(g, c, rectAt(fx, fy, 2), 'flk' + fx + ',' + fy);
+        if (r === 'arrived') t.stage = 'watch'; else if (r === 'fail') return endTask(g, c);
+        return;
+      }
+      c.skills.plants = Math.min(20, c.skills.plants + 0.0005);
       return;
     }
     case 'pilgrim': { // Phase 23: a walk out to a place that is remembered (places.js)

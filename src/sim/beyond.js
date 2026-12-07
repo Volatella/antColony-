@@ -66,7 +66,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || mills(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {
@@ -161,6 +161,33 @@ function millFits(g, col, x, y) {
   }
   return open >= 3;
 }
+// Phase 35: a sheepfold out on open grass (flock.js keeps the flock). One for a town of 20, another for each 80
+// more souls; never among the fields, and well out of the way of the next ring of walls.
+function folds(g, planner, col, all) {
+  const w = g.world, pop = g.popOf(col);
+  if (pop < 20 || col.res.wood < 50 || (col.res.food || 0) < 60 || g.day - (col.lastFold ?? -99) < 6) return false;
+  const fs = all.filter(b => b.type === 'fold');
+  if (fs.some(b => !b.built) || fs.length >= 1 + Math.floor((pop - 20) / 80)) return false;
+  let best = null, bs = 0;
+  for (let k = 0; k < 24; k++) {
+    const a = g.rng.range(0, Math.PI * 2), r = col.ringR + g.rng.range(10, 20);
+    const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+    if (!w.inb(x, y)) continue;
+    let grass = 0, crop = 0;
+    for (let dy = -7; dy <= 7; dy += 2) for (let dx = -7; dx <= 7; dx += 2) {
+      const xx = x + dx, yy = y + dy; if (!w.inb(xx, yy)) continue;
+      const i = w.idx(xx, yy), t = w.terrain[i], b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+      if (b && b.crop) crop++; else if (!b && (t === T.GRASS || t === T.FERTILE)) grass++;
+    }
+    const sc = grass - crop * 3;
+    if (sc > bs && grass >= 30 && planner.fits('fold', x, y, 1e9, col.ringR + 8)) { bs = sc; best = { x, y }; }
+  }
+  if (!best) return false;
+  g.addBuilding('fold', best.x, best.y, false);
+  col.lastFold = g.day;
+  return true;
+}
+
 // colonist.js harvest: a standing mill of the farm's town near enough to grind it
 export function millFor(g, b) {
   let best = null, bd = MILL_R;

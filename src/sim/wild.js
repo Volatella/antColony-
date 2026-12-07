@@ -67,7 +67,7 @@ export function isFishingSpot(w, i) {
 }
 export function fished(w, i) { const f = w.fish || (w.fish = new Uint8Array(w.N)); if (f[i] < 255) f[i]++; }
 
-export function herdById(g, id) { return (g.herds || []).find(h => h.id === id) || null; }
+export function herdById(g, id) { return (g.herds || []).find(h => h.id === id) || (g.flocks || []).find(h => h.id === id) || null; } // Phase 35: wolves hunt flocks too (flock.js)
 
 // a hunter (or anyone) startles the herd: it bolts away from them
 export function startle(g, h, x, y) { h.flee = g.tick + 160; h.fx = x; h.fy = y; h.rest = 0; h.best = 1e9; }
@@ -102,7 +102,7 @@ export function updateWild(g) {
 
 // One step of a walker (herd or pack) toward (tx, ty): glide to the next tile, then pick the neighbour toward the
 // goal that is most trodden and furthest from towns, and wear it. Returns 'moving', 'stepped' or 'blocked'.
-function walk(g, a, tx, ty, sp, avoid, wearN) {
+export function walk(g, a, tx, ty, sp, avoid, wearN) {
   const w = g.world;
   const dx = a.nx - a.x, dy = a.ny - a.y, d = Math.hypot(dx, dy);
   if (d > sp) { a.x += dx / d * sp; a.y += dy / d * sp; return 'moving'; }
@@ -164,13 +164,19 @@ function updatePacks(g) {
     if (h && (h.n < 1 || Math.hypot(h.x - k.x, h.y - k.y) > 90)) { h = null; k.prey = 0; }
     if (!h && k.hunger >= 0.5 && g.tick % 20 === k.id % 20) {
       let bd = 120;
-      for (const o of g.herds) { const d = Math.hypot(o.x - k.x, o.y - k.y); if (o.n > 0 && d < bd && !(k.skip && k.skip.id === o.id && k.skip.until > g.tick)) { bd = d; h = o; } }
+      for (const o of g.flocks ? g.herds.concat(g.flocks) : g.herds) { const d = Math.hypot(o.x - k.x, o.y - k.y); if (o.n > 0 && d < bd && !(k.skip && k.skip.id === o.id && k.skip.until > g.tick)) { bd = d; h = o; } }
       if (h) { k.prey = h.id; k.chase = 0; k.best = 1e9; }
     }
     if (h) {
       const d = Math.hypot(h.x - k.x, h.y - k.y);
       if (d < 2) { // the kill (or a miss: the herd bolts and the chase goes on)
-        if (g.rng.chance(0.45 + k.n * 0.06)) { h.n--; k.hunger = 0; k.prey = 0; k.rest = g.tick + g.rng.int(400, 900); k.den = { x: Math.round(k.x), y: Math.round(k.y) }; }
+        const sh = h.fold && h.shep ? g.colonists.find(c => c.id === h.shep) : null; // a shepherd standing by
+        const guarded = sh && !sh.dead && Math.hypot(sh.x - h.x, sh.y - h.y) < 6;
+        const penned = h.fold && h.go === 'home' && h.rest > g.tick; // shut in the fold for the night
+        if (!penned && g.rng.chance((0.45 + k.n * 0.06) * (h.fold ? 0.7 : 1) * (guarded ? 0.5 : 1))) {
+          if (h.fold) { const col = g.colonies.find(c => c.id === h.col); if (col && g.rng.chance(0.5)) g.say(`Wolves take a sheep from the flock of ${col.name}${guarded ? ' under the shepherd\'s very eyes' : ''}.`, 'bad', { x: Math.round(h.x), y: Math.round(h.y) }); }
+          h.n--; if (h.fold && h.n <= 0) { const col = g.colonies.find(c => c.id === h.col); if (col) col.flockLost = g.day; }
+          k.hunger = 0; k.prey = 0; k.rest = g.tick + g.rng.int(400, 900); k.den = { x: Math.round(k.x), y: Math.round(k.y) }; }
         startle(g, h, k.x, k.y);
         continue;
       }
@@ -224,7 +230,7 @@ function dailyPacks(g) {
     if (k.hunger < 1.5 && (s === 0 || s === 1) && k.n < 8 && g.rng.chance(0.3)) k.n++;
     if (k.n >= 7 && packs.length < packsWanted(g) * 2 && g.rng.chance(0.3)) { const m = Math.floor(k.n / 2); if (addPack(g, m, k.den)) k.n -= m; }
     if (k.hunger >= 3) {
-      const game = g.herds.some(h => h.n > 1 && Math.hypot(h.x - k.x, h.y - k.y) < 120);
+      const game = g.herds.some(h => h.n > 1 && Math.hypot(h.x - k.x, h.y - k.y) < 120) || (g.flocks || []).some(h => h.n > 1 && Math.hypot(h.x - k.x, h.y - k.y) < 120);
       if (!game && g.day > 6 && g.rng.chance(0.5) && packRaid(g, k)) { k.n = 0; continue; }
       if (g.rng.chance(0.35)) k.n--;
     }

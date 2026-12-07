@@ -21,6 +21,7 @@ import { rIn } from './shape.js';
 import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
+import { updateFlocks } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
@@ -493,6 +494,7 @@ export class Game {
     updateEnvoys(this);
     updateCards(this);
     updateWild(this);
+    updateFlocks(this);
     updateDread(this);
     updateBeyond(this);
     updateQuests(this);
