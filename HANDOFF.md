@@ -1203,6 +1203,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - A fallen town's orchard can be claimed by a neighbour (`CLAIM`), or crumbles with the rest of the ruin.
 - The building panel shows whether the trees bear yet.
 
+## Phase 53: captives
+
+- `captive.js` `takeCaptive` (game.js `updateRaids`, when a clan host breaks): of its members under half hp within
+  ringR+14 (no bosses, siege engines, beasts or undead), a 40% chance the town takes the weakest captive (`e.gone`;
+  at most 3 held). `col.captives` [{ id, name, clan, day }].
+- `captivesDaily` (tick 42 of the day, inside each town's context): a captive eats 1 food a day. From day 2 the clan
+  may ransom them (chance by temper: proud 45%, cunning 30%, greedy 22%, bloodthirsty 12% a day; 30-70 food and
+  4-14 iron, grudge -12). 3% a day they escape. A town at dread 60+ may hang them (6%/day; the clan's grudge +30,
+  kind folk are troubled). With the clan broken (after 5 days) or no ransom by day 16, 20% a day they swear to the
+  town: a new colonist with combat 9+, `c.wasRaider` = the clan's name (colonist panel: "Once").
+- The town panel lists captives and how long they've been held.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
