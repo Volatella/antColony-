@@ -1284,6 +1284,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Effects: caravans from a town with 2+ horses move ×1.35 (`v.speed`, which settlements.js already read but nothing
   set); its hunters and those riding to visit kin move ×1.5 (`rides(col, c)` in `goTo`) and are drawn on horseback.
 - Drawn: wild bands and paddocks (`drawHorses`/`drawHorse`), minimap dots; town panel "Horses" row.
+- A/B at day 50: seeds 15-30 alive 211.3 vs 190.9, seeds 31-46 181.4 vs 190.4 (32 seeds: 196.4 vs 190.7, no harm).
 
 ## Known gaps / ideas backlog
 
