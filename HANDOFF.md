@@ -805,7 +805,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     (trade = highest of build/plants/mining/craft): that skill starts at parent × 0.55 + 2 if the parent had ≥ 6.
     `c.trained` marks it; the chronicle tells of it now and then (50% for a master parent, 12% otherwise).
   - **Masters**: skill ≥ 14 (craft ≥ 17, since scholars sharpen craft at the library) sets `c.master`; a house note,
-    sometimes a chronicle line. The inspector shows "Master mason, of the Masons' Guild (its head)".
+    sometimes a chronicle line. It does not fuse back into a neighbour for 60 days (`hamletDay`). The inspector shows "Master mason, of the Masons' Guild (its head)".
   - **House trades**: a house with ≥ 2 grown members (and at least half of them) sharing a trade at ≥ 10 is known for
     it (`H.trade`, shown in the house box: "a house of smiths").
   - **Guilds** `col.guilds[trade] = { since, head, strike, struck }`: ≥ 4 masters, pop ≥ 30, a hall to work in (a
@@ -970,10 +970,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 
 - [x] **Phase 33: a hamlet becomes a town** (no one sends settlers: the countryside fills up and makes its own).
   - settlements.js `hamletTown` (daily): a hamlet (growth.js) at least 4 days old, its centre 6+ tiles past the
-    wall, with 3+ built homes and 6+ folk living in them that are well outside the ring (rIn > R + 4), of a mother
+    wall, with 3+ built homes and 8+ folk living in them that are well outside the ring (rIn > R + 4), of a mother
     town of 50+ with no high alarm or rout: 25% a day. A longhall goes up near the hamlet; the folk (and their
     children) and the buildings out there change town; stores are shared by headcount (×0.8). Sworn (+25), deed,
-    chronicle line.
+    chronicle line. It does not fuse back into a neighbour for 60 days (`hamletDay`).
   - Hamlets grow more: a patch near a hamlet takes up to 7 farmsteads (3 elsewhere), and a spilling family has an
     even chance of going to live by a hamlet (`growth.js hamletHome`).
   - The wall leans away from hamlets (`pullOf` damps the ±3 directions toward each to 0.15): before, the ring that

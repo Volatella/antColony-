@@ -94,7 +94,7 @@ function hamletTown(g, cols) {
       const mine = [...g.buildings.values()].filter(b => b.col === col.id && !b.def.wall && !b.ring && Math.hypot(b.x - h.x, b.y - h.y) < 14 && rIn(col, b.x, b.y) > col.ringR + 4);
       const homes = mine.filter(b => b.built && HOME(b));
       const folk = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id && c.home && homes.some(b => b.id === c.home));
-      if (homes.length < 3 || folk.length < 6 || !g.rng.chance(0.25)) continue;
+      if (homes.length < 3 || folk.length < 8 || !g.rng.chance(0.25)) continue;
       const w = g.world;
       const i = w.nearest(Math.round(h.x), Math.round(h.y), j => g.footprintFree('longhall', (j % w.W) - 1, ((j / w.W) | 0) - 1), 9);
       if (i < 0) continue;
@@ -116,6 +116,7 @@ function hamletTown(g, cols) {
       });
       col.hamlets.splice(col.hamlets.indexOf(h), 1);
       addRelation(g, col, nc, 25);
+      nc.hamletDay = g.day; (col.metAt || (col.metAt = {}))[nc.id] = g.day; // their fields always touched; no fusing back for a season
       g.say(`${h.name} has outgrown being a hamlet of ${col.name}: ${folk.length} souls live out there now, too far from the walls to run to them. They raise a hall of their own, and ${h.name} is a town.`, 'story', { x, y });
       addDeed(g, col, `${h.name} grew from a hamlet of ${col.name} into a town in Year ${g.year}`);
       return; // one a day across the realm
@@ -531,7 +532,8 @@ function borders(g, cols) {
     const kin = a.lord === b.id || b.lord === a.id || (a.lord >= 0 && a.lord === b.lord);
     const friendly = !war && (kin || allied(g, a, b) || relation(g, a, b) >= 45);
     if (friendly) {
-      if (gap <= 3 && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) {
+      const young = [a, b].some(c => c.hamletDay != null && g.day - c.hamletDay < 60); // a hamlet just made a town wants to be one
+      if (gap <= 3 && !young && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) {
         const cap = g.capital;
         const [big, small] = a === cap ? [a, b] : b === cap ? [b, a] : alivePeople(g, a).length >= alivePeople(g, b).length ? [a, b] : [b, a];
         fuse(g, big, small);
