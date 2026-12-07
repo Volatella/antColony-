@@ -1089,6 +1089,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - The dark lifts when dread falls below 15, or when the town raises a chapel (the priest walks the wood with a bell).
 - `renderer.js` draws a dark wood with a shadow and a pale light or two among the trees.
 
+## Perf: flow field inner loop
+
+- `path.js` `buildFlow`: the cost of entering a tile (terrain cost and wall extra) is read once per settled tile,
+  not once per neighbour, and the bounds check runs only on map-edge tiles. The fields are byte-identical (checksum
+  over every live town's field on `big7.sav`); the whole game is about 4% faster on that save.
+- Tried and dropped: an indexed decrease-key heap, which gave no gain over the lazy-deletion heap.
+- `buildFlow` is still the largest single cost (about 16%): a full Dijkstra over about 90k tiles per rebuild, throttled
+  to every 60 ticks while the map keeps changing (about 96 changes per 900 ticks on that save). Cutting it further
+  means rebuilding less often or incrementally, which changes behaviour and needs an A/B check.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches

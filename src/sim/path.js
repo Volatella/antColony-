@@ -114,14 +114,15 @@ export class Pathfinder {
       if (k > dist[cur] || done[cur]) continue;
       done[cur] = 1; // settled: float32 rounding must not reopen it
       const cx = cur % W, cy = (cur - cx) / W;
+      const c1 = tc[ter[cur]], e1 = extra[cur]; // cost of moving from a neighbour into cur
+      const edge = cx === 0 || cy === 0 || cx === W - 1 || cy === H - 1;
       for (let d = 0; d < 8; d++) {
         const nx = cx + DX[d], ny = cy + DY[d];
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        if (edge && (nx < 0 || ny < 0 || nx >= W || ny >= H)) continue;
         const ni = ny * W + nx;
         if (!tp[ni] || done[ni]) continue;
         if (d >= 4) { const a = cy * W + nx, b2 = ny * W + cx; if (!tp[a] || !tp[b2] || hard[a] || hard[b2]) continue; }
-        // cost of moving from ni into cur
-        const nd = k + DC[d] * tc[ter[cur]] + extra[cur];
+        const nd = k + DC[d] * c1 + e1;
         if (nd < dist[ni]) { dist[ni] = nd; heap.push(ni, nd); }
       }
     }
