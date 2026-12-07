@@ -21,10 +21,10 @@ function vnoise(x, y) {
   const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
   return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2 - 1;
 }
-const FLAT = new Set(['farm', 'trap', 'camp']);
+const FLAT = new Set(['farm', 'trap', 'camp', 'orchard']);
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-const bodyVariant = b => b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : '';
+const bodyVariant = b => b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'orchard' ? (b.look || 'young') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
 
@@ -475,6 +475,22 @@ export class Renderer {
         ctx.fillStyle = '#5e4a30'; for (let k = 0; k <= 4; k++) { ctx.fillRect(x + 0.06 + k * (w - 0.2) / 4, y + 0.04, 0.08, 0.16); ctx.fillRect(x + 0.06 + k * (w - 0.2) / 4, y + h - 0.2, 0.08, 0.16); }
         ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x + 0.2, y + 0.2, 0.75, 0.55);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.2, y + 0.62, 0.75, 0.13);
+        break;
+      }
+      case 'orchard': { // Phase 52: three rows of fruit trees on mown grass; the look follows the season
+        ctx.fillStyle = 'rgba(120,150,80,0.35)'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+        const young = va === 'young', leaf = va === 'bare' ? null : va === 'frost' ? '#5d5a3c' : '#4f8a3a';
+        for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) {
+          const tx = x + 0.5 + k + (j % 2 ? 0.12 : -0.12), ty = y + 0.55 + j;
+          ctx.fillStyle = '#5e4128'; ctx.fillRect(tx - 0.04, ty, 0.08, young ? 0.2 : 0.3);
+          if (young) { ctx.fillStyle = '#6fa04a'; ctx.beginPath(); ctx.arc(tx, ty - 0.02, 0.13, 0, 7); ctx.fill(); continue; }
+          if (!leaf) { ctx.strokeStyle = '#5e4128'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - 0.18, ty - 0.25); ctx.moveTo(tx, ty); ctx.lineTo(tx + 0.18, ty - 0.22); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty - 0.3); ctx.stroke(); continue; }
+          ctx.fillStyle = leaf; ctx.beginPath(); ctx.arc(tx, ty - 0.1, 0.3, 0, 7); ctx.fill();
+          if (va === 'bloom' || va === 'fruit') {
+            ctx.fillStyle = va === 'bloom' ? '#f4d6e4' : '#c0392b';
+            for (let m = 0; m < 5; m++) { const a = m * 1.3 + j + k; ctx.beginPath(); ctx.arc(tx + Math.cos(a) * 0.17, ty - 0.1 + Math.sin(a) * 0.15, va === 'bloom' ? 0.06 : 0.05, 0, 7); ctx.fill(); }
+          }
+        }
         break;
       }
       case 'longhall': { // the founders' hall: a long timber house under a steep thatch, smoke from the roof-hole

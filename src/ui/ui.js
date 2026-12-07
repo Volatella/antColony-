@@ -492,6 +492,7 @@ export class UI {
         ${b.def.trap ? `<span>Status</span><span>${b.hp > 1 ? 'armed' : 'sprung — awaiting repair'}</span>` : ''}
         ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
         ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
+        ${b.type === 'orchard' && b.built ? `<span>Trees</span><span>${b.planted === undefined || g.day - b.planted < 24 ? `saplings: they bear from day ${(b.planted ?? g.day) + 24}` : b.frostYear === g.year ? 'the blossom was lost to frost this year' : 'bearing: apples come in each autumn'}</span>` : ''}
         ${b.type === 'fold' ? (() => { const f = (g.flocks || []).find(o => o.fold === b.id); const sh = f && f.shep ? g.colonists.find(c => c.id === f.shep) : null; return f ? `<span>Flock</span><span>${f.n} sheep${sh ? ` · shepherd ${sh.name}` : ''}${f.dogs ? ` · ${f.dogs} dog${f.dogs > 1 ? 's' : ''}` : ''}${f.taken ? ` · ${f.taken} taken for the table` : ''}</span>` : `<span>Flock</span><span>${b.built ? 'none yet: the town will buy ewes when it can spare 40 food' : 'none yet'}</span>`; })() : ''}
         ${b.type === 'mill' ? `<span>Ground</span><span>${b.ground || 0} measures of grain from the fields round about (+30% at harvest)</span>` : ''}
         ${b.type === 'inn' ? `<span>Guests</span><span>${b.guests || 0} caravans have rested here</span>` : ''}

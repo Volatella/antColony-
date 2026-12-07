@@ -1189,6 +1189,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   the next flock bought or rounded up takes them (`takeDogs`).
 - Drawn as brown dogs circling the flock; the fold panel lists them.
 
+## Phase 52: orchards
+
+- `orchard.js` `orchards` (last in `beyondDaily`'s chain): a town at least a year old with 40+ souls and 40 wood plants
+  an orchard (3x3, `defs.js` `orchard`) on fertile/grass ground ringR+9..18 out; one more per 120 souls past 40,
+  10 days apart, never in winter.
+- `orchardDaily` (from `landDaily`): sets `b.planted` when built; saplings for 24 days. Each spring a 15% chance of a
+  late frost (`frostYear`): no fruit that year; otherwise a blossom line and a +3 thought for the town. Each autumn
+  day a bearing orchard gives 7 food (about 42 a year), with one picking line. `b.look` drives the drawing (the
+  renderer's body cache keys on it: young / bloom / frost / leaf / fruit / bare).
+- A fallen town's orchard can be claimed by a neighbour (`CLAIM`), or crumbles with the rest of the ruin.
+- The building panel shows whether the trees bear yet.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
