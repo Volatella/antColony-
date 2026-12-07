@@ -1,5 +1,6 @@
 import { T, DAY_TICKS, BUILDINGS, TERRAIN } from './defs.js';
 import { rIn } from './shape.js';
+import { namePlace } from './places.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
 // what people already do calls for it, and the land itself slowly records what happened on it.
@@ -211,7 +212,9 @@ function woodlot(g, col) {
   if (!best) return false;
   const tiles = [];
   for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = best.x + dx, y = best.y + dy; if (Math.hypot(dx, dy) <= 3.2 && w.inb(x, y) && open(w.idx(x, y))) tiles.push(w.idx(x, y)); }
-  (col.lots || (col.lots = [])).push({ x: best.x, y: best.y, tiles, day: g.day, grown: false });
+  const folk = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id && c.age >= 16);
+  const by = folk.length ? g.rng.pick(folk).name : null; // whoever set the first sapling
+  (col.lots || (col.lots = [])).push({ x: best.x, y: best.y, tiles, day: g.day, grown: false, by });
   col.lastLot = g.day; col.res.wood = Math.max(0, col.res.wood - 10);
   g.say(`The woodcutters of ${col.name} walk half a morning to find a standing tree now. The town plants a woodlot of saplings out to the ${DIRS[bin(best.x - col.cx, best.y - col.cy)]}.`, 'story', { x: best.x, y: best.y });
   return true;
@@ -228,7 +231,18 @@ export function inLot(col, i, W) {
 function growLots(g) {
   const w = g.world;
   for (const col of g.colonies) for (const l of col.lots || []) {
-    if (l.grown) continue;
+    // Phase 38: a wood that has stood a year takes a name and goes on the map (places.js)
+    if (l.grown && !l.named && g.day - l.day >= 24 && col.alive) {
+      l.named = true;
+      const first = l.by ? l.by.split(' ')[0] : null;
+      const name = first && g.rng.chance(0.6) ? `${first}'s ${g.rng.pick(['Wood', 'Planting', 'Copse', 'Grove'])}` : g.rng.pick([`${col.name} Wood`, 'the Planted Wood', 'Newwood', 'the Young Wood']);
+      const P = namePlace(g, l.x, l.y, 'wood', name, `${col.name} planted it in Year ${Math.max(1, g.year - 1)}${l.by ? `; ${l.by} set the first sapling` : ''}`);
+      if (P) g.say(`A year on, the wood ${col.name} planted is a place in its own right. Folk call it ${P.name}.`, 'info', { x: P.x, y: P.y });
+    }
+    if (l.grown) { // coppiced: what the woodcutters fell grows back from the stools
+      if (g.seasonIdx !== 3 && col.alive) for (const i of l.tiles) { const t = w.terrain[i]; if ((t === T.GRASS || t === T.DIRT || t === T.FERTILE) && !w.bgrid[i] && g.rng.chance(0.05)) w.setTerrain(i, T.FOREST, 10); }
+      continue;
+    }
     let left = 0;
     l.tiles = l.tiles.filter(i => { const t = w.terrain[i]; return t === T.FOREST || ((t === T.GRASS || t === T.FERTILE || t === T.DIRT) && !w.bgrid[i]); }); // built over or burnt: lost
     for (const i of l.tiles) {

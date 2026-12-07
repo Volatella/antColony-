@@ -1028,11 +1028,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     drag them down, the dead leave them torn. A flock driven off to the last sheep counts as lost (`col.flockLost`).
   - market.js `stallKinds`: a standing mill adds a second baker; a fold adds a wool-merchant (new stall `wool`).
 
+- [x] **Phase 38: woods remember who planted them; coppicing**
+  - A woodlot remembers who set the first sapling (`l.by`, a random grown townsman). A grown lot 24+ days (a year)
+    after planting becomes a named place (places.js `namePlace`, kind `wood`): "Gorm's Wood", "the Planted Wood"…
+    with a chronicle line. The renderer draws no cairn for a wood, only its name.
+  - Coppicing: a grown lot's felled tiles grow back (5%/day outside winter), so it keeps feeding the woodcutters.
+    Under heavy cutting it stays thin, and the town plants another when wood near home runs short again.
+
 ## Known gaps / ideas backlog
 
 - A burnt fold's sheep turn up later in another town's fold; stolen sheep go to the raiders' lair.
 - A mill on a river shared by two towns is a reason to quarrel (feud.js) or to marry.
-- Woodlots age into named woods (places.js), and the dark (dread.js) creeps into a wood once it is old.
+- The dark (dread.js) creeps into a planted wood once it is old; outlaws (outlaw.js) may camp in one.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
   own from its first year.
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
