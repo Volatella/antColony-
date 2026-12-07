@@ -40,10 +40,12 @@ export function updateFlocks(g) {
     const col = g.colonies.find(c => c.id === f.col);
     // Phase 37: raiders who come on a flock drive sheep off with them
     if (g.tick % 30 === f.id % 30 && f.n > 0) {
-      const e = g.nearestEnemy(f.x, f.y, 3, e => !e.fleeing);
+      const e = g.nearestEnemy(f.x, f.y, f.dogs ? 5 : 3, e => !e.fleeing); // Phase 51: dogs smell them coming further off
       if (e) {
+        if (f.dogs && col && f.barkSaid !== e.raid) { f.barkSaid = e.raid; g.say(`The dogs at the fold of ${col.name} set up a barking; the flock bolts before ${e.def.undead ? 'the dead' : 'the raiders'} are on it.`, 'warn', { x: Math.round(f.x), y: Math.round(f.y) }); }
         f.flee = g.tick + 160; f.fx = e.x; f.fy = e.y; f.rest = 0; f.best = 1e9;
-        if (g.rng.chance(0.5)) {
+        if (g.rng.chance(f.dogs ? 0.3 : 0.5)) {
+          if (f.dogs && g.rng.chance(0.12)) { f.dogs--; if (col) g.say(`A dog of the ${col.name} fold dies standing over the sheep.`, 'bad', { x: Math.round(f.x), y: Math.round(f.y) }); }
           f.n--; f.stolen = (f.stolen || 0) + 1;
           if (col && f.raidSaid !== e.raid) { f.raidSaid = e.raid; g.say(e.def.undead ? `The dead come on the flock of ${col.name}; sheep are found torn and cold.` : /wolf|bear|wyvern|wyrm|troll|horror/.test(e.type) ? `Beasts fall on the flock of ${col.name} and drag sheep down.` : `Raiders fall on the flock of ${col.name} and drive sheep off before them.`, 'bad', { x: Math.round(f.x), y: Math.round(f.y) }); }
           // Phase 42: things out of a lair drag the sheep back to it (quests.js), and a lair with mutton in it is in less hurry to come again
@@ -90,13 +92,13 @@ function dailyFlocks(g) {
     const wildS = (g.herds || []).find(h => h.sheep && h.n >= 2 && Math.hypot(h.x - b.x, h.y - b.y) < 45);
     if (wildS) {
       const n = Math.min(wildS.n, 8); wildS.n -= n;
-      flocks.push({ id: g.nextId++, col: col.id, fold: b.id, x: gt.x, y: gt.y, nx: gt.x, ny: gt.y, n, go: null, rest: 0, flee: 0, best: 1e9, stuck: 0, shep: 0 });
+      flocks.push({ id: g.nextId++, col: col.id, fold: b.id, x: gt.x, y: gt.y, nx: gt.x, ny: gt.y, n, go: null, rest: 0, flee: 0, best: 1e9, stuck: 0, shep: 0, dogs: takeDogs(col) });
       g.say(`Shepherds of ${col.name} round up ${n} sheep gone wild in the hills and drive them into the fold.`, 'info', { x: b.x, y: b.y });
       continue;
     }
     if ((col.res.food || 0) < 40 || g.day - (col.flockLost ?? -99) < 10) continue; // after losing one, they wait a while
     col.res.food -= 20;
-    flocks.push({ id: g.nextId++, col: col.id, fold: b.id, x: gt.x, y: gt.y, nx: gt.x, ny: gt.y, n: 4, go: null, rest: 0, flee: 0, best: 1e9, stuck: 0, shep: 0 });
+    flocks.push({ id: g.nextId++, col: col.id, fold: b.id, x: gt.x, y: gt.y, nx: gt.x, ny: gt.y, n: 4, go: null, rest: 0, flee: 0, best: 1e9, stuck: 0, shep: 0, dogs: takeDogs(col) });
     g.say(`${col.name} buys four ewes and a ram for the new fold. A shepherd takes them out to the grass.`, 'info', { x: b.x, y: b.y });
   }
   for (const f of flocks.slice()) {
@@ -108,6 +110,7 @@ function dailyFlocks(g) {
       if (f.n >= 2) goWild(g, f.x, f.y, f.n); // they go wild (wild.js): a white herd far out in the grass
       f.n = 0; continue;
     }
+    if (f.dogs) dogDays(g, f, col);
     if ((s === 0 || s === 1) && f.n < MAX_N && g.rng.chance(0.35)) f.n++; // lambing
     if (s === 3 && f.n > 3 && g.rng.chance(0.1)) f.n--;                  // the hard months
     if (f.n >= 7) { const k = f.n >= 10 ? 2 : 1; f.n -= k; col.res.food = (col.res.food || 0) + 20 * k; f.taken = (f.taken || 0) + k; }
@@ -119,7 +122,39 @@ function dailyFlocks(g) {
       f.shep = pick ? pick.id : 0;
     }
   }
+  for (const f of flocks) if (f.n <= 0 && f.dogs) { const col = g.colonies.find(c => c.id === f.col); if (col && col.alive) col.foldDogs = Math.min(2, (col.foldDogs || 0) + f.dogs); }
   g.flocks = flocks.filter(f => f.n > 0);
+}
+
+// Phase 51: sheepdogs. A wolf cut down near a town's flock may leave a pup in the bracken; the one who killed it
+// carries it home and it grows up at the fold. Dogs smell raiders further off and bark (the flock bolts sooner),
+// and wolves and raiders get fewer sheep (wild.js reads f.dogs too). A dog may die over the sheep, or of age; two
+// dogs whelp in spring and a pup goes to a neighbour's fold that has none. An emptied fold keeps its dogs
+// (col.foldDogs) for the next flock.
+export function pupFound(g, e, src) {
+  if (!src || src.kind !== 'colonist' || !g.flocks || !g.flocks.length) return;
+  const f = g.flocks.find(o => o.col === src.col && (o.dogs || 0) < 2 && o.pupDay !== g.day && Math.hypot(o.x - e.x, o.y - e.y) < 30);
+  if (!f || !g.rng.chance(0.1)) return;
+  const col = g.colonies.find(c => c.id === f.col); if (!col) return;
+  f.dogs = (f.dogs || 0) + 1; f.pupDay = g.day;
+  g.say(`${src.name} finds a wolf pup whimpering by the dead wolf and carries it home. It is raised at the fold of ${col.name}, ${f.dogs > 1 ? 'a second dog for the flock' : 'and grows into a sheepdog'}.`, 'good', { x: Math.round(e.x), y: Math.round(e.y) });
+}
+
+function takeDogs(col) { const n = (col && col.foldDogs) || 0; if (col) col.foldDogs = 0; return n; }
+
+function dogDays(g, f, col) {
+  if (g.rng.chance(0.004 * f.dogs)) { f.dogs--; g.say(`An old dog of the ${col.name} fold lies down in the sun and does not get up.`, 'info', { x: Math.round(f.x), y: Math.round(f.y) }); return; }
+  if (f.dogs < 2 || g.seasonIdx !== 0 || !g.rng.chance(0.12)) return;
+  let best = null, bd = 140;
+  for (const o of g.flocks) {
+    if (o === f || o.dogs || o.n <= 0) continue;
+    const oc = g.colonies.find(c => c.id === o.col); if (!oc || !oc.alive || oc.id === col.id) continue;
+    const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) return;
+  best.dogs = 1;
+  const oc = g.colonies.find(c => c.id === best.col);
+  g.say(`The fold dogs of ${col.name} whelp, and a pup is carried over to the shepherds of ${oc.name}.`, 'good', { x: Math.round(best.x), y: Math.round(best.y) });
 }
 
 // colonist.js: is it this one's turn out with the flock?

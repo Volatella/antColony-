@@ -21,7 +21,7 @@ import { rIn } from './shape.js';
 import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
-import { updateFlocks } from './flock.js';
+import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
@@ -440,6 +440,7 @@ export class Game {
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
+      if (u.type === 'wolf') pupFound(this, u, src);
       if (u.wyrm) wyrmKilled(this, u, src);
       if (u.skinOf) beastSlain(this, u, src);
       if (u.def.boss && !u.wyrm && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);

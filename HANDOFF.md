@@ -1176,6 +1176,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   for the folk of a hamlet that becomes a town. `onDeath`: when the last founder still living in their town dies (and
   the town is over a year old), the chronicle says no one who was there at the founding is left.
 
+## Phase 51: sheepdogs
+
+- `flock.js` `pupFound` (called from `killUnit` when a colonist kills a wolf): if one of the killer's town's flocks
+  grazes within 30 tiles and has fewer than two dogs, a 10% chance (once per flock a day) of a pup brought home:
+  `f.dogs++`.
+- Dogs: the flock notices raiders at 5 tiles instead of 3 and bolts (one bark line per raid); raiders take a sheep at
+  30% instead of 50% a check, and each such loss has a 12% chance of costing a dog; wolf packs (wild.js) hunt the
+  flock at x0.6.
+- `dogDays` (daily): 0.4% a dog a day dies of age; in spring a flock with two dogs has a 12% chance to send a pup to
+  the nearest other town's flock (within 140) with none. A flock that dies out leaves its dogs in `col.foldDogs`;
+  the next flock bought or rounded up takes them (`takeDogs`).
+- Drawn as brown dogs circling the flock; the fold panel lists them.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches

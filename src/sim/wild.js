@@ -183,7 +183,7 @@ function updatePacks(g) {
         const sh = h.fold && h.shep ? g.colonists.find(c => c.id === h.shep) : null; // a shepherd standing by
         const guarded = sh && !sh.dead && Math.hypot(sh.x - h.x, sh.y - h.y) < 6;
         const penned = h.fold && h.go === 'home' && h.rest > g.tick; // shut in the fold for the night
-        if (!penned && g.rng.chance((0.45 + k.n * 0.06) * (h.fold ? 0.7 : 1) * (guarded ? 0.5 : 1))) {
+        if (!penned && g.rng.chance((0.45 + k.n * 0.06) * (h.fold ? 0.7 : 1) * (guarded ? 0.5 : 1) * (h.dogs ? 0.6 : 1))) {
           if (h.fold) { const col = g.colonies.find(c => c.id === h.col); if (col && g.rng.chance(0.5)) g.say(`Wolves take a sheep from the flock of ${col.name}${guarded ? ' under the shepherd\'s very eyes' : ''}.`, 'bad', { x: Math.round(h.x), y: Math.round(h.y) }); }
           h.n--; if (h.fold && h.n <= 0) { const col = g.colonies.find(c => c.id === h.col); if (col) col.flockLost = g.day; }
           k.hunger = 0; k.prey = 0; k.rest = g.tick + g.rng.int(400, 900); k.den = { x: Math.round(k.x), y: Math.round(k.y) }; }

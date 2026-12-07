@@ -649,6 +649,12 @@ export class Renderer {
       ctx.strokeStyle = '#2e2a26'; ctx.lineWidth = 0.035;
       ctx.beginPath(); ctx.moveTo(x - 0.12, y + 0.12); ctx.lineTo(x - 0.12, y + 0.25); ctx.moveTo(x + 0.12, y + 0.12); ctx.lineTo(x + 0.12, y + 0.25); ctx.stroke();
     }
+    for (let k = 0; k < (h.dogs || 0) && h.n > 0; k++) { // Phase 51: the fold dogs, at the edge of the flock
+      const r = Math.sqrt(h.n + 0.5) * 0.45 * spread + 0.35, a = t * 0.004 * (k ? -1 : 1) + k * 3.1;
+      const x = h.x + 0.5 + Math.cos(a) * r, y = h.y + 0.5 + Math.sin(a) * r * 0.8;
+      ctx.fillStyle = '#5a3c22'; ctx.beginPath(); ctx.ellipse(x, y, 0.17, 0.1, 0, 0, 7); ctx.fill();
+      if (z >= 6) { ctx.fillStyle = '#f2ece0'; ctx.beginPath(); ctx.arc(x + 0.15, y - 0.06, 0.06, 0, 7); ctx.fill(); }
+    }
   }
 
   drawHerd(ctx, h, z) {
