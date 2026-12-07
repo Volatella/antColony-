@@ -103,7 +103,7 @@ function hamletTown(g, cols) {
       const nc = g.makeColony(x, y, h.name, col, { wood: take('wood') + 20, stone: take('stone'), iron: take('iron'), food: take('food') + 30, weapons: 0, armor: 0 });
       for (const c of folk) {
         g.within(col, () => { releaseClaims(g, c); if (c.inside) leaveBuilding(g, c); });
-        c.col = nc.id; c.task = null; c.path = null; c.militia = false; c.wasOf = col.id;
+        c.col = nc.id; c.task = null; c.path = null; c.militia = false; c.wasOf = col.id; c.founded = nc.id;
         g.addThought(c, 'Our hamlet is a town now', 8, DAY_TICKS * 3);
       }
       // children follow their parents
@@ -221,7 +221,7 @@ export function launchSettlers(g, from, site, forced = false) {
   const v = makeCaravan(g, 'settlers', col, dest, start, cargo);
   if (!v) { for (const [k, n] of Object.entries(cargo)) res[k] += n; dest.alive = false; dest.abandoned = true; return false; }
   for (const c of riders) board(g, c, v);
-  v.riders.forEach(c => { c.col = dest.id; });
+  v.riders.forEach(c => { c.col = dest.id; c.founded = dest.id; });
   v.hp = v.maxHp = 60 + riders.filter(c => c.role === 'soldier').length * 40;
   addRelation(g, col, dest, 40);
   g.say(site.ruin ? `${riders.length} settlers leave ${col.name} to reclaim the ruins of ${name} in the ${dirWord(col, site)}.` : `${riders.length} settlers leave ${col.name} with wagons of timber and grain to found ${name} in the ${dirWord(col, site)}.`, 'story', { x: v.x, y: v.y });

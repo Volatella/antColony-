@@ -184,6 +184,7 @@ export class Game {
     }
     // a few founding families
     const cs = this.colonists.slice(first);
+    for (const c of cs) c.founded = this.colony.id; // Phase 50: they were there at the beginning (social.js)
     for (let k = 0; k + 1 < fams * 2; k += 2) {
       const a = cs[k], b = cs[k + 1]; a.sex = 'f'; b.sex = 'm';
       b.name = b.name.split(' ')[0] + ' ' + a.name.split(' ').slice(1).join(' ');
