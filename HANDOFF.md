@@ -1234,6 +1234,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Renderer: skeps along the bottom of the orchard (`bodyVariant` = look + hives); darker outlined canopies so the
   trees stand out from grass. Building panel shows the hives.
 
+## Phase 55: old loyalties
+
+- `captive.js` `oldClanComes` (director.js, right after a clan's host is spawned): each colonist sworn from that clan
+  (`c.wasClan`, set with `c.swornDay` when a captive swears) not yet `provedLoyal` chooses. Chance to turn:
+  0.4 - 0.12 a year in the town (at most -0.25) - 0.15 if wed + 0.2 if mood < 35, never under 3%.
+- Turns: gone from the town (`gone`/`dead`, claims released), one more raider in the host, and a 35% chance the
+  nearest gate is left at 35% hp ("the postern unbarred"). Stands: `provedLoyal` (never asked again), +1 combat,
+  and the town gets a "X stood with us" thought. The colonist panel notes it.
+- Tested with forced sworn colonists of every clan and four raids: both outcomes, gate damage seen.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches

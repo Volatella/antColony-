@@ -1,6 +1,7 @@
 import { DAY_TICKS, CHIEF_NAMES } from './defs.js';
 import { clanById, clanTitle } from './factions.js';
 import { rIn } from './shape.js';
+import { releaseClaims, leaveBuilding } from './colonist.js';
 
 // Phase 53: captives. When a clan's war host breaks, the town may drag one of its wounded from the field
 // (takeCaptive, from game.js updateRaids). A captive eats a little each day and waits. The clan may send riders
@@ -8,7 +9,12 @@ import { rIn } from './shape.js';
 // slip their ropes in the night. A town sick with fear may hang its prisoner from the gate, and the clan will not
 // forget it. One whose clan is broken, or who has waited long and been forgotten, may swear to the town and stay.
 // State: col.captives [{ id, name, clan, day }]; a raider who stayed carries c.wasRaider (the clan's name).
-// Imports defs, factions and shape; game.js calls takeCaptive and captivesDaily.
+// Phase 55: old loyalties. When the clan a sworn captive came from sends a host against their town (oldClanComes,
+// from director.js), they choose. The longer they have lived in the town, wed or content, the likelier they stand on
+// the wall against their own; the newly sworn and the unhappy may slip out to rejoin the host (one more raider), and
+// some leave the postern gate unbarred behind them. One who stands is trusted from then on (c.provedLoyal).
+// Imports defs, factions, shape and colonist (releaseClaims, leaveBuilding); game.js calls takeCaptive and
+// captivesDaily; director.js calls oldClanComes.
 
 const RANSOM = { proud: 0.45, cunning: 0.3, greedy: 0.22, bloodthirsty: 0.12 };
 
@@ -54,11 +60,35 @@ export function captivesDaily(g) {
           drop();
           const keep = g.keep(), x = keep ? keep.x : col.cx, y = keep ? keep.y : col.cy;
           const p = g.spawnColonist(x, y, { age: g.rng.range(20, 38) }); g.unstick(p);
-          p.skills.combat = Math.max(p.skills.combat, 9); p.wasRaider = c ? c.name : 'a broken clan';
+          p.skills.combat = Math.max(p.skills.combat, 9); p.wasRaider = c ? c.name : 'a broken clan'; p.wasClan = c ? c.id : 0; p.swornDay = g.day;
           g.say(`${k.name}${!c || !c.alive ? ', with no clan left to go home to,' : ', forgotten by their own,'} swears to ${col.name} and is cut loose. They take the name ${p.name}.`, 'story', at);
           continue;
         }
       }
     });
+  }
+}
+
+export function oldClanComes(g, clan, raid) {
+  const col = g.colonies[raid.col] || g.colony; if (!col || !col.alive) return;
+  const spawn = g.enemies.find(e => e.raid === raid.id && !e.dead);
+  for (const p of g.colonists) {
+    if (p.dead || p.gone || p.col !== col.id || p.wasClan !== clan.id || p.provedLoyal) continue;
+    const years = (g.day - (p.swornDay ?? g.day)) / 24;
+    const turn = Math.max(0.03, 0.4 - Math.min(0.25, years * 0.12) - (p.married ? 0.15 : 0) + (p.mood < 35 ? 0.2 : 0));
+    if (!g.rng.chance(turn)) {
+      p.provedLoyal = true;
+      p.skills.combat = Math.min(20, p.skills.combat + 1);
+      g.say(`${p.name}, once of ${clan.name}, sees the old banners on the hill and takes a place on the wall of ${col.name} all the same.`, 'good', { x: Math.round(p.x), y: Math.round(p.y) });
+      for (const q of g.colonists) if (q.col === col.id && !q.dead && !q.gone && q !== p) g.addThought(q, `${p.name.split(' ')[0]} stood with us`, 2, DAY_TICKS * 2);
+      continue;
+    }
+    if (p.inside) leaveBuilding(g, p);
+    p.gone = true; p.dead = true; releaseClaims(g, p);
+    let gate = null;
+    if (g.rng.chance(0.35)) for (const b of g.buildings.values()) if (b.col === col.id && b.type === 'gate' && b.built && (!gate || Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(gate.x - p.x, gate.y - p.y))) gate = b;
+    if (gate) gate.hp = Math.max(1, Math.min(gate.hp, gate.maxHp * 0.35));
+    if (spawn) { g.spawnEnemy('raider', spawn.x, spawn.y, raid.id); raid.size++; raid.alive++; (raid.list || (raid.list = [])).push('raider'); }
+    g.say(`${p.name} slips out of ${col.name}${g.isNight() ? ' in the night' : ' as the bell rings'} to go back to ${clan.name}${gate ? ', and leaves the postern unbarred behind them' : ''}.`, 'bad', { x: Math.round(p.x), y: Math.round(p.y) });
   }
 }
