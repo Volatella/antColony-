@@ -24,6 +24,28 @@ export function defenders(g, col) {
 }
 
 // ---------------------------------------------------------------- per tick (cheap) and daily
+// Phase 41: two towns' mills on the same water (within 55 tiles of each other; beyond.js mills). Towns that already
+// like each other share the millrace and grow closer; towns that do not quarrel over the weir every dry week.
+function millrace(g) {
+  const ms = [...g.buildings.values()].filter(b => b.type === 'mill' && b.built);
+  if (ms.length < 2) return;
+  const said = g.realm.millSaid || (g.realm.millSaid = {});
+  for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+    const a = ms[i], b = ms[j];
+    if (a.col === b.col || Math.hypot(a.x - b.x, a.y - b.y) > 55) continue;
+    const A = g.colonies[a.col], B = g.colonies[b.col];
+    if (!A || !B || !A.alive || !B.alive || warBetween(g, A, B)) continue;
+    const r = relation(g, A, B), key = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id);
+    if (r >= 45) {
+      addRelation(g, A, B, 0.4);
+      if (!said[key]) { said[key] = 1; g.say(`${a.name[0].toUpperCase() + a.name.slice(1)} of ${A.name} and ${b.name} of ${B.name} share the same water. The millers agree the weir between them, and drink on it.`, 'info', { x: a.x, y: a.y }); }
+    } else {
+      addRelation(g, A, B, g.seasonIdx === 1 ? -1 : -0.4); // summer, when the water runs low, is worst
+      if (!said[key]) { said[key] = 1; g.say(`${A.name} and ${B.name} both grind at mills on the same water, and quarrel over who may hold it back at the weir.`, 'warn', { x: a.x, y: a.y }); }
+    }
+  }
+}
+
 export function updateDiplomacy(g) {
   if (!g.realm.bonds) initDiplomacy(g);
   if (g.tick % 60 === 17) relief(g);
@@ -33,6 +55,7 @@ export function updateDiplomacy(g) {
 function daily(g) {
   const cols = g.liveColonies().filter(c => c.keepWasBuilt);
   for (const col of cols) specialise(g, col);
+  millrace(g);
   if (cols.length < 2) return;
   marriages(g, cols);
   alliances(g, cols);
