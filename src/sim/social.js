@@ -73,6 +73,11 @@ export function onDeath(g, u) {
     else if (opinion(c, u) <= -40) g.addThought(c, `My rival ${u.name.split(' ')[0]} died`, 3, DAY_TICKS);
     else if (c.col === u.col) g.addThought(c, u.hero ? 'Our champion fell' : u.veteran ? `The old soldier ${u.name.split(' ')[0]} fell` : 'Someone died', u.hero ? -14 : u.veteran ? -7 : -3, DAY_TICKS * 2);
   }
+  // Phase 50: the last who remember the founding
+  if (u.founded != null && u.founded === u.col && !g.colonists.some(o => !o.dead && !o.gone && o !== u && o.col === u.col && o.founded === u.col)) {
+    const fc = g.colonies[u.col];
+    if (fc && fc.alive && g.day - Math.floor((fc.founded || 0) / DAY_TICKS) > 24) g.say(`With ${u.name} gone, there is no one left in ${fc.name} who was there when it was founded.`, 'story', { x: u.x, y: u.y });
+  }
   const col = g.colony;
   if (col.stewardId === u.id) { g.say(`${col.name} mourns its steward, ${u.name}${col.house ? ' of House ' + col.house : ''}.`, 'death'); succession(g, col, u, g.members()); }
   if (col.captainId === u.id) { col.captainId = 0; g.say(`Captain ${u.name} has fallen. The soldiers need a new leader.`, 'death'); }
@@ -173,6 +178,7 @@ export function dailySocial(g) {
   }
   fosterage(g, col, alive);
   veterans(g, col, alive);
+  tales(g, col, alive);
   // seasonal elections, or when a post is empty
   if ((g.day - 1) % 6 === 0 || !col.stewardId || !col.captainId) elect(g, alive);
   updatePolicy(g);
@@ -228,6 +234,20 @@ function veterans(g, col, alive) {
   if (cur && cur.hp > cur.maxHp * 0.25) drill = cur; // the post stays theirs while they can stand
   col.drill = drill ? drill.id : 0;
   if (drill && drill.id !== was) g.say(`${drill.name} takes the young soldiers of ${col.name} in hand at the practice yard.`, 'info', { x: drill.x, y: drill.y });
+}
+
+// Phase 50: the old tell stories by the fire, and the children listen. Each child is taken up by one of the town's
+// elders, cheers up a little, and picks up some of that elder's best craft (never past half the elder's own skill).
+function tales(g, col, alive) {
+  const elders = alive.filter(c => isElder(c) && c.hp > c.maxHp * 0.3 && !c.sick);
+  if (!elders.length) return;
+  for (const c of alive) {
+    if (!isChild(c) || c.age < 4) continue;
+    const e = elders[c.id % elders.length];
+    let k = null, v = 0; for (const s in e.skills) if (e.skills[s] > v) { v = e.skills[s]; k = s; }
+    if (k && c.skills[k] < v * 0.5) c.skills[k] = Math.min(v * 0.5, c.skills[k] + 0.05);
+    g.addThought(c, `${e.name.split(' ')[0]}'s stories`, 3, DAY_TICKS);
+  }
 }
 
 function riot(g, alive) {

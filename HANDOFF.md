@@ -1167,6 +1167,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - `ui.js`: Kills shows "(veteran, drillmaster)".
 - A/B (seeds 15–30): 197.6 vs 185.6.
 
+## Phase 50: elders' tales and the last of the founders
+
+- `social.js` `tales` (in `dailySocial`): each child aged 4+ is taken up by one of the town's elders (well and over
+  ELDER_AGE). The child gets a mood thought ("X's stories", +3) and +0.05 a day in that elder's best skill, never
+  past half the elder's level. No randomness.
+- `c.founded`: set for the first town's founders (`game.found`), for settlers when they set out (settlements.js) and
+  for the folk of a hamlet that becomes a town. `onDeath`: when the last founder still living in their town dies (and
+  the town is over a year old), the chronicle says no one who was there at the founding is left.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
