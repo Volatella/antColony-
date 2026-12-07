@@ -59,6 +59,16 @@ function addHerd(g, n, near) {
   return h;
 }
 
+// Phase 39 (flock.js): a town's sheep, their fold gone, run off and go wild: a herd like any other (hunted, preyed
+// on, grazing far from towns) that is still white (h.sheep)
+export function goWild(g, x, y, n) {
+  const p = pasture(g, { x, y }); if (!p) return null;
+  const sx = Math.round(x), sy = Math.round(y);
+  const h = { id: g.nextId++, x: sx, y: sy, nx: sx, ny: sy, n, home: p.home, water: p.water, go: 'home', rest: 0, flee: 0, fx: 0, fy: 0, best: 1e9, stuck: 0, sheep: true };
+  (g.herds || (g.herds = [])).push(h);
+  return h;
+}
+
 // Fishing: a shore tile yields a catch until the shallows beside it are fished out (w.fish counts the strain, 0-12)
 export const FISHED_OUT = 10;
 export function isFishingSpot(w, i) {
@@ -248,7 +258,7 @@ function dailyWild(g) {
     if ((s === 0 || s === 1) && h.n < MAX_N && g.rng.chance(0.45)) h.n++;
     if (s === 3 && h.n > 2 && g.rng.chance(0.15)) h.n--;
     // a big herd splits: the young ones find a pasture of their own
-    if (h.n >= 12 && herds.length < herdsWanted(g) * 1.6 && g.rng.chance(0.3)) { const k = Math.floor(h.n / 2); if (addHerd(g, k, h.home)) h.n -= k; }
+    if (h.n >= 12 && herds.length < herdsWanted(g) * 1.6 && g.rng.chance(0.3)) { const k = Math.floor(h.n / 2), nh = addHerd(g, k, h.home); if (nh) { h.n -= k; if (h.sheep) nh.sheep = true; } }
     // a town has grown up around their pasture: they move on
     if (townNear(g, h.home.x, h.home.y) < 12 && g.rng.chance(0.5)) { const p = pasture(g, null); if (p) { h.home = p.home; h.water = p.water; h.go = 'home'; h.best = 1e9; } }
   }

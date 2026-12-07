@@ -1035,9 +1035,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Coppicing: a grown lot's felled tiles grow back (5%/day outside winter), so it keeps feeding the woodcutters.
     Under heavy cutting it stays thin, and the town plants another when wood near home runs short again.
 
+- [x] **Phase 39: sheep gone wild**. When a fold is lost (burnt, or its town dead), a flock of 2+ runs off and becomes
+  a wild herd (wild.js `goWild`): it grazes far from towns, is hunted and preyed on like deer, and is drawn white
+  (`h.sheep`, kept when it splits).
+
 ## Known gaps / ideas backlog
 
-- A burnt fold's sheep turn up later in another town's fold; stolen sheep go to the raiders' lair.
+- Stolen sheep go to the raiders' lair; a town might round up a wild white herd into a new fold.
 - A mill on a river shared by two towns is a reason to quarrel (feud.js) or to marry.
 - The dark (dread.js) creeps into a planted wood once it is old; outlaws (outlaw.js) may camp in one.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
