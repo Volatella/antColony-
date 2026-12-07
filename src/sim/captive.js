@@ -19,7 +19,7 @@ export function takeCaptive(g, r, rc, members) {
   if (!hurt.length || (rc.captives || []).length >= 3 || !g.rng.chance(0.4)) return;
   const e = hurt.reduce((a, b) => (b.hp < a.hp ? b : a));
   e.gone = true;
-  const name = e.name || `${g.rng.pick(CHIEF_NAMES)} of ${c.name.replace(/^the /i, '')}`;
+  const name = e.name || `${g.rng.pick(CHIEF_NAMES)} of ${c.name}`;
   (rc.captives || (rc.captives = [])).push({ id: g.nextId++, name, clan: c.id, day: g.day });
   g.say(`Folk of ${rc.name} drag a wounded ${e.def.name.toLowerCase()} of ${c.name} from the field and bind them: ${name}, a captive.`, 'story', { x: Math.round(e.x), y: Math.round(e.y) });
 }
@@ -45,7 +45,7 @@ export function captivesDaily(g) {
           const food = g.rng.int(30, 70), iron = g.rng.int(4, 14);
           col.res.food += food; col.res.iron = (col.res.iron || 0) + iron;
           c.grudge = Math.max(0, c.grudge - 12);
-          g.say(`Riders of ${c.name} come under a white flag with ${food} food and ${iron} iron, and take ${k.name} home.`, 'good', at);
+          g.say(`${clanTitle(c)} send riders under a white flag with ${food} food and ${iron} iron, and take ${k.name} home.`, 'good', at);
           continue;
         }
         if (g.rng.chance(0.03)) { drop(); g.say(`${k.name} slips the ropes in the night and is gone from ${col.name} by morning.`, 'warn', at); continue; }
