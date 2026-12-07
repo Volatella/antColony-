@@ -436,6 +436,8 @@ export class UI {
     const rows = [];
     const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
     const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
+    if (s.foster) { const f = byId(s.foster); if (f) rows.push(['Raised by', nm(f)]); }
+    const fk = g.colonists.filter(c => !c.dead && c.foster === s.id); if (fk.length) rows.push(['Fostering', fk.map(nm).join(', ')]);
     const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
     const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
     const fr = rel.filter(r => r[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3); if (fr.length) rows.push(['Friends', fr.map(r => nm(r[0])).join(', ')]);
