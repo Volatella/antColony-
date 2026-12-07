@@ -1126,6 +1126,12 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Found by a long-run chronicle census (`long46.mjs`: lines per day by kind). Worth repeating after big changes:
   most late-game features never fire in a 50-day A/B.
 
+## Chronicle: breakdowns
+
+- `colonist.js`: a mental break is announced at most once per town every half day (`col.brokeSaid`). On 160-day
+  runs "… is having a breakdown." had become the most common line (up to about 7 a day). Breaks still happen exactly as
+  before; only the line is limited.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
