@@ -4,6 +4,7 @@ import { QUARTER } from '../sim/growth.js';
 import { RNG } from '../sim/rng.js';
 import { STALLS } from '../sim/market.js';
 import { rides } from '../sim/horse.js';
+import { eclipseDark } from '../sim/eclipse.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
 const TS = 16; // terrain cache pixels per tile
@@ -1057,6 +1058,7 @@ export class Renderer {
     else if (f >= 0.72 && f < 0.96) dark = 1;
     else if (f >= 0.96) dark = 1 - (f - 0.96) / 0.08;
     else if (f < 0.04) dark = 0.5 - (f / 0.04) * 0.5;
+    dark = Math.max(dark, eclipseDark(g)); // Phase 61: night at noon
     const L = this.light;
     if (dark <= 0.01) { if (L.style.display !== 'none') L.style.display = 'none'; return; }
     if (L.style.display === 'none') L.style.display = '';

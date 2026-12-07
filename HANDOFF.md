@@ -1322,6 +1322,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Seeds 4/5/9/21 to day 80: four tourneys (8-16 riders, 1-4 towns). A/B at day 50 over 32 seeds: alive 203.7 vs
   199.7 (no harm; run at a 3% death chance, since lowered).
 
+## Phase 61: the sun goes dark
+
+- `eclipse.js` `updateEclipse` (every tick; the roll at tick 300 of a day): from day 20, never within 40 days of the
+  last, a 2% daily chance of an eclipse at noon (dayFrac 0.42, 180 ticks). `g.eclipse` { start, end, year, said },
+  `g.realm.eclipses` [years]. It is not night (`isNight` is unchanged, so nobody goes to bed): every town's dread
+  +12 and a -6 thought; night horrors (`director.horrors`, half a raid's points) come out at the most frightened town
+  at peace; undead do not burn while it lasts (`inEclipse` in game.js `updateRaids`, director.js's "shriek in the
+  sunlight"); outings and shepherds head home. When the sun comes back, the horrors are burned to 30% hp, and
+  everyone gets "Saw the sun come back" (+4).
+- Renderer: `eclipseDark` (0..0.9, ramps in and out) darkens the lighting layer like night, town lights showing.
+- Forced eclipse on seed 9 (day 23): 8 horrors come out, survive the dark and burn after. A/B at day 50 over 32
+  seeds against main #85: alive 215.1 vs 203.7 (no harm).
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day

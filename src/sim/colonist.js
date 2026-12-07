@@ -1,6 +1,7 @@
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
 import { coldFelt } from './wool.js';
+import { inEclipse } from './eclipse.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
@@ -987,7 +988,7 @@ function runTask(g, c) {
     }
     case 'outing': { // free time beyond the walls (outings.js)
       if (t.t > (t.kind === 'visit' ? 5000 : 2400)) return endTask(g, c);
-      if (col.alert || (g.isNight() && t.kind !== 'visit')) return endTask(g, c); // the bell, or the dark: home
+      if (col.alert || ((g.isNight() || inEclipse(g)) && t.kind !== 'visit')) return endTask(g, c); // the bell, or the dark: home
       if (c.inside) leaveBuilding(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'out' + t.tx + ',' + t.ty); if (r === 'arrived') { t.stage = 'stay'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
       if (++t.k > t.stay) { outingDone(g, c, t); endTask(g, c); }
@@ -995,7 +996,7 @@ function runTask(g, c) {
     }
     case 'shepherd': { // Phase 35: out on the grass with the town's flock (flock.js)
       const F = flockById(g, t.fid);
-      if (!F || F.shep !== c.id || col.alert || g.isNight() || t.t > 1400) return endTask(g, c);
+      if (!F || F.shep !== c.id || col.alert || g.isNight() || inEclipse(g) || t.t > 1400) return endTask(g, c);
       if (c.inside) leaveBuilding(g, c);
       const fx = Math.round(F.x), fy = Math.round(F.y);
       if (t.stage === 'go' || Math.hypot(fx - (t.fx ?? fx), fy - (t.fy ?? fy)) > 5) {
