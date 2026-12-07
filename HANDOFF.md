@@ -1061,7 +1061,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   a day. Heroes who clear it turn 2+ sheep out as a wild herd (`goWild`), which a fold can round up again (Phase 40).
 - `ui.js`: the town's lair list marks "(stolen sheep)".
 - `diplomacy.js` `millrace`: in summer, when two quarrelling mill towns' relation is below 20, a 4% daily chance
-  that each town's leading house (`leadHouse`: the house with the most grown members there) starts a blood feud over
+  that each town's leading house (`leadHouse`: of the houses living there, the one with the most grown members realm-wide) starts a blood feud over
   the weir (`feud.js` `startFeud`). At most once per pair of mills (`millSaid[key + 'f']`).
 
 ## Known gaps / ideas backlog

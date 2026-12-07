@@ -53,13 +53,18 @@ function millrace(g) {
   }
 }
 
-// the house with the most grown members in a town (market.js houses)
+// the leading house of a town (market.js houses): of the houses with someone grown living there, the one with the most
+// grown members across the realm (feud.js only lets houses of some standing feud)
 function leadHouse(g, col) {
   if (!g.houses) return null;
-  const n = {};
-  for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && c.age >= 14) { const sn = surnameOf(c); if (sn && g.houses[sn] && !g.houses[sn].ended) n[sn] = (n[sn] || 0) + 1; }
+  const here = new Set(), n = {};
+  for (const c of g.colonists) {
+    if (c.dead || c.gone || c.age < 14) continue;
+    const sn = surnameOf(c); if (!sn || !g.houses[sn] || g.houses[sn].ended) continue;
+    n[sn] = (n[sn] || 0) + 1; if (c.col === col.id) here.add(sn);
+  }
   let best = null, bn = 2;
-  for (const sn in n) if (n[sn] > bn) { bn = n[sn]; best = sn; }
+  for (const sn of here) if (n[sn] > bn) { bn = n[sn]; best = sn; }
   return best;
 }
 
