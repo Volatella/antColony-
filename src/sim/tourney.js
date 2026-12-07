@@ -37,7 +37,7 @@ export function tourneyDaily(g) {
       const a = field[k], b = field[k + 1];
       const win = a.skills.combat + R.range(0, 8) >= b.skills.combat + R.range(0, 8) ? a : b, lose = win === a ? b : a;
       lose.hp = Math.max(1, lose.hp - R.range(5, 25));
-      if (!fallen && R.chance(0.03)) fallen = lose;
+      if (!fallen && R.chance(0.01)) fallen = lose;
       next.push(win);
     }
     field = next;
