@@ -1024,3 +1024,13 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 
 ## Known gaps / ideas backlog
 
+- Raiders and flocks: a passing warband drives off sheep (the flock is loot), and a burnt fold's sheep turn up
+  later in another town's fold.
+- Mills and the market: a mill sells flour at the square (a baker's stall follows a mill); a mill on a river
+  shared by two towns is a reason to quarrel (feud.js) or to marry.
+- Woodlots age into named woods (places.js), and the dark (dread.js) creeps into a wood once it is old.
+- Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
+  own from its first year.
+- A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
+  when the difference is under ~30 alive).
+
