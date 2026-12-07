@@ -1099,6 +1099,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   to every 60 ticks while the map keeps changing (about 96 changes per 900 ticks on that save). Cutting it further
   means rebuilding less often or incrementally, which changes behaviour and needs an A/B check.
 
+## Phase 46: neighbours take in what a fallen town left
+
+- `beyond.js` `claimOrphans` (daily, in `landDaily` before ruins crumble): a built mill, fold, inn, work camp, outpost
+  or wayside chapel of a fallen town (not resettled or abandoned) standing outside its old walls (rIn ≥ ringR + 3)
+  passes to the nearest living town whose centre is within its ringR + 50, with a 30% chance a day. Its hp is raised
+  to at least half; a fold's flock goes with it (new shepherd picked). One chronicle line per pair of towns a day.
+- `flock.js`: when the town is gone but its fold stands, the flock grazes untended for 5 days before scattering, so
+  a neighbour has time to take the fold in.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
