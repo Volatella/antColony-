@@ -269,7 +269,7 @@ function chooseTask(g, c) {
   const col = g.colony, night = g.isNight();
   // even a broken or rioting soul eats when they are starving: hunger was breaking them, and the breakdown kept them
   // from the larder until they died (a famine spiral with food in the store)
-  if (c.hunger < 12 && col.res.food > 0 && !isChild(c)) return setTask(g, c, { type: 'eat' });
+  if (c.hunger < 12 && col.res.food > 0) return setTask(g, c, { type: 'eat' }); // children too: a dazed child was never fed and starved
   if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
   if (c.riot && c.riot.until > g.tick) return setTask(g, c, { type: 'riot', bid: c.riot.bid });
   if (isChild(c)) return chooseChild(g, c);
@@ -1068,7 +1068,7 @@ export function updateColonist(g, c) {
   if (c.cd > 0) c.cd--;
   // mental breaks
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
-    if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
+    if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); { const dc = g.colonies[c.col]; if (dc && dc.res.food > 0 && c.hunger < 60) { dc.res.food--; c.hunger = 60; } } /* bread for the road */ c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
     if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' });
       // one line a town every half day: in a bad season the chronicle would be nothing but breakdowns
       const bc = g.colonies[c.col];

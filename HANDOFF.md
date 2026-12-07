@@ -1132,6 +1132,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   runs "… is having a breakdown." had become the most common line (up to about 7 a day). Breaks still happen exactly as
   before; only the line is limited.
 
+## Fix: starving with food in the store
+
+- A 160-day census (seed 4) showed 10–30 starvation deaths per 20 days while the realm held 10k–30k food. Traced on
+  a day-65 save:
+  - A child on a breakdown (`breakUntil`) was sent to `daze` before `chooseChild`'s eat rule ran, and the
+    "starving people eat even on a breakdown" rule excluded children. It now covers children too.
+  - Deserters walked off hungry and starved on the road (counted as starvation). They now take a loaf (1 food,
+    hunger to 60) when they go.
+- Same 14 days from the save: 12 starvation deaths before, 6 after, and no children.
+- Late-game decline is mostly combat (150–190 slain per 20 days once a realm passes about 300) and people leaving
+  in despair. That is the threat escalation of Phase 15b working as designed, but worth a look if long games feel
+  too grim.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
