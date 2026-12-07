@@ -303,7 +303,13 @@ export class Renderer {
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) (h.sheep ? this.drawFlock(ctx, h, z) : this.drawHerd(ctx, h, z));
     for (const col of g.colonies) for (const l of col.lots || []) { // Phase 36: saplings in a woodlot still growing
-      if (l.grown || l.x < v.x0 - 4 || l.x > v.x1 + 4 || l.y < v.y0 - 4 || l.y > v.y1 + 4) continue;
+      if (l.x < v.x0 - 4 || l.x > v.x1 + 4 || l.y < v.y0 - 4 || l.y > v.y1 + 4) continue;
+      if (l.dark) { // Phase 45: a wood gone dark: a shadow over it, and a pale light or two among the trees
+        ctx.fillStyle = 'rgba(12,8,24,0.38)'; for (const i of l.tiles) ctx.fillRect(i % g.world.W, (i / g.world.W) | 0, 1, 1);
+        const t = g.tick * 0.03; ctx.fillStyle = `rgba(170,220,190,${0.35 + 0.25 * Math.sin(t + l.x)})`;
+        for (let k = 0; k < 2; k++) { const i = l.tiles[(k * 7 + Math.floor(g.tick / 400)) % l.tiles.length]; if (i != null) { ctx.beginPath(); ctx.arc(i % g.world.W + 0.5, ((i / g.world.W) | 0) + 0.5, 0.12, 0, 7); ctx.fill(); } }
+      }
+      if (l.grown) continue;
       for (const i of l.tiles) {
         if (g.world.terrain[i] === T.FOREST) continue;
         const x = i % g.world.W, y = (i / g.world.W) | 0;

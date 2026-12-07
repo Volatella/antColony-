@@ -1080,9 +1080,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - `isFounding` treats Hall Day like Founding Day: it is not passed on to daughters, and it is renamed "<town> Day"
   when the town merges into another.
 
+## Phase 45: planted woods go dark
+
+- `dread.js` `darkWoods` (run from `midnight`): a grown woodlot at least 48 days old, in a town with dread ≥ 45 and no
+  chapel, may go dark (`l.dark`; chance (D − 40)/1500 a night).
+- While dark: people out in it at night are taken three times as readily; the terrified who walk out into the night
+  head for it; the town gains 0.4 dread a night.
+- The dark lifts when dread falls below 15, or when the town raises a chapel (the priest walks the wood with a bell).
+- `renderer.js` draws a dark wood with a shadow and a pale light or two among the trees.
+
 ## Known gaps / ideas backlog
 
-- The dark (dread.js) creeps into a planted wood once it is old.
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
   when the difference is under ~30 alive).
 
