@@ -554,6 +554,7 @@ export class Renderer {
     if (c.sick) ctx.fillStyle = '#9ccf6a';
     if (c.task && (c.task.type === 'rite' || c.task.type === 'exile')) ctx.fillStyle = '#4a3a5c'; // a hooded figure
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    if (c.cloak && this.g.seasonIdx >= 2) { ctx.strokeStyle = '#9a7a58'; ctx.lineWidth = r * 0.35; ctx.beginPath(); ctx.arc(x, y + r * 0.1, r * 0.85, 0.15, Math.PI - 0.15); ctx.stroke(); } // Phase 58: a wool cloak
     ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
     const col = this.g.colonies[c.col] || this.g.colony;
     if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }

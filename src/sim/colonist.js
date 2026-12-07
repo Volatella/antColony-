@@ -1,5 +1,6 @@
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
+import { coldFelt } from './wool.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
@@ -214,7 +215,7 @@ function updateNeeds(g, c) {
     if (c.hero) m += 15;
     if (c.hp < c.maxHp * 0.5) m -= 8;
     const cold = g.weather.get('cold', 0);
-    if (cold && !c.inside) { m -= cold; if (g.tick % 600 === c.id % 600) g.addThought(c, 'Freezing outdoors', -cold / 2, DAY_TICKS / 3); }
+    if (cold && !c.inside) { const f = coldFelt(c, cold); m -= f; if (g.tick % 600 === c.id % 600) g.addThought(c, c.cloak ? 'Cold, but glad of the cloak' : 'Freezing outdoors', -f / 2, DAY_TICKS / 3); } // Phase 58: a wool cloak halves it
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
     m += g.colony.policy.mood + legacyMood(g, g.colony);
     if (c.partner) m += 4;
