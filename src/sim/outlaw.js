@@ -29,6 +29,19 @@ function campSpot(g, x, y) {
   return best < 0 ? null : { x: best % g.world.W, y: (best / g.world.W) | 0 };
 }
 
+function forsakenWood(g, x, y) {
+  let best = null, bd = 160;
+  for (const col of g.colonies) {
+    if (col.alive) continue;
+    for (const l of col.lots || []) {
+      if (!l.grown) continue;
+      const d = Math.hypot(l.x - x, l.y - y);
+      if (d < bd && !g.colonies.some(c => c.alive && Math.hypot(c.cx - l.x, c.cy - l.y) < c.ringR + 20)) { bd = d; best = { x: l.x, y: l.y, place: l.place || null, town: col.name }; }
+    }
+  }
+  return best;
+}
+
 const camps = g => (g.lairs || []).filter(L => L.kind === 'camp');
 
 // colonist.js: someone has left a town for good, alive. Where do they go?
@@ -43,8 +56,12 @@ export function outlawed(g, c, why) {
   }
   if (!L) {
     if (!g.rng.chance(0.6)) return; // not everyone who leaves turns to the woods
-    const p = campSpot(g, x, y); if (!p) return;
-    L = addLair(g, 'camp', p.x, p.y, { danger: 10 });
+    // Phase 43: a wood planted by a town that has since fallen (beyond.js woodlots) stands untended, and the cast-out
+    // take to it before anywhere else
+    const wd = forsakenWood(g, x, y);
+    if (wd) { L = addLair(g, 'camp', wd.x, wd.y, { danger: 10, name: wd.place ? `the camp in ${wd.place}` : undefined }); if (L && wd.place) g.say(`Smoke rises in ${wd.place}, the wood the people of ${wd.town} planted before their town fell. Someone is living rough in it.`, 'warn', { x: wd.x, y: wd.y }); }
+    const p = L ? null : campSpot(g, x, y); if (!L && !p) return;
+    if (!L) L = addLair(g, 'camp', p.x, p.y, { danger: 10 });
     if (!L) return;
     L.outlaws = []; L.robbed = 0; L.loot = { food: 10, weapons: 1 }; L.relic = null;
   }
