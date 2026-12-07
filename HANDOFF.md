@@ -980,5 +980,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     hamlets pulled toward swallowed them within ~10 days.
   - Hamlets are fragile: raids burn the farmsteads, and folk drift back in; promotions stay rare.
 
+- [x] **Phase 34: watermills** (another reason to work beyond the walls; fields gather round something).
+  - beyond.js `mills` (daily, in the beyondDaily chain after camps): a town of 30+ with 12+ fields, 70 wood and 20
+    stone, no alarm, 8+ days since its last mill, under 1 + fields/45 mills: scans banks round the town (to R + 26,
+    outside R + 3) with 2–10 water tiles in the 4×4 round a 2×2 spot, scores each by the town's fields within
+    `MILL_R` (14) that no other mill serves (8+ needed), and raises a mill there. `millFits` (not planner.fits,
+    which keeps every building off the water's edge): dry free buildable footprint, open ground on the land side.
+  - `millFor(g, farm)`: a harvest from a field within MILL_R of a standing mill of the same town yields +30%; the
+    mill counts what it ground (`b.ground`, shown in the inspector).
+  - planner.js `planFarms`: a third of the tries sample round a standing mill and fields within reach score +4,
+    so the fields gather round it (further out than R + 16 when the mill is).
+  - Watermill (2×2, 420 hp, 45 wood 15 stone, 2 beds, flammable): brown roof and a wheel.
+  - Text: named buildings burn/complete by name ("Nethermill burned down"); "An infirmary", "An aid caravan".
+
 ## Known gaps / ideas backlog
 

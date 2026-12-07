@@ -376,7 +376,7 @@ function ambushed(g, v) {
   g.addFx('debris', v.x, v.y, 40, { size: 2 });
   g.fire.ignite(Math.round(v.x), Math.round(v.y), 100);
   if (v.kind === 'settlers') { to.abandoned = true; if (to.ruinOf !== undefined) g.colonies[to.ruinOf].resettled = undefined; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }
-  else g.say(`A ${v.kind} caravan between ${from.name} and ${to.name} is plundered on the road.`, 'bad', { x: v.x, y: v.y });
+  else g.say(`${/^[aeiou]/.test(v.kind) ? 'An' : 'A'} ${v.kind} caravan between ${from.name} and ${to.name} is plundered on the road.`, 'bad', { x: v.x, y: v.y });
 }
 
 // raiders in reach of a wagon fall on it (called from enemy.js)
