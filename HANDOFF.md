@@ -1064,9 +1064,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   that each town's leading house (`leadHouse`: of the houses living there, the one with the most grown members realm-wide) starts a blood feud over
   the weir (`feud.js` `startFeud`). At most once per pair of mills (`millSaid[key + 'f']`).
 
+## Phase 43: outlaws in a fallen town's wood
+
+- `beyond.js` `growLots`: a named lot keeps its place name (`l.place`).
+- `outlaw.js` `outlawed`: when no camp is within reach, someone cast out first looks for a grown woodlot of a fallen
+  town (`forsakenWood`: within 160, no living town within its ringR + 20) and makes the camp there, named "the camp in
+  <wood>", with a chronicle line. Otherwise `campSpot` as before.
+
 ## Known gaps / ideas backlog
 
-- The dark (dread.js) creeps into a planted wood once it is old; outlaws (outlaw.js) may camp in one.
+- The dark (dread.js) creeps into a planted wood once it is old.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
   own from its first year.
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches

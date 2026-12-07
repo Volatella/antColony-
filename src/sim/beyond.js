@@ -237,6 +237,7 @@ function growLots(g) {
       const first = l.by ? l.by.split(' ')[0] : null;
       const name = first && g.rng.chance(0.6) ? `${first}'s ${g.rng.pick(['Wood', 'Planting', 'Copse', 'Grove'])}` : g.rng.pick([`${col.name} Wood`, 'the Planted Wood', 'Newwood', 'the Young Wood']);
       const P = namePlace(g, l.x, l.y, 'wood', name, `${col.name} planted it in Year ${Math.max(1, g.year - 1)}${l.by ? `; ${l.by} set the first sapling` : ''}`);
+      if (P) l.place = P.name;
       if (P) g.say(`A year on, the wood ${col.name} planted is a place in its own right. Folk call it ${P.name}.`, 'info', { x: P.x, y: P.y });
     }
     if (l.grown) { // coppiced: what the woodcutters fell grows back from the stools
