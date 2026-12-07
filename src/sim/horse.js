@@ -50,7 +50,8 @@ export function updateHorses(g) {
     if (!w.tpass[i] || w.terrain[i] === T.WATER) { b.rest = g.tick + 200; const s = grass(g, b, 18); if (s) { b.tx = s.x; b.ty = s.y; } continue; }
     b.x = nx; b.y = ny;
   }
-  if (g.tick % DAY_TICKS === 46) daily(g);
+  if (g.tick % 20 === 7) thieves(g);
+  if (g.tick % DAY_TICKS === 46) { daily(g); clanHorses(g); }
 }
 
 const cap = (g, col, pop) => 4 + Math.floor(pop / 25);
@@ -114,3 +115,53 @@ function paddock(g, col) {
 export const rides = (col, c) => !!(col && col.horses > 0 && c.task && (c.task.type === 'hunt' || (c.task.type === 'outing' && c.task.kind === 'visit')));
 // settlements.js: a caravan from a town with horses is drawn by them
 export const caravanSpeed = col => col && col.horses >= 2 ? 1.35 : 1;
+
+// ---------------------------------------------------------------- Phase 59: horse thieves
+// A clan's warriors who come near a town's paddock in a raid may cut out a horse and ride off with it. A clan that
+// has horses puts riders among its raiders (as many as it has horses: faster on the march), breeds them in spring,
+// and loses one with every rider killed, when as often as not the town catches the loose horse.
+const clanOf = (g, id) => g.factions && g.factions.clans.find(c => c.id === id) || null;
+const MOUNTS = new Set(['raider', 'archer', 'firearcher']);
+
+function thieves(g) {
+  for (const col of g.colonies) {
+    const p = col.paddock;
+    if (!col.alive || !(col.horses > 0) || !p) continue;
+    g.near(g.ehash, p.x, p.y, 10, e => {
+      if (!(col.horses > 0) || e.fleeing || e.goal !== col.id || !MOUNTS.has(e.type) || e.mounted || e.stolen) return;
+      const raid = g.raids.get(e.raid), clan = raid && clanOf(g, raid.clan);
+      if (!clan || !g.rng.chance(0.12)) return;
+      col.horses--; e.stolen = true; e.fleeing = true; e.target = null;
+      clan.horses = (clan.horses || 0) + 1; clan.horseFrom = col.name;
+      if (!raid.horseSaid) { raid.horseSaid = true; g.say(`${raid.name} break into ${col.name}'s paddock and drive off its horses!`, 'bad', { x: p.x, y: p.y }); }
+    });
+  }
+}
+
+// director.js, after a clan's host is spawned: some of its men ride
+export function mountRaiders(g, clan, raid) {
+  let n = Math.min(clan.horses || 0, 12);
+  if (!n) return;
+  let k = 0;
+  for (const e of g.enemies) if (n > 0 && e.raid === raid.id && !e.dead && MOUNTS.has(e.type)) { e.mounted = true; n--; k++; }
+  if (k >= 2 && !clan.riderSaid) { clan.riderSaid = true; g.say(`${raid.name} come on horseback: ${k} riders, on horses ${clan.horseFrom ? 'taken from ' + clan.horseFrom : 'of their own'}.`, 'warn', { x: Math.round(g.enemies.find(e => e.raid === raid.id)?.x || 0), y: Math.round(g.enemies.find(e => e.raid === raid.id)?.y || 0) }); }
+}
+
+// game.js killUnit: a rider falls; his horse runs loose
+export function riderFell(g, e, src) {
+  const raid = g.raids.get(e.raid), clan = raid && clanOf(g, raid.clan);
+  if (clan && clan.horses > 0) clan.horses--;
+  const col = g.colonies[e.goal];
+  if (!col || !col.alive || !g.rng.chance(0.45)) return;
+  col.horses = (col.horses || 0) + 1;
+  if (!col.paddock) paddock(g, col);
+  if (!col.caughtSaid) { col.caughtSaid = true; g.say(`A riderless horse is caught outside ${col.name} and led to the paddock: ${col.name}'s now.`, 'good', { x: Math.round(e.x), y: Math.round(e.y) }); }
+}
+
+function clanHorses(g) {
+  if (!g.factions) return;
+  for (const c of g.factions.clans) {
+    if (!c.alive) { c.horses = 0; continue; }
+    if (g.seasonIdx === 0 && c.horses >= 2 && c.horses < 20 && g.rng.chance(0.06)) c.horses++;
+  }
+}

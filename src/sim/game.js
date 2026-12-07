@@ -23,7 +23,7 @@ import { rIn } from './shape.js';
 import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
-import { updateHorses } from './horse.js';
+import { updateHorses, riderFell } from './horse.js';
 import { woolDaily } from './wool.js';
 import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
@@ -452,6 +452,7 @@ export class Game {
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
       if (u.type === 'wolf') pupFound(this, u, src);
+      if (u.mounted || u.stolen) riderFell(this, u, src); // Phase 59
       if (u.wyrm) wyrmKilled(this, u, src);
       if (u.skinOf) beastSlain(this, u, src);
       if (u.def.boss && !u.wyrm && src && src.kind === 'colonist') addDeed(this, this.colonies[src.col], `${src.name} slew ${u.name || 'the ' + u.def.name} in Year ${this.year}`);
