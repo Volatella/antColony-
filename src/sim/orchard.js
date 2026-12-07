@@ -62,13 +62,14 @@ export function orchardDaily(g) {
       }
       b.look = b.frostYear === g.year ? 'frost' : 'bloom';
     } else if (s === 1) {
-      b.look = 'leaf';
+      b.look = b.stripYear === g.year ? 'bare' : 'leaf';
       // Phase 54: a swarm out of the woods may settle in a bearing orchard, and someone sets a skep for it
       if ((b.hives || 0) < 3 && g.rng.chance(0.06)) { b.hives = (b.hives || 0) + 1; g.say(b.hives > 1 ? `Another swarm settles in the orchard of ${col.name}. There are ${b.hives} hives there now.` : `A swarm of bees settles in the orchard of ${col.name}. Someone sets a straw skep under the branch, and the bees go in.`, 'good', at); }
       if (b.hives) { col.res.food = (col.res.food || 0) + b.hives; if (b.honeyYear !== g.year && g.rng.chance(0.3)) { b.honeyYear = g.year; g.say(`Honey is taken from the hives in the orchard of ${col.name}, and there are candles of the wax.`, 'good', at); } }
     }
     else if (s === 2) {
       if (b.frostYear === g.year) { b.look = 'leaf'; continue; }
+      if (b.stripYear === g.year) { b.look = 'bare'; continue; } // Phase 62: the locusts had it
       b.look = 'fruit';
       col.res.food = (col.res.food || 0) + 7 + 2 * (b.hives || 0); // the bees set more fruit
       if (b.pickYear !== g.year) { b.pickYear = g.year; if (!said.has(col.id)) { said.add(col.id); g.say(`The apples are in at ${col.name}. Children are sent up the trees and come down with full baskets.`, 'good', at); } }

@@ -333,6 +333,7 @@ export class Renderer {
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
+    if (g.swarm) this.drawSwarm(ctx, g.swarm, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
@@ -685,6 +686,19 @@ export class Renderer {
       const x = h.x + 0.5 + Math.cos(a) * r, y = h.y + 0.5 + Math.sin(a) * r * 0.8;
       ctx.fillStyle = '#5a3c22'; ctx.beginPath(); ctx.ellipse(x, y, 0.17, 0.1, 0, 0, 7); ctx.fill();
       if (z >= 6) { ctx.fillStyle = '#f2ece0'; ctx.beginPath(); ctx.arc(x + 0.15, y - 0.06, 0.06, 0, 7); ctx.fill(); }
+    }
+  }
+
+  // Phase 62: a locust swarm, a shifting brown haze of specks
+  drawSwarm(ctx, S, z) {
+    const t = this.g.tick, n = Math.round(S.r * S.r * 2.2);
+    ctx.fillStyle = 'rgba(110,90,40,0.10)'; ctx.beginPath(); ctx.arc(S.x, S.y, S.r, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(70,55,25,0.75)';
+    const s = z < 6 ? 0.35 : 0.12;
+    for (let k = 0; k < n; k++) {
+      const a = k * 2.399 + t * 0.002 * (k % 3 + 1), rr = Math.sqrt((k + 0.5) / n) * S.r;
+      const x = S.x + Math.cos(a) * rr + Math.sin(t * 0.07 + k) * 0.4, y = S.y + Math.sin(a) * rr + Math.cos(t * 0.06 + k * 1.3) * 0.4;
+      ctx.fillRect(x, y, s, s);
     }
   }
 
@@ -1155,6 +1169,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
+    if (g.swarm) { mc.fillStyle = 'rgba(110,90,40,0.6)'; mc.beginPath(); mc.arc(g.swarm.x, g.swarm.y, g.swarm.r, 0, 7); mc.fill(); }
     mc.fillStyle = '#6e4a2c'; for (const b of g.horseBands || []) mc.fillRect((b.x | 0) - 0.5, (b.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#eeeae0'; for (const h of g.flocks || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     if (g.wyrm && g.wyrm.state !== 'raid') { mc.fillStyle = '#ff7a30'; mc.fillRect((g.wyrm.x | 0) - 2, (g.wyrm.y | 0) - 2, 5, 5); }

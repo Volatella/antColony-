@@ -27,6 +27,7 @@ import { updateHorses, riderFell } from './horse.js';
 import { woolDaily } from './wool.js';
 import { tourneyDaily } from './tourney.js';
 import { updateEclipse, inEclipse } from './eclipse.js';
+import { updateLocusts } from './locust.js';
 import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
@@ -517,6 +518,7 @@ export class Game {
     updateFlocks(this);
     updateHorses(this);
     updateEclipse(this);
+    updateLocusts(this);
     updateDread(this);
     updateBeyond(this);
     updateQuests(this);
