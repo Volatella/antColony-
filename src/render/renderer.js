@@ -299,6 +299,13 @@ export class Renderer {
     for (const col of g.colonies) if (col.alive && col.stalls && col.stalls.length && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 12 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 12) for (const s of col.stalls) this.drawStall(ctx, s, z);
     if (g.wyrm && (g.wyrm.state === 'hunt' || g.wyrm.state === 'return')) this.drawWyrm(ctx, g.wyrm.x + 0.5, g.wyrm.y + 0.5, z, (g.wyrm.state === 'return' ? lairX(g) : g.wyrm.tx) - g.wyrm.x, g.wyrm.id);
     for (const P of g.places || []) if (P.x >= v.x0 - 6 && P.x <= v.x1 + 6 && P.y >= v.y0 - 4 && P.y <= v.y1 + 4) this.drawPlace(ctx, P, z);
+    for (const h of g.hermits || []) if (h.x >= v.x0 - 2 && h.x <= v.x1 + 2 && h.y >= v.y0 - 2 && h.y <= v.y1 + 2) { // Phase 56: a hermit's hut, smoke from the roof
+      const x = h.x + 0.5, y = h.y + 0.5;
+      ctx.fillStyle = '#6b4f30'; ctx.fillRect(x - 0.4, y - 0.15, 0.8, 0.55);
+      ctx.fillStyle = '#8a7650'; ctx.beginPath(); ctx.moveTo(x - 0.55, y - 0.1); ctx.lineTo(x, y - 0.55); ctx.lineTo(x + 0.55, y - 0.1); ctx.fill();
+      ctx.fillStyle = '#2a1e12'; ctx.fillRect(x - 0.08, y + 0.1, 0.16, 0.3);
+      if (z >= 6) { const t = g.tick * 0.02; ctx.fillStyle = 'rgba(200,200,200,0.35)'; for (let k = 0; k < 3; k++) { const p = (t + k / 3) % 1; ctx.beginPath(); ctx.arc(x + 0.25 + Math.sin(t * 3 + k) * 0.1, y - 0.5 - p * 0.9, 0.08 + p * 0.12, 0, 7); ctx.fill(); } }
+    }
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) (h.sheep ? this.drawFlock(ctx, h, z) : this.drawHerd(ctx, h, z));
@@ -1114,7 +1121,7 @@ export class Renderer {
     mc.fillStyle = '#7fd0ff'; for (const c of g.colonists) if (!c.dead && !c.delving) mc.fillRect(c.x | 0, c.y | 0, 1, 1);
     for (const v of g.caravans) if (!v.done) { mc.fillStyle = v.color; mc.fillRect((v.x | 0) - 1, (v.y | 0) - 1, 3, 3); }
     for (const L of g.lairs || []) if (L.found) { mc.fillStyle = L.cleared ? '#888' : '#c050e0'; mc.fillRect(L.x - 1, L.y - 1, 3, 3); }
-    mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2);
+    mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#eeeae0'; for (const h of g.flocks || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);

@@ -1259,6 +1259,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   is finished (`onBuilt`). Day-100 save, 1800 ticks:
   ~4.5 s -> ~4.1 s (more with more towns).
 
+## Phase 56: hermits
+
+- `hermit.js` `hermitsDaily` (tick 44 of the day): a town at peace with no hermit out has a 3% daily chance that its
+  oldest soul aged 62+ with no living partner and no office (not steward, captain, soldier or militia) goes out to
+  live alone: a hut on a wooded spot ringR+25..45 out, clear of every town (`g.hermits` [{ id, name, col, x, y, day,
+  age }]; the colonist is `gone`/`dead` with `c.hermit` set, claims released).
+- While they live: the town's two unhappiest (mood < 35) get "Sat with X the hermit" (+8, 3 days); an unfound lair
+  within 50 of the hut has a 15% daily chance of being reported (`L.found`).
+- Death: 1% a day, +0.3% per year past 70, +1% in winter; in winter a wolf pack within 12 makes it 25%. The hut
+  becomes a named place (kind 'hermit', "Ada's Hermitage"); those who sat with them grieve.
+- Drawn as a hut with smoke (and on the minimap); the town panel lists its hermit.
+- A/B seeds 15-30 at day 50: alive 190.9 vs 177.2, towns 4.1 vs 3.8 (noise; no harm).
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
