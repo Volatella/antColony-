@@ -342,10 +342,14 @@ export class Game {
   buildingAt(x, y) { const w = this.world; if (!w.inb(x, y)) return null; const id = w.bgrid[w.idx(x, y)]; return id ? this.buildings.get(id) : null; }
   // the current colony's built storage buildings; asked for by every hauler and eater, so kept for the tick
   storages() {
-    const id = this.colony.id, C = this._stC || (this._stC = { tick: -1, by: new Map() });
-    if (C.tick !== this.tick) { C.tick = this.tick; C.by.clear(); }
-    let out = C.by.get(id);
-    if (!out) { out = []; for (const b of this.buildings.values()) if (b.built && b.def.storage && b.col === id) out.push(b); C.by.set(id, out); }
+    // each town's list is kept 30 ticks (a full sweep of every building in the realm, per town, per tick, grew with
+    // towns x buildings); a storehouse burned, unbuilt or changed hands in that time forces a fresh sweep, and a new
+    // one is seen within half a minute
+    const id = this.colony.id, C = this._stC || (this._stC = new Map());
+    let e = C.get(id);
+    if (e && this.tick - e.tick < 30 && e.out.every(b => b.built && b.col === id && this.buildings.get(b.id) === b)) return e.out;
+    const out = []; for (const b of this.buildings.values()) if (b.built && b.def.storage && b.col === id) out.push(b);
+    C.set(id, { tick: this.tick, out });
     return out;
   }
   nearestOf(list, x, y) {
