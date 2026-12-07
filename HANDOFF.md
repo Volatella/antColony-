@@ -1053,10 +1053,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   others quarrel over the weir (−0.4 a day, −1 in summer when the water is low). One chronicle line per pair of
   mills (`g.realm.millSaid`).
 
+## Phase 42: stolen sheep feed the lair; the weir feud
+
+- `flock.js`: when an enemy from a lair's spill raid (`L.spillRaid === e.raid`) takes a sheep, the lair gets
+  `L.sheep += 1` and `danger -= 5`.
+- `quests.js` `dailyLairs`: a lair holding sheep (not a barrow) gains danger at 0.4×; it eats one with a 30% chance
+  a day. Heroes who clear it turn 2+ sheep out as a wild herd (`goWild`), which a fold can round up again (Phase 40).
+- `ui.js`: the town's lair list marks "(stolen sheep)".
+- `diplomacy.js` `millrace`: in summer, when two quarrelling mill towns' relation is below 20, a 4% daily chance
+  that each town's leading house (`leadHouse`: of the houses living there, the one with the most grown members realm-wide) starts a blood feud over
+  the weir (`feud.js` `startFeud`). At most once per pair of mills (`millSaid[key + 'f']`).
+
 ## Known gaps / ideas backlog
 
-- Stolen sheep go to the raiders' lair (a lair that keeps sheep is less hungry for raids).
-- The weir quarrel could start a blood feud (feud.js) between the millers' houses.
 - The dark (dread.js) creeps into a planted wood once it is old; outlaws (outlaw.js) may camp in one.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
   own from its first year.

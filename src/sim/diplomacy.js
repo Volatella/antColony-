@@ -3,6 +3,8 @@ import { relation, addRelation, warBetween, allied, bondsOf, alivePeople, board,
 import { isChild } from './social.js';
 import { houseOf, addDeed } from './legacy.js';
 import { SPECS } from './specs.js';
+import { startFeud } from './feud.js';
+import { surnameOf } from './market.js';
 
 // Phase 10: diplomacy & alliances.
 // - Marriages: towns on good terms wed a son or daughter of the ruling house to one of the other town. The bride or
@@ -42,8 +44,28 @@ function millrace(g) {
     } else {
       addRelation(g, A, B, g.seasonIdx === 1 ? -1 : -0.4); // summer, when the water runs low, is worst
       if (!said[key]) { said[key] = 1; g.say(`${A.name} and ${B.name} both grind at mills on the same water, and quarrel over who may hold it back at the weir.`, 'warn', { x: a.x, y: a.y }); }
+      // Phase 42: a dry summer and bitter towns: the leading houses of the two take the weir quarrel as their own (feud.js)
+      else if (g.seasonIdx === 1 && r < 20 && !said[key + 'f'] && g.rng.chance(0.04)) {
+        const A1 = leadHouse(g, A), B1 = leadHouse(g, B);
+        if (A1 && B1 && startFeud(g, A1, B1, `a quarrel over the weir between ${A.name} and ${B.name} came to blows`, { x: a.x, y: a.y })) said[key + 'f'] = 1;
+      }
     }
   }
+}
+
+// the leading house of a town (market.js houses): of the houses with someone grown living there, the one with the most
+// grown members across the realm (feud.js only lets houses of some standing feud)
+function leadHouse(g, col) {
+  if (!g.houses) return null;
+  const here = new Set(), n = {};
+  for (const c of g.colonists) {
+    if (c.dead || c.gone || c.age < 14) continue;
+    const sn = surnameOf(c); if (!sn || !g.houses[sn] || g.houses[sn].ended) continue;
+    n[sn] = (n[sn] || 0) + 1; if (c.col === col.id) here.add(sn);
+  }
+  let best = null, bn = 2;
+  for (const sn of here) if (n[sn] > bn) { bn = n[sn]; best = sn; }
+  return best;
 }
 
 export function updateDiplomacy(g) {

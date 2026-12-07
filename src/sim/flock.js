@@ -46,6 +46,9 @@ export function updateFlocks(g) {
         if (g.rng.chance(0.5)) {
           f.n--; f.stolen = (f.stolen || 0) + 1;
           if (col && f.raidSaid !== e.raid) { f.raidSaid = e.raid; g.say(e.def.undead ? `The dead come on the flock of ${col.name}; sheep are found torn and cold.` : /wolf|bear|wyvern|wyrm|troll|horror/.test(e.type) ? `Beasts fall on the flock of ${col.name} and drag sheep down.` : `Raiders fall on the flock of ${col.name} and drive sheep off before them.`, 'bad', { x: Math.round(f.x), y: Math.round(f.y) }); }
+          // Phase 42: things out of a lair drag the sheep back to it (quests.js), and a lair with mutton in it is in less hurry to come again
+          const L = (g.lairs || []).find(l => l.spillRaid === e.raid && !l.cleared);
+          if (L) { L.sheep = (L.sheep || 0) + 1; L.danger = Math.max(0, L.danger - 5); }
           if (f.n <= 0 && col) col.flockLost = g.day;
         }
       }
