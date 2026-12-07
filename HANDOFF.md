@@ -1261,8 +1261,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
-  vs 0.03 at 450). After the flow fix the cost is spread over per-colonist work (updateNeeds, runTask, haulers'
-  needs, task running and job search). Candidates: thinking less often for idle colonists far from the camera.
+  vs 0.03 at 450). After the flow and storehouse fixes the cost is spread over per-colonist work (needs, task
+  running, job search). Candidate: idle colonists far from the camera thinking less often.
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
   when the difference is under ~30 alive).
 
