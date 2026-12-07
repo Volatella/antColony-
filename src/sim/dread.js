@@ -41,6 +41,7 @@ function plot(g, col) {
     const a = k / 24 * Math.PI * 2, r = R * 1.0 + 6;
     const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
     if (!w.inb(x, y) || rIn(col, x, y) < R + 3) continue;
+    if ((col.fullPlots || []).some(p => Math.abs(p.x - x) < 5 && Math.abs(p.y - y) < 5)) continue; // a plot already filled
     let n = 0;
     for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (w.buildable(xx, yy) && !(col.streets && col.streets.has(w.idx(xx, yy)))) n++;
     if (n > bs) { bs = n; best = { x, y }; }
@@ -60,6 +61,8 @@ export function graveSpot(g, col) {
       return (x + y) % 2 === 0 && y % 2 === 0 && w.buildable(x, y) && !(col.streets && col.streets.has(j)) && rIn(col, x, y) > col.ringR + 1.5;
     }, 5);
     if (i >= 0) return i;
+    // full: remember it, or plot() would lay the same one out again on every burial (and say so each time)
+    const F = col.fullPlots || (col.fullPlots = []); F.push({ x: G.x, y: G.y }); if (F.length > 40) F.shift();
     col.graveyard = null;
   }
   return -1;
