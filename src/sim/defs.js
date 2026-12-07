@@ -50,7 +50,7 @@ export const BUILDINGS = {
   inn:       { name: 'Inn', w: 2, h: 2, hp: 380, cost: { wood: 40, stone: 10 }, work: 150, blocks: true, eblock: true, beds: 4, inside: true, flammable: 0.7 },
   outpost:   { name: 'Outpost', w: 1, h: 1, hp: 380, cost: { wood: 16, stone: 12 }, work: 100, blocks: true, eblock: true, armed: { range: 8, dmg: 6, cd: 32 }, flammable: 0.4 },
   chapel:    { name: 'Chapel', w: 2, h: 2, hp: 520, cost: { stone: 40, wood: 20 }, work: 180, blocks: true, eblock: true, inside: true },
-  orchard:   { name: 'Orchard', w: 3, h: 3, hp: 160, cost: { wood: 20 }, work: 70, blocks: true, eblock: false, flammable: 0.6 },
+  orchard:   { name: 'Orchard', w: 3, h: 3, hp: 280, cost: { wood: 20 }, work: 70, blocks: true, eblock: false, flammable: 0.18 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 
