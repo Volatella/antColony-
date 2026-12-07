@@ -8,7 +8,7 @@ import { T, DAY_TICKS } from './defs.js';
 // col.paddock { x, y }.
 
 const open = (w, i) => w.tpass[i] && !w.cblock[i] && !w.bgrid[i] && (w.terrain[i] === T.GRASS || w.terrain[i] === T.FERTILE || w.terrain[i] === T.DIRT);
-const wanted = w => Math.max(2, Math.round(w.W * w.H / 50000));
+const wanted = w => Math.max(3, Math.round(w.W * w.H / 25000));
 const STEP = 0.12;
 
 function farFromTowns(g, x, y, m) {
@@ -35,7 +35,8 @@ function addBand(g, n) {
 }
 
 export function updateHorses(g) {
-  const bands = g.horseBands || (g.horseBands = []);
+  if (!g.horseBands) { g.horseBands = []; for (let k = wanted(g.world); k > 0; k--) addBand(g, g.rng.int(5, 9)); } // the land starts with its wild horses
+  const bands = g.horseBands;
   if (g.tick % 4 === 0) for (const b of bands) {
     if (b.rest > g.tick) continue;
     const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
@@ -68,8 +69,8 @@ function daily(g) {
     const pop = g.popOf(col);
     let h = col.horses || 0;
     // riders go out after a band
-    if (s !== 3 && !col.alert && pop >= 30 && h < cap(g, col, pop) && R.chance(0.05)) {
-      let best = null, bd = 90;
+    if (s !== 3 && !col.alert && pop >= 30 && h < cap(g, col, pop) && R.chance(0.08)) {
+      let best = null, bd = 150;
       for (const b of g.horseBands) { const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (b.n > 2 && d < bd) { bd = d; best = b; } }
       if (best) {
         const k = Math.min(best.n - 2, R.int(2, 4), cap(g, col, pop) - h);
@@ -77,8 +78,8 @@ function daily(g) {
           best.n -= k; h += k;
           if (!col.paddock) paddock(g, col);
           const where = best.x < col.cx - 20 ? 'west' : best.x > col.cx + 20 ? 'east' : best.y < col.cy ? 'north' : 'south';
-          g.say(!col.horsesSaid ? `Riders from ${col.name} run down ${k} wild horses on the grass to the ${where} and bring them home on halters. ${col.name} keeps horses now.`
-            : `${col.name} brings in ${k} more wild horses from the ${where}.`, 'good', { x: Math.round(best.x), y: Math.round(best.y) });
+          g.say(!col.horsesSaid ? `Riders from ${col.name} run down ${k > 1 ? k + " wild horses" : "a wild horse"} on the grass to the ${where} and bring them home on halters. ${col.name} keeps horses now.`
+            : `${col.name} brings in ${k > 1 ? k + " more wild horses" : "another wild horse"} from the ${where}.`, 'good', { x: Math.round(best.x), y: Math.round(best.y) });
           col.horsesSaid = true;
         }
       }
