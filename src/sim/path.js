@@ -92,7 +92,10 @@ export class Pathfinder {
   }
 
   // Enemy flow field (distance to colony goal tiles).
-  buildFlow(goals, game) {
+  // `stops` (optional): tiles that must be reached (the invaders marching on this goal). Invaders only ever step
+  // downhill, so once every one of them is settled nothing farther than the farthest (plus some slack) is wanted,
+  // and the search ends there instead of sweeping the whole map. Unreached tiles keep dist 1e9.
+  buildFlow(goals, game, stops) {
     const w = this.world, W = w.W, H = w.H, N = w.N, dist = this.dist, tp = w.tpass, bg = w.bgrid;
     dist.fill(1e9);
     const done = this.fdone; done.fill(0);
@@ -109,10 +112,15 @@ export class Pathfinder {
     const tc = w.terrainCost || (w.terrainCost = Float32Array.from(TERRAIN.map(t => t.cost || 1)));
     const ter = w.terrain;
     for (const gi of goals) { dist[gi] = 0; heap.push(gi, 0); }
+    let want = 0, cap = Infinity;
+    const stop = this.stop || (this.stop = new Uint8Array(N));
+    if (stops) { for (const i of stops) if (!stop[i] && tp[i]) { stop[i] = 1; want++; } if (!want) cap = 0; }
     while (heap.n > 0) {
       const k = heap.topKey(); const cur = heap.pop();
       if (k > dist[cur] || done[cur]) continue;
+      if (k > cap) break;
       done[cur] = 1; // settled: float32 rounding must not reopen it
+      if (want && stop[cur] && --want === 0) cap = k + 40;
       const cx = cur % W, cy = (cur - cx) / W;
       const c1 = tc[ter[cur]], e1 = extra[cur]; // cost of moving from a neighbour into cur
       const edge = cx === 0 || cy === 0 || cx === W - 1 || cy === H - 1;
@@ -126,6 +134,7 @@ export class Pathfinder {
         if (nd < dist[ni]) { dist[ni] = nd; heap.push(ni, nd); }
       }
     }
+    if (stops) for (const i of stops) stop[i] = 0;
     this.flowVersion = w.version;
   }
 

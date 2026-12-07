@@ -155,7 +155,7 @@ export class Game {
   ensureFlow(col, force = false) {
     const w = this.world;
     if (!col.fdist) { col.fdist = new Float32Array(w.N).fill(1e9); col.flowVersion = -1; force = true; }
-    if (col.flowVersion !== w.version && (force || this.tick - col.flowTick > 60)) {
+    if (col.flowVersion !== w.version && (force || this.tick - col.flowTick > 150)) { // a busy realm changes the map every few ticks: routine rebuilds wait a while
       col.flowTick = this.tick;
       const goals = [];
       const k = col.keepId ? this.buildings.get(col.keepId) : null;
@@ -163,7 +163,9 @@ export class Game {
       else for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
       if (!goals.length) goals.push(w.idx(col.cx, col.cy));
       this.pf.dist = col.fdist;
-      this.pf.buildFlow(goals, this);
+      let stops = null; // a routine rebuild only needs to reach the invaders on the march (path.js buildFlow)
+      if (!force) { stops = []; for (const e of this.enemies) if (!e.dead && !e.def.flying && e.goal === col.id) { const ex = Math.floor(e.x), ey = Math.floor(e.y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (w.inb(ex + dx, ey + dy)) stops.push(w.idx(ex + dx, ey + dy)); } if (!stops.length) stops = null; }
+      this.pf.buildFlow(goals, this, stops);
       col.flowVersion = w.version;
       if (this.colony !== col) this.use(this.colony);
       return true;
