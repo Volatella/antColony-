@@ -71,7 +71,7 @@ export function onDeath(g, u) {
     else if (c.foster === u.id) g.addThought(c, `${u.name.split(' ')[0]}, who took me in, died`, -12, DAY_TICKS * 4);
     else if (opinion(c, u) >= 40) g.addThought(c, `My friend ${u.name.split(' ')[0]} died`, -9, DAY_TICKS * 3);
     else if (opinion(c, u) <= -40) g.addThought(c, `My rival ${u.name.split(' ')[0]} died`, 3, DAY_TICKS);
-    else if (c.col === u.col) g.addThought(c, u.hero ? 'Our champion fell' : 'Someone died', u.hero ? -14 : -3, DAY_TICKS * 2);
+    else if (c.col === u.col) g.addThought(c, u.hero ? 'Our champion fell' : u.veteran ? `The old soldier ${u.name.split(' ')[0]} fell` : 'Someone died', u.hero ? -14 : u.veteran ? -7 : -3, DAY_TICKS * 2);
   }
   const col = g.colony;
   if (col.stewardId === u.id) { g.say(`${col.name} mourns its steward, ${u.name}${col.house ? ' of House ' + col.house : ''}.`, 'death'); succession(g, col, u, g.members()); }
@@ -172,6 +172,7 @@ export function dailySocial(g) {
     }
   }
   fosterage(g, col, alive);
+  veterans(g, col, alive);
   // seasonal elections, or when a post is empty
   if ((g.day - 1) % 6 === 0 || !col.stewardId || !col.captainId) elect(g, alive);
   updatePolicy(g);
@@ -206,6 +207,27 @@ function fosterage(g, col, alive) {
     g.addThought(best, 'Took in an orphan', 4, DAY_TICKS * 3);
     if (!said) { said = true; g.say(`${c.name}, ${c.parents.length ? 'whose parents are gone' : 'who has no one'}, is taken in by ${best.name}${p ? ` and ${p.name.split(' ')[0]}` : ''}.`, 'info', { x: c.x, y: c.y }); }
   }
+}
+
+// Phase 49: veterans. Whoever has killed a dozen of the town's enemies is a veteran, and the town knows it. A veteran
+// past forty who is still on their feet becomes the drillmaster: while there is one, training at the barracks takes
+// twice as well (colonist.js 'train'). When a veteran dies the whole town feels it.
+const VET_KILLS = 12;
+function veterans(g, col, alive) {
+  let drill = null;
+  for (const c of alive) {
+    if (isChild(c)) continue;
+    if (!c.veteran && c.kills >= VET_KILLS) {
+      c.veteran = true;
+      g.say(`${c.name} has now killed ${c.kills} of ${col.name}'s enemies. The young soldiers stand straighter when the veteran passes.`, 'good', { x: c.x, y: c.y });
+      g.addThought(c, 'Honoured as a veteran', 8, DAY_TICKS * 3);
+    }
+    if (c.veteran && c.age >= 40 && c.hp > c.maxHp * 0.5 && (!drill || c.kills > drill.kills)) drill = c;
+  }
+  const was = col.drill || 0, cur = was ? alive.find(c => c.id === was) : null;
+  if (cur && cur.hp > cur.maxHp * 0.25) drill = cur; // the post stays theirs while they can stand
+  col.drill = drill ? drill.id : 0;
+  if (drill && drill.id !== was) g.say(`${drill.name} takes the young soldiers of ${col.name} in hand at the practice yard.`, 'info', { x: drill.x, y: drill.y });
 }
 
 function riot(g, alive) {

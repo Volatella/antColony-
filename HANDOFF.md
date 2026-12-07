@@ -1155,6 +1155,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - `ui.js` colonist panel: "Raised by" and "Fostering" rows.
 - A/B: 185.6 vs 195.7 (seeds 15–30), 193.6 vs 192.8 (seeds 31–46): noise.
 
+## Phase 49: veterans and the drillmaster
+
+- `social.js` `veterans` (in `dailySocial`): 12 kills makes `c.veteran` (one chronicle line, a good thought). The
+  veteran aged 40+ with the most kills and above half health is the town's drillmaster (`col.drill`); the post
+  stays theirs while their health is above a quarter, so it doesn't flip back and forth. One line when a new
+  drillmaster takes over.
+- `colonist.js` 'train': combat skill grows twice as fast (0.008 a tick) while the town has a drillmaster, except for
+  the drillmaster themselves.
+- `onDeath`: a veteran's death weighs on the whole town ("The old soldier X fell", −7, instead of −3).
+- `ui.js`: Kills shows "(veteran, drillmaster)".
+- A/B (seeds 15–30): 197.6 vs 185.6.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
