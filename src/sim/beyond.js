@@ -1,6 +1,7 @@
 import { T, DAY_TICKS, BUILDINGS, TERRAIN } from './defs.js';
 import { rIn } from './shape.js';
 import { namePlace } from './places.js';
+import { orchards, orchardDaily } from './orchard.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
 // what people already do calls for it, and the land itself slowly records what happened on it.
@@ -67,7 +68,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all) || orchards(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {
@@ -373,7 +374,7 @@ function innWanderers(g) {
 // ---------------------------------------------------------------- the land remembers
 // Phase 46: a fallen town's work beyond its walls is not left to the brambles if a living town is near enough to
 // use it. Its people walk out, find the mill wheel still turning or the fold gate swinging, and take it in.
-const CLAIM = { mill: 'the watermill', fold: 'the sheepfold', inn: 'the inn', camp: 'the work camp', outpost: 'the outpost', chapel: 'the wayside chapel' };
+const CLAIM = { mill: 'the watermill', fold: 'the sheepfold', inn: 'the inn', camp: 'the work camp', outpost: 'the outpost', chapel: 'the wayside chapel', orchard: 'the orchard' };
 function claimOrphans(g) {
   const told = new Map();
   for (const b of g.buildings.values()) {
@@ -423,6 +424,7 @@ function landDaily(g) {
   growLots(g);
   claimOrphans(g);
   millWeather(g);
+  orchardDaily(g);
   const w = g.world;
   innWanderers(g);
   // ruins crumble, and the woods take them
