@@ -1332,6 +1332,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   sunlight"); outings and shepherds head home. When the sun comes back, the horrors are burned to 30% hp, and
   everyone gets "Saw the sun come back" (+4).
 - Renderer: `eclipseDark` (0..0.9, ramps in and out) darkens the lighting layer like night, town lights showing.
+- Forced eclipse on seed 9 (day 23): 8 horrors come out, survive the dark and burn after. A/B at day 50 over 32
+  seeds against main #85: alive 215.1 vs 203.7 (no harm).
 
 ## Known gaps / ideas backlog
 
