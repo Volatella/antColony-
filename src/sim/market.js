@@ -25,6 +25,7 @@ export const STALLS = {
   cloth:      { label: 'clothier',       color: '#8a4aa0' },
   charms:     { label: 'charm-seller',   color: '#4a6a4a' },
   curios:     { label: 'curio-monger',   color: '#a08a5a' },
+  wool:       { label: 'wool-merchant',  color: '#d8d0c0' },
 };
 
 export const surnameOf = c => c.name.split(' ').slice(1).join(' ');
@@ -42,6 +43,8 @@ function stallKinds(g, col) {
   if (has('smithy')) k.push('smith');
   if (has('library')) k.push('scribe');
   if (has('inn')) k.push('brewer');
+  if (has('mill')) k.push('baker'); // Phase 37: flour from the mill (beyond.js)
+  if (has('fold')) k.push('wool');  // and fleeces from the fold (flock.js)
   if ((col.visits || 0) > 2) k.push('spice', 'cloth');
   if ((col.dread || 0) >= 35) k.push('charms', 'charms');
   if ((col.relics || []).length) k.push('curios');

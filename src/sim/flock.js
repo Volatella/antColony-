@@ -38,6 +38,18 @@ export function updateFlocks(g) {
   for (const f of flocks) {
     const fold = g.buildings.get(f.fold); if (!fold) continue;
     const col = g.colonies.find(c => c.id === f.col);
+    // Phase 37: raiders who come on a flock drive sheep off with them
+    if (g.tick % 30 === f.id % 30 && f.n > 0) {
+      const e = g.nearestEnemy(f.x, f.y, 3, e => !e.fleeing);
+      if (e) {
+        f.flee = g.tick + 160; f.fx = e.x; f.fy = e.y; f.rest = 0; f.best = 1e9;
+        if (g.rng.chance(0.5)) {
+          f.n--; f.stolen = (f.stolen || 0) + 1;
+          if (col && f.raidSaid !== e.raid) { f.raidSaid = e.raid; g.say(e.def.undead ? `The dead come on the flock of ${col.name}; sheep are found torn and cold.` : /wolf|bear|wyvern|wyrm|troll|horror/.test(e.type) ? `Beasts fall on the flock of ${col.name} and drag sheep down.` : `Raiders fall on the flock of ${col.name} and drive sheep off before them.`, 'bad', { x: Math.round(f.x), y: Math.round(f.y) }); }
+          if (f.n <= 0 && col) col.flockLost = g.day;
+        }
+      }
+    }
     const fleeing = f.flee > g.tick;
     if (!fleeing && f.rest > g.tick) continue;
     let tx, ty;
