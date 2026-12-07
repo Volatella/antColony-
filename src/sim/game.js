@@ -10,6 +10,7 @@ import { Weather } from './weather.js';
 import { Fire } from './fire.js';
 import { initFactions, dailyFactions, updateEnvoys, onEnemyKilled, onRaidEnd } from './factions.js';
 import { takeCaptive, captivesDaily } from './captive.js';
+import { hermitsDaily } from './hermit.js';
 import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
@@ -525,6 +526,7 @@ export class Game {
     updateCustoms(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
+    if (this.tick % DAY_TICKS === 44) hermitsDaily(this);
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
