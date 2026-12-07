@@ -1244,6 +1244,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   and the town gets a "X stood with us" thought. The colonist panel notes it.
 - Tested with forced sworn colonists of every clan and four raids: both outcomes, gate damage seen.
 
+## Perf: enemy flow fields in a big realm
+
+- After the alert fix realms grow larger (seed 5: 450 souls in 9 towns at day 100, 783 in 11 at day 120; 13.5 s and
+  31 s a game day headless). A day-100 profile had `buildFlow` at 24%: a full-map (380x270) Dijkstra per targeted
+  town every 60 ticks, because something in a big realm is always being built (`world.version` always moving).
+- `ensureFlow`: routine rebuilds wait 150 ticks (forced rebuilds, used to choose spawn points, are immediate).
+- `buildFlow(goals, game, stops)`: a routine rebuild passes the tiles of the invaders marching on the town; once they
+  are all settled the search runs only 40 further and stops (invaders step downhill only). Unreached tiles stay
+  1e9; a fleeing invader that climbs past the edge leaves the map, as it would at the edge.
+- Same save, 900 ticks: flow time 1534 ms -> 638 ms.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
