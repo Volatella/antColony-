@@ -370,8 +370,37 @@ function innWanderers(g) {
 }
 
 // ---------------------------------------------------------------- the land remembers
+// Phase 46: a fallen town's work beyond its walls is not left to the brambles if a living town is near enough to
+// use it. Its people walk out, find the mill wheel still turning or the fold gate swinging, and take it in.
+const CLAIM = { mill: 'the watermill', fold: 'the sheepfold', inn: 'the inn', camp: 'the work camp', outpost: 'the outpost', chapel: 'the wayside chapel' };
+function claimOrphans(g) {
+  const told = new Map();
+  for (const b of g.buildings.values()) {
+    if (!b.built || !CLAIM[b.type]) continue;
+    const dead = g.colonies[b.col];
+    if (!dead || dead.alive || dead.resettled !== undefined || dead.abandoned) continue;
+    if (rIn(dead, b.x + 1, b.y + 1) < dead.ringR + 3) continue; // inside its walls: it goes with the ruin
+    let to = null, bd = 1e9;
+    for (const c of g.colonies) {
+      if (!c.alive || !c.keepWasBuilt) continue;
+      const d = Math.hypot(c.cx - b.x, c.cy - b.y);
+      if (d < c.ringR + 50 && d < bd) { bd = d; to = c; }
+    }
+    if (!to || !g.rng.chance(0.3)) continue;
+    b.col = to.id; b.hp = Math.max(b.hp, b.maxHp * 0.5);
+    for (const f of g.flocks || []) if (f.fold === b.id && f.n > 0) { f.col = to.id; f.shep = 0; } // the sheep too, if any are left
+    const k = to.id + ':' + dead.id; if (!told.has(k)) told.set(k, { to, dead, what: [], at: b });
+    told.get(k).what.push(b.name || CLAIM[b.type]);
+  }
+  for (const { to, dead, what, at } of told.values()) {
+    const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0];
+    g.say(`Folk from ${to.name} walk out to what ${dead.name} left beyond its walls, and take in ${list}.`, 'info', { x: at.x, y: at.y });
+  }
+}
+
 function landDaily(g) {
   growLots(g);
+  claimOrphans(g);
   const w = g.world;
   innWanderers(g);
   // ruins crumble, and the woods take them

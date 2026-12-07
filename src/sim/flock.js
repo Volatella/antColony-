@@ -101,6 +101,8 @@ function dailyFlocks(g) {
   }
   for (const f of flocks.slice()) {
     const fold = g.buildings.get(f.fold), col = g.colonies.find(c => c.id === f.col);
+    // Phase 46: the town is gone but the fold stands: the flock grazes untended a few days, and a neighbour may take it in (beyond.js)
+    if (fold && fold.type === 'fold' && col && !col.alive && fold.col === col.id && g.day - (col.fellOn ?? g.day) < 5) continue;
     if (!fold || fold.type !== 'fold' || !col || !col.alive || fold.col !== col.id) { // fold burned or the town gone: the sheep go wild
       if (f.n > 0 && col) g.say(`With the fold of ${col.name} gone, its sheep scatter into the hills.`, 'bad', { x: Math.round(f.x), y: Math.round(f.y) });
       if (f.n >= 2) goWild(g, f.x, f.y, f.n); // they go wild (wild.js): a white herd far out in the grass
