@@ -1307,6 +1307,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   of a clan is announced. Clan horses foal in spring (6% a day with 2+, up to 20) and are lost when it shatters.
 - `riderFell` (game.js `killUnit`): a dead rider costs his clan the horse, and 45% of the time the town he
   marched on catches it (`col.horses++`).
+- Seeds 9 and 21: a clan raids a paddock, comes back three days later with 5-7 riders, and the towns catch the
+  loose horses. A/B at day 50 over 32 seeds: alive 199.7 vs 195.6 (no harm).
 
 ## Known gaps / ideas backlog
 
