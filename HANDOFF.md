@@ -1346,6 +1346,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   fields and gets "The locusts ate the fields" (-5, 2 days).
 - Drawn as a brown haze of drifting specks (`drawSwarm`) and on the minimap.
 - Forced swarm over the capital, seeds 9 and 21 (day 33): 13-16 fields stripped, the swarm gone in about 4.5 days.
+- A/B at day 50 over 32 seeds against main #86: alive 208.4 vs 215.1 (within noise).
 
 ## Known gaps / ideas backlog
 
