@@ -577,6 +577,7 @@ export class Game {
     for (const e of this.enemies) {
       if (e.dead || e.fleeing || e.unseen || (e.fromCol !== undefined && e.goal !== id)) continue;
       const d = Math.hypot(e.x - cx, e.y - cy);
+      if (e.goal !== id && d > ringR + 50) continue; // another town's trouble, far off: no bells here (they rang realm-wide and froze every town's work outside the walls)
       if (d < nd) { nd = d; nearest = e; }
     }
     if (nearest) { alert = rIn(this.colony, nearest.x, nearest.y) < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
