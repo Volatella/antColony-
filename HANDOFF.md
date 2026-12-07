@@ -1198,6 +1198,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   late frost (`frostYear`): no fruit that year; otherwise a blossom line and a +3 thought for the town. Each autumn
   day a bearing orchard gives 7 food (about 42 a year), with one picking line. `b.look` drives the drawing (the
   renderer's body cache keys on it: young / bloom / frost / leaf / fruit / bare).
+- Living trees: flammability 0.18, 280 hp. Raiders' fire arrows still burn them (seen in tests: an orchard outside the
+  walls often goes in its first raid), and the town replants after 10 days.
 - A fallen town's orchard can be claimed by a neighbour (`CLAIM`), or crumbles with the rest of the ruin.
 - The building panel shows whether the trees bear yet.
 
