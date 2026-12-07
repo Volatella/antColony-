@@ -1117,6 +1117,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   (20% in a thunderstorm) of losing 30% hp to the flood; colonists repair it as usual.
 - Mill names are now unique across the realm (falling back to "<town> Mill").
 
+## Fix: the graveyard message loop
+
+- `dread.js` `graveSpot`/`plot`: `plot` has no randomness, so when the best spot's graveyard was full it was laid out
+  again at once, found full, and so on for every burial. One 160-day run (seed 9) logged "The graveyard of … is full.
+  A new one is laid out beyond the walls." 18,278 times, and those burials found no grave. Full plots now go into
+  `col.fullPlots` (last 40), and `plot` skips spots within 5 tiles of one.
+- Found by a long-run chronicle census (`long46.mjs`: lines per day by kind). Worth repeating after big changes:
+  most late-game features never fire in a 50-day A/B.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
