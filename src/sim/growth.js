@@ -55,7 +55,9 @@ function farmsteads(g, planner, col) {
   for (const c of cells.values()) {
     if (c.n < 10) continue;
     const x = c.x / c.n, y = c.y / c.n;
-    if (homes.filter(b => Math.hypot(b.x - x, b.y - y) < 9).length >= 3) continue; // a patch feeds up to three households
+    // a patch feeds up to three households; one by a hamlet draws more families (a hamlet grows into a town, settlements.js)
+    const byHamlet = (col.hamlets || []).some(h => Math.hypot(h.x - x, h.y - y) < 14);
+    if (homes.filter(b => Math.hypot(b.x - x, b.y - y) < 9).length >= (byHamlet ? 7 : 3)) continue;
     const s = c.n + heat(w, x, y) / 10;
     if (s > bs) { bs = s; best = { x: Math.round(x), y: Math.round(y) }; }
   }
@@ -70,6 +72,22 @@ function farmsteads(g, planner, col) {
     hamlet(g, col, b);
     return;
   }
+}
+// planner.js: a family that wants to build outside the walls may go and live by a hamlet instead (it is a place
+// already, with neighbours and a well); returns the new house or null
+export function hamletHome(g, planner, col) {
+  const hs = (col.hamlets || []).filter(h => Math.hypot(h.x - col.cx, h.y - col.cy) > col.ringR + 14);
+  if (!hs.length) return null;
+  const h = g.rng.pick(hs), R = col.ringR;
+  for (let r = 2; r <= 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const x = h.x + dx, y = h.y + dy;
+    if (!planner.fits('house', x, y, 1e9, R + 12) || anyCrop(g, col, x, y)) continue;
+    const b = g.addBuilding('house', x, y, false);
+    b.suburb = true; b.farmstead = true;
+    return b;
+  }
+  return null;
 }
 const anyCrop = (g, col, x, y) => { for (let yy = y; yy < y + 2; yy++) for (let xx = x; xx < x + 2; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop) return true; } return false; };
 

@@ -874,6 +874,7 @@ function runTask(g, c) {
       return;
     }
     case 'shelter': {
+      if (t.stage === 'in' && !c.inside) { t.type = 'flee'; t.stage = 'go'; t.to = 0; t.t = 0; return; } // thrown out (the roof came down): find another
       if (t.stage === 'in') { if (col.alert < 2 && t.t > 60) { leaveBuilding(g, c); endTask(g, c); } return; }
       t.type = 'flee'; return;
     }
