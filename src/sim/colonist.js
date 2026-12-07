@@ -1069,7 +1069,10 @@ export function updateColonist(g, c) {
   // mental breaks
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
     if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }
-    if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' }); g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); }
+    if (g.rng.chance(0.15)) { c.breakUntil = g.tick + g.rng.int(400, 900); setTask(g, c, { type: 'daze' });
+      // one line a town every half day: in a bad season the chronicle would be nothing but breakdowns
+      const bc = g.colonies[c.col];
+      if (!bc || g.tick - (bc.brokeSaid ?? -1e9) > DAY_TICKS / 2) { if (bc) bc.brokeSaid = g.tick; g.say(`${c.name} is having a breakdown.`, 'warn', { x: c.x, y: c.y }); } }
   }
   socialTick(g, c);
   if (c.prophet && (g.tick + c.id) % 300 === 0 && !c.inside) {
