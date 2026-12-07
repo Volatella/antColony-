@@ -1270,6 +1270,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Death: 1% a day, +0.3% per year past 70, +1% in winter; in winter a wolf pack within 12 makes it 25%. The hut
   becomes a named place (kind 'hermit', "Ada's Hermitage"); those who sat with them grieve.
 - Drawn as a hut with smoke (and on the minimap); the town panel lists its hermit.
+- A/B seeds 15-30 at day 50: alive 190.9 vs 177.2, towns 4.1 vs 3.8 (noise; no harm).
 
 ## Known gaps / ideas backlog
 
