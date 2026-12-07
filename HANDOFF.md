@@ -1215,6 +1215,14 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   town: a new colonist with combat 9+, `c.wasRaider` = the clan's name (colonist panel: "Once").
 - The town panel lists captives and how long they've been held.
 
+## Fix: alerts were realm-wide
+
+- `updateAlert` counted any enemy on the map (bar levies aimed elsewhere), so one town's raid put every town at
+  alert 1. In a day-65 save every town was alerted 82% of the time, and everything that waits for `!col.alert`
+  stood still: building beyond the walls (folds, mills, orchards, chapels), flocks grazing, outings, quests, hamlets,
+  new settlements, ring expansion. Now a town ignores an enemy aimed at another town unless it comes within
+  ringR+50 of its own walls (same save, 12 days: outlying towns 13-27% alerted, the core towns 60-77%).
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
