@@ -10,6 +10,7 @@ import { houseNote } from './market.js';
 import { foundCult } from './cult.js';
 import { wakeWyrm } from './wyrm.js';
 import { curseNearest } from './skin.js';
+import { oldClanComes } from './captive.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -412,6 +413,7 @@ export class Director {
     g.raids.set(raid.id, raid);
     if (clan) noteRaid(g, clan, raid);
     this.spawnGroup(sp, list, raid, clan);
+    if (clan) oldClanComes(g, clan, raid); // Phase 55: a sworn captive sees the old banners
     if (fromLair) {
       // a host gathers at its lair before it marches: the town hears of it, but the bell rings only when they come
       raid.lair = lair.id; mustered(g, lair, g.colony, name);
