@@ -1288,11 +1288,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 
 ## Phase 58: wool and winter cloaks
 
-- `wool.js` `woolDaily` (tick 72 of the day): a town with flocks (flock.js) shears on the last day of spring, 1.5
-  fleeces a sheep (`col.wool`). Every day three fleeces make a cloak, up to 1 + 1 per 30 souls a day
+- `wool.js` `woolDaily` (tick 72 of the day): a town with flocks (flock.js) shears on the last day of spring, 3
+  fleeces a sheep (`col.wool`). Every day a fleece makes a cloak, up to 2 + 1 per 15 souls a day
   (`col.cloaks`). In autumn and winter cloaks go to those without one (`c.cloak`): soldiers first, then those at
   outdoor work, then the old and the young. A cloaked colonist out of doors feels snow and blizzard cold at half
-  (`coldFelt` in the mood tally; the thought reads "Cold, but glad of the cloak"). In winter each cloak has a 2%
+  (`coldFelt` in the mood tally; the thought reads "Cold, but glad of the cloak"). In winter each cloak has a 1%
   daily chance to wear out. On the last day of autumn, cloaks beyond 10 sell for 3 food each.
 - Drawn as a wool-brown band on the body in autumn and winter; town panel "Wool" row.
 
