@@ -21,6 +21,7 @@ import { rIn } from './shape.js';
 import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
+import { updateFlocks } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
@@ -281,7 +282,7 @@ export class Game {
     }
     if (b.type === 'monument' && !initial) onMonumentBuilt(this, b);
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
-      this.say(`A ${b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
+      this.say(`${b.name ? b.name[0].toUpperCase() + b.name.slice(1) : (/^[aeiou]/i.test(b.def.name) ? 'An ' : 'A ') + b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
   unstick(u) {
     const w = this.world;
@@ -313,7 +314,7 @@ export class Game {
         if (other) { this.colony.keepId = other.id; this.say(`The ${b.def.name.toLowerCase()} of ${this.colony.name} has fallen! Its people hold out in the ${other.def.name.toLowerCase()}.`, 'bad', { x: b.x, y: b.y }); }
         else { this.say(`The ${b.def.name} of ${this.colony.name} has fallen!`, 'bad', { x: b.x, y: b.y }); this.colony.keepId = 0; }
       }
-      else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`A ${b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
+      else if (!b.def.wall && b.type !== 'farm' && b.built) this.say(`${b.name ? b.name[0].toUpperCase() + b.name.slice(1) : (/^[aeiou]/i.test(b.def.name) ? 'An ' : 'A ') + b.def.name.toLowerCase()} ${this.tick - (b.burning || -99) < 30 ? 'burned down' : 'was destroyed'}.`, 'bad', { x: b.x, y: b.y });
       if (b.type === 'storehouse' && this.tick - (b.burning || -99) < 30) { const r = this.colony.res; const lw = Math.floor(r.wood * 0.15), lf = Math.floor(r.food * 0.1); r.wood -= lw; r.food -= lf; this.say(`The flames consumed ${lw} wood and ${lf} food.`, 'bad'); }
     }
   }
@@ -493,6 +494,7 @@ export class Game {
     updateEnvoys(this);
     updateCards(this);
     updateWild(this);
+    updateFlocks(this);
     updateDread(this);
     updateBeyond(this);
     updateQuests(this);

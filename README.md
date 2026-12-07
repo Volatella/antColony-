@@ -58,6 +58,12 @@ No dependencies, no install. Plain JavaScript and Canvas.
   mines and the next town, and towards the houses that have already spilled out along the roads.
 - **Hamlets become towns**: a hamlet out among the fields that fills with folk raises its own hall and becomes a
   town sworn to the one it grew from.
+- **Watermills**: where the fields run down to a river or lake a family raises a mill on the bank; harvests ground
+  there yield more, and new fields gather round it.
+- **Flocks**: towns keep sheep in a fold out on the grass; a shepherd takes them out by day and pens them at
+  night, and hungry wolves come for them.
+- **Woodlots**: a town that has cut down every tree within an easy walk plants saplings beyond its walls, and in
+  a season they are a young wood.
 - **Invaders** follow a flow field toward the town's seat, weighing a detour against bashing through a wall, trample crops,
   shoot defenders off towers, and break and flee when their warband is shattered.
 - **Fire & weather**: seasonal rain, storms, fog, snow, blizzards and droughts. Fire spreads with the wind through

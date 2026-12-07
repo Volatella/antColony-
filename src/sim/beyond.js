@@ -1,4 +1,4 @@
-import { T, DAY_TICKS, BUILDINGS } from './defs.js';
+import { T, DAY_TICKS, BUILDINGS, TERRAIN } from './defs.js';
 import { rIn } from './shape.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
@@ -66,7 +66,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {
@@ -109,6 +109,141 @@ function idleCamps(g, col, all) {
       g.removeBuilding(b, false);
     }
   }
+}
+
+// Phase 34: watermills. Where a town's fields have spread out thick by a river or a lake, a family builds a mill on
+// the bank. Grain from fields within MILL_R of a standing mill is ground there (harvests +30%, colonist.js), so the
+// fields cluster round it and the folk walk out to it. One per patch of fields; a mill whose fields are gone keeps
+// grinding nothing until it burns or rots.
+export const MILL_R = 14;
+const MILL_NAMES = ['Nethermill', 'Overmill', 'the Old Mill', 'Wheelwright\'s Mill', 'Ryemill', 'Floodmill', 'the Grey Mill', 'Brookmill', 'Weirmill', 'the Low Mill'];
+function mills(g, planner, col, all) {
+  const w = g.world, pop = g.popOf(col);
+  if (pop < 30 || col.res.wood < 70 || col.res.stone < 20 || col.alert || g.day - (col.lastMill ?? -99) < 8) return false;
+  const millsAll = all.filter(b => b.type === 'mill');
+  if (millsAll.some(b => !b.built)) return false;
+  const crops = all.filter(b => b.crop);
+  if (crops.length < 12 || millsAll.length >= 1 + Math.floor(crops.length / 45)) return false;
+  // banks round the town, scored by the fields within reach no other mill serves (and the water along the wheel)
+  const span = col.ringR + 26, cands = [];
+  for (let y = col.cy - span; y <= col.cy + span; y += 2) for (let x = col.cx - span; x <= col.cx + span; x += 2) {
+    if (!w.inb(x, y) || rIn(col, x, y) < col.ringR + 3) continue;
+    let wet = 0;
+    for (let ty = y - 1; ty <= y + 2; ty++) for (let tx = x - 1; tx <= x + 2; tx++) if (w.inb(tx, ty) && w.terrain[w.idx(tx, ty)] === T.WATER) wet++;
+    if (wet < 2 || wet > 10 || millsAll.some(m => Math.hypot(m.x - x, m.y - y) < MILL_R + 4)) continue;
+    let n = 0; for (const c of crops) if (Math.hypot(c.x - x, c.y - y) < MILL_R) n++;
+    if (n >= 8) cands.push({ x, y, sc: n + Math.min(wet, 6) * 0.5 });
+  }
+  cands.sort((p, q) => q.sc - p.sc);
+  let site = null;
+  for (const p of cands.slice(0, 12)) {
+    // the wheel wants the water's edge (planner.fits keeps buildings off it): the footprint on dry, free, buildable
+    // ground; round it, open ground on the land side for the door
+    for (let dy = -1; dy <= 1 && !site; dy++) for (let dx = -1; dx <= 1 && !site; dx++) if (millFits(g, col, p.x + dx, p.y + dy)) site = { x: p.x + dx, y: p.y + dy };
+    if (site) break;
+  }
+  if (!site) return false;
+  const b = g.addBuilding('mill', site.x, site.y, false);
+  const used = new Set(millsAll.map(o => o.name));
+  b.name = g.rng.pick(MILL_NAMES.filter(n => !used.has(n))) || 'the New Mill'; b.prioBoost = 0.6; b.ground = 0; col.lastMill = g.day;
+  g.say(`The fields of ${col.name} run down to the water, and a family raises a mill on the bank: ${b.name}.`, 'story', { x: site.x, y: site.y });
+  return true;
+}
+function millFits(g, col, x, y) {
+  const w = g.world; let open = 0;
+  for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 1; xx <= x + 2; xx++) {
+    if (!w.inb(xx, yy)) return false;
+    const i = w.idx(xx, yy), inner = xx >= x && xx < x + 2 && yy >= y && yy < y + 2;
+    if (inner) {
+      if (w.bgrid[i] || (col.streets && col.streets.has(i)) || !TERRAIN[w.terrain[i]].build || rIn(col, xx, yy) < col.ringR + 3) return false;
+    } else if (w.bgrid[i] && !g.buildings.get(w.bgrid[i])?.crop) return false;
+    else if (w.tpass[i]) open++;
+  }
+  return open >= 3;
+}
+// Phase 35: a sheepfold out on open grass (flock.js keeps the flock). One for a town of 30, another for each 80
+// more souls; never among the fields, and well out of the way of the next ring of walls.
+function folds(g, planner, col, all) {
+  const w = g.world, pop = g.popOf(col);
+  if (pop < 30 || col.res.wood < 50 || (col.res.food || 0) < 60 || g.day - (col.lastFold ?? -99) < 6) return false;
+  const fs = all.filter(b => b.type === 'fold');
+  if (fs.some(b => !b.built) || fs.length >= 1 + Math.floor((pop - 30) / 80)) return false;
+  let best = null, bs = 0;
+  for (let k = 0; k < 24; k++) {
+    const a = g.rng.range(0, Math.PI * 2), r = col.ringR + g.rng.range(10, 20);
+    const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+    if (!w.inb(x, y)) continue;
+    let grass = 0, crop = 0;
+    for (let dy = -7; dy <= 7; dy += 2) for (let dx = -7; dx <= 7; dx += 2) {
+      const xx = x + dx, yy = y + dy; if (!w.inb(xx, yy)) continue;
+      const i = w.idx(xx, yy), t = w.terrain[i], b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
+      if (b && b.crop) crop++; else if (!b && (t === T.GRASS || t === T.FERTILE)) grass++;
+    }
+    const sc = grass - crop * 3;
+    if (sc > bs && grass >= 30 && planner.fits('fold', x, y, 1e9, col.ringR + 8)) { bs = sc; best = { x, y }; }
+  }
+  if (!best) return false;
+  g.addBuilding('fold', best.x, best.y, false);
+  col.lastFold = g.day;
+  return true;
+}
+
+// Phase 36: woodlots. Forest only creeps back from forest, so an old town ends ringed by bare land and its
+// woodcutters walk further every year. When little wood stands within an easy walk, the town plants saplings on a
+// patch of open grass beyond the walls (col.lots: { x, y, tiles, day, grown }); landDaily grows them, tile by tile,
+// into young forest over a season, and the woodcutters have trees near home again.
+function woodlot(g, col) {
+  const w = g.world, pop = g.popOf(col), R = col.ringR;
+  if (pop < 30 || g.day - (col.lastLot ?? -99) < 12 || g.seasonIdx === 3 || (col.lots || []).some(l => !l.grown)) return false;
+  let wood = 0; const span = R + 20;
+  for (let y = col.cy - span; y <= col.cy + span; y += 2) for (let x = col.cx - span; x <= col.cx + span; x += 2) if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST && rIn(col, x, y) < R + 20) wood++;
+  if (wood >= 30) return false;
+  const open = i => { const t = w.terrain[i]; return (t === T.GRASS || t === T.FERTILE || t === T.DIRT) && !w.bgrid[i] && !(col.streets && col.streets.has(i)) && (!w.foot || w.foot[i] < 20); };
+  let best = null, bs = 0;
+  for (let k = 0; k < 30; k++) {
+    const a = g.rng.range(0, Math.PI * 2), r = R + g.rng.range(12, 20);
+    const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+    if (!w.inb(x, y) || rIn(col, x, y) < R + 10) continue;
+    let ok = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) <= 3.2 && w.inb(x + dx, y + dy) && open(w.idx(x + dx, y + dy))) ok++;
+    if (ok > bs && ok >= 22) { bs = ok; best = { x, y }; }
+  }
+  if (!best) return false;
+  const tiles = [];
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = best.x + dx, y = best.y + dy; if (Math.hypot(dx, dy) <= 3.2 && w.inb(x, y) && open(w.idx(x, y))) tiles.push(w.idx(x, y)); }
+  (col.lots || (col.lots = [])).push({ x: best.x, y: best.y, tiles, day: g.day, grown: false });
+  col.lastLot = g.day; col.res.wood = Math.max(0, col.res.wood - 10);
+  g.say(`The woodcutters of ${col.name} walk half a morning to find a standing tree now. The town plants a woodlot of saplings out to the ${DIRS[bin(best.x - col.cx, best.y - col.cy)]}.`, 'story', { x: best.x, y: best.y });
+  return true;
+}
+// colonist.js: no one fells a sapling in anyone's woodlot
+export function lotTile(g, i) { for (const col of g.colonies) if (col.lots && inLot(col, i, g.world.W)) return true; return false; }
+// planner.js: a tile of a woodlot still growing (no fields on it)
+export function inLot(col, i, W) {
+  if (!col.lots) return false;
+  const x = i % W, y = (i / W) | 0;
+  for (const l of col.lots) if (!l.grown && Math.abs(x - l.x) <= 3 && Math.abs(y - l.y) <= 3 && l.tiles.includes(i)) return true;
+  return false;
+}
+function growLots(g) {
+  const w = g.world;
+  for (const col of g.colonies) for (const l of col.lots || []) {
+    if (l.grown) continue;
+    let left = 0;
+    l.tiles = l.tiles.filter(i => { const t = w.terrain[i]; return t === T.FOREST || ((t === T.GRASS || t === T.FERTILE || t === T.DIRT) && !w.bgrid[i]); }); // built over or burnt: lost
+    for (const i of l.tiles) {
+      if (w.terrain[i] === T.FOREST) continue;
+      if (g.seasonIdx !== 3 && g.rng.chance(0.09)) w.setTerrain(i, T.FOREST, 10); else left++;
+    }
+    if (left <= l.tiles.length * 0.1) { l.grown = true; if (l.tiles.length && col.alive) g.say(`The woodlot ${col.name} planted has grown into a young wood.`, 'info', { x: l.x, y: l.y }); }
+  }
+}
+
+// colonist.js harvest: a standing mill of the farm's town near enough to grind it
+export function millFor(g, b) {
+  let best = null, bd = MILL_R;
+  for (const m of g.buildings.values()) if (m.type === 'mill' && m.built && m.col === b.col) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; best = m; } }
+  return best;
 }
 
 function inns(g, planner, col, all) {
@@ -221,6 +356,7 @@ function innWanderers(g) {
 
 // ---------------------------------------------------------------- the land remembers
 function landDaily(g) {
+  growLots(g);
   const w = g.world;
   innWanderers(g);
   // ruins crumble, and the woods take them
