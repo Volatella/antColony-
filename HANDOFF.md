@@ -1272,6 +1272,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Drawn as a hut with smoke (and on the minimap); the town panel lists its hermit.
 - A/B seeds 15-30 at day 50: alive 190.9 vs 177.2, towns 4.1 vs 3.8 (noise; no harm).
 
+## Phase 57: horses
+
+- `horse.js`: wild bands (`g.horseBands` [{ id, x, y, tx, ty, n, rest }], about one per 50k tiles, at least 2) graze
+  open grass at least ringR+30 from every town, drift 18 tiles at a time, foal in spring (to 12), and move off when a
+  town grows out over their grass. `updateHorses` walks them every 4 ticks; `daily` runs at tick 46 of the day.
+- A town of 30+ at peace, outside winter, has a 5% daily chance to run down 2-4 horses from the nearest band within
+  90 (the band keeps at least 2). Up to 4 + 1 per 25 souls; `col.horses` (a count), `col.paddock` (a fenced spot
+  ringR+5..9 out where they are drawn). Foals in spring; 0.3 food per horse per day in winter; a town under 5 food
+  may eat one (+15 food).
+- Effects: caravans from a town with 2+ horses move ×1.35 (`v.speed`, which settlements.js already read but nothing
+  set); its hunters and those riding to visit kin move ×1.5 (`rides(col, c)` in `goTo`) and are drawn on horseback.
+- Drawn: wild bands and paddocks (`drawHorses`/`drawHorse`), minimap dots; town panel "Horses" row.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day

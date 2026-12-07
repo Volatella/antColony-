@@ -1,4 +1,5 @@
 import { T, DAY_TICKS, ENEMIES } from './defs.js';
+import { caravanSpeed } from './horse.js';
 import { townName } from './names.js';
 import { releaseClaims, leaveBuilding, wear } from './colonist.js';
 import { isChild } from './social.js';
@@ -258,6 +259,7 @@ export function makeCaravan(g, kind, from, to, start, cargo) {
   { const sd = Math.hypot(dx - start.x, dy - start.y); if (sd > 10 && (!path || path.length > sd * 1.5 + 10)) wishCross(g.world, start.x, start.y, dx, dy, 3); } // wagons wish for bridges too
   if (!path || !path.length) return null;
   const v = { id: g.nextId++, kind, from: from.id, to: to.id, x: start.x, y: start.y, path, pathI: 0, cargo, riders: [], hp: 60, maxHp: 60, start: g.tick, leg: 'out', color: from.color, sick: caravanSick(g, from) };
+  v.speed = caravanSpeed(from); // Phase 57: horses draw the wagons
   g.caravans.push(v);
   return v;
 }
