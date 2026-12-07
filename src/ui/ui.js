@@ -490,6 +490,7 @@ export class UI {
         ${b.def.trap ? `<span>Status</span><span>${b.hp > 1 ? 'armed' : 'sprung — awaiting repair'}</span>` : ''}
         ${b.def.beds ? `<span>Beds</span><span>${b.def.beds}</span><span>Residents</span><span>${g.colonists.filter(c => !c.dead && c.home === b.id).length}</span>` : ''}
         ${b.occupants.length ? `<span>Inside now</span><span>${b.occupants.length}</span>` : ''}
+        ${b.type === 'mill' ? `<span>Ground</span><span>${b.ground || 0} measures of grain from the fields round about (+30% at harvest)</span>` : ''}
         ${b.type === 'inn' ? `<span>Guests</span><span>${b.guests || 0} caravans have rested here</span>` : ''}
         ${b.type === 'camp' && b.kind ? `<span>Work</span><span>${{ wood: 'Timber', stone: 'Stone', fish: 'Fish' }[b.kind]}</span>` : ''}
         ${b.inscription ? `<span>Inscription</span><span><i>"${esc(b.inscription)}"</i></span>` : ''}

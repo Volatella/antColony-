@@ -45,6 +45,7 @@ export const BUILDINGS = {
   library:   { name: 'Library', w: 2, h: 2, hp: 350, cost: { wood: 30, stone: 20 }, work: 140, blocks: true, eblock: true, inside: true, research: true, flammable: 0.8 },
   market:    { name: 'Market', w: 2, h: 2, hp: 300, cost: { wood: 25, stone: 10 }, work: 110, blocks: true, eblock: true, inside: true, market: true, flammable: 0.7 },
   camp:      { name: 'Work Camp', w: 2, h: 2, hp: 220, cost: { wood: 22 }, work: 80, blocks: true, eblock: true, storage: true, beds: 2, inside: true, flammable: 0.8 },
+  mill:      { name: 'Watermill', w: 2, h: 2, hp: 420, cost: { wood: 45, stone: 15 }, work: 170, blocks: true, eblock: true, beds: 2, inside: true, flammable: 0.6 },
   inn:       { name: 'Inn', w: 2, h: 2, hp: 380, cost: { wood: 40, stone: 10 }, work: 150, blocks: true, eblock: true, beds: 4, inside: true, flammable: 0.7 },
   outpost:   { name: 'Outpost', w: 1, h: 1, hp: 380, cost: { wood: 16, stone: 12 }, work: 100, blocks: true, eblock: true, armed: { range: 8, dmg: 6, cd: 32 }, flammable: 0.4 },
   chapel:    { name: 'Chapel', w: 2, h: 2, hp: 520, cost: { stone: 40, wood: 20 }, work: 180, blocks: true, eblock: true, inside: true },

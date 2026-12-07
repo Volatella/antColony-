@@ -4,7 +4,7 @@ import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains, hamletHome } from './growth.js';
 import { isFishingSpot } from './wild.js';
-import { beyondDaily } from './beyond.js';
+import { beyondDaily, MILL_R } from './beyond.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -458,16 +458,24 @@ export class Planner {
     if (farms >= want) return;
     const R = col.ringR;
     let best = null, bs = 0;
+    const mills = []; for (const b of g.owned()) if (b.type === 'mill' && b.built) mills.push(b); // Phase 34: fields gather round a mill
     for (let tries = 0; tries < 60; tries++) {
-      const ang = g.rng.range(0, Math.PI * 2), rr = g.rng.range(R + 3, R + 16), fp = ringPoint(col, ang, rr);
-      const x = Math.round(fp.x) - 2, y = Math.round(fp.y) - 2;
+      let x, y, rr;
+      if (mills.length && tries % 3 === 0) {
+        const m = g.rng.pick(mills), a = g.rng.range(0, Math.PI * 2), d = g.rng.range(3, MILL_R - 3);
+        x = Math.round(m.x + Math.cos(a) * d) - 2; y = Math.round(m.y + Math.sin(a) * d) - 2; rr = Math.max(R + 3, rIn(col, x + 2, y + 2));
+      } else {
+        const ang = g.rng.range(0, Math.PI * 2); rr = g.rng.range(R + 3, R + 16);
+        const fp = ringPoint(col, ang, rr); x = Math.round(fp.x) - 2; y = Math.round(fp.y) - 2;
+      }
       let ok = 0, fert = 0;
       for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + 4; xx++) {
         if (!w.buildable(xx, yy) || this.ringSet.has(w.idx(xx, yy))) continue;
         if (rIn(col, xx, yy) < R + 4 || col.streets && col.streets.has(w.idx(xx, yy))) continue;
         ok++; if (w.terrain[w.idx(xx, yy)] === T.FERTILE) fert++;
       }
-      const s = ok + fert * 0.8 - rr * 0.15;
+      const milled = mills.some(m => Math.hypot(m.x - x - 2, m.y - y - 2) < MILL_R - 1);
+      const s = ok + fert * 0.8 - Math.min(rr, R + 16) * 0.15 + (milled ? 4 : 0);
       if (ok >= 10 && s > bs) { bs = s; best = { x, y }; }
     }
     if (!best) return;

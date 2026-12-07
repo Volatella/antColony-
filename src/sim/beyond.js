@@ -1,4 +1,4 @@
-import { T, DAY_TICKS, BUILDINGS } from './defs.js';
+import { T, DAY_TICKS, BUILDINGS, TERRAIN } from './defs.js';
 import { rIn } from './shape.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
@@ -66,7 +66,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {
@@ -109,6 +109,63 @@ function idleCamps(g, col, all) {
       g.removeBuilding(b, false);
     }
   }
+}
+
+// Phase 34: watermills. Where a town's fields have spread out thick by a river or a lake, a family builds a mill on
+// the bank. Grain from fields within MILL_R of a standing mill is ground there (harvests +30%, colonist.js), so the
+// fields cluster round it and the folk walk out to it. One per patch of fields; a mill whose fields are gone keeps
+// grinding nothing until it burns or rots.
+export const MILL_R = 14;
+const MILL_NAMES = ['Nethermill', 'Overmill', 'the Old Mill', 'Wheelwright\'s Mill', 'Ryemill', 'Floodmill', 'the Grey Mill', 'Brookmill', 'Weirmill', 'the Low Mill'];
+function mills(g, planner, col, all) {
+  const w = g.world, pop = g.popOf(col);
+  if (pop < 30 || col.res.wood < 70 || col.res.stone < 20 || col.alert || g.day - (col.lastMill ?? -99) < 8) return false;
+  const millsAll = all.filter(b => b.type === 'mill');
+  if (millsAll.some(b => !b.built)) return false;
+  const crops = all.filter(b => b.crop);
+  if (crops.length < 12 || millsAll.length >= 1 + Math.floor(crops.length / 45)) return false;
+  // banks round the town, scored by the fields within reach no other mill serves (and the water along the wheel)
+  const span = col.ringR + 26, cands = [];
+  for (let y = col.cy - span; y <= col.cy + span; y += 2) for (let x = col.cx - span; x <= col.cx + span; x += 2) {
+    if (!w.inb(x, y) || rIn(col, x, y) < col.ringR + 3) continue;
+    let wet = 0;
+    for (let ty = y - 1; ty <= y + 2; ty++) for (let tx = x - 1; tx <= x + 2; tx++) if (w.inb(tx, ty) && w.terrain[w.idx(tx, ty)] === T.WATER) wet++;
+    if (wet < 2 || wet > 10 || millsAll.some(m => Math.hypot(m.x - x, m.y - y) < MILL_R + 4)) continue;
+    let n = 0; for (const c of crops) if (Math.hypot(c.x - x, c.y - y) < MILL_R) n++;
+    if (n >= 8) cands.push({ x, y, sc: n + Math.min(wet, 6) * 0.5 });
+  }
+  cands.sort((p, q) => q.sc - p.sc);
+  let site = null;
+  for (const p of cands.slice(0, 12)) {
+    // the wheel wants the water's edge (planner.fits keeps buildings off it): the footprint on dry, free, buildable
+    // ground; round it, open ground on the land side for the door
+    for (let dy = -1; dy <= 1 && !site; dy++) for (let dx = -1; dx <= 1 && !site; dx++) if (millFits(g, col, p.x + dx, p.y + dy)) site = { x: p.x + dx, y: p.y + dy };
+    if (site) break;
+  }
+  if (!site) return false;
+  const b = g.addBuilding('mill', site.x, site.y, false);
+  const used = new Set(millsAll.map(o => o.name));
+  b.name = g.rng.pick(MILL_NAMES.filter(n => !used.has(n))) || 'the New Mill'; b.prioBoost = 0.6; b.ground = 0; col.lastMill = g.day;
+  g.say(`The fields of ${col.name} run down to the water, and a family raises a mill on the bank: ${b.name}.`, 'story', { x: site.x, y: site.y });
+  return true;
+}
+function millFits(g, col, x, y) {
+  const w = g.world; let open = 0;
+  for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 1; xx <= x + 2; xx++) {
+    if (!w.inb(xx, yy)) return false;
+    const i = w.idx(xx, yy), inner = xx >= x && xx < x + 2 && yy >= y && yy < y + 2;
+    if (inner) {
+      if (w.bgrid[i] || (col.streets && col.streets.has(i)) || !TERRAIN[w.terrain[i]].build || rIn(col, xx, yy) < col.ringR + 3) return false;
+    } else if (w.bgrid[i] && !g.buildings.get(w.bgrid[i])?.crop) return false;
+    else if (w.tpass[i]) open++;
+  }
+  return open >= 3;
+}
+// colonist.js harvest: a standing mill of the farm's town near enough to grind it
+export function millFor(g, b) {
+  let best = null, bd = MILL_R;
+  for (const m of g.buildings.values()) if (m.type === 'mill' && m.built && m.col === b.col) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; best = m; } }
+  return best;
 }
 
 function inns(g, planner, col, all) {

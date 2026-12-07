@@ -5,7 +5,7 @@ import { legacyMood, eraMul } from './legacy.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
 import { bodyById, graveSpot, bury } from './dread.js';
-import { dugOut } from './beyond.js';
+import { dugOut, millFor } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
@@ -616,7 +616,9 @@ function runTask(g, c) {
       if (t.type === 'harvest' && t.work > 28) {
         if (!b.crop.planted || b.crop.growth < 1) return endTask(g, c);
         const fert = w.terrain[w.idx(b.x, b.y)] === T.FERTILE;
-        const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40) * (hasTech(g, 'agriculture') ? 1.3 : 1));
+        const mill = millFor(g, b); // Phase 34: ground at a mill nearby (beyond.js)
+        const n = Math.round((fert ? 7 : 5) * (0.8 + c.skills.plants / 40) * (hasTech(g, 'agriculture') ? 1.3 : 1) * (mill ? 1.3 : 1));
+        if (mill) mill.ground = (mill.ground || 0) + n;
         b.crop.planted = false; b.crop.growth = 0; plied(c, 'farm', b.x, b.y);
         if (fert && g.rng.chance(0.03)) w.setTerrain(w.idx(b.x, b.y), T.GRASS); // Phase 18: rich soil tires with cropping (floods, fire and blood renew it)
         c.carry = { type: 'food', n }; t.stage = 'carry';
