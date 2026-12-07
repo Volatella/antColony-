@@ -336,6 +336,7 @@ export class UI {
         ${(() => { const m = g.director.realmMul(); return `<span>Threat</span><span>${m < 1.15 ? 'Quiet' : m < 1.45 ? 'Rising' : m < 1.8 ? 'Grave' : 'Dire'} <span class="muted">(hosts ×${m.toFixed(2)}: a greater realm draws greater hosts)</span>${col.rout ? ' · <b style="color:#ff7a66">ROUTED: its people are fleeing</b>' : ''}</span>`; })()}
         ${(col.quarters || []).length ? `<span>Quarters</span><span>${col.quarters.map(q => esc(q.name)).join(', ')}</span>` : ''}
         <span>Dread</span><span>${dreadWord(col.dread || 0)} <span class="muted">(${Math.round(col.dread || 0)})${(col.graves || []).length ? ` · ${col.graves.length} graves` : ''}${(g.bodies || []).filter(b => b.col === col.id).length ? ` · ${(g.bodies || []).filter(b => b.col === col.id).length} unburied` : ''}</span></span>
+        ${(col.captives || []).length ? `<span>Captives</span><span>${col.captives.map(k => esc(k.name) + ` <span class="muted">(${g.day - k.day}d)</span>`).join(', ')}</span>` : ''}
         ${(() => { const q = (g.quests || []).find(q => q.col === col.id && q.stage !== 'done'); const L = q && (g.lairs || []).find(l => l.id === q.lair); return q && L ? `<span>Quest</span><span>${q.party.length} bound for ${esc(L.name)} <span class="muted">(${{ gather: 'mustering', march: 'on the road', delve: 'below ground', return: 'coming home' }[q.stage]})</span></span>` : ''; })()}
         ${(() => { const ls = (g.lairs || []).filter(l => l.found && !l.cleared && Math.hypot(l.x - col.cx, l.y - col.cy) < 110); return ls.length ? `<span>Lairs</span><span>${ls.map(l => `<span title="${l.kind === 'camp' ? `outlaw camp: ${(l.outlaws || []).map(o => o.name + (o.from ? ` (${o.why}, ${o.from})` : '')).join('; ')}` : l.kind}">${esc(l.name)}${l.kind === 'camp' ? ` <span class="muted">(${(l.outlaws || []).length} outlaws)</span>` : ''}${l.sheep > 0 ? ` <span class="muted">(stolen sheep)</span>` : ''}${l.danger >= 70 ? ' ⚠' : ''}</span>`).join(', ')}</span>` : ''; })()}
         ${(col.stalls || []).length ? `<span>Market</span><span>${col.stalls.length} stall${col.stalls.length > 1 ? 's' : ''} <span class="muted">(${[...new Set(col.stalls.map(t => STALLS[t.kind].label))].slice(0, 5).join(', ')})${col.fair && col.fair.until > g.tick ? ' · market day!' : ''}</span></span>` : ''}
@@ -437,6 +438,7 @@ export class UI {
     const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
     const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
     if (s.foster) { const f = byId(s.foster); if (f) rows.push(['Raised by', nm(f)]); }
+    if (s.wasRaider) rows.push(['Once', `a raider of ${esc(s.wasRaider)}, taken captive and sworn to the town`]);
     const fk = g.colonists.filter(c => !c.dead && c.foster === s.id); if (fk.length) rows.push(['Fostering', fk.map(nm).join(', ')]);
     const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
     const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
