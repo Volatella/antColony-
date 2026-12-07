@@ -1,4 +1,5 @@
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
+import { rides } from './horse.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
@@ -131,6 +132,7 @@ function goTo(g, c, rect, key) {
   const dx = nx - c.x, dy = ny - c.y, d = Math.hypot(dx, dy);
   let sp = 0.085 / w.moveCost(here) * g.weather.get('move');
   if (c.hero) sp *= 1.3;
+  if (rides(g.colony, c)) sp *= 1.5; // Phase 57: on horseback
   if (c.hp < c.maxHp * 0.4) sp *= 0.7;
   if (c.carry) sp *= 0.9;
   if (d <= sp) {

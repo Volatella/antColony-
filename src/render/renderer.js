@@ -3,6 +3,7 @@ import { ringPoint } from '../sim/shape.js';
 import { QUARTER } from '../sim/growth.js';
 import { RNG } from '../sim/rng.js';
 import { STALLS } from '../sim/market.js';
+import { rides } from '../sim/horse.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
 const TS = 16; // terrain cache pixels per tile
@@ -325,6 +326,8 @@ export class Renderer {
       }
     }
     for (const h of g.flocks || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawFlock(ctx, h, z);
+    for (const b of g.horseBands || []) if (b.x >= v.x0 - 3 && b.x <= v.x1 + 3 && b.y >= v.y0 - 3 && b.y <= v.y1 + 3) this.drawHorses(ctx, b.x, b.y, b.n, b.id, b.rest <= g.tick, b.tx >= b.x ? 1 : -1, z, false);
+    for (const col of g.colonies) { const p = col.paddock; if (col.alive && col.horses > 0 && p && p.x >= v.x0 - 3 && p.x <= v.x1 + 3 && p.y >= v.y0 - 3 && p.y <= v.y1 + 3) this.drawHorses(ctx, p.x, p.y, Math.min(col.horses, 12), col.id * 7 + 1, false, 1, z, true); }
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
@@ -545,6 +548,7 @@ export class Renderer {
     const r = c.hero ? 0.36 : c.age < 14 ? 0.17 + c.age * 0.007 : 0.27;
     if (z < 7) { ctx.fillStyle = c.role === 'soldier' ? '#5aa0ef' : '#f0d0a8'; ctx.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); return; }
     if (c.hero) { ctx.fillStyle = 'rgba(255,215,80,0.25)'; ctx.beginPath(); ctx.arc(x, y, 0.6, 0, 7); ctx.fill(); }
+    if (rides(this.g.colonies[c.col], c)) this.drawHorse(ctx, x, y + 0.22, c.path && c.path[c.pathI] % this.g.world.W < c.x ? -1 : 1, '#6e4a2c', Math.sin(this.g.tick * 0.35) * 0.06, false, lw); // Phase 57: riding
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 0.04, y + 0.2, r, r * 0.5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = c.hero ? '#f5c542' : c.role === 'soldier' ? (c.weapon === 'bow' ? '#5aa0ef' : '#2f6fb8') : c.militia ? '#c9a36a' : '#f0d0a8';
     if (c.sick) ctx.fillStyle = '#9ccf6a';
@@ -680,6 +684,29 @@ export class Renderer {
       ctx.fillStyle = '#5a3c22'; ctx.beginPath(); ctx.ellipse(x, y, 0.17, 0.1, 0, 0, 7); ctx.fill();
       if (z >= 6) { ctx.fillStyle = '#f2ece0'; ctx.beginPath(); ctx.arc(x + 0.15, y - 0.06, 0.06, 0, 7); ctx.fill(); }
     }
+  }
+
+  // Phase 57: horses, wild on the grass or in a town's paddock (a fence round them)
+  drawHorses(ctx, hx, hy, n, seed, moving, dir, z, fenced) {
+    const t = this.g.tick, lw = 1 / z;
+    if (fenced && z >= 6) { ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = lw * 1.4; ctx.strokeRect(hx - 1.3, hy - 1.1, 3.6, 3.2); }
+    for (let k = 0; k < n; k++) {
+      const a = k * 2.399 + seed, r = Math.sqrt(k + 0.5) * (fenced ? 0.45 : 0.6);
+      const x = hx + 0.5 + Math.cos(a) * r, y = hy + 0.5 + Math.sin(a) * r * 0.8;
+      const coat = ['#5a3a22', '#8a5a32', '#2e2620', '#b8a088', '#6e4a2c'][(seed + k) % 5];
+      if (z < 6) { ctx.fillStyle = coat; ctx.fillRect(x - 0.25, y - 0.2, 0.5, 0.4); continue; }
+      const d = fenced ? ((seed + k) % 2 ? 1 : -1) : dir, gait = moving ? Math.sin(t * 0.3 + k) * 0.06 : 0, graze = !moving && (k + Math.floor(t / 300)) % 3 === 0;
+      this.drawHorse(ctx, x, y, d, coat, gait, graze, lw);
+    }
+  }
+  drawHorse(ctx, x, y, d, coat, gait, graze, lw) {
+    ctx.strokeStyle = '#2a1e14'; ctx.lineWidth = 0.05;
+    ctx.beginPath(); ctx.moveTo(x - 0.18, y + 0.08); ctx.lineTo(x - 0.18 - gait, y + 0.32); ctx.moveTo(x + 0.18, y + 0.08); ctx.lineTo(x + 0.18 + gait, y + 0.32); ctx.stroke();
+    ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(x, y, 0.3, 0.14, 0, 0, 7); ctx.fill();
+    ctx.lineWidth = 0.09; ctx.strokeStyle = coat; ctx.beginPath(); ctx.moveTo(x + d * 0.22, y - 0.04); ctx.lineTo(x + d * 0.36, graze ? y + 0.16 : y - 0.24); ctx.stroke(); // neck
+    ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(x + d * 0.42, graze ? y + 0.2 : y - 0.27, 0.1, 0.06, 0, 0, 7); ctx.fill(); // head
+    ctx.strokeStyle = '#1e1610'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(x - d * 0.28, y - 0.03); ctx.lineTo(x - d * 0.38, y + 0.15); ctx.stroke(); // tail
+    ctx.lineWidth = lw;
   }
 
   drawHerd(ctx, h, z) {
@@ -1124,6 +1151,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
+    mc.fillStyle = '#6e4a2c'; for (const b of g.horseBands || []) mc.fillRect((b.x | 0) - 0.5, (b.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#eeeae0'; for (const h of g.flocks || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     if (g.wyrm && g.wyrm.state !== 'raid') { mc.fillStyle = '#ff7a30'; mc.fillRect((g.wyrm.x | 0) - 2, (g.wyrm.y | 0) - 2, 5, 5); }
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
