@@ -966,6 +966,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   - Shelter fix: someone thrown out of a building that came down while sheltering looks for another refuge
     instead of standing in the open "inside" until the alarm ends (more likely now people hide in 300-hp houses).
   - Inspector: a town's seat says so ("Seat of X", and for a longhall that a keep will come).
+  - A/B, 16 seeds × 50 days (pull, no spill): main 208 alive (3.8 towns); branch 217 (3.9), no seed under 50.
+
+- [x] **Phase 33: a hamlet becomes a town** (no one sends settlers: the countryside fills up and makes its own).
+  - settlements.js `hamletTown` (daily): a hamlet (growth.js) at least 4 days old, its centre 6+ tiles past the
+    wall, with 3+ built homes and 6+ folk living in them that are well outside the ring (rIn > R + 4), of a mother
+    town of 50+ with no high alarm or rout: 25% a day. A longhall goes up near the hamlet; the folk (and their
+    children) and the buildings out there change town; stores are shared by headcount (×0.8). Sworn (+25), deed,
+    chronicle line.
+  - Hamlets grow more: a patch near a hamlet takes up to 7 farmsteads (3 elsewhere), and a spilling family has an
+    even chance of going to live by a hamlet (`growth.js hamletHome`).
+  - The wall leans away from hamlets (`pullOf` damps the ±3 directions toward each to 0.15): before, the ring that
+    hamlets pulled toward swallowed them within ~10 days.
+  - Hamlets are fragile: raids burn the farmsteads, and folk drift back in; promotions stay rare.
 
 ## Known gaps / ideas backlog
 

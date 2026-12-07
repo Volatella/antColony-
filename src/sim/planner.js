@@ -2,7 +2,7 @@ import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
 import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
-import { storeScore, growDaily, homeWant, scanStains } from './growth.js';
+import { storeScore, growDaily, homeWant, scanStains, hamletHome } from './growth.js';
 import { isFishingSpot } from './wild.js';
 import { beyondDaily } from './beyond.js';
 
@@ -57,6 +57,12 @@ export class Planner {
         const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
         if (b && b.col === col.id) raw[k] += b.type === 'house' || b.type === 'hall' ? 1.5 : b.crop ? 0.4 : b.def.wall ? 0 : 0.8;
       }
+    }
+    // a hamlet out in the fields is a place of its own: the wall does not reach out to swallow it (settlements.js
+    // hamletTown may make a town of it)
+    for (const h of col.hamlets || []) {
+      const hk = Math.round(((Math.atan2(h.y - col.cy, h.x - col.cx) + TAU) % TAU) / TAU * NB) % NB;
+      for (let d = -3; d <= 3; d++) raw[(hk + d + NB) % NB] *= 0.15;
     }
     // smooth over neighbouring directions, then map to 0.78–1.32 around the mean
     let sm = Array.from(raw);
@@ -402,7 +408,7 @@ export class Planner {
     for (const [type, boost] of wants) {
       // a growing town does not wait to fill its walls: now and then a family builds outside, along the road towards
       // their work (homeWant), and the next ring takes them in (pullOf leans the wall their way)
-      const spill = type === 'house' && pop >= 30 && col.alert === 0 && g.rng.chance(0.2) ? this.placeInner('house', true) : null;
+      const spill = type === 'house' && pop >= 30 && col.alert === 0 && g.rng.chance(0.2) ? (g.rng.chance(0.5) && hamletHome(g, this, col)) || this.placeInner('house', true) : null;
       if (spill) { spill.prioBoost = boost * 0.9; continue; }
       const b = this.placeInner(type);
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }

@@ -3,7 +3,7 @@ import { townName } from './names.js';
 import { releaseClaims, leaveBuilding, wear } from './colonist.js';
 import { isChild } from './social.js';
 import { addDeed, eraAdd } from './legacy.js';
-import { ringPoint } from './shape.js';
+import { ringPoint, rIn } from './shape.js';
 import { wishCross } from './growth.js';
 import { caravanSick, caravanArrives } from './plague.js';
 
@@ -81,10 +81,53 @@ function village(g, from, sc) {
   addDeed(g, col, `${col.name}, raised by the survivors of ${from.name} in Year ${g.year}`);
 }
 
+// Phase 33: a hamlet becomes a town. Nobody sends settlers: the farmsteads out among the fields (growth.js hamlets)
+// fill up until the folk who live there are a people of their own, too far from the walls to run to them, too many
+// to be anyone's hamlet. They raise a hall, and the hamlet is a town, sworn to the town it grew out of. Its homes,
+// fields and the folk who live in them go with it, and a share of the stores.
+const HOME = b => b.type === 'house' || b.type === 'hall';
+function hamletTown(g, cols) {
+  for (const col of cols) {
+    if (!col.hamlets || !col.hamlets.length || col.alert >= 2 || col.rout || g.popOf(col) < 50) continue;
+    for (const h of col.hamlets.slice()) {
+      if (g.day - (h.day || 0) < 4 || Math.hypot(h.x - col.cx, h.y - col.cy) < col.ringR + 6) continue; // the walls will take it in
+      const mine = [...g.buildings.values()].filter(b => b.col === col.id && !b.def.wall && !b.ring && Math.hypot(b.x - h.x, b.y - h.y) < 14 && rIn(col, b.x, b.y) > col.ringR + 4);
+      const homes = mine.filter(b => b.built && HOME(b));
+      const folk = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id && c.home && homes.some(b => b.id === c.home));
+      if (homes.length < 3 || folk.length < 6 || !g.rng.chance(0.25)) continue;
+      const w = g.world;
+      const i = w.nearest(Math.round(h.x), Math.round(h.y), j => g.footprintFree('longhall', (j % w.W) - 1, ((j / w.W) | 0) - 1), 9);
+      if (i < 0) continue;
+      const x = i % w.W, y = (i / w.W) | 0;
+      const take = k => { const n = Math.floor((col.res[k] || 0) * folk.length / Math.max(1, g.popOf(col)) * 0.8); col.res[k] -= n; return n; };
+      const nc = g.makeColony(x, y, h.name, col, { wood: take('wood') + 20, stone: take('stone'), iron: take('iron'), food: take('food') + 30, weapons: 0, armor: 0 });
+      for (const c of folk) {
+        g.within(col, () => { releaseClaims(g, c); if (c.inside) leaveBuilding(g, c); });
+        c.col = nc.id; c.task = null; c.path = null; c.militia = false; c.wasOf = col.id;
+        g.addThought(c, 'Our hamlet is a town now', 8, DAY_TICKS * 3);
+      }
+      // children follow their parents
+      for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && isChild(c) && (c.parents || []).some(p => folk.some(f => f.id === p))) { g.within(col, () => releaseClaims(g, c)); c.col = nc.id; c.task = null; c.path = null; }
+      for (const b of mine) { b.col = nc.id; delete b.suburb; }
+      g.within(nc, () => {
+        for (let yy = y - 1; yy < y + 2; yy++) for (let xx = x - 1; xx < x + 2; xx++) { const j = w.idx(xx, yy); if (w.terrain[j] === T.FOREST) w.setTerrain(j, T.GRASS); }
+        g.addBuilding('longhall', x - 1, y - 1, true);
+        nc.founded = g.tick;
+      });
+      col.hamlets.splice(col.hamlets.indexOf(h), 1);
+      addRelation(g, col, nc, 25);
+      g.say(`${h.name} has outgrown being a hamlet of ${col.name}: ${folk.length} souls live out there now, too far from the walls to run to them. They raise a hall of their own, and ${h.name} is a town.`, 'story', { x, y });
+      addDeed(g, col, `${h.name} grew from a hamlet of ${col.name} into a town in Year ${g.year}`);
+      return; // one a day across the realm
+    }
+  }
+}
+
 function daily(g) {
   const cols = g.liveColonies().filter(c => c.keepWasBuilt);
   if (!cols.length) return;
   foundDaughters(g, cols);
+  hamletTown(g, cols);
   trade(g, cols);
   loyalty(g, cols);
   diplomacy(g, cols);
