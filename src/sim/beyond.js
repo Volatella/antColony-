@@ -161,13 +161,13 @@ function millFits(g, col, x, y) {
   }
   return open >= 3;
 }
-// Phase 35: a sheepfold out on open grass (flock.js keeps the flock). One for a town of 20, another for each 80
+// Phase 35: a sheepfold out on open grass (flock.js keeps the flock). One for a town of 30, another for each 80
 // more souls; never among the fields, and well out of the way of the next ring of walls.
 function folds(g, planner, col, all) {
   const w = g.world, pop = g.popOf(col);
-  if (pop < 20 || col.res.wood < 50 || (col.res.food || 0) < 60 || g.day - (col.lastFold ?? -99) < 6) return false;
+  if (pop < 30 || col.res.wood < 50 || (col.res.food || 0) < 60 || g.day - (col.lastFold ?? -99) < 6) return false;
   const fs = all.filter(b => b.type === 'fold');
-  if (fs.some(b => !b.built) || fs.length >= 1 + Math.floor((pop - 20) / 80)) return false;
+  if (fs.some(b => !b.built) || fs.length >= 1 + Math.floor((pop - 30) / 80)) return false;
   let best = null, bs = 0;
   for (let k = 0; k < 24; k++) {
     const a = g.rng.range(0, Math.PI * 2), r = col.ringR + g.rng.range(10, 20);

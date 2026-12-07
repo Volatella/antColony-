@@ -83,7 +83,7 @@ function dailyFlocks(g) {
     }
     if ((s === 0 || s === 1) && f.n < MAX_N && g.rng.chance(0.35)) f.n++; // lambing
     if (s === 3 && f.n > 3 && g.rng.chance(0.1)) f.n--;                  // the hard months
-    if (f.n >= 7) { const k = f.n >= 10 ? 2 : 1; f.n -= k; col.res.food = (col.res.food || 0) + 14 * k; f.taken = (f.taken || 0) + k; }
+    if (f.n >= 7) { const k = f.n >= 10 ? 2 : 1; f.n -= k; col.res.food = (col.res.food || 0) + 20 * k; f.taken = (f.taken || 0) + k; }
     // a shepherd: a grown townsman who is not a soldier (the least use in the fields: often a boy or an old man)
     const sh = f.shep ? g.colonists.find(c => c.id === f.shep) : null;
     if (!sh || sh.dead || sh.gone || sh.col !== col.id || sh.role === 'soldier') {
