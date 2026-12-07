@@ -336,6 +336,7 @@ export class UI {
         ${(() => { const m = g.director.realmMul(); return `<span>Threat</span><span>${m < 1.15 ? 'Quiet' : m < 1.45 ? 'Rising' : m < 1.8 ? 'Grave' : 'Dire'} <span class="muted">(hosts ×${m.toFixed(2)}: a greater realm draws greater hosts)</span>${col.rout ? ' · <b style="color:#ff7a66">ROUTED: its people are fleeing</b>' : ''}</span>`; })()}
         ${(col.quarters || []).length ? `<span>Quarters</span><span>${col.quarters.map(q => esc(q.name)).join(', ')}</span>` : ''}
         <span>Dread</span><span>${dreadWord(col.dread || 0)} <span class="muted">(${Math.round(col.dread || 0)})${(col.graves || []).length ? ` · ${col.graves.length} graves` : ''}${(g.bodies || []).filter(b => b.col === col.id).length ? ` · ${(g.bodies || []).filter(b => b.col === col.id).length} unburied` : ''}</span></span>
+        ${col.school && col.school.teacher ? `<span>School</span><span>kept by ${esc((g.colonistById(col.school.teacher) || { name: '?' }).name)} <span class="muted">(since day ${col.school.since}; ${col.school.taught} taught)</span></span>` : ''}
         ${col.wool || col.cloaks ? `<span>Wool</span><span>${Math.floor(col.wool || 0)} fleeces · ${col.cloaks || 0} cloaks in store · ${g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id && c.cloak).length} cloaked</span>` : ''}
         ${col.horses ? `<span>Horses</span><span>${col.horses} <span class="muted">(caravans and riders go faster)</span></span>` : ''}
         ${(() => { const h = (g.hermits || []).find(o => o.col === col.id); return h ? `<span>Hermit</span><span>${esc(h.name)} <span class="muted">(in the hut by the wood ${g.day - h.day} days, aged ${Math.floor(h.age)})</span></span>` : ''; })()}
@@ -441,6 +442,7 @@ export class UI {
     const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
     const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
     if (s.foster) { const f = byId(s.foster); if (f) rows.push(['Raised by', nm(f)]); }
+    if (s.schoolDays) rows.push(['School', `${s.schoolDays} days at ${esc(((g.colonistById(s.taughtBy) || {}).name || 'the').split(' ')[0])}'s school${s.schoolDone ? '' : ' (still a pupil)'}`]);
     if (s.tourneys) rows.push(['Tourneys', `champion ${s.tourneys} time${s.tourneys > 1 ? 's' : ''}`]);
     if (s.wasRaider) rows.push(['Once', `a raider of ${esc(s.wasRaider)}, taken captive and sworn to the town${s.provedLoyal ? '; stood on the wall against their own' : ''}`]);
     const fk = g.colonists.filter(c => !c.dead && c.foster === s.id); if (fk.length) rows.push(['Fostering', fk.map(nm).join(', ')]);
