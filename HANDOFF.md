@@ -1255,7 +1255,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   1e9; a fleeing invader that climbs past the edge leaves the map, as it would at the edge.
 - Same save, 900 ticks: flow time 1534 ms -> 638 ms.
 - `storages()` swept every building in the realm once per town per tick (towns x buildings); each town's list is now
-  kept 30 ticks, rebuilt early if a listed storehouse is gone, unbuilt or changed hands. Day-100 save, 1800 ticks:
+  kept 30 ticks, rebuilt early if a listed storehouse is gone, unbuilt or changed hands, and dropped when a new one
+  is finished (`onBuilt`). Day-100 save, 1800 ticks:
   ~4.5 s -> ~4.1 s (more with more towns).
 
 ## Known gaps / ideas backlog

@@ -273,6 +273,7 @@ export class Game {
     }
   }
   onBuilt(b, initial) {
+    if (b.def.storage && this._stC) this._stC.delete(b.col); // a new storehouse is in use at once (storages())
     const col = this.colonies[b.col];
     if (SEAT.has(b.type) && col) {
       const seat = col.keepId ? this.buildings.get(col.keepId) : null, again = col.keepWasBuilt;
