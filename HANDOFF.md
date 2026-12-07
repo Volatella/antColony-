@@ -1223,6 +1223,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   new settlements, ring expansion. Now a town ignores an enemy aimed at another town unless it comes within
   ringR+50 of its own walls (same save, 12 days: outlying towns 13-27% alerted, the core towns 60-77%).
 
+## Phase 54: bees, and orchards out of the raids' way
+
+- `orchard.js` `orchardDaily`: in summer a bearing orchard has a 6% daily chance a swarm settles (`b.hives`, up to 3).
+  Each hive gives 1 food a summer day (one honey line a year) and 2 more food each autumn day; the wax candles take
+  0.15 dread a day per hive off the town.
+- `orchards`: candidate spots lose up to 40 points for lying on the side the town's raids have come from
+  (`col.raidDirs`, recorded by `noteRaidSide`), so a town that keeps losing its orchard to raids plants the next one
+  round the other side.
+- Renderer: skeps along the bottom of the orchard (`bodyVariant` = look + hives); darker outlined canopies so the
+  trees stand out from grass. Building panel shows the hives.
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
