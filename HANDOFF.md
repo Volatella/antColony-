@@ -1071,11 +1071,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   town (`forsakenWood`: within 160, no living town within its ringR + 20) and makes the camp there, named "the camp in
   <wood>", with a chronicle line. Otherwise `campSpot` as before.
 
+## Phase 44: Hall Day
+
+- Towns grown from hamlets already took their mother's two oldest customs (custom.js, via `col.lord`: the mother is
+  the lord). Now, in `custom.js`, a town with `hamletDay` keeps its first anniversary as "Hall Day" (85% chance;
+  ordinary towns 70%, "Founding Day"), with its own chronicle line. Its inherited customs are announced as kept "as
+  they did when they were a hamlet of <mother>".
+- `isFounding` treats Hall Day like Founding Day: it is not passed on to daughters, and it is renamed "<town> Day"
+  when the town merges into another.
+
 ## Known gaps / ideas backlog
 
 - The dark (dread.js) creeps into a planted wood once it is old.
-- Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
-  own from its first year.
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
   when the difference is under ~30 alive).
 

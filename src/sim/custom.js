@@ -14,6 +14,7 @@ const YEAR = DAYS_PER_SEASON * 4;
 const doyOf = day => (day - 1) % YEAR;
 export const dateWord = doy => `day ${doy % DAYS_PER_SEASON + 1} of ${SEASONS[Math.floor(doy / DAYS_PER_SEASON)]}`;
 const MAX = 5;
+const isFounding = n => n === 'Founding Day' || n === 'Hall Day';
 const pop = (g, col) => g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
 
 function adopt(g, col, name, kind, doy, p = 0.45) {
@@ -58,8 +59,11 @@ function noticeNew(g) {
     const born = Math.floor((col.founded || 0) / DAY_TICKS) + 1;
     if (!seen.includes('founding') && g.day - born >= YEAR) {
       seen.push('founding');
-      const C = adopt(g, col, 'Founding Day', 'feast', doyOf(born), 0.7);
-      if (C) { C.why = `the day ${col.name} was founded`; g.say(`${col.name} is a year old today. Somebody lights a fire on the green, and before long the whole town is there; they will do it every year now, and call it Founding Day.`, 'good', { x: col.cx, y: col.cy }); C.kept = 1; C.since = g.year; col.holiday = { day: g.day, name: C.name, kind: C.kind }; }
+      // Phase 44: a town that grew out of a hamlet (settlements.js hamletTown) keeps the day it raised its own hall
+      const hall = col.hamletDay != null;
+      const C = adopt(g, col, hall ? 'Hall Day' : 'Founding Day', 'feast', doyOf(born), hall ? 0.85 : 0.7);
+      if (C && hall) { C.why = `the day ${col.name} raised its own hall and was a hamlet no longer`; g.say(`A year ago ${col.name} raised its own hall. Its people bring the longhall's doors open, set the tables out on the grass and drink to it; they will call it Hall Day, and keep it every year.`, 'good', { x: col.cx, y: col.cy }); C.kept = 1; C.since = g.year; col.holiday = { day: g.day, name: C.name, kind: C.kind }; }
+      else if (C) { C.why = `the day ${col.name} was founded`; g.say(`${col.name} is a year old today. Somebody lights a fire on the green, and before long the whole town is there; they will do it every year now, and call it Founding Day.`, 'good', { x: col.cx, y: col.cy }); C.kept = 1; C.since = g.year; col.holiday = { day: g.day, name: C.name, kind: C.kind }; }
     }
     if (seen.length > 60) seen.splice(0, seen.length - 60);
   }
@@ -81,7 +85,7 @@ function inherit(g) {
     if (col.mergedInto !== undefined && col.customs && col.customs.length && !col.customsMoved) {
       col.customsMoved = true;
       const big = g.colonies[col.mergedInto];
-      if (big) for (const C of col.customs) adopt(g, big, C.name === 'Founding Day' ? `${col.name} Day` : C.name, C.kind, C.doy, 1) && Object.assign(big.customs[big.customs.length - 1], { since: C.since, kept: C.kept, why: C.why });
+      if (big) for (const C of col.customs) adopt(g, big, isFounding(C.name) ? `${col.name} Day` : C.name, C.kind, C.doy, 1) && Object.assign(big.customs[big.customs.length - 1], { since: C.since, kept: C.kept, why: C.why });
     }
     // a daughter town takes its mother's oldest customs with it
     if (!col.alive || col.customsFrom !== undefined || !col.keepWasBuilt) continue;
@@ -89,10 +93,11 @@ function inherit(g) {
     const mother = col.lord >= 0 ? g.colonies[col.lord] : col.refugeOf !== undefined ? g.colonies[col.refugeOf] : null;
     if (!mother || !mother.customs || !mother.customs.length) continue;
     col.customsFrom = mother.id;
-    const old = mother.customs.filter(C => C.kept >= 1 && C.name !== 'Founding Day').sort((a, b) => b.kept - a.kept).slice(0, 2);
+    const old = mother.customs.filter(C => C.kept >= 1 && !isFounding(C.name)).sort((a, b) => b.kept - a.kept).slice(0, 2);
     const took = [];
     for (const C of old) { const N = adopt(g, col, C.name, C.kind, C.doy, 1); if (N) { N.since = C.since; N.kept = 1; N.why = C.why; took.push(C.name); } }
-    if (took.length) g.say(`The settlers of ${col.name} brought ${took.join(' and ')} with them from ${mother.name}, and keep it as they did at home.`, 'info', { x: col.cx, y: col.cy });
+    if (took.length && col.hamletDay != null) g.say(`${col.name} is a town now, but its people keep ${took.join(' and ')} as they did when they were a hamlet of ${mother.name}.`, 'info', { x: col.cx, y: col.cy });
+    else if (took.length) g.say(`The settlers of ${col.name} brought ${took.join(' and ')} with them from ${mother.name}, and keep it as they did at home.`, 'info', { x: col.cx, y: col.cy });
   }
 }
 
