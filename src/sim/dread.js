@@ -188,18 +188,42 @@ function heaps(g) {
 }
 
 // deep in the night: the woods take those out in them; the terrified wander; old graves stir
+// Phase 45: a planted wood that has stood two years (beyond.js woodlots) is old enough for the dark to get into, if
+// the town that planted it lives in fear. A wood gone dark takes those who go into it at night three times as
+// readily, it is where the terrified walk out to, and it keeps the town's fear from ebbing. It comes back to the town
+// when the fear lifts, or when a chapel is raised to bless it.
+function darkWoods(g, col, D) {
+  for (const l of col.lots || []) {
+    if (!l.grown) continue;
+    if (l.dark) {
+      if (D < 15 || col.chapels) {
+        l.dark = false;
+        g.say(col.chapels && D >= 15 ? `The priest of ${col.name} walks ${l.place || 'the planted wood'} with a bell and a lamp, and the folk follow. The wood is theirs again.` : `The fear has gone out of ${col.name}, and with it the dark out of ${l.place || 'its planted wood'}. Children play in it again.`, 'good', { x: l.x, y: l.y });
+      } else addDread(col, 0.4);
+      continue;
+    }
+    if (D >= 45 && !col.chapels && g.day - l.day >= 48 && g.rng.chance((D - 40) / 1500)) {
+      l.dark = true;
+      g.say(`${l.place || `The wood ${col.name} planted`} has gone dark. Nothing sings in it; the woodcutters will not go in after noon, and at night there are lights among the trees that are not lanterns.`, 'warn', { x: l.x, y: l.y });
+    }
+  }
+}
+
 function midnight(g) {
   const w = g.world;
   heaps(g);
   for (const col of g.colonies) {
     if (!col.alive || !col.keepWasBuilt) continue;
     const D = col.dread || 0, R = col.ringR;
+    darkWoods(g, col, D);
+    const dark = (col.lots || []).filter(l => l.dark);
     const out = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone && !c.inside && c.task && c.task.type !== 'sleep' && c.task.type !== 'escape' && rIn(col, c.x, c.y) > R + 10);
     for (const c of out) {
       let forest = 0;
       for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) { const x = Math.round(c.x) + xx, y = Math.round(c.y) + yy; if (w.inb(x, y) && w.terrain[w.idx(x, y)] === T.FOREST) forest++; }
-      if (forest < 5 || nearLight(g, Math.round(c.x), Math.round(c.y)) || !g.rng.chance(0.03 + D / 600 + (omens(g) ? 0.06 : 0))) continue;
-      g.say(`${c.name} went into the woods after dark and did not come back.`, 'death', { x: Math.round(c.x), y: Math.round(c.y) });
+      const ci = w.idx(Math.round(c.x), Math.round(c.y)), inDark = dark.find(l => l.tiles.includes(ci));
+      if (forest < 5 || nearLight(g, Math.round(c.x), Math.round(c.y)) || !g.rng.chance((0.03 + D / 600 + (omens(g) ? 0.06 : 0)) * (inDark ? 3 : 1))) continue;
+      g.say(inDark ? `${c.name} went into ${inDark.place || 'the planted wood'} after dark and did not come back.` : `${c.name} went into the woods after dark and did not come back.`, 'death', { x: Math.round(c.x), y: Math.round(c.y) });
       g.killUnit(c, null, 'taken by something in the woods');
       addDread(col, 5);
       for (const k of g.colonists) if (!k.dead && k.col === col.id) g.addThought(k, 'Something in the woods', -5, DAY_TICKS * 2);
@@ -211,7 +235,10 @@ function midnight(g) {
       if (cand.length) {
         const c = g.rng.pick(cand);
         const a = g.rng.range(0, Math.PI * 2), r = R + g.rng.range(25, 40);
-        const i = w.nearest(Math.round(col.cx + Math.cos(a) * r), Math.round(col.cy + Math.sin(a) * r), j => w.terrain[j] === T.FOREST && w.tpass[j] && !w.cblock[j], 15);
+        // a wood gone dark calls them (Phase 45)
+        const dl = dark.length ? g.rng.pick(dark) : null;
+        const i = dl ? w.nearest(dl.x, dl.y, j => w.terrain[j] === T.FOREST && w.tpass[j] && !w.cblock[j], 6)
+          : w.nearest(Math.round(col.cx + Math.cos(a) * r), Math.round(col.cy + Math.sin(a) * r), j => w.terrain[j] === T.FOREST && w.tpass[j] && !w.cblock[j], 15);
         if (i >= 0) {
           if (c.inside) c.inside = null;
           c.task = { type: 'lost', tx: i % w.W, ty: (i / w.W) | 0, stage: 'go', t: 0 }; c.path = null;
