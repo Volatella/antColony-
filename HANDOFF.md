@@ -1043,6 +1043,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   tiles. If there are some, its shepherds round up to 8 of them into the fold for free, with a chronicle line, before
   the town spends food on ewes.
 
+- [x] **Perf: spatial hash**. `Game.rebuildHash` clears only the cells it filled last tick (`_uUsed`/`_eUsed`, skipped in
+  saves) instead of every cell on the map (6% → 4% of a tick at ~300 people). 150-day runs reach ~500 people in 9
+  towns at ~14 s a game day headless. The next cost to cut is `PathFinder.buildFlow` (17%: a whole-map Dijkstra
+  per enemy flow-field rebuild; could stop once every enemy marching on the town is settled, with a margin).
+
 ## Known gaps / ideas backlog
 
 - Stolen sheep go to the raiders' lair (a lair that keeps sheep is less hungry for raids).

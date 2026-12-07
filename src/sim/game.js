@@ -358,11 +358,15 @@ export class Game {
     ci.clear(); ei.clear();
     for (const c of this.colonists) ci.set(c.id, c);
     for (const e of this.enemies) ei.set(e.id, e);
-    for (const a of this.uhash) a.length = 0;
-    for (const a of this.ehash) a.length = 0;
+    // clear only the cells filled last tick (the map has thousands of empty ones)
+    const uu = this._uUsed || (this._uUsed = []), eu = this._eUsed || (this._eUsed = []);
+    if (!this._hashOk) { for (const a of this.uhash) a.length = 0; for (const a of this.ehash) a.length = 0; this._hashOk = true; uu.length = 0; eu.length = 0; }
+    for (const k of uu) this.uhash[k].length = 0;
+    for (const k of eu) this.ehash[k].length = 0;
+    uu.length = 0; eu.length = 0;
     const hw = this.hashW;
-    for (const c of this.colonists) if (!c.dead && !c.delving) this.uhash[((c.y / CELL) | 0) * hw + ((c.x / CELL) | 0)].push(c);
-    for (const e of this.enemies) if (!e.dead && !e.burrowed) this.ehash[((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0)].push(e);
+    for (const c of this.colonists) if (!c.dead && !c.delving) { const k = ((c.y / CELL) | 0) * hw + ((c.x / CELL) | 0), a = this.uhash[k]; if (!a.length) uu.push(k); a.push(c); }
+    for (const e of this.enemies) if (!e.dead && !e.burrowed) { const k = ((e.y / CELL) | 0) * hw + ((e.x / CELL) | 0), a = this.ehash[k]; if (!a.length) eu.push(k); a.push(e); }
   }
   near(hash, x, y, r, fn) {
     const hw = this.hashW, hh = this.hashH;
