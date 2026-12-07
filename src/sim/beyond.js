@@ -145,8 +145,8 @@ function mills(g, planner, col, all) {
   }
   if (!site) return false;
   const b = g.addBuilding('mill', site.x, site.y, false);
-  const used = new Set(millsAll.map(o => o.name));
-  b.name = g.rng.pick(MILL_NAMES.filter(n => !used.has(n))) || 'the New Mill'; b.prioBoost = 0.6; b.ground = 0; col.lastMill = g.day;
+  const used = new Set([...g.buildings.values()].filter(o => o.type === 'mill').map(o => o.name)); // unique across the realm
+  b.name = g.rng.pick(MILL_NAMES.filter(n => !used.has(n))) || (used.has(`${col.name} Mill`) ? 'the New Mill' : `${col.name} Mill`); b.prioBoost = 0.6; b.ground = 0; col.lastMill = g.day;
   g.say(`The fields of ${col.name} run down to the water, and a family raises a mill on the bank: ${b.name}.`, 'story', { x: site.x, y: site.y });
   return true;
 }
@@ -256,8 +256,9 @@ function growLots(g) {
 
 // colonist.js harvest: a standing mill of the farm's town near enough to grind it
 export function millFor(g, b) {
+  if (g.weather && g.weather.def.dry) return null; // Phase 47: the millrace runs dry in a drought and the wheel stands still
   let best = null, bd = MILL_R;
-  for (const m of g.buildings.values()) if (m.type === 'mill' && m.built && m.col === b.col) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; best = m; } }
+  for (const m of g.buildings.values()) if (m.type === 'mill' && m.built && m.col === b.col && m.hp >= m.maxHp * 0.5) { /* a torn wheel does not turn */ const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; best = m; } }
   return best;
 }
 
@@ -398,9 +399,30 @@ function claimOrphans(g) {
   }
 }
 
+// Phase 47: the mills live by the river. A drought stills every wheel (millFor grinds nothing); a wet spring brings
+// the river up over the bank, and the flood tears at a wheel and floods the stones. The town mends it as it mends any
+// damage.
+function millWeather(g) {
+  const R = g.realm, def = g.weather && g.weather.def;
+  const ms = [...g.buildings.values()].filter(b => b.type === 'mill' && b.built && g.colonies[b.col] && g.colonies[b.col].alive);
+  if (!ms.length) return;
+  if (def && def.dry) {
+    if (!R.millDry) { R.millDry = true; g.say(`The rivers run low in the drought. ${ms.length > 1 ? 'The mill wheels stand' : `The wheel of ${ms[0].name || 'the mill'} stands`} still, and the grain waits in sacks.`, 'warn', { x: ms[0].x, y: ms[0].y }); }
+    return;
+  }
+  if (R.millDry) { R.millDry = false; g.say(`Water runs in the millraces again, and the wheels turn.`, 'info', { x: ms[0].x, y: ms[0].y }); }
+  if (!def || !def.wet || g.seasonIdx !== 0) return;
+  for (const m of ms) {
+    if (!g.rng.chance(def.lightning ? 0.2 : 0.08)) continue;
+    m.hp = Math.max(1, m.hp - m.maxHp * 0.3);
+    g.say(`The spring flood comes over the bank at ${m.name || 'the mill'} of ${g.colonies[m.col].name} and tears at the wheel. It will want mending.`, 'bad', { x: m.x, y: m.y });
+  }
+}
+
 function landDaily(g) {
   growLots(g);
   claimOrphans(g);
+  millWeather(g);
   const w = g.world;
   innWanderers(g);
   // ruins crumble, and the woods take them

@@ -1108,6 +1108,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - `flock.js`: when the town is gone but its fold stands, the flock grazes untended for 5 days before scattering, so
   a neighbour has time to take the fold in.
 
+## Phase 47: mills and the weather
+
+- `beyond.js` `millFor`: no grinding in a drought (the millrace runs dry), nor at a mill below half health (a torn
+  wheel does not turn).
+- `beyond.js` `millWeather` (daily, `landDaily`): one chronicle line when a drought stills the wheels
+  (`realm.millDry`) and one when they turn again. In spring rain each living town's mill has an 8% daily chance
+  (20% in a thunderstorm) of losing 30% hp to the flood; colonists repair it as usual.
+- Mill names are now unique across the realm (falling back to "<town> Mill").
+
 ## Known gaps / ideas backlog
 
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
