@@ -1286,6 +1286,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Drawn: wild bands and paddocks (`drawHorses`/`drawHorse`), minimap dots; town panel "Horses" row.
 - A/B at day 50: seeds 15-30 alive 211.3 vs 190.9, seeds 31-46 181.4 vs 190.4 (32 seeds: 196.4 vs 190.7, no harm).
 
+## Phase 58: wool and winter cloaks
+
+- `wool.js` `woolDaily` (tick 72 of the day): a town with flocks (flock.js) shears on the last day of spring, 1.5
+  fleeces a sheep (`col.wool`). Every day three fleeces make a cloak, up to 1 + 1 per 30 souls a day
+  (`col.cloaks`). In autumn and winter cloaks go to those without one (`c.cloak`): soldiers first, then those at
+  outdoor work, then the old and the young. A cloaked colonist out of doors feels snow and blizzard cold at half
+  (`coldFelt` in the mood tally; the thought reads "Cold, but glad of the cloak"). In winter each cloak has a 2%
+  daily chance to wear out. On the last day of autumn, cloaks beyond 10 sell for 3 food each.
+- Drawn as a wool-brown band on the body in autumn and winter; town panel "Wool" row.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
