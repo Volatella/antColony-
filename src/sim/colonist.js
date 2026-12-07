@@ -942,7 +942,7 @@ function runTask(g, c) {
       const b = g.buildings.get(t.bid);
       if (!b) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'work'; else if (r === 'fail') endTask(g, c); return; }
-      c.skills.combat = Math.min(20, c.skills.combat + 0.004);
+      c.skills.combat = Math.min(20, c.skills.combat + (col.drill && col.drill !== c.id ? 0.008 : 0.004)); // Phase 49: a veteran's drill
       if (g.tick % 25 === 0) g.addFx('slash', c.x + g.rng.range(-0.5, 0.5), c.y, 6);
       if (t.t > 500) endTask(g, c);
       return;
