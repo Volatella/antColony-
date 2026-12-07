@@ -1,5 +1,5 @@
 import { T, DAY_TICKS } from './defs.js';
-import { walk } from './wild.js';
+import { walk, goWild } from './wild.js';
 
 // Phase 35: flocks. A town with open grass outside its walls raises a sheepfold out there (beyond.js folds) and
 // buys a few ewes. By day the flock grazes round the fold, its shepherd out with it; at dusk it walks back in. It
@@ -91,6 +91,7 @@ function dailyFlocks(g) {
     const fold = g.buildings.get(f.fold), col = g.colonies.find(c => c.id === f.col);
     if (!fold || fold.type !== 'fold' || !col || !col.alive || fold.col !== col.id) { // fold burned or the town gone: the sheep go wild
       if (f.n > 0 && col) g.say(`With the fold of ${col.name} gone, its sheep scatter into the hills.`, 'bad', { x: Math.round(f.x), y: Math.round(f.y) });
+      if (f.n >= 2) goWild(g, f.x, f.y, f.n); // they go wild (wild.js): a white herd far out in the grass
       f.n = 0; continue;
     }
     if ((s === 0 || s === 1) && f.n < MAX_N && g.rng.chance(0.35)) f.n++; // lambing

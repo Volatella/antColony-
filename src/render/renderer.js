@@ -301,7 +301,7 @@ export class Renderer {
     for (const P of g.places || []) if (P.x >= v.x0 - 6 && P.x <= v.x1 + 6 && P.y >= v.y0 - 4 && P.y <= v.y1 + 4) this.drawPlace(ctx, P, z);
     for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
-    for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawHerd(ctx, h, z);
+    for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) (h.sheep ? this.drawFlock(ctx, h, z) : this.drawHerd(ctx, h, z));
     for (const col of g.colonies) for (const l of col.lots || []) { // Phase 36: saplings in a woodlot still growing
       if (l.grown || l.x < v.x0 - 4 || l.x > v.x1 + 4 || l.y < v.y0 - 4 || l.y > v.y1 + 4) continue;
       for (const i of l.tiles) {
