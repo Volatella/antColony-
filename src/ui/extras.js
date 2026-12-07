@@ -1,5 +1,6 @@
 import { DAY_TICKS } from '../sim/defs.js';
 import { saveString, loadString } from '../sim/save.js';
+import { packSave, unpackSave, saveHead } from './store.js';
 import { chronicleStory } from '../sim/story.js';
 import { resolveCard } from '../sim/cards.js';
 
@@ -8,6 +9,7 @@ import { resolveCard } from '../sim/cards.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const KEY_SAVE = 'bulwark.save', KEY_AUTO = 'bulwark.autosave';
+const headOf = g => ({ colony: g.colony.name, day: g.day });
 
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -55,7 +57,7 @@ export class Extras {
     $('volume').oninput = e => { snd().setVolume(e.target.value / 100); showSound(); };
     window.addEventListener('keydown', e => { if (e.key === 'M' && e.target.tagName !== 'INPUT') { snd().toggleMute(); showSound(); } });
     setTimeout(showSound, 0);
-    $('saveLocal').onclick = () => { try { localStorage.setItem(KEY_SAVE, saveString(this.g)); this.msg(`Saved ${this.g.colony.name}, day ${this.g.day}.`); this.refreshContinue(); } catch (e) { this.msg('Could not save: ' + e.message); } };
+    $('saveLocal').onclick = async () => { const g = this.g; try { localStorage.setItem(KEY_SAVE, await packSave(saveString(g), headOf(g))); this.msg(`Saved ${g.colony.name}, day ${g.day}.`); this.refreshContinue(); } catch (e) { this.msg('Could not save: ' + e.message + ' (try Download instead)'); } };
     $('loadLocal').onclick = () => this.loadFrom(localStorage.getItem(KEY_SAVE), 'No browser save yet.');
     $('loadAuto').onclick = () => this.loadFrom(localStorage.getItem(KEY_AUTO), 'No autosave yet.');
     $('saveFile').onclick = () => download(`${slug(this.g.colony.name)}-day${this.g.day}.bulwark.json`, saveString(this.g), 'application/json');
@@ -86,10 +88,10 @@ export class Extras {
     window.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) stop(); });
   }
 
-  loadFrom(text, empty) {
+  async loadFrom(text, empty) {
     if (!text) { this.msg(empty); return false; }
     try {
-      const g = loadString(text);
+      const g = loadString(await unpackSave(text));
       this.app.load(g);
       ['saves', 'start'].forEach(id => $(id).classList.add('hidden'));
       g.say(`The chronicle of ${g.colony.name} is opened again.`, 'story');
@@ -102,7 +104,7 @@ export class Extras {
     box.innerHTML = '';
     for (const [key, label] of [[KEY_AUTO, 'Continue'], [KEY_SAVE, 'Load saved game']]) {
       let head = null;
-      try { const s = localStorage.getItem(key); if (s) head = JSON.parse(s.slice(0, 400).replace(/,"flow".*$/, '}')); } catch (e) { head = null; }
+      try { head = saveHead(localStorage.getItem(key)); } catch (e) { head = null; }
       if (!head) continue;
       const b = document.createElement('button');
       b.textContent = `${label}: ${head.colony || 'colony'}, day ${head.day || '?'}`;
@@ -121,7 +123,14 @@ export class Extras {
     const g = this.g; if (!g) return;
     // autosave once per in-game day
     if (g.day !== this.lastAutoDay && g.tick % DAY_TICKS > 60) {
-      if (this.lastAutoDay) { try { localStorage.setItem(KEY_AUTO, saveString(g)); } catch (e) { /* storage full or unavailable */ } }
+      if (this.lastAutoDay && !this.autoBusy) {
+        this.autoBusy = true;
+        let text = null; try { text = saveString(g); } catch (e) { text = null; }
+        const head = headOf(g);
+        if (text) packSave(text, head).then(s => { try { localStorage.setItem(KEY_AUTO, s); } catch (e) { if (!this.autoWarned) { this.autoWarned = true; this.msg('Autosave failed: the browser will not keep a save this large. Use Download to keep a copy.'); } } })
+          .catch(e => console.error('autosave', e)).finally(() => { this.autoBusy = false; });
+        else this.autoBusy = false;
+      }
       this.lastAutoDay = g.day;
     }
     this.renderCard();

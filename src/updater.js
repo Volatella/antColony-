@@ -2,6 +2,7 @@
 // matching version.json; this polls it and picks up new deploys. With no game running it reloads straight away;
 // mid-game it offers a reload that autosaves first, so the world can be continued from the start screen. Local/offline builds ("dev") never check.
 import { saveString } from './sim/save.js';
+import { packSave } from './ui/store.js';
 
 const CHECK_MS = 2 * 60 * 1000;
 
@@ -26,8 +27,8 @@ export function startUpdater(app) {
       offered = next;
       const bar = document.getElementById('update');
       bar.querySelector('.msg').textContent = `A new version of Bulwark is out (${next}). Your world is saved on reload: pick Continue to resume it.`;
-      bar.querySelector('.go').onclick = () => {
-        try { if (app.game) localStorage.setItem('bulwark.autosave', saveString(app.game)); } catch { /* storage full: reload anyway */ }
+      bar.querySelector('.go').onclick = async () => {
+        try { if (app.game) localStorage.setItem('bulwark.autosave', await packSave(saveString(app.game), { colony: app.game.colony.name, day: app.game.day })); } catch { /* storage full: reload anyway */ }
         reloadTo(next);
       };
       bar.querySelector('.later').onclick = () => bar.classList.add('hidden');
