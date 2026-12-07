@@ -1048,10 +1048,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   towns at ~14 s a game day headless. The next cost to cut is `PathFinder.buildFlow` (17%: a whole-map Dijkstra
   per enemy flow-field rebuild; could stop once every enemy marching on the town is settled, with a margin).
 
+- [x] **Phase 41: the millrace**. diplomacy.js `millrace` (daily): built mills of two towns at peace within 55 tiles
+  of each other share the water. Towns at relation 45+ grow closer (+0.4 a day; "the millers agree the weir");
+  others quarrel over the weir (−0.4 a day, −1 in summer when the water is low). One chronicle line per pair of
+  mills (`g.realm.millSaid`).
+
 ## Known gaps / ideas backlog
 
 - Stolen sheep go to the raiders' lair (a lair that keeps sheep is less hungry for raids).
-- A mill on a river shared by two towns is a reason to quarrel (feud.js) or to marry.
+- The weir quarrel could start a blood feud (feud.js) between the millers' houses.
 - The dark (dread.js) creeps into a planted wood once it is old; outlaws (outlaw.js) may camp in one.
 - Hamlet towns remember: a town grown from a hamlet keeps its mother's customs (custom.js) but picks one of its
   own from its first year.
