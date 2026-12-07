@@ -1348,6 +1348,21 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Forced swarm over the capital, seeds 9 and 21 (day 33): 13-16 fields stripped, the swarm gone in about 4.5 days.
 - A/B at day 50 over 32 seeds against main #86: alive 208.4 vs 215.1 (within noise).
 
+## Fix: saves outgrew the browser
+
+- By day 40 a realm of a few towns saved to 5-6 MB of JSON (each town's invader flow field is a float per map
+  tile, and the world's typed arrays); most browsers keep about 5M characters per site in localStorage, and the
+  autosave's error was swallowed, so it silently stopped saving. Now:
+  - `save.js` `saveString` leaves out the flow field (`fdist`, `flowVersion` -1) of every town no invader is
+    marching on; `ensureFlow` rebuilds it when next needed. The live game is untouched. Day-100 nine-town save:
+    12.6 MB to 7.8 MB raw. Reload with a swarm and an eclipse in flight stays identical.
+  - `src/ui/store.js`: browser saves (autosave, Save, the updater's save-before-reload) are gzipped with the
+    native `CompressionStream` and stored as `'GZ1:' + {colony, day} + '|' + base64`. `unpackSave` reads both
+    this format and plain JSON (old saves, downloaded files, which stay plain JSON); `saveHead` reads the header
+    for the Continue buttons. `loadFrom` is async. Day-41 browser autosave: 2.4M to 0.53M characters; the day-100
+    save is 2.4M.
+  - A failed autosave now says so once (and suggests Download).
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day

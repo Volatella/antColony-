@@ -124,7 +124,15 @@ export function deserialize(data) {
   return g;
 }
 
-export const saveString = game => JSON.stringify(serialize(game));
+// A town's invader flow field (a float per map tile) is left out of the save unless invaders are marching on it
+// now: it is rebuilt the next time it is needed (ensureFlow forces a fresh one when fdist is missing), and leaving
+// the idle ones out keeps a realm of many towns to a fraction of the size.
+export const saveString = game => {
+  const held = [];
+  for (const col of game.colonies || []) if (col.fdist && !(game.enemies || []).some(e => !e.dead && e.goal === col.id)) { held.push([col, col.fdist, col.flowVersion]); col.fdist = null; col.flowVersion = -1; }
+  try { return JSON.stringify(serialize(game)); }
+  finally { for (const [col, f, v] of held) { col.fdist = f; col.flowVersion = v; } }
+};
 export const loadString = str => deserialize(JSON.parse(str));
 
 // v1 had a single colony: wrap it into the realm of settlements.
