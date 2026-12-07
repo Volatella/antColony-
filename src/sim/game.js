@@ -26,6 +26,7 @@ import { updateWild, initWild } from './wild.js';
 import { updateHorses, riderFell } from './horse.js';
 import { woolDaily } from './wool.js';
 import { tourneyDaily } from './tourney.js';
+import { updateEclipse, inEclipse } from './eclipse.js';
 import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
@@ -515,6 +516,7 @@ export class Game {
     updateWild(this);
     updateFlocks(this);
     updateHorses(this);
+    updateEclipse(this);
     updateDread(this);
     updateBeyond(this);
     updateQuests(this);
@@ -634,7 +636,7 @@ export class Game {
       }
     }
     // horrors burn at dawn
-    if (!this.isNight()) for (const e of this.enemies) if (e.def.undead && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; }
+    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; }
   }
 
   updateBuildings() {

@@ -12,6 +12,7 @@ import { wakeWyrm } from './wyrm.js';
 import { curseNearest } from './skin.js';
 import { oldClanComes } from './captive.js';
 import { mountRaiders } from './horse.js';
+import { inEclipse } from './eclipse.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -455,7 +456,7 @@ export class Director {
     }
     raid.size = raid.alive = spawned;
     g.say(`${spawned} night horrors crawl out of the dark woods.`, 'bad');
-    if (!g.isNight()) g.say('They shriek in the sunlight - they will not last long.', 'info');
+    if (!g.isNight() && !inEclipse(g)) g.say('They shriek in the sunlight - they will not last long.', 'info');
     return true;
   }
 
