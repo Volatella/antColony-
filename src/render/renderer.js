@@ -1343,8 +1343,12 @@ export class Renderer {
       if (x < v.x0 - r || x > v.x1 + r || y < v.y0 - r || y > v.y1 + r) return;
       l.globalAlpha = a; l.drawImage(gi, x - r, y - r, r * 2, r * 2);
     };
+    const peopled = new Set(); for (const c of g.colonists) if (!c.dead && !c.gone) peopled.add(c.col);
     for (const b of g.buildings.values()) {
-      if (!b.built) continue;
+      if (!b.built || b.derelict) continue;
+      const own = g.colonies[b.col];
+      // ruins, emptied towns, and towns whose folk have scattered stand dark
+      if (!own || !own.alive || own.givenUp !== undefined || own.scatter || !peopled.has(own.id)) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
       else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);

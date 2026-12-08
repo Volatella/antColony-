@@ -92,7 +92,12 @@ export function updateEnemy(g, e) {
       if (!stepToward(g, e, o.x, o.y)) moveTo(g, e, o.x, o.y);
       return;
     }
-    if (ord.go) { if (!stepToward(g, e, ord.x, ord.y)) moveTo(g, e, ord.x, ord.y); return; }
+    if (ord.go) { // blocked: take the road only where it leads back toward the standard
+      if (stepToward(g, e, ord.x, ord.y)) return;
+      const nn = g.pf.flowNext(w.idx(clampI(e.x, w.W), clampI(e.y, w.H)));
+      if (nn >= 0 && Math.hypot((nn % w.W) - ord.x, ((nn / w.W) | 0) - ord.y) < Math.hypot(e.x - ord.x, e.y - ord.y)) { moveTo(g, e, nn % w.W, (nn / w.W) | 0); return; }
+      wobble(g, e); return;
+    }
     if (Math.hypot(ord.x - e.x, ord.y - e.y) < 0.3) return; // holds its place in the ranks
     if (stepToward(g, e, ord.x, ord.y)) return;
   }

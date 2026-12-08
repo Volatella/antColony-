@@ -68,14 +68,16 @@ function face(F, x, y) { const d = Math.hypot(x - F.x, y - F.y) || 1; F.fx = (x 
 const hostName = r => r.name.replace(/^The /, 'the ');
 
 function survey(g, r, F) {
-  let lag = 0, n = 0, eng = 0;
+  let lag = 0, n = 0, eng = 0, far = 0;
   for (const e of g.enemies) {
     if (e.raid !== r.id || e.dead || e.slot === undefined) continue;
     n++;
     if (e.target || e.twr || e.prey) { eng++; continue; }
-    const p = slotPos(F, e.slot); lag += Math.min(12, Math.hypot(p.x - e.x, p.y - e.y));
+    const p = slotPos(F, e.slot), d = Math.hypot(p.x - e.x, p.y - e.y);
+    if (d > 12) { far++; continue; } // a straggler: the host does not wait for it (it makes for the standard)
+    lag += d;
   }
-  F.lag = n - eng > 0 ? lag / (n - eng) : 0; F.eng = n ? eng / n : 1; F.alive = n;
+  F.lag = n - eng - far > 0 ? lag / (n - eng - far) : 0; F.eng = n ? eng / n : 1; F.alive = n;
 }
 
 function lead(g, r, F) {
@@ -167,6 +169,6 @@ export function formOrder(g, e) {
     return FF ? { x: FF.x, y: FF.y, go: true } : null;
   }
   const p = slotPos(F, e.slot);
-  if (Math.hypot(p.x - e.x, p.y - e.y) > 12) return null;
+  if (Math.hypot(p.x - e.x, p.y - e.y) > 12) return { x: F.x, y: F.y, go: true }; // fallen behind: make for the standard
   return p;
 }

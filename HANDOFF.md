@@ -1878,7 +1878,10 @@ armies kind of meet on a 'field of battle' between the cities. And whichever win
   - line: at rIn <= ringR + 14 the host wheels into a line 5-24 wide, faces the town, and holds for 150 ticks.
   - charge: the old AI.
   - A host that has a third of its men engaged, that falls under 4, or that marches longer than 1.2 days charges
-    early. A member far from its slot (more than 12) or blocked uses the old flow-field AI to catch up.
+    early. A member more than 12 from its slot is a straggler: it makes straight for the standard, or takes a
+    flow-field step only if that step brings it nearer, and otherwise waits. The standard does not wait for
+    stragglers. (Before this fix, stragglers walked the road to the enemy town alone and held up the standard.)
+    A member that is blocked from its slot uses the old flow-field AI.
     enemy.js formOrder() is checked after the target, prey and tower blocks, so a fighter still turns on anyone
     who comes at it.
 - The field of battle: settlements.js meetInField().
@@ -1909,6 +1912,9 @@ armies kind of meet on a 'field of battle' between the cities. And whichever win
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
   - DONE (Phase 77): groups of soldiers/raiders form up like armies, especially when two cities fight; the armies meet
     on a field of battle between the cities, and whichever wins goes on to besiege the other.
+  - DONE (with Phase 77): lights should go out on ruins. The night glow (renderer, the light layer) skips buildings of
+    a fallen town, of a town given up (decline.js givenUp), of a town with nobody living or with its folk scattered,
+    and derelict buildings.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
