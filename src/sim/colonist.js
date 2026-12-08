@@ -200,6 +200,11 @@ function updateNeeds(g, c) {
   }
   // rations are passed around to anyone holed up inside a building
   if (c.inside && c.hunger < 25 && g.colony.res.food > 0) { g.colony.res.food--; c.hunger += 60; }
+  // food carried for the road (a family moving away, a deserter)
+  else if (c.pack > 0 && c.hunger < 12) { c.pack--; c.hunger += 60; }
+  // nobody starves in a town with food in the stores: when they cannot get to a storehouse themselves (lost on the
+  // way, or the way blocked) someone brings them bread
+  else if (c.hunger <= 0 && g.colony.res.food > 0 && c.col === g.colony.id && rIn(g.colony, c.x, c.y) < g.colony.ringR + 6 && g.tick % 90 === c.id % 90) { g.colony.res.food--; c.hunger += 45; }
   // regen
   if (c.hp < c.maxHp && c.hunger > 10 && !c.sick) {
     const inB = c.inside ? g.buildings.get(c.inside) : null;
@@ -977,6 +982,7 @@ function runTask(g, c) {
       const to = g.colonies[t.to];
       if (!to || !to.alive) { c.moveTo = null; return endTask(g, c); }
       if (c.inside) leaveBuilding(g, c);
+      if (!t.packed) { t.packed = true; const n = Math.min(3, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; } // food for the road
       const r = rIn(to, c.x, c.y) < to.ringR - 1 ? 'arrived' : goTo(g, c, rectAt(to.cx, to.cy + 3, 2), 'mv' + to.id);
       if (r === 'arrived' || r === 'fail' || t.t > 5000) {
         endTask(g, c); releaseClaims(g, c);
@@ -1061,7 +1067,7 @@ function runTask(g, c) {
       return;
     }
     case 'desert': {
-      if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; }
+      if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; } // they steal a little bread on the way out
       const r = goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
       if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); outlawed(g, c, 'deserted'); }
       return;
