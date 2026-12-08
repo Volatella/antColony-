@@ -2224,6 +2224,24 @@ User ask (item 20): a more consistent, interesting and unique stylised art style
 - Don't use ctx.filter (drop-shadow) on the building layer: it made a frame take minutes. Strokes are free.
 - The first frame takes about 200 ms; after that about 13 ms, the same as before.
 
+## Phase 96: crowded towns, more and smaller homes
+
+User ask (item 5, the rest of it): towns look sparse. A town of 340 had 41 homes, most of them 8-bed stone halls
+and 10-bed row houses, with 29% of the ground inside its walls built on.
+
+- defs.js:
+  - New `townhouse` (1x2, 3 beds, 10 wood and 3 stone, flammable 0.6).
+  - Fewer beds in the big homes: a hall holds 5 (was 8) and row houses 8 (was 10), so a town needs more homes.
+- planner.js homeKind: a town of 50 or more with stone builds a townhouse for 70% of its new homes. It tries a
+  `tight` placement first (wall to wall, fronting a street, keepsAccess) so they form terraces; if no tight spot
+  is found it falls back to a normal placement. A townhouse that won't fit spills out as a suburb, like a cottage.
+- growth.js divide (daily): in a town of 60 or more, one plot at a time, the cottage on the busiest street
+  (heat > 10) is pulled down and two townhouses go up on its plot, if each half has an open tile beside it.
+- garden.js: a townhouse can keep a garden beside it, the yard behind the row.
+- renderer: a narrow gable end-on, 4 roof and plaster variants, a jettied lower storey, a door, a lit window and a
+  chimney.
+- Scenario (dense96.mjs, day-101 save, 6 days): Hearthmoor 34 -> 47 homes (11 townhouses); Cowden 12 -> 20.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2251,7 +2269,7 @@ User ask (item 20): a more consistent, interesting and unique stylised art style
   - DONE (Phase 83, on branch): extremely rich towns build a castle with its own curtain wall, towers and gate
     (castle.js).
   - DONE (Phase 84, on branch): peasants sometimes rise against their rulers (revolt.js).
-  - PARTLY DONE (Phase 85, on branch): houses fill a town from its heart outward, crowd its busiest streets and
+  - DONE (Phase 85 + Phase 96): houses fill a town from its heart outward, crowd its busiest streets and
     gather in rows (planner.js footAt/rowMates). Still to do: towns look sparse because a town of 140 has ~18 homes;
     density (more, smaller dwellings; yards and gardens behind street-front rows) is the next step.
   - DONE (Phase 86, on branch): the war overhaul, items 13, 14, 16, 17, 18 below (siege.js and the rest).

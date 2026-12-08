@@ -33,7 +33,7 @@ function vnoise(x, y) {
 const FLAT = new Set(FLAT_TYPES());
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
+const bodyVariant = b => b.type === 'townhouse' ? b.id % 4 : b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
 
@@ -679,6 +679,18 @@ export class Renderer {
         ctx.fillStyle = '#241a10'; ctx.fillRect(x + 0.85, y + h - 0.55, 0.3, 0.4);
         break;
       }
+      case 'townhouse': { // Phase 96: a narrow gabled house end-on to the street, jettied upper floor, a chimney
+        const k = +va || 0, roof = ['#8e3b2e', '#5d6570', '#7a5236', '#9a4a32'][k], wall = ['#d2b98e', '#c9b48a', '#d8c6a0', '#bfa27a'][k];
+        ctx.fillStyle = wall; ctx.fillRect(x + 0.05, y + 0.05, 0.9, h - 0.1);
+        ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x + 0.03, y + 1.35); ctx.lineTo(x + 0.03, y + 0.3); ctx.lineTo(x + 0.5, y + 0.04); ctx.lineTo(x + 0.97, y + 0.3); ctx.lineTo(x + 0.97, y + 1.35); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(30,15,8,0.45)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + 0.5, y + 0.06); ctx.lineTo(x + 0.5, y + 1.33); ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + 0.05, y + 1.35, 0.9, 0.08);
+        ctx.strokeStyle = '#5a3e26'; ctx.lineWidth = lw * 1.2; ctx.strokeRect(x + 0.1, y + 1.45, 0.8, 0.5);
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.55, y + 1.55, 0.22, 0.4);
+        ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.2, y + 1.58, 0.2, 0.16);
+        ctx.fillStyle = '#5a4a3e'; ctx.fillRect(x + (k & 1 ? 0.18 : 0.64), y + 0.35, 0.18, 0.3);
+        break;
+      }
       case 'rowhouse': { // three narrow houses under one long roof, a chimney each
         ctx.fillStyle = '#b8a07a'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = '#7e3a30'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h * 0.55);
@@ -777,7 +789,7 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048', tavern: '#7a4a2a', bawdy: '#8a3048', bathhouse: '#6a8aa0' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
+        const roof = { townhouse: '#8e3b2e', house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048', tavern: '#7a4a2a', bawdy: '#8a3048', bathhouse: '#6a8aa0' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);

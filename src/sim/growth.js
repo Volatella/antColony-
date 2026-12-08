@@ -37,6 +37,7 @@ export function growDaily(g, planner) {
   farmsteads(g, planner, col);
   cottages(g, planner, col, hamlet); // Phase 81: lone cottages far out (countryside.js)
   halls(g, col);
+  divide(g, col);
   hovels(g, col);
   bridges(g, col);
 }
@@ -137,6 +138,32 @@ function halls(g, col) {
   if (pending || !best) return;
   best.upgradeTo = 'hall';
   if (!col.firstHall) { col.firstHall = g.day; g.say(`On the busiest street of ${col.name} an old cottage is pulled down to raise a stone hall.`, 'build', { x: best.x, y: best.y }); }
+}
+
+// ---------------------------------------------------------------- Phase 96: cottages divided into townhouses
+// A crowded town (60 and more) does not leave a cottage standing alone on its busiest streets: one at a time, the
+// busiest is pulled down and two narrow townhouses go up on its plot, gable to the street, wall to wall (3 beds each
+// for its 4). Towns fill up with more, smaller homes and their streets with frontage.
+function divide(g, col) {
+  const w = g.world, pop = g.popOf(col);
+  if (pop < 60 || col.res.wood < 40 || col.res.stone < 10) return;
+  let best = null, bs = 10;
+  for (const b of g.buildings.values()) {
+    if (b.col !== col.id) continue;
+    if (b.type === 'townhouse' && !b.built) return; // one plot at a time
+    if (b.type !== 'house' || !b.built || b.upgradeTo || b.decon || b.suburb || b.farmstead || b.forsaken) continue;
+    const h = heat(w, b.x + 1, b.y + 1);
+    if (h > bs) { bs = h; best = b; }
+  }
+  if (!best) return;
+  const { x, y } = best;
+  // each half needs an open tile to come and go by (the old cottage may have been packed in on one side)
+  const open = (hx) => { for (const [xx, yy] of [[hx, y - 1], [hx, y + 2], [hx === x ? x - 1 : x + 2, y], [hx === x ? x - 1 : x + 2, y + 1]]) {
+    if (!w.inb(xx, yy)) continue; const i = w.idx(xx, yy); if (w.tpass[i] && !w.bgrid[i]) return true; } return false; };
+  if (!open(x) || !open(x + 1)) return;
+  g.removeBuilding(best);
+  for (const hx of [x, x + 1]) { const t = g.addBuilding('townhouse', hx, y, false); if (t) t.prioBoost = 1.3; }
+  if (!col.firstDivided) { col.firstDivided = g.day; g.say(`${col.name} is crowded now: an old cottage on a busy street is pulled down and two narrow townhouses go up on its plot.`, 'build', { x, y }); }
 }
 
 // ---------------------------------------------------------------- bridges

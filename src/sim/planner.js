@@ -329,7 +329,7 @@ export class Planner {
     // day, or as soon as its walls grow (a full sweep, per wanted building, per town, was a fifth of the game late on)
     const nr = this.noRoom || (this.noRoom = {}), nk = type + (outer ? '+' : '') + (tight ? '!' : '');
     if (nr[nk] && nr[nk].r === col.ringR && g.tick - nr[nk].t < DAY_TICKS / 3) return null;
-    const homely = type === 'house' || type === 'hovel' || type === 'rowhouse';
+    const homely = type === 'house' || type === 'hovel' || type === 'rowhouse' || type === 'townhouse';
     const want = homely ? homeWant(g, col) : type === 'well' ? wellWant(col) : null; // cottages lean towards where the ill-housed work
     const stores = type === 'storehouse' ? g.ownedBy(col.id).filter(b => b.def.storage) : null;
     let best = null, bs = 1e9;
@@ -474,7 +474,8 @@ export class Planner {
     const K = courseOf(col);
     // Phase 68: what kind of home: a hovel thrown up when timber is short and folk sleep in the open, row houses in a
     // big crowded town, else a cottage
-    const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : 'house';
+    // Phase 96: a town of 50 and more crowds its streets with narrow townhouses, wall to wall (most of its new homes)
+    const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : pop >= 50 && col.res.stone >= 10 && g.rng.chance(0.7) ? 'townhouse' : 'house';
     if (beds < pop + (K === 'grow' ? 7 : 3) && !pending('house')) wants.push([homeKind(), 1.6]);
     if (pop >= 60 && col.house && count('manor') < 1 && !pending('manor') && col.res.stone >= 200 && col.alert === 0) wants.push(['manor', 0.7]);
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) + ((col.spoiled || 0) > 6 ? Math.min(3, 1 + Math.floor(col.res.food / 800)) : 0) + extraStores(col) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
@@ -496,14 +497,14 @@ export class Planner {
       // their work (homeWant), and the next ring takes them in (pullOf leans the wall their way)
       const spill = type === 'house' && pop >= 30 && col.alert === 0 && g.rng.chance(0.2) ? (g.rng.chance(0.5) && hamletHome(g, this, col)) || this.placeInner('house', true) : null;
       if (spill) { spill.prioBoost = boost * 0.9; continue; }
-      const b = this.placeInner(type);
+      const b = (type === 'townhouse' && this.placeInner(type, false, true)) || this.placeInner(type);
       if (b && type === 'manor') g.say(`House ${col.house} begins a manor of stone in ${col.name}, fit for the stewards of a great town.`, 'build', { x: b.x, y: b.y });
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
       if (b && type === 'minster') minsterBegun(g, col, b);
       if (b) { b.prioBoost = boost; continue; }
       if (col.ringR + 6 <= maxR) this.expand();
       // no room inside and the walls can't grow yet: homes spill out along the roads beyond the gates
-      if (type === 'house' && pop >= 24 && col.alert === 0 && g.tick - (col.lastExpand || -1e9) > 60) {
+      if ((type === 'house' || type === 'townhouse') && pop >= 24 && col.alert === 0 && g.tick - (col.lastExpand || -1e9) > 60) {
         const sb = this.placeInner('house', true);
         if (sb) { sb.prioBoost = boost * 0.8; if (!col.suburbs) { col.suburbs = 1; g.say(`Houses spill out beyond the walls of ${col.name}: a suburb grows along the road.`, 'story', { x: sb.x, y: sb.y }); } }
       }

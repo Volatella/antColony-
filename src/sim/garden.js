@@ -11,7 +11,7 @@ import { T, DAY_TICKS, DAYS_PER_SEASON } from './defs.js';
 // on open tiles beside a house and are dropped the moment anything is built over them.
 
 const YEAR = DAYS_PER_SEASON * 4;
-const HOUSE = { house: 1, hall: 1 };
+const HOUSE = { house: 1, hall: 1, townhouse: 1 }; // Phase 96: a townhouse keeps a yard behind
 const ROT = 6; // days a garden lasts untended
 const OKT = new Set([T.GRASS, T.DIRT, T.FERTILE, T.SAND]);
 
