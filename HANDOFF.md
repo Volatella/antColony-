@@ -1386,6 +1386,12 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Twins: a 3% chance per birth when there is a bed for both; `c.twin`, and they start with 60 regard for each
   other (so they grieve each other as friends do). The notice reads "Twins, A and B, are born to ...".
 - Inspector rows "Named for" and "Twin".
+- Both roll their own dice (`idRoll(baby.id, salt)`, a hash), not `g.rng`: with namesakes alone the game runs
+  exactly as without them (seeds 15-20 identical). A/B at day 50 over 32 seeds: alive 213.8 vs 217.5.
+- Lesson: the first version used `g.rng` at every birth, and three batches (48 seeds) came out 26-35 alive worse
+  for a change that does nothing to the game. One extra roll on a frequent path moves every later roll, and these
+  runs are heavy-tailed enough that the divergence alone shifted the mean. For flavour that should not change the
+  game, roll from a hash of an id instead of `g.rng`.
 
 ## Known gaps / ideas backlog
 
