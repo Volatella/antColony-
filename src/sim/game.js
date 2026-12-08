@@ -83,7 +83,7 @@ export const MAP_W = 380, MAP_H = 270;
 // time (a wedding here, a school day there), the realm's people came in hundreds of shapes, and every read of a
 // colonist's field anywhere in the game went the slow way. Unset fields are undefined (never deleted: delete has
 // the same cost); saves leave them out and loading puts them back in this order (save.js).
-export const COLONIST_KEYS = ('afloat afloatAt heading id kind col name x y hp maxHp hunger rest mood moodTarget role weapon gear skills traits task path pathKey pathI ' +
+export const COLONIST_KEYS = ('afloat afloatAt heading onWall id kind col name x y hp maxHp hunger rest mood moodTarget role weapon gear skills traits task path pathKey pathI ' +
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +

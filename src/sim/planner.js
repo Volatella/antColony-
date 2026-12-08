@@ -286,10 +286,19 @@ export class Planner {
     }
     col.ringComplete = total ? 1 - missing / total : 1;
     // dismantle old rings once the new ring stands
-    if (col.oldRings.length && col.ringComplete > 0.97 && col.alert === 0) {
-      const R = col.oldRings.shift();
-      for (const b of g.owned()) if (b.def.wall && (b.ring !== undefined ? b.ring === R : Math.round(Math.hypot(b.x - col.cx, b.y - col.cy)) === R)) b.decon = true;
-      g.say('The old walls are being dismantled - the new ring stands.', 'build');
+    // Phase 107: as soon as the new ring mostly stands (not all of it: a ring under raids is never quite whole), and
+    // every old ring at once; and any stray piece of old wall left standing inside the ring (a ring numbered by
+    // the old reckoning, a piece the last sweep missed) comes down with it, so no corner of the town stays walled in
+    if (col.ringComplete > 0.6 && col.alert === 0 && (col.oldRings.length || col.wallSweep !== g.day)) {
+      col.wallSweep = g.day;
+      let n = 0;
+      const old = new Set(col.oldRings); col.oldRings.length = 0;
+      for (const b of g.owned()) {
+        if (!b.def.wall || b.decon || b.inner || b.outwork || b.castleWall || b.type === 'castle' || b.ring === col.ringR) continue;
+        if (b.forsaken) { if (b.built && rIn(col, b.x, b.y) < col.ringR + 30) { b.decon = true; b.upgradeTo = undefined; } continue; } // walls given up when the town shrank: taken down for their stone, not left to trap folk in the fields
+        if (old.has(b.ring) || (rIn(col, b.x, b.y) < col.ringR - 2.5)) { b.decon = true; b.upgradeTo = undefined; n++; }
+      }
+      if (n && old.size) g.say('The old walls are being dismantled - the new ring stands.', 'build');
     }
     // stone upgrades
     if (res.stone > 140 && col.alert === 0) {
