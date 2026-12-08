@@ -540,7 +540,11 @@ function runTask(g, c) {
     case 'sleep': {
       if (t.stage === 'go') {
         let bed = c.home ? g.buildings.get(c.home) : null;
-        if (t.heal) { const inf = g.nearestOf([...g.buildings.values()].filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); if (inf) bed = inf; }
+        if (t.heal) { // the infirmary is chosen once (a sweep of every building in the realm, every tick of the walk, was half the game's time late on)
+          let inf = t.inf ? g.buildings.get(t.inf) : null;
+          if (t.inf === undefined || (inf && !inf.built)) { inf = g.nearestOf([...g.buildings.values()].filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); t.inf = inf ? inf.id : 0; }
+          if (inf && inf.built) bed = inf;
+        }
         if (!bed || !bed.built) { t.stage = 'sleeping'; t.ground = true; g.addThought(c, 'Slept on the ground', -5, DAY_TICKS); return; }
         const r = goTo(g, c, rectB(bed), 'b' + bed.id);
         if (r === 'arrived') { enterBuilding(g, c, bed, false); t.stage = 'sleeping'; }
