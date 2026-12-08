@@ -1381,7 +1381,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   col, why, how, day, age }] (the last 400; `why` is Champion/steward/captain/fighter or null). At a birth
   (social.js) `namesake` has a 40% chance, when someone fits, of naming the child for the most recent loss of the
   child's sex, in this order: a brother or sister who died, a grandparent, an aunt or uncle, then the town's
-  remembered dead of the last 30 days. Sets `c.namedFor` { name, rel }; the birth notice says who.
+  remembered dead of the last 30 days; never a name a living child of the same mother has, and each lost soul
+  is a namesake twice at most (`d.used`). Sets `c.namedFor` { name, rel }; the birth notice says who.
 - Twins: a 3% chance per birth when there is a bed for both; `c.twin`, and they start with 60 regard for each
   other (so they grieve each other as friends do). The notice reads "Twins, A and B, are born to ...".
 - Inspector rows "Named for" and "Twin".

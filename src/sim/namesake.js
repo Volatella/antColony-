@@ -21,7 +21,8 @@ export function namesake(g, col, baby, mum, dad) {
   const L = g.lost;
   if (!L || !L.length || !g.rng.chance(0.4)) return '';
   const mine = [mum, dad];
-  const ofSex = L.filter(d => d.sex === baby.sex);
+  const taken = new Set(g.colonists.filter(k => !k.dead && k.id !== baby.id && (k.parents || []).includes(mum.id)).map(k => first(k.name)));
+  const ofSex = L.filter(d => d.sex === baby.sex && (d.used || 0) < 2 && !taken.has(d.first)); // no two living siblings share a name; a name is passed on twice at most
   const pick = (list, rel) => { const d = list[list.length - 1]; return d ? { d, rel } : null; }; // the most recent loss
   const sib = d => d.parents.length && mine.some(p => d.parents.includes(p.id));
   const kinOf = p => d => d.parents.length && p.parents && p.parents.some(x => d.parents.includes(x)) && d.id !== p.id;
@@ -35,7 +36,7 @@ export function namesake(g, col, baby, mum, dad) {
   let rel = hit.rel;
   if (rel === 'town') rel = d.why === 'Champion' ? `${col.name}'s fallen Champion` : `${col.name}'s ${d.why}`;
   baby.name = `${d.first} ${sur(baby.name)}`;
-  baby.namedFor = { name: d.first, rel };
+  baby.namedFor = { name: d.first, rel }; d.used = (d.used || 0) + 1;
   if (rel === 'the brother' || rel === 'the sister') return `, named for ${rel} ${he ? 'he' : 'she'} will never know`;
   return `, named for ${rel}, ${d.first}${d.how ? ` (${d.how})` : ''}`;
 }
