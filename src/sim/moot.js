@@ -1,5 +1,6 @@
 import { DAY_TICKS, DAYS_PER_SEASON } from './defs.js';
 import { idRoll } from './namesake.js';
+import { waysLean, waysNote } from './culture.js';
 
 // Phase 67: the moot. A town decides for itself what it is about. At the start of every season, after the steward
 // is chosen, the town meets in its hall and settles on a course for the season ahead: fill the granaries, take up
@@ -78,13 +79,14 @@ export function moot(g, col, alive) {
   const sc = scores(g, col, S, st);
   let best = null, bs = -1e9;
   IDS.forEach((id, k) => {
-    let s = sc[id] + idRoll(col.id * 977 + g.day, k + 1) * 1.2;
+    let s = sc[id] + waysLean(col, id) + idRoll(col.id * 977 + g.day, k + 1) * 1.2;
     if (C && C.id === id && C.start && judge(g, col, C.start, S)) s += 0.6; // a course that is working is kept
     if (s > bs) { bs = s; best = id; }
   });
   const same = C && C.id === best;
   const T = col.courses || (col.courses = {});
   T[best] = (T[best] || 0) + 1;
+  if (season) waysNote(g, col, best); // Phase 70: ways fade when the moot keeps choosing against them
   col.course = { id: best, day: g.day, since: same ? C.since : g.day, by: st ? st.id : 0, start: S, made: C ? C.made || 0 : 0, failed: C ? C.failed || 0 : 0, war: best === 'arms' ? false : war };
   const who = st ? `${st.name}, the steward,` : 'the elders';
   const why = crisis ? (S.food < S.pop * 2 ? 'With the larder nearly bare, the town is called to the hall early. ' : 'War has come, and the town is called to the hall. ') : '';

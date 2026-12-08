@@ -1486,7 +1486,81 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   Vast 900x640. main.js passes `mapW`/`mapH` to `new Game` (game.js already took them); saves keep the world's own
   size. A Vast world starts in about 7 s in the browser. Horse bands scale with area already.
 
+## Phase 69: spoiling food, the siege militia, towns that learn from being broken
+
+- `spoil.js` `spoilDaily` (planner daily): a share of the food goes off each day (spring/autumn 1.5%, summer 2.5%,
+  winter 0.5%, x1.3 in wet weather). Food under a dry roof (100 for the hall + 150 per storehouse) spoils at a third
+  of that. `col.spoiled` (a running average); over 6 a day the planner wants up to 3 more storehouses. A warning
+  in the chronicle when 15+ goes bad in a day (at most every 8 days).
+- `militia.js` `siegeWatch` (planner, every 30 ticks): after a third of a day under attack (`col.alert === 2`) with
+  fewer soldiers than enemies at the walls, able adults (16-55, not sick or hurt; cowards only after a whole day)
+  become `c.militia` (fight as soldiers) until soldiers outnumber the enemy 1.5 to 1; released when the alarm ends
+  (colonist.js) with "Took up arms for our town" (+3). Seed 21: called four times by day 50 (7 to 55 people).
+- `fort.js`: `noteBreach` (game.js damageBuilding: an enemy destroys a wall section) and `fortWatch` (planner,
+  every 30 ticks: an enemy inside the walls counts a quarter of a breach) fill `col.breaches` (16 sides, fading
+  1.5% a day); the first enemy inside marks the raid `breached` and adds 1 to `col.beaten` (fading the same).
+  `fortDaily`: a side at 2+ gets its palisades rebuilt in stone and up to 3 more towers (every third wall tile of
+  that side in `ringPlan` becomes a tower, `t.fort`); `fortBias` adds up to +0.05 to the soldier ratio (from beaten 3); a town of
+  60+ with `beaten >= 4` raises an inner wall (`col.inner`, radius 40% of the ring, 4-8) round the hall,
+  palisade or stone on free tiles and gates on the streets (`b.inner`, `b.ring = -1`). Seed 21: towers on broken
+  sides of two towns and an inner wall in Hearthmoor by day 60.
+- `decline.js` `declineDaily` (planner daily): `col.decline` = (2 x non-old-age deaths in the last 7 days + those
+  in the last 30) / max(10, `col.peakPop`) (the peak fades 1% a day; settlers and leavers do not count). From 0.4: "Our town is dying" (-3 and
+  worse), a chronicle line every 10 days, the migrants weight drops to 1.5 (not below 12 people), and the storyteller's target weight is
+  x(1 + 0.8 decline) (a dying town draws the raiders); from 0.45 the most disheartened households (whole
+  families, mood < 40, up to 8% of the town a day) leave for the nearest town at peace within 220. Nothing rolled.
+- Phase 70, the ways of a town (`culture.js`): every town lives by one of five ways (`col.ways`): hearth
+  (granary/grow, farms x1.15, +2 mood with 300+ food), shield (arms, +0.03 soldiers, +0.06 damage, sours
+  strangers), mason (stone, +0.04 work, woods and quarries worked harder), wayfaring (grow, +1 mood, migrants welcome
+  at mood 5 lower, warms neighbours) and the old ways (rest, +2 mood, fear fades 0.4 a day faster).
+  The moot adds 1.0 to the ways' course (0.5 to hearth's second, grow). Like ways warm two towns +0.35 a day, unlike
+  sour them -0.15. A daughter takes its mother's ways (1 in 4 strike out on their own); a town under a lord of
+  other ways for 3+ seasons takes the lord's (1.2% a day); a town whose season moots chose its own course at most
+  once in eight while another ways' course came 4+ times takes those ways (grow counts for no ways). UI "Ways" row.
+  All rolls are hashes. Seed 21: Hearthmoor old, Foxthwaite mason, Southham hearth by day 80.
+- Phase 71, free companies (`company.js`, `companiesTick` from game.js after the minstrel): bands of 3-6
+  adventurers under a banner (`g.companies`, up to min(3, 1 + towns/3) at once, one every 6+ days from day 10 once
+  a lair is known). They go town to town (a day's stay, fed by the town), take the worst lair that troubles the town
+  (a bounty, paid on success: 8% of its food up to 60 and up to 15 iron) or the richest one within 150 that they
+  think they can face (strength <= 0.9 x power x (1 + renown/10)), march out and delve round by round (like
+  quests.js, with harder blows); a lair that beats them is left alone 20 days. A big lair (45+) cleared for a
+  bounty is a deed of the paying town (minstrels sing it, it can become a monument). Young brave townsfolk of towns of 30+ sign on
+  (15% a stay; they leave for good). After 90 days, or with fewer than 2 left, the company disbands and its survivors settle in
+  its favourite town as colonists (named, skilled). Drawn with figures, a banner in its colours and its name with
+  renown stars over it (from zoom 3), a square on the minimap, and an "Adventurers" row in the town panel. Own
+  dice (mulberry32 on `C.s`). Seed 21: 4-5 companies by day 80, about 8 lairs cleared, several beaten.
+- Phase 72, everything fades (`fading.js` `fadingTick`, daily at tick 520; audit of what never faded is the list
+  below). Named places unvisited for 150 days (360 with a standing stone, 300 for a wyrm's place) are forgotten
+  (1.5% a day) and their land can be named again (`P.lastVisit` from pilgrimages); an unlaid haunting older than
+  90 days loses 1.3 power a day (it gains 0.8) and is quiet at 0; relics are lost or stolen (0.25% a day each;
+  a cursed one in a town with dread > 40 is thrown in the river at 1.2%); monuments weather after 200 days (0.6% a
+  day: `b.worn`, no longer counted in `col.monuments`, so no mood or dread relief; the stones stand); marriage
+  bonds lapse after 80 days (5% a day); an inherited trade (`spec2`) is dropped after 60 days; the ruling house's
+  election edge (`houseHold`) falls from x1 to x0.25 with years in the seat and stewards past the second.
+  Also fixed: custom.js trimmed `cseen` to 60 and then weighed old places again, re-adopting forgotten customs
+  (now `P.weighed`). Still never fading, left as earned: tech, chapels and other buildings kept in repair,
+  hamlets, named streets, cult pacts (until their lair is cleared, which the companies now do).
+- The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
+  storyteller's attack weights fall (to a quarter of the wild's strength by day 115; attack weights to 0.4 + 0.6 of
+  that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
+  time (up to 2.5x by day 160), a big town (60+, twice the other) near a smaller one sours faster still, and wars
+  last longer later on (10 to 18 days, 4 failed hosts).
+- A/B for Phases 69-72 together (32 seeds, day 50): 165.0 alive vs 173.1 for 69 alone (spoil, militia, ebb) and
+  192.6 on main; lairs cleared 4.1 vs 2.0. Found on the way: decline counted settlers who left as dying (fixed),
+  and fortification plus the shield ways kept too many soldiers (fortBias cap 0.12 -> 0.05; ways lean 1.6 -> 1.0).
+
 ## Known gaps / ideas backlog
+
+- USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
+  1. Still open: measure the rebalance with long runs to day 120+ (scratchpad long.mjs: raid vs war kills by third
+     of the run, wipe-outs, towns alive over time). Goal: late on, rival towns, not raiders, are the main killer;
+     a map is rarely wiped out, and one last kingdom is left to resettle it. First numbers (two seeds, before the
+     steeper ebb): main late raid/war kills 308/27 and 256/9; the branch 161/81 (+206 levy dead) and 174/62. Tune
+     `wild()` and rivalry in settlements.js `diplomacy` from what the long runs show.
+  Done (Phases 69-72, one PR): defence learning (fort.js), cultures (culture.js), free companies (company.js),
+  everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
+  Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
+  turns; run A/Bs in the foreground (scratchpad resume.sh skips seeds already in the log).
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
   vs 0.03 at 450). After the flow and storehouse fixes the cost is spread over per-colonist work (needs, task

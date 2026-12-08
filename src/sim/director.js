@@ -277,7 +277,18 @@ export class Director {
     let towers = 0, walls = 0; for (const b of g.owned()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
     return alive.filter(c => c.role === 'soldier').length * 14 + alive.length * 4 + towers * 12 + walls * 0.6 + g.day * 3;
   }
-  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul') * this.realmMul()); }
+  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul') * this.realmMul() * this.wild()); }
+  // The wild ebbs. In the first years the clans and beasts are the great danger; as the land fills with towns and
+  // roads they are pushed back and thinned (from day 40, down to a quarter by day 115), and the danger that grows
+  // instead is the towns themselves (settlements.js rivalry). The last towns standing are mostly let be, so a
+  // realm is seldom wiped out: one kingdom is left to fill the land again.
+  wild() {
+    const g = this.g, d = g.day, live = g.liveColonies().length;
+    let m = d < 40 ? 1 : Math.max(0.25, 1 - (d - 40) / 100);
+    if (live <= 2 && d >= 30) m *= 0.7;
+    if (live <= 1 && d >= 30) m *= 0.7;
+    return m;
+  }
   // Phase 15: a growing realm draws ever greater hosts, whichever town they fall on: the clans fear and covet it
   realmMul() {
     const g = this.g; let all = 0;
@@ -539,7 +550,7 @@ export class Director {
     const g = this.g, st = STORYTELLERS[this.mode];
     if (!st || !st.mult || g.tick < this.nextEvent) return;
     const cols = g.liveColonies(); if (!cols.length) return;
-    const wts = cols.map(c => Math.pow(Math.max(3, g.popOf(c)), 0.8));
+    const wts = cols.map(c => Math.pow(Math.max(3, g.popOf(c)), 0.8) * (1 + (c.decline || 0) * 0.8)); // a dying town draws the raiders (decline.js)
     let r = g.rng.next() * wts.reduce((a, b) => a + b, 0), target = cols[0];
     for (let k = 0; k < cols.length; k++) { r -= wts[k]; if (r <= 0) { target = cols[k]; break; } }
     return g.within(target, () => this.storyEvent(st, cols.length));
@@ -556,9 +567,11 @@ export class Director {
       ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
-      ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
+      ['migrants', (pop < 12 ? 16 : (g.colony.decline || 0) > 0.4 ? 1.5 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     for (const row of table) row[1] *= eraEvent(g, row[0]);
+    const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)
+    for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors'].includes(row[0])) row[1] *= 0.4 + 0.6 * wild;
     const total = table.reduce((s, r) => s + r[1], 0);
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }

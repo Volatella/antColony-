@@ -1,8 +1,11 @@
+import { houseHold } from './fading.js';
+import { waysPolicy } from './culture.js';
 import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 import { namesake, idRoll } from './namesake.js';
 import { moot, courseOf } from './moot.js';
+import { fortBias } from './fort.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
 export const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
@@ -100,11 +103,13 @@ export function updatePolicy(g) {
     if (cap.traits.includes('brave')) p.dmg += 0.08;
     if (cap.traits.includes('coward')) p.dmg -= 0.06;
   }
+  p.soldierBias += fortBias(col); // Phase 69: a town often broken keeps more soldiers
   // Phase 67: the course the moot chose
   const K = courseOf(col);
   if (K === 'arms') p.soldierBias += 0.08;
   else if (K === 'rest') { p.work -= 0.05; p.mood += 4; }
   else if (K === 'grow') p.mood += 1;
+  waysPolicy(col, p); // Phase 70: the town's ways
   col.policy = p;
 }
 
@@ -117,7 +122,7 @@ function elect(g, alive) {
   for (const cand of adults) {
     let s = cand.mood * 0.2;
     for (const o of alive) if (o !== cand) s += opinion(o, cand);
-    if (col.house && houseOf(cand) === col.house) s += alive.length * 3; // the ruling house has the advantage
+    if (col.house && houseOf(cand) === col.house) s += alive.length * 3 * houseHold(g, col); // the ruling house has the advantage (which wears thin: fading.js)
     if (s > bs) { bs = s; best = cand; }
   }
   if (best && best.id !== col.stewardId) {

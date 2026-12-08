@@ -71,7 +71,7 @@ function noticeNew(g) {
   for (const P of g.places || []) {
     if (P.kind !== 'battle' && P.kind !== 'rest') continue;
     const col = nearestTown(g, P.x, P.y, 60); if (!col) continue;
-    const seen = col.cseen, key = 'p:' + P.id; if (seen.includes(key)) continue; seen.push(key);
+    const seen = col.cseen, key = 'p:' + P.id; if (seen.includes(key) || (P.weighed || []).includes(col.id)) continue; seen.push(key); (P.weighed || (P.weighed = [])).push(col.id); // (P.weighed: cseen is trimmed, places are not)
     let C;
     if (P.kind === 'battle') C = /broke/.test(P.story || '') ? adopt(g, col, `the Feast of ${P.name.replace(/^the /, '')}`, 'feast', doyOf(P.day)) : adopt(g, col, `the Remembrance of ${P.name.replace(/^the /, '')}`, 'mourning', doyOf(P.day));
     else C = adopt(g, col, `${P.name.replace(/'s .*/, '')}'s Day`, 'mourning', doyOf(P.day), 0.4);
