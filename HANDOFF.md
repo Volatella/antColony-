@@ -2242,6 +2242,44 @@ and 10-bed row houses, with 29% of the ground inside its walls built on.
   chimney.
 - Scenario (dense96.mjs, day-101 save, 6 days): Hearthmoor 34 -> 47 homes (11 townhouses); Cowden 12 -> 20.
 
+## Batch fix after Phase 96: upkeep wears only what nobody uses; enemy dead rot; woods burn less
+
+The batch A/B (Phases 91-96 against ab80p) came out about -60 alive at day 50. Changes:
+- decline.js upkeep, reworked to the user's intent (maintenance should clear out what a town no longer uses):
+  - A building nobody uses goes derelict. "Unused" means trodden() finds no footfall >= 3 round it, and serves()
+    is false (a chapel or trade is always in use; a fold with a flock; a mill with fields within 9).
+  - After 3 idle days it goes derelict: nobody mends it, it loses 6% a day, and it is removed at 10%.
+  - Exempt: walls, garrisoned or armed buildings, the SLOW kinds (keep, castle, minster, monument, longhall),
+    homes, crops and traps. A building is safe for 3 days after it is finished (b.builtAt, game.js onBuilt).
+- dread.js: enemy bodies rot away after 3 days (in dawn) and never count toward heaps or dread; they rise at 0.2x.
+- colonist.js: enemy dead are burnt at priority 0.4 (own dead 1.1).
+- fire.js: woods spread fire at 0.04 (other fuel 0.06); a burning tile may be doused at 0.03 when amount > 4, and
+  is spent for half a day. A deliberate wildfire now burns ~140 forest tiles (was ~670).
+
+## Phase 97: lairs redrawn (renderer drawLair)
+
+User ask: "dungeons look like ass". Cave (rock outcrop round a dark mouth), barrow (mound in a stone ring), den
+(thorny hollow), camp (stockade), ruin (broken walls over a stair). Each is seeded by L.id (rnd), inked in the
+house style, has a token at far zoom, and a dashed purple danger ring instead of the old glow.
+
+Walls (planWalls): a non-blocking building of the town's own on the ring line is cleared, and anything else there is
+taken down and the stretch counted missing; only GREAT_ON_RING (keep, castle, minster, monument, longhall, market)
+stays. This fixed orchards and yards leaving permanent holes in the wall.
+
+## Phase 98: the long-unburied rise as lords; the dead grab; dead towns stay dead; less dirt
+
+- defs: `deathknight` (hp 1100, dmg 34, bdmg 45) and `lich` (hp 400, ranged 6.5), both `endure` (the sun does not
+  end them) and `dread`.
+- dread.js graveLords (at 0.86 of the day): the oldest of a town's own dead left lying 6+ days may rise as a Death
+  Knight (died by violence or has risen before) or a Lich (died in bed). One per town at a time, chance
+  min(0.6, 0.25 + 0.05 per old body), in its own raid (8 days). lichCast (every 200 ticks at night) raises 2 bodies
+  within 10. lordSlain (from killUnit when def.dread) takes 20 off dread.
+- enemy.js: an undead hit grabs (c.grabbed; colonist speed x0.35 while held).
+- Dead towns: foundDaughters always uses findSite, in which a dead town blocks only within 14. loot(): the nearest
+  living town within 160 carts off 20% (at most 120) of each of a dead town's stores daily. maxRing ignores dead
+  towns; planWalls clears a dead town's building from the new ring line.
+- Dirt: footpaths need foot 70 (was 45); dirt grasses over where foot < 25 (0.3 a day if foot < 3, else 0.15).
+
 ## Phase 99: the trades of a grown town (trades.js)
 
 User ask: a lot more kinds of buildings in a city, each useful in some way.
@@ -2258,6 +2296,55 @@ User ask: a lot more kinds of buildings in a city, each useful in some way.
   - Brewhouse: an evening at the alehouse gives +3 mood.
   - Moot hall: a revolt needs mood below 40 (not 50).
 - Each has its own drawing in the house style.
+
+## Phase 100: sieges to the death (siege.js)
+
+User ask: sieges give up too easily; they must be aggressive and deadly, burning down as much as they can.
+- beginSiege: breakAt 0.15, holds 8 days. The assault is ready after half a day (with engines; 1.2 days without),
+  storms when the town is weak or after a day, and always by 2.5 days.
+- The assault never breaks (breakAt 0) when it outnumbers the guards 1.5x (else 0.05); 6 more days.
+- Foragers go out every 120 ticks, twice, at anything outside the walls within 60.
+- torches(): a levy inside the target's ring fires the nearest flammable building within 2 (0.12 a check during the
+  assault, else 0.05).
+
+## Phase 101: grown towns grow by births
+
+User ask: past a certain size towns grow by births, not migrants; migrants slow or stop under many conditions.
+- planner.js daily migrants: none in a spiral (mortal, besieged, routed, or under 70% of its peak) or at 200+;
+  tapered by (60/pop)^1.5 from 60.
+- social.js: at 40+, children grow up 2.5x faster, births every 2 days, and the birth chance is
+  x(1.8 + min(1, pop/200)).
+- Seed 5 to day 40: 56 born (was 25).
+
+## Phase 102: paved roads decay; companies belong to towns
+
+- beyond.js: paving breaks up at 0.15 a day where foot < 4 (0.05 on a living town's quiet streets), 0.03 where
+  foot < 12, and 0.008 anywhere from wear. A dead town's streets are no longer protected. A living town re-paves its
+  streets while it has the stone (wearPaths), so a used street is kept up.
+- company.js, reworked (user ask: companies did not feel part of the game). A company is raised by a town of 35+
+  with a lair it knows of: 3-5 of its own brave or skilled adults (recruits) swear in at the alehouse, under a
+  banner in the town's colour ("the Hearthmoor Company"). Members stay townsfolk (c.company) and live at home. When
+  there is a job they can face (jobFor, within 150 of home), those fit to go muster: they leave the map (c.gone), the
+  banner marches, delves round by round, and comes home. A clear puts 80% of the lair's loot in the town's stores,
+  takes 8 off dread, and is a deed if big. Those who fall die as the town's dead (killUnit; no body; their kin
+  grieve). The company refills from the town and is laid down after 120 days or with too few. Members wear a sash
+  in the town's colour (renderer).
+
+## Phase 103: war hosts muster from the town; no terms for a host that overwhelms; the undead tuned
+
+- settlements.js raiseLevy: the called-up soldiers leave their work and walk out to a muster ground beyond the
+  walls (colonist task 'muster'). musterTick turns those who arrived (or, after 1500 ticks, whoever is out of the
+  gate) into the host where they stand, and the host marches. updateRaids skips a mustering raid; an alarm at home
+  calls the soldiers back, and a muster of fewer than 4 comes to nothing.
+- A levy hits as hard as the soldier did at home (dmgMul = colonistDamage / def.dmg).
+- game.js damageBuilding: when a host breaks a town's hall and it overwhelms the town (1.5x its soldiers and
+  militia) or the war is total, there are no terms: the hall is thrown down, the host stays (breakAt 0, 4 more
+  days) and burns and kills until the town is empty. Otherwise the town submits as before. (User: "sieging armies
+  stop right before killing the enemy long house".)
+- The undead spiral: in the batch A/B most of the loss was towns eaten by their own dead (a dire-wolf raid killed 8
+  and their bodies rose within hours; each Phase 98 risen killed two or three). Now risen have hp 75, dmg 9, cd 28
+  (they were 140/16/24), but they lunge: anyone within reach is caught (grabbed 45 ticks), so a lone zombie
+  still kills a lone civilian (5 of 8 at night in zomb.mjs). A heap's risen count against the night's risenCap.
 
 ## Known gaps / ideas backlog
 
@@ -2313,12 +2400,16 @@ User ask: a lot more kinds of buildings in a city, each useful in some way.
     22. (DONE, Phase 98) A corpse ignored a long time becomes something powerful (Death Knight / Lich); zombies must be
         able to kill a civilian; fewer dirt patches; dead colonies stay dead, are looted, and a new town there starts fresh.
     23. (DONE, Phase 99) Many more kinds of building in a city, each useful.
-    24. Sieges give up too easily: they must be aggressive and deadly, burning down as many buildings as they can. A
-        large uncontested army should usually succeed in destroying a city.
-    25. Past a certain size a city grows by births (no realistic ageing needed) instead of migrants; migrants slow or
-        stop under many conditions (size, a town already in a death spiral).
+    24. (DONE, Phases 100 + 103) Sieges give up too easily: they must be aggressive and deadly, burning down as many
+        buildings as they can. A large uncontested army should usually succeed in destroying a city.
+    25. (DONE, Phase 101) Past a certain size a city grows by births instead of migrants; migrants slow or stop under
+        many conditions (size, a town already in a death spiral).
+    26. (DONE, Phase 102) Paved roads should decay.
+    27. (DONE, Phase 102) Companies must feel part of the game: every element attached to the towns.
+    28. (DONE, Phase 103) Battles between cities are fought by their own people, not spawned in.
+    29. (DONE, Phase 103) Sieging armies stop just before destroying the enemy longhall.
     20. (DONE, Phase 95) A more consistent, interesting and unique stylised art style.
-  Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
+  Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js; town companies since Phase 102),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
   turns; run A/Bs in the foreground (scratchpad resume.sh skips seeds already in the log).
