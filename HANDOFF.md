@@ -1408,6 +1408,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Their dice are their own (mulberry32 on `M.s`), not `g.rng`; the thoughts, food and regard do change the game.
 - Drawn in red and green motley with a lute, notes rising while they sing (renderer `drawMinstrel`), a red dot
   on the minimap; town panel row "Minstrel".
+- Seed 21 to day 70: 27 songs from one minstrel. A/B at day 50 over 32 seeds: alive 201.8 vs 213.8 (noise).
 
 ## Known gaps / ideas backlog
 
