@@ -2,6 +2,7 @@ import { T, DAY_TICKS, BUILDINGS, TERRAIN } from './defs.js';
 import { rIn } from './shape.js';
 import { namePlace } from './places.js';
 import { orchards, orchardDaily } from './orchard.js';
+import { idRoll } from './namesake.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
 // what people already do calls for it, and the land itself slowly records what happened on it.
@@ -468,6 +469,7 @@ function landDaily(g) {
       }
     }
   }
+  if (pit) pitsFill(g, pit);
   // roads no one uses: paving breaks up, the dirt grasses over, and an old bridge far from any town rots and falls in
   const foot = w.foot, streets = new Set();
   for (const c of g.colonies) if (c.streets) for (const i of c.streets) streets.add(i);
@@ -495,6 +497,32 @@ function landDaily(g) {
     if ((t === T.GRASS || t === T.DIRT) && g.rng.chance(0.35)) { w.setTerrain(i, T.FERTILE); rich++; rx = i % w.W; ry = (i / w.W) | 0; }
   }
   if (rich >= 12 && g.rng.chance(0.4)) g.say(`Where the dead lay thickest, the grass comes up dark and rich.`, 'story', { x: rx, y: ry });
+}
+
+// Quarry pits no one works fill in: rain washes the spoil back, grass and then saplings take the hollow. Far from
+// any living town (a dead town's quarry) it goes as fast as the ruins do, a fortnight or so; near a living town only
+// a pit nobody walks to any more, and slowly. The rolls are a hash of tile and day, so this never moves the game's
+// dice.
+function pitsFill(g, pit) {
+  const w = g.world, foot = w.foot, alive = g.colonies.filter(c => c.alive);
+  let n = 0, fx = 0, fy = 0, far = 0;
+  for (let i = 0; i < w.N; i++) {
+    if (!pit[i]) continue;
+    if (w.terrain[i] !== T.DIRT) { if (w.terrain[i] !== T.ROCK) pit[i] = 0; continue; } // built on, paved or flooded: no longer a pit
+    if (w.bgrid[i]) continue;
+    const x = i % w.W, y = (i / w.W) | 0;
+    let near = false, worked = false;
+    for (const c of alive) { const r = rIn(c, x, y); if (r < c.ringR + 25) { near = true; if (r < c.ringR + 5) worked = true; } }
+    if (worked) continue; // inside a living town's walls the pit is somebody's cellar or yard
+    const p = near ? (foot && foot[i] >= 2 ? 0 : 0.015) : 0.08;
+    if (!p || idRoll(i, g.day) >= p) continue;
+    let trees = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.inb(x + dx, y + dy) && w.terrain[w.idx(x + dx, y + dy)] === T.FOREST) trees++;
+    w.setTerrain(i, trees >= 2 && idRoll(i, g.day + 7777) < 0.5 ? T.FOREST : T.GRASS);
+    pit[i] = 0; n++; fx = x; fy = y;
+    if (!near) far++;
+  }
+  if (far >= 6 && idRoll(g.day, 31) < 0.3) g.say(`The old quarry pits out in the wild are filling in; grass grows where the stone was cut.`, 'info', { x: fx, y: fy });
 }
 
 // mining out a rock tile leaves a pit (colonist.js)

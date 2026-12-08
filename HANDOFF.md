@@ -1410,6 +1410,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   on the minimap; town panel row "Minstrel".
 - Seed 21 to day 70: 27 songs from one minstrel. A/B at day 50 over 32 seeds: alive 201.8 vs 213.8 (noise).
 
+## Fix: quarry pits fill in; tighter graveyards
+
+- Quarry pits (`w.pit`, rock mined out to dirt) never healed: they were kept out of the dirt-to-grass decay and
+  only flooded when three or more lay together. `beyond.js` `pitsFill` (in `landDaily`): a pit far from every
+  living town (beyond ringR + 25, e.g. a dead town's quarry) fills in at 8% a day, about as fast as ruins go; one
+  near a living town but outside its walls that nobody walks to (foot < 2) at 1.5% a day. It turns to grass, or
+  forest when two neighbours are wood. A pit that was built on, paved or flooded stops being a pit. Rolls are
+  `idRoll(tile, day)`, not `g.rng`. Seed 21: 29 far pits at day 50, none by day 60.
+- Graveyards are denser: graves go on every tile of every other row (was every other tile of every other row)
+  within 4 of the plot centre (was 5). A first yard in seed 21 is 4x3 tiles instead of 7x9.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
