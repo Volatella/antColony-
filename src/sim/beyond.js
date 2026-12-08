@@ -479,14 +479,17 @@ function landDaily(g) {
   ditchesFill(g);
   // roads no one uses: paving breaks up, the dirt grasses over, and an old bridge far from any town rots and falls in
   const foot = w.foot, streets = new Set();
-  for (const c of g.colonies) if (c.streets) for (const i of c.streets) streets.add(i);
+  for (const c of g.colonies) if (c.alive && c.streets) for (const i of c.streets) streets.add(i); // a dead town's streets go the way of any road
   let bridgeSaid = false;
   for (let i = 0; i < w.N; i++) {
     const t = w.terrain[i];
     if (t !== T.ROAD && t !== T.DIRT && t !== T.BRIDGE) continue;
-    if (w.bgrid[i] || streets.has(i)) continue;
+    if (w.bgrid[i]) continue;
     const fo = foot ? foot[i] : 0;
-    if (t === T.ROAD) { if (fo < 4 && g.rng.chance(0.12)) w.setTerrain(i, T.DIRT); continue; }
+    // paving breaks up: fast where no one walks, slowly on a town's own quiet streets, and a little everywhere from wear
+    // (a living town's paving orders lay a broken street again while it has the stone, so a used street is kept up)
+    if (t === T.ROAD) { if (g.rng.chance(fo < 4 ? (streets.has(i) ? 0.05 : 0.15) : fo < 12 ? 0.03 : 0.008)) w.setTerrain(i, T.DIRT); continue; }
+    if (streets.has(i)) continue;
     if (t === T.DIRT) { if (fo < 25 && !(pit && pit[i]) && g.rng.chance(fo < 3 ? 0.3 : 0.15)) w.setTerrain(i, T.GRASS); continue; } // Phase 98: trodden ground grasses over soon, so a town is not a patchwork of dirt
     if (fo >= 2 || !g.rng.chance(0.03)) continue;
     const x = i % w.W, y = (i / w.W) | 0;
