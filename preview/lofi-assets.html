@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulwark by Moonlight</title>
+<meta name="claude:search" content="An art-style preview for the colony simulator Bulwark: its buildings, townsfolk, invaders and beasts redrawn as low-poly 3D models in a late-1990s console look, with wobbling vertices, warped low-resolution textures, dithered colour and moonlit fog. A night-time town scene sits above a gallery of slowly turning models, with switches for each retro effect. Also called a lo-fi dark fantasy asset sheet or retro 3D mock-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* layout: one moonlit scene on top, then the asset sheet as a grid of small CRT-like plates, grouped as the game groups them */
+:root{
+  color-scheme: dark;
+  --night:#0d0a14;        /* page ground */
+  --plate:#17121f;        /* plate behind each model */
+  --edge:#3a2f4a;         /* plate borders, rules */
+  --bone:#d9d2bd;         /* body text */
+  --dim:#8f86a0;          /* secondary text */
+  --moon:#9fe0c4;         /* accent: moonlight green */
+  --ember:#e89a4a;        /* second accent: firelight */
+  --display:"Jacquard 24","UnifrakturCook","Old English Text MT",Georgia,serif;
+  --body:"VT323","Courier New",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--night);color:var(--bone);font-family:var(--body);font-size:20px;line-height:1.25}
+main{max-width:1120px;margin:0 auto;padding:28px 16px 64px;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(44px,8vw,76px);line-height:.95;margin:0;color:var(--moon);text-wrap:balance}
+h2{font-family:var(--display);font-weight:400;font-size:38px;line-height:1;margin:0;color:var(--bone);text-wrap:balance}
+p{margin:0;max-width:65ch}
+.dim{color:var(--dim)}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;background:var(--plate)}
+.hero{border:1px solid var(--edge);padding:6px;background:#000}
+.hero figcaption{padding:8px 4px 2px;color:var(--dim)}
+figure{margin:0}
+.switches{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.switches label{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 8px;border:1px solid var(--edge);cursor:pointer;user-select:none}
+.switches label:hover{border-color:var(--moon)}
+.switches input{appearance:none;width:14px;height:14px;margin:0;border:1px solid var(--dim);background:transparent;cursor:pointer}
+.switches input:checked{background:var(--moon);border-color:var(--moon)}
+.switches input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+section{display:flex;flex-direction:column;gap:14px}
+.sechead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;border-bottom:1px solid var(--edge);padding-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.plate{border:1px solid var(--edge);background:var(--plate);padding:5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.plate figcaption{display:flex;flex-direction:column;padding:2px 4px 4px}
+.plate .name{color:var(--ember);font-size:22px;line-height:1.1}
+.plate .what{color:var(--dim);font-size:17px;line-height:1.15}
+footer{color:var(--dim);border-top:1px solid var(--edge);padding-top:14px}
+#err{color:var(--ember)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Bulwark by Moonlight</h1>
+    <p>The town, its folk and the things that come against it, as low-poly models in a late-90s console look: 32-pixel textures, wobbling vertices, warped texture mapping, dithered colour and fog.</p>
+    <p class="dim">Every model here is built in code for this page. Nothing in the game has changed.</p>
+  </header>
+
+  <figure class="hero">
+    <canvas id="hero" width="480" height="270" aria-label="A walled town at night: a thatched longhall, cottages, a bonfire and townsfolk under a full moon, drawn in low resolution."></canvas>
+    <figcaption>A young town at night, rendered at 480 × 270 and scaled up.</figcaption>
+  </figure>
+
+  <div class="switches" role="group" aria-label="Retro effects">
+    <label><input type="checkbox" id="fx-dither" checked>Dithered colour</label>
+    <label><input type="checkbox" id="fx-wobble" checked>Vertex wobble</label>
+    <label><input type="checkbox" id="fx-affine" checked>Warped textures</label>
+    <label><input type="checkbox" id="fx-fog" checked>Fog</label>
+    <label><input type="checkbox" id="fx-spin" checked>Turn the models</label>
+  </div>
+  <p id="err" hidden></p>
+
+  <div id="sheet" style="display:flex;flex-direction:column;gap:36px"></div>
+
+  <footer>
+    <p>Each plate is drawn at 192 × 144. The game today is a top-down 2D canvas, so using this look in play would mean a new 3D renderer.</p>
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* ---------- tiny matrix kit (column-major) ---------- */
+const I = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+function mul(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3]; return o; }
+const T4 = (x, y, z) => [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1];
+const S4 = (x, y, z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
+const RX = a => { const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]; };
+const RY = a => { const c = Math.cos(a), s = Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]; };
+const RZ = a => { const c = Math.cos(a), s = Math.sin(a); return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]; };
+function persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); return [t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0]; }
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+function lookAt(e, at, up) { const z = norm(sub(e, at)), x = norm(cross(up, z)), y = cross(z, x); return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]), -(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]), -(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]), 1]; }
+
+/* ---------- texture atlas: 8 x 4 tiles of 32 px, all drawn here ---------- */
+const TS = 32, AC = 8, AR = 4;
+const T = { WOOD:0, LOGS:1, STONE:2, THATCH:3, DIRT:4, GRASS:5, CLOTH:6, PLAIN:7, METAL:8, LEAVES:9, BARK:10, DAUB:11, SLATE:12, DOOR:13, WINDOW:14, FACE:15,
+  SCALE:16, FUR:17, CROP:18, FLAME:19, COBBLE:20, MOON:21, SLIT:22, BANNER:23, SMOKE:24, VISOR:25, LIME:26, STAR:27 };
+function buildAtlas() {
+  const cv = document.createElement('canvas'); cv.width = TS * AC; cv.height = TS * AR;
+  const cx = cv.getContext('2d'), img = cx.createImageData(cv.width, cv.height), d = img.data;
+  const n = (x, y, s = 0) => { const t = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return t - Math.floor(t); };
+  const k = (c, f, a = 255) => [c[0] * f, c[1] * f, c[2] * f, a];
+  const tex = (i, fn) => { const ox = (i % AC) * TS, oy = (i / AC | 0) * TS;
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x, y), p = ((oy + y) * cv.width + ox + x) * 4; d[p] = c[0]; d[p+1] = c[1]; d[p+2] = c[2]; d[p+3] = c[3] === undefined ? 255 : c[3]; } };
+  const wood = [118, 82, 50], stone = [124, 120, 138];
+  tex(T.WOOD, (x, y) => k(wood, (x % 8 === 0 ? .5 : .72 + .3 * n(x >> 3, 0, 1)) + .18 * n(x, y >> 2, 2) - (n(x >> 1, y >> 1, 3) > .95 ? .3 : 0)));
+  tex(T.LOGS, (x, y) => k(wood, [.5, .78, .98, 1.06, 1, .9, .72, .45][y % 8] * (.85 + .25 * n(x >> 2, y >> 3, 4)) + .08 * n(x, y, 5)));
+  tex(T.STONE, (x, y) => { const row = y >> 3, xx = (x + (row & 1) * 8) % 16; if (y % 8 === 0 || xx === 0) return k(stone, .42);
+    return k(stone, .72 + .34 * n((x + (row & 1) * 8) >> 4, row, 6) + .12 * n(x, y, 7) - (y % 8 === 7 ? .12 : 0)); });
+  tex(T.THATCH, (x, y) => k([156, 128, 64], .58 + .34 * n(x, y >> 3, 8) + .2 * n(x, y, 9) - (y % 8 === 7 ? .28 : 0)));
+  tex(T.DIRT, (x, y) => k([96, 72, 52], .72 + .4 * n(x, y, 10) - (n(x >> 1, y >> 1, 11) > .9 ? .25 : 0)));
+  tex(T.GRASS, (x, y) => k([50, 84, 50], .66 + .42 * n(x, y, 12) + (n(x, y >> 1, 13) > .9 ? .35 : 0)));
+  tex(T.CLOTH, (x, y) => k([218, 218, 218], .8 + .12 * ((x + y) & 1) + .1 * n(x, y, 14) - (n(x >> 2, y >> 3, 15) > .85 ? .12 : 0)));
+  tex(T.PLAIN, (x, y) => k([236, 236, 236], .9 + .1 * n(x, y, 16)));
+  tex(T.METAL, (x, y) => k([150, 156, 172], .66 + .26 * n(x >> 1, y, 17) + ((x + y) % 16 < 3 ? .34 : 0)));
+  tex(T.LEAVES, (x, y) => k([46, 96, 56], .55 + .75 * n(x, y, 18), n(x >> 1, y >> 1, 19) > .3 ? 255 : 0));
+  tex(T.BARK, (x, y) => k([74, 54, 42], .58 + .44 * n(x >> 1, y >> 3, 20) + .18 * n(x, y, 21)));
+  tex(T.DAUB, (x, y) => (x < 3 || x > 28 || y < 3 || y > 28 || Math.abs(x - y) < 2) ? k(wood, .5 + .2 * n(x, y, 22)) : k([200, 184, 152], .8 + .2 * n(x, y, 23) - (n(x >> 2, y >> 2, 24) > .88 ? .15 : 0)));
+  tex(T.SLATE, (x, y) => { const row = y >> 3, xx = (x + (row & 1) * 4) % 8; return k([72, 74, 96], (y % 8 === 7 || xx === 0 ? .45 : .75 + .35 * n((x + (row & 1) * 4) >> 3, row, 25)) + .1 * n(x, y, 26)); });
+  tex(T.DOOR, (x, y) => { if (x < 2 || x > 29 || y < 2) return k(wood, .35); if ((y > 6 && y < 10) || (y > 21 && y < 25)) return k([70, 70, 84], .8 + .3 * n(x, y, 27));
+    if (Math.hypot(x - 23, y - 16) < 2.2) return [30, 28, 36, 255]; return k([96, 64, 38], (x % 7 === 0 ? .55 : .8 + .25 * n(x, y >> 2, 28))); });
+  tex(T.WINDOW, (x, y) => (x < 4 || x > 27 || y < 4 || y > 27 || Math.abs(x - 15.5) < 1.5 || Math.abs(y - 15.5) < 1.5) ? k(wood, .4) : k([255, 196, 92], .78 + .3 * n(x >> 1, y >> 1, 29)));
+  tex(T.FACE, (x, y) => { if (y > 11 && y < 16 && ((x > 7 && x < 13) || (x > 18 && x < 24))) return (x === 10 || x === 11 || x === 21 || x === 22) ? [26, 18, 30, 255] : [230, 226, 214, 255];
+    if (y > 9 && y < 12 && ((x > 6 && x < 14) || (x > 17 && x < 25))) return k([236, 236, 236], .6); if (y > 22 && y < 25 && x > 11 && x < 20) return [150, 86, 86, 255];
+    if (x > 14 && x < 17 && y > 14 && y < 21) return k([236, 236, 236], .82); return k([236, 236, 236], .9 + .1 * n(x, y, 30) - (y > 27 ? .15 : 0)); });
+  tex(T.SCALE, (x, y) => { const xx = (x + ((y >> 3) & 1) * 4) % 8, dd = Math.hypot(xx - 3.5, (y % 8) - 2); return k([212, 220, 208], dd < 4.2 ? 1.08 - dd * .16 : .42); });
+  tex(T.FUR, (x, y) => k([160, 128, 96], .55 + .6 * n(x, y >> 2, 31) + .1 * n(x, y, 32)));
+  tex(T.CROP, (x, y) => x % 8 < 5 ? k([176, 152, 62], .6 + .55 * n(x, y, 33)) : k([70, 52, 38], .7 + .3 * n(x, y, 34)));
+  tex(T.FLAME, (x, y) => { const w = y < 3 ? 0 : (y / 32) * 13 * (.75 + .45 * n(y >> 2, 0, 35)), dx = Math.abs(x - 15.5 + 2 * Math.sin(y * .5));
+    if (dx > w) return [0, 0, 0, 0]; if (dx < w * .4 && y > 12) return [255, 236, 140, 255]; return y < 12 ? [226, 78, 28, 255] : [246, 148, 40, 255]; });
+  tex(T.COBBLE, (x, y) => { const row = y >> 3, xx = (x + (row & 1) * 4) % 8; return (xx === 0 || y % 8 === 0) ? k([104, 100, 116], .4) : k([104, 100, 116], .7 + .4 * n((x + (row & 1) * 4) >> 3, row, 36) + .1 * n(x, y, 37)); });
+  tex(T.MOON, (x, y) => { const dd = Math.hypot(x - 15.5, y - 15.5); if (dd > 14) return [0, 0, 0, 0];
+    const cr = Math.hypot(x - 10, y - 11) < 4 || Math.hypot(x - 20, y - 19) < 5 || Math.hypot(x - 21, y - 9) < 2.5; return k([238, 240, 214], (cr ? .78 : 1) - (dd > 12 ? .12 : 0)); });
+  tex(T.SLIT, (x, y) => { if (x > 13 && x < 18 && y > 7 && y < 25) return [14, 10, 20, 255]; const row = y >> 3, xx = (x + (row & 1) * 8) % 16;
+    return (y % 8 === 0 || xx === 0) ? k(stone, .42) : k(stone, .72 + .34 * n((x + (row & 1) * 8) >> 4, row, 6) + .12 * n(x, y, 7)); });
+  tex(T.BANNER, (x, y) => { if (y > 24 && Math.abs(x - 15.5) < (y - 24) * 1.6) return [0, 0, 0, 0]; if (Math.abs(x - 15.5) + Math.abs(y - 13) < 7) return [236, 226, 180, 255];
+    return k([218, 218, 218], .82 + .14 * ((x + y) & 1)); });
+  tex(T.SMOKE, (x, y) => Math.hypot(x - 15.5, y - 15.5) + n(x >> 1, y >> 1, 38) * 7 < 13 ? k([150, 146, 166], .6 + .4 * n(x >> 1, y >> 1, 39)) : [0, 0, 0, 0]);
+  tex(T.VISOR, (x, y) => (y > 11 && y < 16 && x > 5 && x < 27 && Math.abs(x - 15.5) > 1.5) ? [16, 12, 22, 255] : k([150, 156, 172], .7 + .25 * n(x >> 1, y, 40) + (Math.abs(x - 15.5) < 1.5 ? .25 : 0)));
+  tex(T.LIME, (x, y) => n(x >> 1, y >> 1, 41) > .6 ? k([96, 72, 52], .8 + .3 * n(x, y, 42)) : k([186, 182, 164], .8 + .25 * n(x, y, 43)));
+  tex(T.STAR, (x, y) => (Math.abs(x - 15.5) < 5 && Math.abs(y - 15.5) < 5) ? [255, 255, 255, 255] : [0, 0, 0, 0]);
+  cx.putImageData(img, 0, 0); return cv;
+}
+
+/* ---------- mesh builder ---------- */
+const STRIDE = 13; // pos3 nrm3 uv2 tile1 col3 emit1
+class Mesh {
+  constructor() { this.v = []; this.m = I(); this.st = []; this.min = [1e9, 1e9, 1e9]; this.max = [-1e9, -1e9, -1e9]; this.track = true; }
+  push() { this.st.push(this.m); return this; } pop() { this.m = this.st.pop(); return this; }
+  t(x, y, z) { this.m = mul(this.m, T4(x, y, z)); return this; } s(x, y = x, z = x) { this.m = mul(this.m, S4(x, y, z)); return this; }
+  rx(a) { this.m = mul(this.m, RX(a)); return this; } ry(a) { this.m = mul(this.m, RY(a)); return this; } rz(a) { this.m = mul(this.m, RZ(a)); return this; }
+  P(p) { const m = this.m; return [m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12], m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13], m[2]*p[0] + m[6]*p[1] + m[10]*p[2] + m[14]]; }
+  tri(a, b, c, ua, ub, uc, tile, col = [1, 1, 1], emit = 0) {
+    a = this.P(a); b = this.P(b); c = this.P(c); const nr = cross(sub(b, a), sub(c, a)); if (Math.hypot(nr[0], nr[1], nr[2]) < 1e-9) return;
+    const nn = norm(nr), pts = [[a, ua], [b, ub], [c, uc]];
+    for (const [p, u] of pts) { this.v.push(p[0], p[1], p[2], nn[0], nn[1], nn[2], u[0], u[1], tile, col[0], col[1], col[2], emit);
+      if (this.track) for (let i = 0; i < 3; i++) { if (p[i] < this.min[i]) this.min[i] = p[i]; if (p[i] > this.max[i]) this.max[i] = p[i]; } }
+  }
+  // a bottom-left, b bottom-right, c top-right, d top-left as seen from outside
+  quad(a, b, c, d, tile, col, emit = 0, uw = 1, uh = 1) { this.tri(a, b, c, [0, uh], [uw, uh], [uw, 0], tile, col, emit); this.tri(a, c, d, [0, uh], [uw, 0], [0, 0], tile, col, emit); }
+  // box centred on x,z with its base at y
+  box(x, y, z, w, h, d, tile, col, o = {}) {
+    const x0 = x - w / 2, x1 = x + w / 2, y0 = y, y1 = y + h, z0 = z - d / 2, z1 = z + d / 2, us = o.us || 1, U = l => o.fit ? 1 : Math.max(l * us, .05), e = o.emit || 0;
+    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], o.front ?? tile, o.frontCol || col, o.frontEmit ?? e, U(w), U(h));
+    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], o.back ?? tile, o.backCol || col, e, U(w), U(h));
+    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], o.side ?? tile, col, e, U(d), U(h));
+    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], o.side ?? tile, col, e, U(d), U(h));
+    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], o.top ?? tile, o.topCol || col, o.topEmit ?? e, U(w), U(d));
+    if (!o.nobot) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], tile, col, e, U(w), U(d));
+  }
+  // gable roof, ridge running along z; o.inset pulls the end walls in under the eaves
+  gable(x, y, z, w, h, d, tile, col, o = {}) {
+    const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, us = o.us || 1, sl = Math.hypot(w / 2, h) * us, ins = o.inset || 0, et = o.end ?? tile, ec = o.endCol || col;
+    this.quad([x0, y, z0], [x0, y, z1], [x, y + h, z1], [x, y + h, z0], tile, col, 0, d * us, sl);
+    this.quad([x1, y, z1], [x1, y, z0], [x, y + h, z0], [x, y + h, z1], tile, col, 0, d * us, sl);
+    const k = (w / 2 - ins * .6) / (w / 2), xa = x - (w / 2) * k, xb = x + (w / 2) * k;
+    this.tri([xa, y, z1 - ins], [xb, y, z1 - ins], [x, y + h * k, z1 - ins], [0, h * us], [w * us, h * us], [w * us / 2, 0], et, ec);
+    this.tri([xb, y, z0 + ins], [xa, y, z0 + ins], [x, y + h * k, z0 + ins], [0, h * us], [w * us, h * us], [w * us / 2, 0], et, ec);
+  }
+  // n-sided column, optionally tapered (o.r2), base at y
+  cyl(x, y, z, r, h, n, tile, col, o = {}) {
+    const r2 = o.r2 ?? r, us = o.us || 1, rot = o.rot || 0, e = o.emit || 0, seg = o.fit ? 1 : Math.max(2 * Math.max(r, r2) * Math.sin(Math.PI / n) * us, .05), uh = o.fit ? 1 : Math.max(h * us, .05);
+    const p = (a, rr, yy) => [x + rr * Math.cos(a), yy, z + rr * Math.sin(a)];
+    for (let i = 0; i < n; i++) { const a0 = rot + i / n * Math.PI * 2, a1 = rot + (i + 1) / n * Math.PI * 2;
+      this.quad(p(a1, r, y), p(a0, r, y), p(a0, r2, y + h), p(a1, r2, y + h), tile, col, e, seg, uh);
+      if (r2 > 0 && !o.nocap) { const q0 = p(a0, r2, y + h), q1 = p(a1, r2, y + h), tu = o.capUs || us;
+        this.tri([x, y + h, z], q1, q0, [x * tu, z * tu], [q1[0] * tu, q1[2] * tu], [q0[0] * tu, q0[2] * tu], o.top ?? tile, o.topCol || col, o.topEmit ?? e); } }
+  }
+  // two crossed upright cards (flames, smoke, crops)
+  cards(x, y, z, w, h, tile, col, emit = 0) {
+    this.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], tile, col, emit);
+    this.quad([x, y, z + w / 2], [x, y, z - w / 2], [x, y + h, z - w / 2], [x, y + h, z + w / 2], tile, col, emit);
+  }
+}
+
+/* ---------- palette ---------- */
+const C = { wood: [1, 1, 1], dark: [.55, .5, .55], skin: [.93, .74, .6], skin2: [.72, .52, .4], pale: [.8, .84, .78], green: [.36, .52, .34], red: [.66, .2, .2], blue: [.3, .42, .62],
+  brown: [.5, .36, .24], ochre: [.72, .56, .26], grey: [.55, .55, .6], black: [.16, .14, .2], purple: [.36, .14, .42], hide: [.62, .5, .38], iron: [.8, .82, .9], white: [.92, .9, .84] };
+
+/* ---------- people ---------- */
+function person(m, o = {}) {
+  const tunic = o.tunic || C.green, legs = o.legs || C.brown, skin = o.skin || C.skin, k = o.k || 1, body = o.mail ? T.METAL : T.CLOTH;
+  m.push(); m.s(k);
+  for (const sx of [-1, 1]) { m.box(sx * .075, .06, 0, .1, .34, .11, T.CLOTH, legs, { fit: 1 }); m.box(sx * .075, 0, .025, .11, .07, .17, T.PLAIN, [.22, .16, .13]); }
+  m.box(0, .3, 0, .31, .12, .18, T.CLOTH, o.mail ? tunic : tunic.map(v => v * .85), { fit: 1 });
+  m.box(0, .4, 0, .3, .32, .17, body, o.mail ? C.iron : tunic, { fit: 1 });
+  m.box(0, .39, 0, .32, .045, .19, T.PLAIN, [.2, .15, .1]);
+  if (o.tabard) m.box(0, .32, 0, .2, .4, .2, T.CLOTH, o.tabard, { fit: 1 });
+  m.box(0, .73, 0, .19, .2, .19, T.PLAIN, skin, { front: o.hat === 'greathelm' ? T.VISOR : T.FACE, frontCol: o.hat === 'greathelm' ? C.iron : skin, fit: 1 });
+  const hat = o.hat;
+  if (hat === 'hood') { const c = o.hood || tunic.map(v => v * .7); m.box(0, .915, -.01, .23, .06, .23, T.CLOTH, c, { fit: 1 }); m.box(0, .7, -.1, .23, .24, .05, T.CLOTH, c, { fit: 1 });
+    for (const sx of [-1, 1]) m.box(sx * .105, .72, -.02, .03, .2, .2, T.CLOTH, c, { fit: 1 }); m.cyl(0, .96, -.04, .09, .09, 4, T.CLOTH, c, { r2: 0, fit: 1 }); }
+  else if (hat === 'helm' || hat === 'horn') { m.box(0, .87, 0, .22, .08, .22, T.METAL, C.iron, { fit: 1 }); m.cyl(0, .95, 0, .13, .08, 4, T.METAL, C.iron, { r2: 0, rot: Math.PI / 4, fit: 1 }); m.box(0, .77, .1, .03, .11, .02, T.METAL, C.iron, { fit: 1 });
+    if (hat === 'horn') for (const sx of [-1, 1]) { m.push(); m.t(sx * .11, .9, 0); m.rz(-sx * .9); m.cyl(0, 0, 0, .035, .2, 4, T.PLAIN, C.white, { r2: 0, fit: 1 }); m.pop(); } }
+  else if (hat === 'greathelm') { m.box(0, .72, 0, .215, .23, .215, T.METAL, C.iron, { front: T.VISOR, fit: 1 }); }
+  else if (hat === 'straw') { m.cyl(0, .925, 0, .22, .02, 8, T.THATCH, C.wood, { fit: 1 }); m.cyl(0, .945, 0, .11, .07, 6, T.THATCH, C.wood, { r2: .06, fit: 1 }); }
+  else if (hat === 'cap') { m.box(0, .915, -.01, .2, .05, .21, T.CLOTH, o.hood || C.red, { fit: 1 }); m.cyl(.07, .96, -.02, .05, .12, 4, T.CLOTH, o.hood || C.red, { r2: 0, fit: 1 }); }
+  else { const c = o.hair || [.3, .2, .14]; m.box(0, .915, -.01, .2, .05, .21, T.PLAIN, c, { fit: 1 }); m.box(0, .78, -.1, .2, .15, .03, T.PLAIN, c, { fit: 1 }); }
+  if (o.beard) m.box(0, .68, .09, .15, .08, .04, T.FUR, o.beard, { fit: 1 });
+  const arm = (sx, a, held) => { m.push(); m.t(sx * .195, .71, 0); m.rz(sx * .08); m.rx(-a);
+    m.box(0, -.3, 0, .085, .3, .09, body, o.mail ? C.iron : tunic, { fit: 1 }); m.box(0, -.37, 0, .07, .07, .08, T.PLAIN, skin, { fit: 1 });
+    if (held) { m.t(0, -.34, .02); m.rx(a); held(m); } m.pop(); };
+  arm(-1, o.armL ?? .1, o.left); arm(1, o.armR ?? .1, o.right);
+  if (o.cloak) m.quad([.2, .08, -.17], [-.2, .08, -.17], [-.16, .7, -.1], [.16, .7, -.1], o.cloakTile ?? T.CLOTH, o.cloak, 0, 1, 1);
+  if (o.extra) o.extra(m);
+  m.pop();
+}
+const spear = (len = 1.35) => m => { m.box(0, -.55, 0, .03, len, .03, T.WOOD, C.wood, { fit: 1 }); m.cyl(0, len - .55, 0, .045, .16, 4, T.METAL, C.iron, { r2: 0, fit: 1 }); };
+const shield = col => m => { m.push(); m.t(-.03, -.08, .08); m.cyl(0, 0, 0, .21, .035, 8, T.WOOD, col, { fit: 1, rot: Math.PI / 8 }); m.pop(); };
+const roundShield = col => m => { m.push(); m.t(0, .02, .07); m.rx(Math.PI / 2); m.cyl(0, 0, 0, .22, .04, 8, T.WOOD, col, { top: T.BANNER, capUs: 2.2 }); m.cyl(0, .04, 0, .05, .03, 6, T.METAL, C.iron, { fit: 1 }); m.pop(); };
+const bow = m => { m.push(); m.t(0, 0, .05); for (const s of [-1, 1]) { m.push(); m.rx(s * .35); m.box(0, s > 0 ? 0 : -.34, 0, .025, .34, .03, T.WOOD, C.wood, { fit: 1 }); m.pop(); } m.box(0, -.3, -.1, .008, .6, .008, T.PLAIN, C.white, { fit: 1 }); m.pop(); };
+const axe = m => { m.box(0, -.12, 0, .03, .55, .03, T.WOOD, C.wood, { fit: 1 }); m.box(0, .3, .06, .02, .16, .16, T.METAL, C.iron, { fit: 1 }); };
+const sword = (len = .6) => m => { m.box(0, 0, 0, .14, .025, .03, T.METAL, [.6, .5, .3], { fit: 1 }); m.box(0, .02, 0, .05, len, .015, T.METAL, C.iron, { fit: 1 }); m.box(0, -.1, 0, .025, .1, .025, T.PLAIN, C.black, { fit: 1 }); };
+const torch = m => { m.box(0, -.1, 0, .03, .4, .03, T.WOOD, C.wood, { fit: 1 }); m.cards(0, .28, 0, .16, .22, T.FLAME, [1, 1, 1], 1); };
+const lute = m => { m.push(); m.t(-.12, .05, .08); m.rz(1.1); m.cyl(0, 0, 0, .1, .05, 6, T.WOOD, C.ochre, { fit: 1 }); m.box(0, .05, 0, .035, .3, .025, T.WOOD, C.wood, { fit: 1 }); m.pop(); };
+
+const settler = m => person(m, { tunic: C.green, hat: 'straw', armR: .5, right: mm => { mm.box(0, -.45, 0, .03, 1.0, .03, T.WOOD, C.wood, { fit: 1 }); mm.box(0, .55, .05, .2, .02, .12, T.METAL, C.iron, { fit: 1 }); } });
+const goodwife = m => person(m, { tunic: C.ochre, legs: C.ochre.map(v => v * .7), hat: 'hood', hood: C.white, skin: C.skin, armL: .7, left: mm => { mm.box(0, -.12, .04, .2, .14, .16, T.THATCH, C.wood, { fit: 1 }); } });
+const spearman = m => person(m, { tunic: C.blue, mail: 1, tabard: C.blue, hat: 'helm', armR: .9, right: spear(), armL: .9, left: roundShield(C.blue) });
+const archer = m => person(m, { tunic: [.3, .4, .3], hat: 'hood', armL: 1.3, left: bow, cloak: [.22, .3, .24], extra: mm => { mm.push(); mm.t(.08, .45, -.13); mm.rz(-.3); mm.box(0, 0, 0, .08, .3, .06, T.PLAIN, C.brown, { fit: 1 }); mm.pop(); } });
+const steward = m => person(m, { tunic: C.red, legs: C.black, hat: 'cap', hood: C.purple, cloak: [.4, .12, .14], beard: [.7, .7, .7], armR: .5, right: mm => { mm.box(0, -.5, 0, .03, 1.2, .03, T.WOOD, C.dark, { fit: 1 }); mm.box(0, .7, 0, .07, .07, .07, T.METAL, [1, .85, .4], { fit: 1 }); } });
+const minstrel = m => person(m, { tunic: C.red, legs: C.green, hat: 'cap', hood: C.green, armL: 1.1, armR: 1.0, left: lute });
+const hermit = m => person(m, { tunic: [.42, .36, .3], legs: [.3, .26, .22], hat: 'hood', skin: C.skin2, beard: [.8, .8, .78], armR: .6, right: mm => { mm.box(0, -.48, 0, .035, 1.15, .035, T.BARK, C.wood, { fit: 1 }); }, armL: .8, left: mm => { mm.box(0, -.16, 0, .09, .14, .09, T.METAL, [.5, .45, .35], { fit: 1 }); mm.box(0, -.14, 0, .06, .09, .095, T.PLAIN, [1, .8, .4], { fit: 1, emit: 1 }); } });
+const raider = m => person(m, { tunic: C.hide, legs: [.3, .24, .2], skin: C.skin2, hair: [.2, .14, .1], beard: [.25, .16, .1], cloak: [.7, .6, .5], cloakTile: T.FUR, armR: 1.5, right: axe, armL: .7, left: shield(C.red) });
+const fireArcher = m => person(m, { tunic: [.5, .26, .14], hat: 'hood', hood: [.3, .14, .1], skin: C.skin2, armL: 1.3, left: mm => { bow(mm); mm.cards(0, .0, .32, .1, .14, T.FLAME, [1, 1, 1], 1); } });
+const chieftain = m => person(m, { k: 1.25, tunic: [.24, .16, .34], mail: 1, tabard: [.17, .1, .29], hat: 'horn', skin: C.skin2, beard: [.6, .3, .12], cloak: [.55, .45, .36], cloakTile: T.FUR, armR: 1.2, right: axe, armL: .8, left: roundShield([.3, .16, .4]) });
+const warlord = m => person(m, { k: 1.45, tunic: C.purple, mail: 1, tabard: [.29, .05, .31], hat: 'greathelm', cloak: [.29, .05, .31], armR: 1.0, right: sword(.95), armL: .2,
+  extra: mm => { for (const sx of [-1, 1]) { mm.box(sx * .2, .68, 0, .14, .08, .2, T.METAL, C.iron, { fit: 1 }); mm.push(); mm.t(sx * .09, .93, 0); mm.rz(-sx * .5); mm.cyl(0, 0, 0, .03, .22, 4, T.PLAIN, [.2, .16, .22], { r2: 0, fit: 1 }); mm.pop(); } } });
+
+/* ---------- beasts ---------- */
+function quadruped(m, o) { // generic four-legged body facing +z
+  const { len, h, w, leg, col, tile = T.FUR } = o;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * (w / 2 - o.lw / 2), 0, sz * (len / 2 - o.lw), o.lw, leg, o.lw, tile, col.map(v => v * .8), { fit: 1 });
+  m.box(0, leg, 0, w, h, len, tile, col, { fit: 1 });
+}
+function dog(m) { const c = [.62, .5, .38]; quadruped(m, { len: .55, h: .2, w: .2, leg: .22, lw: .06, col: c });
+  m.box(0, .36, .32, .17, .17, .18, T.FUR, c, { fit: 1 }); m.box(0, .36, .45, .1, .09, .12, T.FUR, c.map(v => v * .7), { fit: 1 }); m.box(0, .41, .515, .04, .035, .02, T.PLAIN, C.black, { fit: 1 });
+  for (const sx of [-1, 1]) { m.cyl(sx * .06, .53, .3, .035, .08, 3, T.FUR, c.map(v => v * .6), { r2: 0, fit: 1 }); m.box(sx * .045, .45, .412, .025, .025, .01, T.PLAIN, C.black, { fit: 1 }); }
+  m.push(); m.t(0, .4, -.27); m.rx(-.9); m.box(0, 0, 0, .04, .22, .04, T.FUR, c, { fit: 1 }); m.pop(); }
+function rat(m) { const c = [.36, .3, .3]; m.box(0, .03, 0, .12, .1, .24, T.FUR, c, { fit: 1 }); m.box(0, .04, .16, .09, .08, .1, T.FUR, c, { fit: 1 }); m.cyl(0, .05, .21, .04, .07, 4, T.FUR, c, { r2: 0, fit: 1 });
+  for (const sx of [-1, 1]) { m.box(sx * .04, .12, .13, .035, .035, .01, T.PLAIN, [.7, .5, .5], { fit: 1 }); m.box(sx * .03, .09, .212, .012, .012, .005, T.PLAIN, [1, .3, .2], { fit: 1, emit: 1 }); }
+  m.push(); m.t(0, .05, -.12); m.rx(-1.45); m.cyl(0, 0, 0, .012, .28, 3, T.PLAIN, [.7, .5, .5], { r2: .004, fit: 1 }); m.pop(); }
+function crow(m) { const c = [.14, .13, .2]; m.box(0, .1, 0, .1, .1, .2, T.FUR, c, { fit: 1 }); m.box(0, .17, .1, .08, .08, .08, T.FUR, c, { fit: 1 }); m.cyl(0, .19, .14, .025, .08, 4, T.PLAIN, [.8, .7, .3], { r2: 0, fit: 1 });
+  m.push(); m.t(0, .21, .18); m.rx(Math.PI / 2); m.pop();
+  for (const sx of [-1, 1]) { m.tri([sx * .05, .18, .06], [sx * .3, .24, -.02], [sx * .05, .16, -.1], [0, 1], [1, 0], [0, 0], T.FUR, c); m.box(sx * .03, 0, 0, .012, .1, .012, T.PLAIN, [.5, .45, .3], { fit: 1 }); m.box(sx * .035, .21, .141, .012, .012, .004, T.PLAIN, C.white, { fit: 1 }); }
+  m.tri([-.05, .14, -.1], [.05, .14, -.1], [0, .1, -.26], [0, 0], [1, 0], [.5, 1], T.FUR, c); }
+function horse(m) { const c = [.5, .34, .22]; quadruped(m, { len: 1.0, h: .36, w: .3, leg: .55, lw: .09, col: c });
+  m.push(); m.t(0, .8, .42); m.rx(.7); m.box(0, 0, 0, .18, .5, .22, T.FUR, c, { fit: 1 }); m.box(0, .1, -.12, .04, .42, .05, T.PLAIN, C.black, { fit: 1 }); m.pop();
+  m.push(); m.t(0, 1.12, .74); m.rx(2.0); m.box(0, -.08, 0, .15, .36, .17, T.FUR, c, { fit: 1 }); m.pop();
+  for (const sx of [-1, 1]) m.cyl(sx * .06, 1.2, .68, .03, .09, 3, T.FUR, c, { r2: 0, fit: 1 });
+  m.push(); m.t(0, .86, -.5); m.rx(-2.6); m.box(0, 0, 0, .06, .45, .06, T.PLAIN, C.black, { fit: 1 }); m.pop();
+  m.box(0, .91, 0, .32, .04, .34, T.CLOTH, C.red, { fit: 1 }); m.box(0, .95, 0, .22, .06, .26, T.PLAIN, C.brown, { fit: 1 }); }
+function sheep(m) { const c = [.86, .84, .78]; quadruped(m, { len: .5, h: .28, w: .3, leg: .18, lw: .06, col: [.2, .18, .2], tile: T.PLAIN }); m.box(0, .16, 0, .34, .32, .54, T.CLOTH, c, { fit: 1 }); m.box(0, .3, .32, .14, .15, .16, T.PLAIN, [.2, .18, .2], { fit: 1 }); }
+function wyrm(m) {
+  const g = [.42, .62, .46], belly = [.7, .66, .5], N = 13; let prev = null;
+  for (let i = 0; i < N; i++) { const u = i / (N - 1), a = u * 5.2, r = 1.25 - u * .45, x = Math.cos(a) * r, z = Math.sin(a) * r, y = u > .62 ? (u - .62) * 3.4 : 0, th = .16 + .22 * Math.sin(Math.min(1, u * 1.6) * Math.PI * .62);
+    if (prev) { const dx = x - prev.x, dz = z - prev.z, dy = y - prev.y, L = Math.hypot(dx, dy, dz) * 1.25; m.push(); m.t(prev.x, prev.y + .02, prev.z); m.ry(Math.atan2(dx, dz)); m.rx(-Math.atan2(dy, Math.hypot(dx, dz)));
+      m.box(0, 0, L / 2.5, th * 1.25, th, L, T.SCALE, g, { us: 3 }); m.box(0, -.01, L / 2.5, th * .9, .03, L, T.SCALE, belly, { us: 3 });
+      if (i % 2 === 0 && u > .1) m.cyl(0, th, L / 2.5, th * .22, th * .7, 3, T.PLAIN, [.2, .24, .22], { r2: 0, fit: 1 });
+      if (i === N - 1) { m.t(0, th * .2, L * .9); m.box(0, 0, .12, .3, .2, .42, T.SCALE, g, { us: 3 }); m.box(0, -.05, .36, .22, .09, .3, T.SCALE, g.map(v => v * .8), { us: 3 }); m.box(0, .04, .4, .2, .1, .3, T.SCALE, g, { us: 3 });
+        for (const sx of [-1, 1]) { m.box(sx * .151, .11, .2, .01, .05, .07, T.PLAIN, [1, .75, .2], { fit: 1, emit: 1 }); m.push(); m.t(sx * .1, .18, -.02); m.rx(-.9); m.cyl(0, 0, 0, .04, .3, 4, T.PLAIN, [.24, .22, .22], { r2: 0, fit: 1 }); m.pop();
+          for (let tk = 0; tk < 3; tk++) m.cyl(sx * .07, -.03, .3 + tk * .08, .018, .07, 3, T.PLAIN, C.white, { r2: 0, fit: 1 }); }
+        m.cards(0, -.02, .66, .26, .3, T.FLAME, [1, 1, 1], 1); }
+      if (i === 8) for (const sx of [-1, 1]) { const w = [.5, .34, .42]; m.push(); m.t(sx * th * .5, th * .8, L / 2.5); m.rz(-sx * .5);
+        m.box(sx * .5, 0, 0, 1.0, .04, .05, T.SCALE, g, { us: 3 }); m.tri([0, 0, 0], [sx * 1.0, 0, 0], [sx * .9, -.1, -.8], [0, 0], [1, 0], [1, 1], T.CLOTH, w); m.tri([0, 0, 0], [sx * .9, -.1, -.8], [sx * .3, -.05, -.6], [0, 0], [1, 1], [0, 1], T.CLOTH, w.map(v => v * .8)); m.pop(); }
+      m.pop(); }
+    prev = { x, y, z }; }
+}
+
+/* ---------- buildings ---------- */
+function smoke(m, x, y, z) { for (let i = 0; i < 3; i++) m.cards(x + i * .07, y + i * .26, z, .26 + i * .1, .26 + i * .1, T.SMOKE, [.8 - i * .15, .8 - i * .15, .9 - i * .15]); }
+function longhall(m) {
+  m.box(0, 0, 0, 1.7, .95, 3.4, T.LOGS, C.wood, { us: 1 }); m.gable(0, .95, 0, 2.3, 1.25, 3.9, T.THATCH, C.wood, { inset: .25, end: T.WOOD, us: 1.2 });
+  m.box(0, 0, 1.71, .5, .78, .04, T.DOOR, C.wood, { fit: 1 }); m.box(0, .78, 1.72, .7, .08, .06, T.WOOD, C.dark);
+  for (const sx of [-1, 1]) { m.push(); m.t(0, 2.02, 1.98); m.rz(sx * .62); m.box(0, -.2, 0, .07, .75, .05, T.WOOD, C.dark, { fit: 1 }); m.pop();
+    for (const z of [-.9, .9]) m.box(sx * .86, .45, z, .02, .28, .3, T.WINDOW, C.wood, { fit: 1, emit: 1 }); m.box(sx * .86, 0, 1.2, .1, .95, .1, T.WOOD, C.dark, { fit: 1 }); }
+  m.box(.3, 2.0, -.6, .3, .32, .3, T.STONE, C.wood, { us: 2 }); smoke(m, .3, 2.35, -.6);
+}
+function cottage(m, lit = true) {
+  m.box(0, 0, 0, 1.4, .8, 1.15, T.DAUB, C.wood, { us: 1.25 }); m.push(); m.ry(Math.PI / 2); m.gable(0, .8, 0, 1.5, .8, 1.75, T.THATCH, C.wood, { inset: .16, end: T.DAUB, us: 1.3 }); m.pop();
+  m.box(-.3, 0, .58, .34, .62, .03, T.DOOR, C.wood, { fit: 1 }); m.box(.34, .32, .58, .3, .3, .03, lit ? T.WINDOW : T.WOOD, lit ? C.wood : C.dark, { fit: 1, emit: lit ? 1 : 0 });
+  m.box(.5, .7, -.25, .24, .9, .24, T.STONE, C.wood, { us: 2.5 }); if (lit) smoke(m, .5, 1.62, -.25);
+}
+function stake(m, x, z, h, r = .12) { m.cyl(x, 0, z, r, h, 5, T.BARK, C.wood, { us: 2, nocap: 1 }); m.cyl(x, h, z, r, r * 1.6, 5, T.WOOD, [1.1, 1, .9], { r2: 0, us: 2 }); }
+function palisade(m) { for (let i = -5; i <= 5; i++) stake(m, i * .23, Math.sin(i * 1.7) * .03, 1.25 + Math.sin(i * 2.3) * .1);
+  m.box(0, .75, -.14, 2.6, .09, .07, T.WOOD, C.dark, { us: 1 }); m.box(0, 0, 0, 2.8, .12, .6, T.DIRT, C.wood, { us: 1.4 });
+  m.box(-.6, 0, -.45, 1.1, .5, .45, T.WOOD, C.wood, { us: 1.2 }); }
+function merlons(m, x, y, z, w, d, n, sz = .16) { for (let i = 0; i < n; i++) { const u = n === 1 ? 0 : i / (n - 1) - .5; for (const s of [-1, 1]) { m.box(x + u * (w - sz), y, z + s * (d / 2 - sz / 2), sz, sz * 1.1, sz, T.STONE, C.wood, { us: 2 }); if (i > 0 && i < n - 1 && d > sz * 3) m.box(x + s * (w / 2 - sz / 2), y, z + u * (d - sz), sz, sz * 1.1, sz, T.STONE, C.wood, { us: 2 }); } } }
+function stoneWall(m) {
+  m.box(.9, 0, 0, 2.3, 1.25, .5, T.STONE, C.wood, { us: 1.5 }); merlons(m, .9, 1.25, 0, 2.3, .5, 6);
+  m.box(-.85, 0, 0, 1.1, 2.1, 1.1, T.STONE, C.wood, { us: 1.5, front: T.STONE }); m.box(-.85, 1.2, .56, .34, .5, .02, T.SLIT, C.wood, { fit: 1 }); m.box(-.85, 2.1, 0, 1.26, .14, 1.26, T.STONE, C.dark, { us: 1.5 }); merlons(m, -.85, 2.24, 0, 1.26, 1.26, 4, .2);
+  m.box(-.26, 1.0, .3, .04, .3, .04, T.WOOD, C.dark, { fit: 1 }); m.cards(-.26, 1.28, .3, .2, .26, T.FLAME, [1, 1, 1], 1);
+}
+function gatehouse(m) {
+  for (const sx of [-1, 1]) { m.cyl(sx * .95, 0, 0, .52, 2.0, 6, T.STONE, C.wood, { us: 1.5, rot: Math.PI / 6 }); m.cyl(sx * .95, 2.0, 0, .6, .14, 6, T.STONE, C.dark, { us: 1.5, rot: Math.PI / 6 }); m.cyl(sx * .95, 2.14, 0, .62, .75, 6, T.SLATE, C.wood, { r2: 0, us: 1.5, rot: Math.PI / 6 }); m.box(sx * .95, 1.1, .46, .26, .42, .02, T.SLIT, C.wood, { fit: 1 }); }
+  m.box(0, 0, -.05, 1.1, 1.75, .6, T.STONE, C.wood, { us: 1.5 }); merlons(m, 0, 1.75, -.05, 1.1, .6, 4);
+  m.box(0, 0, .26, .8, 1.15, .02, T.DOOR, C.wood, { fit: 1 }); m.box(0, 1.15, .27, .92, .12, .04, T.STONE, C.dark, { us: 2 });
+  m.box(0, 1.35, .26, .3, .34, .02, T.BANNER, C.blue, { fit: 1 });
+}
+function keep(m) {
+  m.box(0, 0, 0, 2.0, 2.5, 2.0, T.STONE, C.wood, { us: 1.25 }); m.box(0, 2.5, 0, 2.2, .16, 2.2, T.STONE, C.dark, { us: 1.25 }); merlons(m, 0, 2.66, 0, 2.2, 2.2, 6, .22);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { m.cyl(sx * 1.0, 0, sz * 1.0, .34, 3.0, 6, T.STONE, C.wood, { us: 1.5 }); m.cyl(sx * 1.0, 3.0, sz * 1.0, .42, .6, 6, T.SLATE, C.wood, { r2: 0, us: 2 }); }
+  m.box(0, .35, 1.01, .5, .8, .03, T.DOOR, C.wood, { fit: 1 }); m.box(0, 0, 1.3, .8, .35, .6, T.STONE, C.dark, { us: 2 }); m.box(0, 0, 1.7, .8, .18, .3, T.STONE, C.dark, { us: 2 });
+  for (const x of [-.55, .55]) { m.box(x, 1.5, 1.01, .22, .4, .02, T.WINDOW, C.wood, { fit: 1, emit: 1 }); m.box(1.01, 1.5, x, .02, .4, .26, T.SLIT, C.wood, { fit: 1 }); m.box(-1.01, 1.5, x, .02, .4, .26, T.SLIT, C.wood, { fit: 1 }); }
+  m.box(0, 2.66, 0, .05, 1.3, .05, T.WOOD, C.dark, { fit: 1 }); m.quad([.02, 3.5, 0], [.62, 3.5, 0], [.62, 3.92, 0], [.02, 3.92, 0], T.CLOTH, C.blue); m.quad([.2, 3.6, .01], [.44, 3.6, .01], [.44, 3.84, .01], [.2, 3.84, .01], T.MOON, [1, .9, .6]);
+}
+function scarecrow(m) { m.box(0, 0, 0, .05, 1.05, .05, T.WOOD, C.dark, { fit: 1 }); m.box(0, .72, 0, .8, .05, .05, T.WOOD, C.dark, { fit: 1 }); m.box(0, .42, 0, .3, .36, .14, T.CLOTH, [.5, .3, .26], { fit: 1 });
+  for (const sx of [-1, 1]) { m.box(sx * .28, .66, 0, .26, .13, .1, T.CLOTH, [.5, .3, .26], { fit: 1 }); m.cards(sx * .44, .58, 0, .12, .16, T.THATCH, C.wood); }
+  m.box(0, .8, 0, .2, .2, .2, T.CLOTH, [.8, .72, .56], { front: T.FACE, frontCol: [.8, .72, .56], fit: 1 }); m.cyl(0, .99, 0, .24, .02, 8, T.THATCH, C.wood, { fit: 1 }); m.cyl(0, 1.01, 0, .1, .12, 5, T.THATCH, C.wood, { r2: 0, fit: 1 }); }
+function farm(m) {
+  m.box(0, 0, 0, 2.8, .07, 2.0, T.DIRT, C.wood, { top: T.CROP, us: 1.5 });
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) if ((i * 3 + j) % 5 !== 0 && !(i > 4 && j > 1)) m.cards(-1.2 + i * .4, .07, -.75 + j * .5, .3, .34, T.THATCH, [.95, .9, .6]);
+  m.cyl(1.05, .07, .5, .2, .38, 6, T.THATCH, C.wood, { r2: .04, us: 3 }); m.cyl(.8, .07, .78, .16, .3, 6, T.THATCH, C.wood, { r2: .04, us: 3 });
+  for (const x of [-1.4, 1.4]) for (const z of [-1, 0, 1]) m.box(x, 0, z, .06, .42, .06, T.WOOD, C.dark, { fit: 1 }); for (const x of [-1.4, 1.4]) m.box(x, .3, 0, .03, .05, 2.0, T.WOOD, C.dark, { us: 1 });
+  m.push(); m.t(-.6, .07, .1); m.ry(.4); scarecrow(m); m.pop();
+}
+function barrel(m, x, z, y = 0) { m.cyl(x, y, z, .15, .34, 7, T.WOOD, C.wood, { us: 3 }); m.cyl(x, y + .08, z, .158, .03, 7, T.METAL, C.grey, { fit: 1, nocap: 1 }); m.cyl(x, y + .24, z, .158, .03, 7, T.METAL, C.grey, { fit: 1, nocap: 1 }); }
+function storehouse(m) {
+  m.box(0, 0, 0, 1.9, 1.1, 1.5, T.WOOD, C.wood, { us: 1.2 }); m.push(); m.ry(Math.PI / 2); m.gable(0, 1.1, 0, 1.7, .8, 2.2, T.SLATE, C.wood, { inset: .15, end: T.WOOD, us: 1.4 }); m.pop();
+  m.box(0, 0, .76, .8, .85, .03, T.DOOR, C.wood, { fit: 1 }); m.box(0, .85, .77, .95, .08, .05, T.WOOD, C.dark); m.box(0, 1.3, .96, .06, .06, .5, T.WOOD, C.dark); m.box(0, 1.05, 1.18, .012, .28, .012, T.PLAIN, C.white, { fit: 1 });
+  barrel(m, -1.2, .5); barrel(m, -1.25, .12); barrel(m, -1.22, .3, .34); m.box(1.2, 0, .5, .36, .3, .36, T.WOOD, C.dark, { fit: 1 }); m.box(1.25, .3, .45, .26, .22, .26, T.WOOD, C.wood, { fit: 1 });
+  for (const [x, z, r] of [[.75, 1.0, .2], [1.0, 1.05, -.3], [.86, 1.02, .1]]) { m.push(); m.t(x, x === .86 ? .2 : 0, z); m.ry(r); m.box(0, 0, 0, .3, .2, .2, T.CLOTH, [.7, .62, .46], { fit: 1 }); m.pop(); }
+}
+function smithy(m) {
+  m.box(0, 0, -.6, 2.0, 1.2, .25, T.STONE, C.wood, { us: 1.5 }); m.box(-.6, 0, -.25, .7, .55, .6, T.STONE, C.dark, { us: 2, top: T.PLAIN, topCol: [1, .5, .15], topEmit: 1 }); m.box(-.6, .55, -.5, .5, 1.6, .4, T.STONE, C.wood, { us: 2 });
+  m.cards(-.6, .55, -.2, .3, .34, T.FLAME, [1, 1, 1], 1); smoke(m, -.6, 2.2, -.5);
+  for (const x of [-.95, .95]) m.box(x, 0, .65, .1, 1.05, .1, T.WOOD, C.dark, { fit: 1 });
+  m.quad([-1.1, 1.0, .8], [1.1, 1.0, .8], [1.1, 1.35, -.6], [-1.1, 1.35, -.6], T.SLATE, C.wood, 0, 3, 2); m.quad([1.1, .97, .8], [-1.1, .97, .8], [-1.1, 1.32, -.6], [1.1, 1.32, -.6], T.WOOD, C.dark, 0, 2, 1.4);
+  m.box(.3, 0, .15, .22, .26, .22, T.BARK, C.wood, { fit: 1 }); m.box(.3, .26, .15, .16, .08, .36, T.METAL, C.grey, { fit: 1 }); m.box(.3, .34, .15, .2, .07, .46, T.METAL, C.iron, { fit: 1 });
+  barrel(m, .8, -.2); m.box(.8, .3, -.2, .2, .02, .2, T.PLAIN, [.2, .3, .4], { fit: 1 });
+  m.push(); m.t(.75, .1, .4); m.rz(.3); m.box(0, 0, 0, .04, .7, .02, T.METAL, C.iron, { fit: 1 }); m.pop();
+}
+function minster(m) {
+  m.box(0, 0, 0, 1.3, 1.7, 3.0, T.STONE, C.wood, { us: 1.5 }); m.gable(0, 1.7, 0, 1.5, .9, 3.1, T.SLATE, C.wood, { end: T.STONE, us: 1.6 });
+  for (const sx of [-1, 1]) for (const z of [-1, 0, 1]) { m.box(sx * .66, .6, z, .02, .8, .3, T.WINDOW, [.7, .9, 1.2], { fit: 1, emit: 1 }); m.box(sx * .76, 0, z + .5, .22, 1.2, .2, T.STONE, C.dark, { us: 2 }); m.box(sx * .72, 1.2, z + .5, .14, .3, .2, T.STONE, C.dark, { us: 2 }); }
+  m.box(0, 0, -2.0, 1.4, 3.3, 1.2, T.STONE, C.wood, { us: 1.5 }); m.box(0, 3.3, -2.0, 1.52, .12, 1.32, T.STONE, C.dark, { us: 1.5 }); m.cyl(0, 3.42, -2.0, .9, 2.1, 4, T.SLATE, C.wood, { r2: 0, rot: Math.PI / 4, us: 1.6 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.cyl(sx * .66, 3.42, -2.0 + sz * .56, .12, .5, 4, T.STONE, C.wood, { r2: 0, us: 2 });
+  m.box(0, 5.5, -2.0, .04, .34, .04, T.METAL, [1, .85, .4], { fit: 1 }); m.box(0, 5.68, -2.0, .2, .04, .04, T.METAL, [1, .85, .4], { fit: 1 });
+  for (const sx of [-1, 1]) m.box(sx * .71, 2.4, -2.0, .02, .5, .3, T.SLIT, C.wood, { fit: 1 }); m.box(0, 2.4, -2.61, .3, .5, .02, T.SLIT, C.wood, { fit: 1 });
+  m.box(0, 0, 1.51, .5, .9, .03, T.DOOR, C.wood, { fit: 1 }); m.box(0, 1.15, 1.51, .44, .44, .02, T.WINDOW, [1.2, .7, .9], { fit: 1, emit: 1 });
+}
+function infirmary(m) { m.box(0, 0, 0, 1.6, .85, 1.3, T.DAUB, C.pale, { us: 1.25 }); m.push(); m.ry(Math.PI / 2); m.gable(0, .85, 0, 1.6, .7, 1.9, T.SLATE, [.9, 1, .9], { inset: .12, end: T.DAUB, us: 1.4 }); m.pop();
+  m.box(0, 0, .66, .36, .64, .03, T.DOOR, C.wood, { fit: 1 }); for (const x of [-.5, .5]) m.box(x, .34, .66, .26, .28, .02, T.WINDOW, C.wood, { fit: 1, emit: 1 });
+  m.box(.5, .9, .68, .04, .5, .04, T.WOOD, C.dark, { fit: 1 }); m.box(.62, 1.1, .68, .26, .3, .02, T.BANNER, [.5, .8, .6], { fit: 1 });
+  for (const x of [-1.15, -1.35]) { m.box(x, 0, .3, .14, .1, .5, T.DIRT, C.wood, { fit: 1 }); m.cards(x, .1, .3, .14, .2, T.LEAVES, [1, 1.2, .9]); } }
+function tree(m, big) {
+  const k = big ? 1 : .6; m.push(); m.s(k);
+  m.cyl(0, 0, 0, .42, .5, 7, T.BARK, C.wood, { r2: .3, us: 1.5, nocap: 1 }); m.cyl(0, .5, 0, .3, 1.0, 7, T.BARK, C.wood, { r2: .24, us: 1.5, nocap: 1 });
+  const lim = [[.5, 0, 1.1], [-.6, 2.1, 1.0], [.35, 4.2, .9], [-.3, 5.3, 1.1], [.1, 3.1, 1.3]], lc = [.8, 1, .85];
+  for (const [rz, ry, len] of lim) { m.push(); m.t(0, 1.4, 0); m.ry(ry); m.rz(rz); m.cyl(0, 0, 0, .15, len, 5, T.BARK, C.wood, { r2: .06, us: 1.5, nocap: 1 });
+    m.t(0, len * .95, 0); m.rz(-rz); m.box(0, -.2, 0, .5, .5, .5, T.GRASS, [.45, .6, .5], { us: 1.5 }); m.cyl(0, -.5, 0, .5, .45, 6, T.LEAVES, lc, { r2: .85, us: 1.5, nocap: 1 }); m.cyl(0, -.05, 0, .85, .6, 6, T.LEAVES, lc, { r2: .2, us: 1.5 }); m.pop(); }
+  m.box(0, 2.0, 0, .7, .7, .7, T.GRASS, [.45, .6, .5], { us: 1.5 }); m.cyl(0, 1.9, 0, .6, .5, 6, T.LEAVES, lc, { r2: 1.1, us: 1.5, nocap: 1 }); m.cyl(0, 2.4, 0, 1.1, .8, 6, T.LEAVES, lc, { r2: .2, us: 1.5 });
+  m.pop();
+}
+function meetingTree(m) { tree(m, true); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; m.push(); m.t(Math.cos(a) * 1.25, 0, Math.sin(a) * 1.25); m.ry(-a); m.box(0, 0, 0, .28, .2, .5, T.STONE, C.wood, { us: 2.5 }); m.pop(); }
+  m.box(.5, .9, .32, .012, .45, .012, T.PLAIN, C.black, { fit: 1 }); m.box(.5, .78, .32, .11, .14, .11, T.PLAIN, [1, .8, .4], { fit: 1, emit: 1 }); }
+function pine(m, h = 2.6) { m.cyl(0, 0, 0, .12, h * .35, 5, T.BARK, C.dark, { us: 2, nocap: 1 }); for (let i = 0; i < 3; i++) m.cyl(0, h * (.22 + i * .24), 0, h * (.3 - i * .07), h * .36, 6, T.GRASS, [.42, .6, .56], { r2: 0, us: 2 }); }
+function bonfire(m) { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; m.box(Math.cos(a) * .5, 0, Math.sin(a) * .5, .16, .12, .16, T.STONE, C.wood, { us: 3 }); }
+  for (let i = 0; i < 5; i++) { m.push(); m.ry(i * 1.26); m.t(0, 0, .12); m.rx(-.55); m.cyl(0, 0, 0, .06, .75, 5, T.BARK, C.wood, { us: 2 }); m.pop(); }
+  m.cards(0, .1, 0, .7, .95, T.FLAME, [1, 1, 1], 1); m.push(); m.ry(.8); m.cards(0, .1, 0, .5, .65, T.FLAME, [1, 1, 1], 1); m.pop(); }
+function plaguePit(m) { m.box(0, 0, 0, 3.0, .06, 1.2, T.DIRT, C.dark, { us: 1.5 }); m.box(0, .06, 0, 2.6, .1, .8, T.DIRT, C.wood, { top: T.LIME, us: 1.5 }); m.box(-.3, .16, .05, 1.2, .06, .45, T.LIME, C.wood, { us: 2 });
+  for (const [x, z, r] of [[-1.1, -.75, .1], [-.2, -.8, -.12], [.8, -.72, .2]]) { m.push(); m.t(x, 0, z); m.rz(r * .5); m.ry(r); m.box(0, 0, 0, .05, .55, .05, T.WOOD, C.dark, { fit: 1 }); m.box(0, .36, 0, .3, .05, .05, T.WOOD, C.dark, { fit: 1 }); m.pop(); }
+  m.push(); m.t(1.5, 0, .3); m.rz(-.25); m.box(0, 0, 0, .035, .8, .035, T.WOOD, C.wood, { fit: 1 }); m.box(0, -.02, 0, .16, .2, .02, T.METAL, C.grey, { fit: 1 }); m.pop();
+  m.push(); m.t(-.2, .86, -.8); m.ry(.6); m.t(0, -.31, 0); m.s(.9); crow(m); m.pop(); m.box(1.0, 0, .75, .3, .2, .22, T.CLOTH, [.75, .72, .64], { fit: 1 }); }
+function trebuchet(m) {
+  m.box(0, .12, 0, .9, .1, 2.2, T.WOOD, C.dark, { us: 1 }); for (const sx of [-1, 1]) { m.box(sx * .45, .1, 0, .1, .12, 2.3, T.WOOD, C.wood, { us: 1 });
+    for (const s of [-1, 1]) { m.push(); m.t(sx * .45, .2, s * .7); m.rx(s * .52); m.box(0, 0, 0, .09, 1.6, .09, T.WOOD, C.wood, { us: 1 }); m.pop(); }
+    for (const z of [-.9, .9]) { m.push(); m.t(sx * .56, .2, z); m.rz(Math.PI / 2); m.cyl(0, -.04, 0, .2, .08, 8, T.WOOD, C.dark, { fit: 1 }); m.pop(); } }
+  m.box(0, 1.52, 0, 1.1, .08, .08, T.METAL, C.grey, { fit: 1 });
+  m.push(); m.t(0, 1.56, 0); m.rx(.95); m.box(0, -.7, 0, .1, 2.9, .1, T.WOOD, C.wood, { us: 1 }); m.t(0, -.7, 0); m.rx(-.95); m.box(0, -.6, 0, .5, .5, .5, T.WOOD, C.dark, { us: 2 }); m.box(0, -.62, 0, .52, .1, .52, T.METAL, C.grey, { fit: 1 }); m.pop();
+  m.box(0, .22, -1.3, .012, 1.85, .012, T.PLAIN, C.white, { fit: 1 }); m.box(0, .2, -1.3, .22, .2, .22, T.STONE, C.wood, { fit: 1 });
+}
+function siegeTower(m) {
+  const lv = [[1.3, 0], [1.2, 1.0], [1.1, 2.0]]; for (const [w, y] of lv) { m.box(0, y + .3, 0, w, 1.0, w, T.WOOD, C.wood, { us: 1.2, front: T.FUR, frontCol: [.6, .5, .44] }); m.box(0, y + 1.28, 0, w + .1, .06, w + .1, T.WOOD, C.dark, { us: 1 }); }
+  m.box(0, 3.36, 0, 1.2, .3, 1.2, T.WOOD, C.dark, { us: 1.2, front: T.FUR, frontCol: [.6, .5, .44] });
+  for (const sx of [-1, 1]) for (const z of [-.5, .5]) { m.push(); m.t(sx * .7, .32, z); m.rz(Math.PI / 2); m.cyl(0, -.06, 0, .32, .12, 8, T.WOOD, C.dark, { fit: 1 }); m.pop(); }
+  m.push(); m.t(0, 2.3, .56); m.rx(1.1); m.box(0, 0, 0, .8, 1.0, .05, T.WOOD, C.wood, { us: 1.5 }); m.pop();
+  for (const sx of [-1, 1]) m.box(sx * .2, .3, -.7, .04, 3.0, .04, T.WOOD, C.dark, { fit: 1 }); for (let i = 0; i < 9; i++) m.box(0, .5 + i * .32, -.7, .4, .03, .03, T.WOOD, C.dark, { fit: 1 });
+  m.box(.3, 3.66, 0, .03, .7, .03, T.WOOD, C.dark, { fit: 1 }); m.quad([.32, 3.95, 0], [.75, 3.95, 0], [.75, 4.3, 0], [.32, 4.3, 0], T.BANNER, C.red);
+}
+function cairn(m) { for (const [x, y, z, s] of [[0, 0, 0, .5], [.3, 0, .2, .34], [-.3, 0, .1, .36], [0, 0, -.3, .3], [.05, .4, 0, .36], [-.05, .7, .02, .24], [0, .9, 0, .14]]) { m.push(); m.t(x, y, z); m.ry(x * 5 + y * 3); m.box(0, 0, 0, s, s * .85, s, T.STONE, C.wood, { us: 2 }); m.pop(); }
+  m.box(.9, 0, .1, .26, .5, .08, T.STONE, C.dark, { us: 3 }); m.box(-.85, 0, -.2, .05, .5, .05, T.WOOD, C.dark, { fit: 1 }); m.box(-.85, .32, -.2, .26, .05, .05, T.WOOD, C.dark, { fit: 1 }); m.cards(.5, 0, .6, .2, .22, T.LEAVES, [1, 1.1, .8]); }
+
+/* ---------- the asset sheet ---------- */
+const withFriends = (main, ...others) => m => { main(m); let x = .7; for (const f of others) { m.push(); m.t(x, 0, .1); m.ry(-.4); f(m); m.pop(); x += .6; } };
+const SHEET = [
+  { title: 'The town', note: 'Buildings the governor raises', items: [
+    { name: 'Longhall', what: 'The first seat of a young town', build: longhall },
+    { name: 'House', what: 'Home for a family', build: m => cottage(m) },
+    { name: 'Palisade', what: 'The first ring of walls', build: palisade, ground: T.DIRT },
+    { name: 'Stone wall and tower', what: 'Raised once quarries allow', build: stoneWall, fire: [-.26, 1.4, .5] },
+    { name: 'Gate', what: 'One at each cardinal point', build: gatehouse, ground: T.COBBLE },
+    { name: 'Keep', what: 'The seat of a big, settled town', build: keep, ground: T.COBBLE },
+    { name: 'Farm', what: 'Fields outside the walls', build: farm, ground: T.DIRT },
+    { name: 'Storehouse', what: 'Grain, timber and stone', build: storehouse, ground: T.DIRT },
+    { name: 'Smithy', what: 'Spears and mail from iron', build: smithy, fire: [-.6, .9, 0], ground: T.COBBLE },
+    { name: 'Infirmary', what: 'For the sick and wounded', build: infirmary },
+    { name: 'Minster', what: 'A great town’s greatest work', build: minster, ground: T.COBBLE },
+    { name: 'Meeting tree', what: 'Where the moot gathers', build: meetingTree },
+  ] },
+  { title: 'The folk', note: 'Colonists and those who pass through', items: [
+    { name: 'Settler', what: 'Sows, reaps, fells and builds', build: withFriends(settler, goodwife) },
+    { name: 'Spearman', what: 'Intercepts and sallies out', build: spearman },
+    { name: 'Archer', what: 'Mans the towers and walls', build: archer },
+    { name: 'Steward', what: 'Elected to lead the colony', build: steward },
+    { name: 'Minstrel', what: 'Red and green motley, with a lute', build: minstrel },
+    { name: 'Hermit', what: 'Keeps to the wild places', build: hermit, fire: [-.25, .5, .5] },
+  ] },
+  { title: 'What comes against them', note: 'Sent by the Director', items: [
+    { name: 'Raider', what: 'The body of every raid', build: raider },
+    { name: 'Fire archer', what: 'Sets thatch alight', build: fireArcher, fire: [-.2, .7, .6] },
+    { name: 'Clan chieftain', what: 'Leads a clan to war', build: chieftain },
+    { name: 'Warlord', what: 'The worst of them', build: warlord },
+    { name: 'Trebuchet', what: 'Breaks walls from range', build: trebuchet, ground: T.DIRT },
+    { name: 'Siege tower', what: 'Carries a host over the wall', build: siegeTower, ground: T.DIRT },
+    { name: 'Wyrm', what: 'A beast out of the old tales', build: wyrm, fire: [.5, 1.2, .2], ground: T.DIRT },
+  ] },
+  { title: 'The land', note: 'Beasts, fires and graves', items: [
+    { name: 'Horse', what: 'Carries riders and news', build: horse },
+    { name: 'Dog and sheep', what: 'The town’s animals', build: m => { dog(m); m.push(); m.t(.6, 0, -.2); m.ry(.8); sheep(m); m.pop(); } },
+    { name: 'Rats and a crow', what: 'Round the storehouses and fields', build: m => { rat(m); m.push(); m.t(.3, 0, .2); m.ry(2); rat(m); m.pop(); m.push(); m.t(-.35, 0, .1); m.ry(-.7); crow(m); m.pop(); }, ground: T.DIRT },
+    { name: 'Bonfire', what: 'Lit on holidays and at midwinter', build: bonfire, fire: [0, .7, 0], ground: T.DIRT },
+    { name: 'Plague pit', what: 'For the dead of the Great Mortality', build: plaguePit },
+    { name: 'Cairn', what: 'Marks a place with a story', build: cairn },
+  ] },
+];
+
+/* ---------- the town scene ---------- */
+function townScene(m) {
+  const G = 22, Sx = 2; // ground: a grid, so the texture warp stays small
+  for (let i = -G / 2; i < G / 2; i++) for (let j = -G / 2; j < G / 2; j++) { const x = i * Sx, z = j * Sx, inTown = Math.hypot(x + 1, z + 1) < 4.2, tile = inTown ? ((i + j) & 1 ? T.DIRT : T.COBBLE) : T.GRASS, sh = .8 + .2 * (((i * 7 + j * 13) % 5 + 5) % 5) / 5;
+    m.quad([x, 0, z + Sx], [x + Sx, 0, z + Sx], [x + Sx, 0, z], [x, 0, z], tile, inTown && tile === T.DIRT ? [sh, sh, sh] : [sh * .9, sh, sh * .95], 0, 2, 2); }
+  const put = (x, z, r, f, s = 1) => { m.push(); m.t(x, 0, z); m.ry(r); if (s !== 1) m.s(s); f(m); m.pop(); };
+  put(0, -3.6, 0, longhall, 1.15); put(-4.6, .2, 1.2, m => cottage(m)); put(4.4, -.6, -1.1, m => cottage(m)); put(-3.9, 3.6, 2.2, m => cottage(m, false)); put(4.6, 3.2, -2.3, m => cottage(m));
+  put(0, 1.2, 0, bonfire); put(6.6, -4.4, .5, meetingTree); put(-6.3, -4.2, .9, storehouse); put(2.6, 1.9, -1.9, settler); put(-1.6, 2.2, 2.4, goodwife); put(.9, 2.9, 3.4, steward);
+  put(-2.4, .4, 1.4, minstrel); put(1.8, -.6, -.6, dog);
+  const R = 10.5; for (let i = 0; i < 96; i++) { const a = i / 96 * Math.PI * 2; if (Math.abs(a - Math.PI * 1.5) < .13) continue; m.push(); m.t(Math.cos(a) * R, 0, Math.sin(a) * R); stake(m, 0, 0, 1.5 + Math.sin(i * 2.3) * .15, .2); m.pop(); }
+  put(0, -R, 0, gatehouse, 1.1); put(-2.2, -8.2, .3, spearman); put(2.4, -8.4, -.4, archer);
+  put(-7.6, -6.6, 0, m => { m.box(0, 0, 0, 1.3, 3.0, 1.3, T.STONE, C.wood, { us: 1.5 }); m.box(0, 3.0, 0, 1.5, .14, 1.5, T.STONE, C.dark, { us: 1.5 }); merlons(m, 0, 3.14, 0, 1.5, 1.5, 4, .22); m.box(0, 2.0, .66, .3, .5, .02, T.SLIT, C.wood, { fit: 1 }); m.cards(.4, 3.2, .4, .26, .34, T.FLAME, [1, 1, 1], 1); });
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 60; i++) { const a = rnd() * Math.PI * 2, r = 12.5 + rnd() * 8; put(Math.cos(a) * r, Math.sin(a) * r, rnd() * 6, mm => pine(mm, 2.6 + rnd() * 2.4)); }
+  // sky: moon and stars sit far off and ignore fog (emit 2)
+  m.push(); m.t(-22, 30, -80); m.quad([-7, -7, 0], [7, -7, 0], [7, 7, 0], [-7, 7, 0], T.MOON, [1, 1, 1], 2); m.pop();
+  for (let i = 0; i < 90; i++) { const a = rnd() * Math.PI * 2, e = .12 + rnd() * 1.1, d = 95, x = Math.cos(a) * Math.cos(e) * d, y = Math.sin(e) * d, z = Math.sin(a) * Math.cos(e) * d, q = .25 + rnd() * .35, b = .5 + rnd() * .5;
+    m.push(); m.t(x, y, z); m.ry(Math.atan2(x, z)); m.quad([-q, -q, 0], [q, -q, 0], [q, q, 0], [-q, q, 0], T.STAR, [b, b, b * .9], 2); m.pop(); }
+}
+
+/* ---------- WebGL ---------- */
+const VS = `
+attribute vec3 aP; attribute vec3 aN; attribute vec2 aUV; attribute float aTile; attribute vec3 aCol; attribute float aEmit;
+uniform mat4 uVP, uModel; uniform vec2 uRes; uniform vec3 uLdir, uLcol, uAmb, uPpos, uPcol; uniform float uWobble, uAffine, uFogN, uFogF, uTime;
+varying vec3 vCol; varying vec2 vUV; varying float vW, vFog, vTile;
+void main(){
+  vec4 wp = uModel * vec4(aP, 1.);
+  if (abs(aTile - 19.) < .5 && aUV.y < .5) { wp.x += sin(uTime * 9. + wp.z * 5. + wp.y * 3.) * .05; wp.y += sin(uTime * 13. + wp.x * 7.) * .04; }
+  if (abs(aTile - 24.) < .5) { wp.x += sin(uTime * 1.3 + wp.y * 2.) * .08; }
+  vec4 p = uVP * wp;
+  if (uWobble > .5 && p.w > 0.) { vec2 g = uRes * .5; p.xy = floor(p.xy / p.w * g + .5) / g * p.w; }
+  gl_Position = p;
+  vec3 n = normalize(mat3(uModel) * aN);
+  vec3 l = uAmb + uLcol * max(dot(n, uLdir), 0.);
+  vec3 pl = uPpos - wp.xyz; float d = length(pl);
+  l += uPcol * (.35 + .65 * max(dot(n, pl / d), 0.)) / (1. + d * d * .55);
+  float e = clamp(aEmit, 0., 1.);
+  vCol = aCol * mix(l, vec3(1.), e);
+  float w = mix(1., max(p.w, .001), uAffine);
+  vUV = aUV * w; vW = w; vTile = aTile;
+  vFog = aEmit > 1.5 ? 0. : clamp((p.w - uFogN) / (uFogF - uFogN), 0., 1.) * (1. - e * .5);
+}`;
+const FS = `
+precision mediump float;
+varying vec3 vCol; varying vec2 vUV; varying float vW, vFog, vTile;
+uniform sampler2D uTex; uniform vec3 uFogCol; uniform float uDither, uFogOn;
+float b2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
+float b4(vec2 a){ return b2(.5 * a) * .25 + b2(a); }
+void main(){
+  vec2 uv = fract(vUV / vW);
+  float t = floor(vTile + .5);
+  vec2 o = vec2(mod(t, 8.), floor(t / 8.));
+  vec4 c = texture2D(uTex, (o + clamp(uv, .02, .98)) / vec2(8., 4.));
+  if (c.a < .5) discard;
+  vec3 col = mix(c.rgb * vCol, uFogCol, vFog * uFogOn);
+  if (uDither > .5) col = floor(col * 23. + b4(gl_FragCoord.xy)) / 23.;
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+function start() {
+  const HW = 480, HH = 270, TW = 192, TH = 144;
+  const glc = document.createElement('canvas'); glc.width = HW; glc.height = HH;
+  const gl = glc.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) throw new Error('This browser could not start WebGL, so the models cannot be drawn.');
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); gl.useProgram(pr);
+  const U = {}; for (const n of ['uVP', 'uModel', 'uRes', 'uLdir', 'uLcol', 'uAmb', 'uPpos', 'uPcol', 'uWobble', 'uAffine', 'uFogN', 'uFogF', 'uTime', 'uTex', 'uFogCol', 'uDither', 'uFogOn']) U[n] = gl.getUniformLocation(pr, n);
+  const A = [['aP', 3, 0], ['aN', 3, 3], ['aUV', 2, 6], ['aTile', 1, 8], ['aCol', 3, 9], ['aEmit', 1, 12]].map(([n, s, o]) => ({ loc: gl.getAttribLocation(pr, n), s, o }));
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildAtlas());
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.uniform1i(U.uTex, 0); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  const upload = m => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.STATIC_DRAW); return { b, n: m.v.length / STRIDE }; };
+  const draw = buf => { gl.bindBuffer(gl.ARRAY_BUFFER, buf.b); for (const a of A) { if (a.loc < 0) continue; gl.enableVertexAttribArray(a.loc); gl.vertexAttribPointer(a.loc, a.s, gl.FLOAT, false, STRIDE * 4, a.o * 4); } gl.drawArrays(gl.TRIANGLES, 0, buf.n); };
+  // a dithered gradient behind everything
+  const backdrop = (top, bot) => { const m = new Mesh(); m.tri([-1, -1, 0], [1, -1, 0], [1, 1, 0], [0, 0], [0, 0], [0, 0], T.PLAIN, bot, 2); m.tri([-1, -1, 0], [1, 1, 0], [-1, 1, 0], [0, 0], [0, 0], [0, 0], T.PLAIN, bot, 2);
+    for (let i = 0; i < m.v.length; i += STRIDE) if (m.v[i + 1] > 0) { m.v[i + 9] = top[0]; m.v[i + 10] = top[1]; m.v[i + 11] = top[2]; } return upload(m); };
+  const skyHero = backdrop([.035, .03, .1], [.15, .24, .27]), skyTile = backdrop([.05, .04, .1], [.17, .13, .24]);
+  const FOG_HERO = [.13, .2, .23], FOG_TILE = [.15, .115, .21];
+
+  // build the sheet
+  const sheetEl = document.getElementById('sheet'), tiles = [];
+  for (const sec of SHEET) {
+    const s = document.createElement('section'), h = document.createElement('div'); h.className = 'sechead';
+    const h2 = document.createElement('h2'); h2.textContent = sec.title; const sp = document.createElement('span'); sp.className = 'dim'; sp.textContent = sec.note; h.append(h2, sp);
+    const grid = document.createElement('div'); grid.className = 'grid'; s.append(h, grid); sheetEl.append(s);
+    for (const it of sec.items) {
+      const m = new Mesh(); it.build(m);
+      const c = [(m.min[0] + m.max[0]) / 2, (m.min[1] + m.max[1]) / 2, (m.min[2] + m.max[2]) / 2], hr = Math.hypot(m.max[0] - m.min[0], m.max[2] - m.min[2]) / 2, hh = (m.max[1] - m.min[1]) / 2;
+      // re-centre on the turntable axis and add a disc of ground
+      for (let i = 0; i < m.v.length; i += STRIDE) { m.v[i] -= c[0]; m.v[i + 2] -= c[2]; }
+      m.track = false; m.m = I(); m.cyl(0, -.06, 0, hr * 1.12 + .15, .06, 12, T.DIRT, [.5, .5, .55], { top: it.ground ?? T.GRASS, topCol: [.9, .9, .9], us: 1, capUs: 1.2 });
+      const fig = document.createElement('figure'); fig.className = 'plate'; const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', it.name + ', low-poly model');
+      const cap = document.createElement('figcaption'), a = document.createElement('span'), b = document.createElement('span'); a.className = 'name'; a.textContent = it.name; b.className = 'what'; b.textContent = it.what; cap.append(a, b); fig.append(cv, cap); grid.append(fig);
+      const fov = .62, asp = TW / TH, rad = Math.max(hr * 1.12 + .15, hh * 1.15), dist = Math.max(rad / Math.tan(fov / 2) * .8, hh / Math.tan(fov / 2) * 1.08);
+      tiles.push({ buf: upload(m), ctx: cv.getContext('2d'), cy: c[1], dist, fire: it.fire ? [it.fire[0] - c[0], it.fire[1], it.fire[2] - c[2]] : null, phase: tiles.length * .7, fov, hh });
+    }
+  }
+  const town = new Mesh(); townScene(town); const townBuf = upload(town);
+  const heroCtx = document.getElementById('hero').getContext('2d');
+  const fx = id => document.getElementById(id); const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; if (reduce) fx('fx-spin').checked = false;
+
+  let spinT = 0, last = 0, lastDraw = -1e9, dirty = true;
+  for (const id of ['fx-dither', 'fx-wobble', 'fx-affine', 'fx-fog', 'fx-spin']) fx(id).addEventListener('change', () => { dirty = true; });
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (now - lastDraw < 1000 / 24) return; // a low frame rate suits the look
+    const spin = fx('fx-spin').checked; if (!spin && !dirty) return;
+    const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; lastDraw = now; if (spin) spinT += dt; dirty = false;
+    gl.uniform1f(U.uDither, fx('fx-dither').checked ? 1 : 0); gl.uniform1f(U.uWobble, fx('fx-wobble').checked ? 1 : 0); gl.uniform1f(U.uAffine, fx('fx-affine').checked ? 1 : 0); gl.uniform1f(U.uFogOn, fx('fx-fog').checked ? 1 : 0);
+    gl.uniform1f(U.uTime, spinT); const flick = 1 + .18 * Math.sin(spinT * 11) + .1 * Math.sin(spinT * 23);
+    const sky = (buf, fog) => { gl.disable(gl.DEPTH_TEST); gl.uniformMatrix4fv(U.uVP, false, I()); gl.uniformMatrix4fv(U.uModel, false, I()); gl.uniform3fv(U.uFogCol, fog); draw(buf); gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); };
+
+    // the town
+    gl.viewport(0, 0, HW, HH); gl.uniform2f(U.uRes, HW, HH); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform3fv(U.uPcol, [0, 0, 0]); gl.uniform3fv(U.uPpos, [0, 0, 0]); gl.uniform3fv(U.uAmb, [1, 1, 1]); gl.uniform3fv(U.uLcol, [0, 0, 0]); gl.uniform3fv(U.uLdir, [0, 1, 0]);
+    sky(skyHero, FOG_HERO);
+    const ang = Math.PI / 2 + Math.sin(spinT * .11) * .5, eye = [Math.cos(ang) * 8.6, 1.55 + Math.sin(spinT * .17) * .15, Math.sin(ang) * 8.6 + .6];
+    gl.uniformMatrix4fv(U.uVP, false, mul(persp(1.0, HW / HH, .15, 300), lookAt(eye, [0, 1.75, -2], [0, 1, 0])));
+    gl.uniform3fv(U.uLdir, norm([-.35, .6, -.7])); gl.uniform3fv(U.uLcol, [.4, .62, .58]); gl.uniform3fv(U.uAmb, [.3, .27, .42]);
+    gl.uniform3fv(U.uPpos, [0, .9, 1.2]); gl.uniform3fv(U.uPcol, [5.2 * flick, 2.5 * flick, .9 * flick]); gl.uniform1f(U.uFogN, 5); gl.uniform1f(U.uFogF, 30);
+    draw(townBuf); heroCtx.drawImage(glc, 0, 0);
+
+    // the plates
+    gl.viewport(0, HH - TH, TW, TH); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, HH - TH, TW, TH); gl.uniform2f(U.uRes, TW, TH);
+    for (const t of tiles) {
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform3fv(U.uPcol, [0, 0, 0]); gl.uniform3fv(U.uAmb, [1, 1, 1]); gl.uniform3fv(U.uLcol, [0, 0, 0]);
+      sky(skyTile, FOG_TILE);
+      const a = spinT * .45 + t.phase, model = RY(a), eye = [0, t.cy + t.dist * .3, t.dist];
+      gl.uniformMatrix4fv(U.uVP, false, mul(persp(t.fov, TW / TH, .1, 200), lookAt(eye, [0, t.cy * .95, 0], [0, 1, 0]))); gl.uniformMatrix4fv(U.uModel, false, model);
+      gl.uniform3fv(U.uLdir, norm([-.5, .7, .55])); gl.uniform3fv(U.uLcol, [.62, .86, .78]); gl.uniform3fv(U.uAmb, [.4, .34, .52]);
+      if (t.fire) { const f = t.fire, c = Math.cos(a), s = Math.sin(a); gl.uniform3fv(U.uPpos, [c * f[0] + s * f[2], f[1], -s * f[0] + c * f[2]]); gl.uniform3fv(U.uPcol, [2.6 * flick, 1.25 * flick, .45 * flick]); }
+      gl.uniform1f(U.uFogN, t.dist * .8); gl.uniform1f(U.uFogF, t.dist * 2.6);
+      draw(t.buf); t.ctx.drawImage(glc, 0, 0, TW, TH, 0, 0, TW, TH);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+  }
+  requestAnimationFrame(frame);
+}
+try { start(); } catch (e) { const el = document.getElementById('err'); el.hidden = false; el.textContent = e.message; }
+</script>
+</body>
+</html>
