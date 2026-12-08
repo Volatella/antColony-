@@ -3,6 +3,7 @@ import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 import { namesake, idRoll } from './namesake.js';
 import { moot, courseOf } from './moot.js';
+import { fortBias } from './fort.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
 export const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
@@ -100,6 +101,7 @@ export function updatePolicy(g) {
     if (cap.traits.includes('brave')) p.dmg += 0.08;
     if (cap.traits.includes('coward')) p.dmg -= 0.06;
   }
+  p.soldierBias += fortBias(col); // Phase 69: a town often broken keeps more soldiers
   // Phase 67: the course the moot chose
   const K = courseOf(col);
   if (K === 'arms') p.soldierBias += 0.08;

@@ -8,6 +8,7 @@ import { beyondDaily, MILL_R, inLot } from './beyond.js';
 import { courseOf } from './moot.js';
 import { spoilDaily } from './spoil.js';
 import { siegeWatch } from './militia.js';
+import { fortDaily, fortWatch } from './fort.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -211,7 +212,7 @@ export class Planner {
     else if (ph === 56 && (g.tick + g.colony.id * 7) % 300 === 56) this.planDefenses();
     else if (ph === 46 && (g.tick + g.colony.id * 7) % 600 === 46) scanStains(g, g.colony);
     if (g.tick % DAY_TICKS === 30 + g.colony.id) this.daily();
-    if ((g.tick + g.colony.id) % 30 === 0) siegeWatch(g); // the townsfolk take up arms in a long siege
+    if ((g.tick + g.colony.id) % 30 === 0) { siegeWatch(g); fortWatch(g); } // a long siege calls the militia; the town notes where it was broken into
   }
 
   planWalls() {
@@ -677,6 +678,7 @@ export class Planner {
     const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
     col.threatMemory *= 0.93;
     spoilDaily(g);
+    fortDaily(g, this);
     dailySocial(g);
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown

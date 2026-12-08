@@ -1486,6 +1486,30 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   Vast 900x640. main.js passes `mapW`/`mapH` to `new Game` (game.js already took them); saves keep the world's own
   size. A Vast world starts in about 7 s in the browser. Horse bands scale with area already.
 
+## Phase 69: spoiling food, the siege militia, towns that learn from being broken
+
+- `spoil.js` `spoilDaily` (planner daily): a share of the food goes off each day (spring/autumn 1.5%, summer 2.5%,
+  winter 0.5%, x1.3 in wet weather). Food under a dry roof (100 for the hall + 150 per storehouse) spoils at a third
+  of that. `col.spoiled` (a running average); over 6 a day the planner wants up to 3 more storehouses. A warning
+  in the chronicle when 15+ goes bad in a day (at most every 8 days).
+- `militia.js` `siegeWatch` (planner, every 30 ticks): after a third of a day under attack (`col.alert === 2`) with
+  fewer soldiers than enemies at the walls, able adults (16-55, not sick or hurt; cowards only after a whole day)
+  become `c.militia` (fight as soldiers) until soldiers outnumber the enemy 1.5 to 1; released when the alarm ends
+  (colonist.js) with "Took up arms for our town" (+3). Seed 21: called four times by day 50 (7 to 55 people).
+- `fort.js`: `noteBreach` (game.js damageBuilding: an enemy destroys a wall section) and `fortWatch` (planner,
+  every 30 ticks: an enemy inside the walls counts a quarter of a breach) fill `col.breaches` (16 sides, fading
+  1.5% a day); the first enemy inside marks the raid `breached` and adds 1 to `col.beaten` (fading the same).
+  `fortDaily`: a side at 2+ gets its palisades rebuilt in stone and up to 3 more towers (every third wall tile of
+  that side in `ringPlan` becomes a tower, `t.fort`); `fortBias` adds up to +0.12 to the soldier ratio; a town of
+  40+ with `beaten >= 3` raises an inner wall (`col.inner`, radius 40% of the ring, 4-8) round the hall,
+  palisade or stone on free tiles and gates on the streets (`b.inner`, `b.ring = -1`). Seed 21: towers on broken
+  sides of two towns and an inner wall in Hearthmoor by day 60.
+- The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
+  storyteller's attack weights fall (to a third of the wild's strength by day 200; attack weights to 0.4 + 0.6 of
+  that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
+  time (up to 2.5x by day 160), a big town (60+, twice the other) near a smaller one sours faster still, and wars
+  last longer later on (10 to 18 days, 4 failed hosts). Measured with long runs, see below.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):

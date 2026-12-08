@@ -29,6 +29,7 @@ import { tourneyDaily } from './tourney.js';
 import { updateEclipse, inEclipse } from './eclipse.js';
 import { updateLocusts } from './locust.js';
 import { minstrelTick } from './minstrel.js';
+import { noteBreach } from './fort.js';
 import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
 import { noteLost } from './namesake.js';
@@ -347,6 +348,7 @@ export class Game {
         const att = this.colonies[raid.fromCol];
         if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
       }
+      if (b.def.wall && src && src.kind === 'enemy') noteBreach(this, this.colony, b, src); // Phase 69: the town remembers where
       this.removeBuilding(b, true);
     }
   }
