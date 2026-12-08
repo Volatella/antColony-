@@ -1826,6 +1826,30 @@ of its peak)); before, a husk of 5 drew a wanderer a day and never fell.
   days, 60% the baby takes their first name (`baby.namedFor`; " the Younger" if the full name would repeat); the
   chronicle says for whom, and both parents get +6 "X lives on in our child". A couple names only one child for any one person. Forced test (a much-loved friend killed, fertility on): 2 babies in different families took her name.
 
+## Phase 75: the Great Mortality
+
+The long runs grew realms of 1000-1500 souls with nothing that thins a great realm all at once. Now one can come.
+- When: from day 60, once the realm holds 500+ living souls, and at least 4 years (96 days) after the last one
+  ended. Daily chance 0.6% x (souls/500)^2, at most 6%. It starts in a great town (weighted by population squared).
+- How it travels (mortality.js): each day a town within 260 tiles of a stricken town may catch it (10% x
+  nearness; a town that has closed its gates to the stricken one (plague.js closedTo) only 30% of that). A sick
+  caravan from a stricken town marks where it arrives (col.mortalSeed, set in plague.js), which then catches it at
+  50%. A town it has left is spared for 3 years.
+- In a town: it burns for 16-26 days. Each day 2.5% x (1 + pop/300) x (1 + 2 x homeless share) of the healthy fall
+  sick. Who dies is fated by a hash of id and the mortality's seed (doomed()): base 22% + pop/2000 (to +12%), +25%
+  over 55, +15% under 4, -8% with medicine, -10% in an infirmary bed. The doomed do not mend at all (an infirmary bed lowers the odds, but infirmary care
+  alone cured them in a day when they mended at all) and lose hp 4x as
+  fast; the rest are sick a little longer (colonist.js). Those who come through it have c.pestDay and cannot catch
+  it again. Dread +2 a day; a -8 thought; a deed for the town if it lost 15%+; a +6 thought for all when it ends.
+- After: the empty beds let births (social.js, limited by room) refill the towns: the realm falls and rises.
+- Measured on the day-101 late save (750 souls, forced on): it began on day 104 in Silver End and reached 16 towns
+  in 16 days. About 200 died of it in all (Hearthmoor 79 of 328, Silver End 32 of 104, small towns 0-37%), and the
+  realm was growing back within two weeks of the last town clearing (414 -> 524 alive by day 146). The same save
+  without it fell from 907 to 547 over the same days anyway, from war, so the mortality is one blow among several.
+- Before day 60 it makes no RNG calls, so the day-50 A/B is identical to main (checked: 8 seeds, byte-identical).
+- New colonist field: pestDay (appended to COLONIST_KEYS). State: g.mortality, g.lastMortality, col.mortal,
+  col.mortalDone, col.mortalSeed.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):

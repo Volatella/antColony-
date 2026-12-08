@@ -33,6 +33,7 @@ export function caravanArrives(g, v, from, to) {
   }
   if (v.sick) {
     const n = infect(g, to, g.rng.int(1, 2), to.cx, to.cy);
+    if (from.mortal && !to.mortal) to.mortalSeed = from.id; // Phase 75: mortality.js picks it up
     if (n) g.say(`The caravan from ${from.name} brought more than goods to ${to.name}: ${n} fall${n === 1 ? 's' : ''} sick within the week.`, 'bad', { x: to.cx, y: to.cy });
   }
   return false;
