@@ -14,6 +14,7 @@ import { curseNearest } from './skin.js';
 import { oldClanComes } from './captive.js';
 import { mountRaiders } from './horse.js';
 import { inEclipse } from './eclipse.js';
+import { eventMul } from './repute.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -571,7 +572,7 @@ export class Director {
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (isShell(g.colony, pop) ? 0 : pop < 12 ? 16 : (g.colony.decline || 0) > 0.4 ? 1.5 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
-    for (const row of table) row[1] *= eraEvent(g, row[0]);
+    for (const row of table) row[1] *= eraEvent(g, row[0]) * eventMul(g.colony, row[0]);
     const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)
     for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors', 'envoy'].includes(row[0])) row[1] *= wild;
     const total = table.reduce((s, r) => s + r[1], 0);
