@@ -435,7 +435,7 @@ function landDaily(g) {
     if (!col || col.alive || col.resettled !== undefined || col.abandoned) continue;
     if (b.crop) { g.removeBuilding(b, false); continue; }
     // a dead town goes fast: wind, fire, scavengers and roots. Unreclaimed for a fortnight or so, nothing is left
-    b.hp -= b.maxHp * (b.def.wall || b.type === 'keep' || b.type === 'longhall' || b.type === 'monument' ? 0.07 : 0.11);
+    b.hp -= b.maxHp * (b.type === 'minster' ? 0.025 : b.def.wall || b.type === 'keep' || b.type === 'longhall' || b.type === 'monument' ? 0.07 : 0.11);
     if (b.hp > 0) continue;
     for (let y = b.y; y < b.y + b.def.h; y++) for (let x = b.x; x < b.x + b.def.w; x++) {
       const i = w.idx(x, y);

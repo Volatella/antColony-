@@ -54,6 +54,7 @@ export const BUILDINGS = {
   inn:       { name: 'Inn', w: 2, h: 2, hp: 380, cost: { wood: 40, stone: 10 }, work: 150, blocks: true, eblock: true, beds: 4, inside: true, flammable: 0.7 },
   outpost:   { name: 'Outpost', w: 1, h: 1, hp: 380, cost: { wood: 16, stone: 12 }, work: 100, blocks: true, eblock: true, armed: { range: 8, dmg: 6, cd: 32 }, flammable: 0.4 },
   crypt:     { name: 'Crypt', w: 2, h: 2, hp: 1200, cost: { stone: 50, wood: 10 }, work: 200, blocks: true, eblock: true, inside: true },
+  minster:   { name: 'Minster', w: 4, h: 6, hp: 3200, cost: { stone: 70, wood: 25 }, work: 420, stages: 5, blocks: true, eblock: true, inside: true, flammable: 0.15 },
   chapel:    { name: 'Chapel', w: 2, h: 2, hp: 520, cost: { stone: 40, wood: 20 }, work: 180, blocks: true, eblock: true, inside: true },
   orchard:   { name: 'Orchard', w: 3, h: 3, hp: 280, cost: { wood: 20 }, work: 70, blocks: true, eblock: false, flammable: 0.18 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },

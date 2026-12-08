@@ -10,6 +10,7 @@ import { courseOf } from './moot.js';
 import { spoilDaily } from './spoil.js';
 import { siegeWatch } from './militia.js';
 import { fortDaily, fortWatch } from './fort.js';
+import { wantsMinster, minsterBegun } from './minster.js';
 import { declineDaily } from './decline.js';
 import { migrantMul } from './repute.js';
 import { spared } from './tree.js';
@@ -323,7 +324,7 @@ export class Planner {
       if (homely) sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
       else if (type === 'storehouse') sc += storeScore(g, col, mx, my, stores) + rel * 1.5;
       else if (type === 'manor') sc += Math.abs(rel - 0.35) * 5; // the manor stands near the heart of the town, a little apart
-      else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep' || type === 'longhall') sc += rel * 6;
+      else if (type === 'market' || type === 'library' || type === 'monument' || type === 'minster' || type === 'keep' || type === 'longhall') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
       else if (type === 'well' && want) sc += rel * 0.5 + Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.12; // dug where the houses burned
@@ -430,6 +431,8 @@ export class Planner {
     if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
     // great deeds are carved in stone once the town can spare it
     if (col.deeds && col.deeds.length && pop >= 32 && col.res.stone >= (K === 'stone' ? 220 : 320) && (col.ringComplete || 0) > 0.95 && !pending('monument') && count('monument') < Math.floor(pop / 30) && col.alert === 0 && col.res.food > pop * 4) wants.push(['monument', 0.5]);
+    // a great, rich and quiet town raises a minster (minster.js)
+    if (wantsMinster(g, col, pop, all)) wants.push(['minster', 0.6]);
     if (beds < pop + 3 && pending('house') && all.filter(b => b.def.home && !b.built).length < 1 + Math.floor(pop / 25)) wants.push([homeKind(), 1.4]);
     const maxR = this.maxRing();
     if (pop > col.ringR * col.ringR * 0.3 && col.ringR + 6 <= maxR) this.expand();
@@ -441,6 +444,7 @@ export class Planner {
       const b = this.placeInner(type);
       if (b && type === 'manor') g.say(`House ${col.house} begins a manor of stone in ${col.name}, fit for the stewards of a great town.`, 'build', { x: b.x, y: b.y });
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
+      if (b && type === 'minster') minsterBegun(g, col, b);
       if (b) { b.prioBoost = boost; continue; }
       if (col.ringR + 6 <= maxR) this.expand();
       // no room inside and the walls can't grow yet: homes spill out along the roads beyond the gates
