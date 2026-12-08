@@ -1488,6 +1488,19 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 
 ## Known gaps / ideas backlog
 
+- USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
+  1. Defense learning: towns remember where their walls were broken and how often attacks succeed; more successful
+     attacks mean more defence: strengthen the weak sections (stone, extra towers at breach points) and, in towns
+     broken repeatedly, inner defences (an inner wall or barricades round the keep).
+  2. Cultures that prioritise different things: each town has a culture (daughters inherit it, drifting a little)
+     that weights moot courses, what it builds, how many soldiers it keeps, faith, trade.
+  3. Adventurers more obvious and present (a distinct look, names over them, chronicle), and they go into and
+     clear dungeons/lairs.
+  4. (in progress at the time of writing, see the phases below) food spoilage, siege militia, and the rebalance:
+     raiders ebb over time while rival towns become the main danger, so a map is rarely wiped out and one last
+     kingdom is left to resettle it. Measure with long runs (tools: scratchpad long.mjs; raid vs war kills by third
+     of the run, wipe-outs, towns alive over time).
+
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
   vs 0.03 at 450). After the flow and storehouse fixes the cost is spread over per-colonist work (needs, task
   running, job search). Candidate: idle colonists far from the camera thinking less often.

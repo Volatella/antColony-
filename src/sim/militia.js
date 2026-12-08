@@ -1,0 +1,39 @@
+import { DAY_TICKS } from './defs.js';
+
+// Siege militia. Civilians hide while the walls hold; but when a town has been under attack for a third of a day
+// and its soldiers are fewer than the enemies at its walls, the townsfolk stop hiding: able adults (16-55, not
+// sick or badly hurt; cowards only after a whole day of it) take up tools and spears and fight as militia
+// (colonist.js treats c.militia as a soldier). When the alarm ends they go back to their work, and those who
+// fought remember it. Nothing is rolled. State: col.siege (ticks under attack), col.militiaCalled.
+
+export function siegeWatch(g) {
+  const col = g.colony;
+  if (col.alert < 2) {
+    if (col.militiaCalled) {
+      col.militiaCalled = false;
+      for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && c.foughtSiege === g.day) g.addThought(c, 'Took up arms for our town', 3, DAY_TICKS * 2);
+    }
+    col.siege = Math.max(0, (col.siege || 0) - 60);
+    return;
+  }
+  col.siege = (col.siege || 0) + 30;
+  if (col.siege < DAY_TICKS / 3) return;
+  let foes = 0;
+  for (const e of g.enemies) if (!e.dead && !e.fleeing && e.raid && g.raids.get(e.raid)?.col === col.id) foes++;
+  const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
+  const soldiers = ppl.filter(c => c.role === 'soldier' || c.militia).length;
+  if (soldiers >= foes) return;
+  const late = col.siege >= DAY_TICKS;
+  let n = 0;
+  for (const c of ppl) {
+    if (c.role === 'soldier' || c.militia || c.age < 16 || c.age > 55 || c.sick > 0.2 || c.hp < c.maxHp * 0.6 || c.delving) continue;
+    if (c.traits.includes('coward') && !late) continue;
+    if (c.task && /quest|escape|lost|exile/.test(c.task.type)) continue;
+    c.militia = true; c.foughtSiege = g.day; n++;
+    if (soldiers + n >= foes * 1.5) break;
+  }
+  if (n && !col.militiaCalled) {
+    col.militiaCalled = true;
+    g.say(`The attack on ${col.name} has gone on too long to hide from. ${n} of its townsfolk take up axes, pitchforks and spears and go to the walls as militia.`, 'warn', { x: col.cx, y: col.cy });
+  }
+}

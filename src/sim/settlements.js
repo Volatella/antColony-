@@ -480,7 +480,11 @@ function diplomacy(g, cols) {
     const a = cols[i], b = cols[j];
     const kin = a.lord === b.id || b.lord === a.id, sib = a.lord >= 0 && a.lord === b.lord;
     const d = Math.hypot(a.cx - b.cx, a.cy - b.cy);
-    let drift = kin ? 0.5 : sib ? (d < 95 ? -0.7 : 0) : (d < 95 ? -1.4 : -0.5);
+    // rivalry grows as the land fills: from day 40 strangers sour faster, and a big town eyes a smaller neighbour's land
+    const age = Math.max(0, Math.min(1.5, (g.day - 40) / 80));
+    const big = Math.max(alivePeople(g, a).length, alivePeople(g, b).length), small = Math.max(1, Math.min(alivePeople(g, a).length, alivePeople(g, b).length));
+    const hunger = !kin && !sib && d < 130 && big > small * 2 && big >= 60 ? 0.6 * age : 0;
+    let drift = kin ? 0.5 : sib ? (d < 95 ? -0.7 * (1 + age * 0.5) : 0) : (d < 95 ? -1.4 * (1 + age) : -0.5 * (1 + age)) - hunger;
     const r = relation(g, a, b);
     if (r < 0 && !warBetween(g, a, b)) drift += 0.4; // old wounds slowly heal
     drift += eraAdd(g, 'rel');
@@ -495,7 +499,8 @@ function diplomacy(g, cols) {
   for (const war of R.wars.slice()) {
     const a = g.colonies[war.a], b = g.colonies[war.b];
     if (!a.alive || !b.alive) { endWar(g, war, null); continue; }
-    if (g.day - war.since > 10 || war.fails >= 3) { endWar(g, war, `Exhausted, ${a.name} and ${b.name} make peace.`); continue; }
+    const long = 10 + Math.round(8 * Math.max(0, Math.min(1, (g.day - 40) / 80))); // later wars are fought to the end
+    if (g.day - war.since > long || war.fails >= (long > 14 ? 4 : 3)) { endWar(g, war, `Exhausted, ${a.name} and ${b.name} make peace.`); continue; }
     if (g.raids.size && [...g.raids.values()].some(r => r.levy && !r.done && r.war === war.id)) continue;
     if (g.day < (war.nextHost || 0)) continue;
     const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];

@@ -277,7 +277,18 @@ export class Director {
     let towers = 0, walls = 0; for (const b of g.owned()) if (b.built) { if (b.def.garrison) towers++; else if (b.def.wall) walls++; }
     return alive.filter(c => c.role === 'soldier').length * 14 + alive.length * 4 + towers * 12 + walls * 0.6 + g.day * 3;
   }
-  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul') * this.realmMul()); }
+  raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul') * this.realmMul() * this.wild()); }
+  // The wild ebbs. In the first years the clans and beasts are the great danger; as the land fills with towns and
+  // roads they are pushed back and thinned (from day 40, down to a third by day 200), and the danger that grows
+  // instead is the towns themselves (settlements.js rivalry). The last towns standing are mostly let be, so a
+  // realm is seldom wiped out: one kingdom is left to fill the land again.
+  wild() {
+    const g = this.g, d = g.day, live = g.liveColonies().length;
+    let m = d < 40 ? 1 : Math.max(0.35, 1 - (d - 40) / 160);
+    if (live <= 2 && d >= 30) m *= 0.7;
+    if (live <= 1 && d >= 30) m *= 0.7;
+    return m;
+  }
   // Phase 15: a growing realm draws ever greater hosts, whichever town they fall on: the clans fear and covet it
   realmMul() {
     const g = this.g; let all = 0;
@@ -559,6 +570,8 @@ export class Director {
       ['migrants', (pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     for (const row of table) row[1] *= eraEvent(g, row[0]);
+    const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)
+    for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors'].includes(row[0])) row[1] *= 0.4 + 0.6 * wild;
     const total = table.reduce((s, r) => s + r[1], 0);
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }

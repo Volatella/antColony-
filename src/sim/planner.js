@@ -6,6 +6,8 @@ import { storeScore, growDaily, homeWant, scanStains, hamletHome } from './growt
 import { isFishingSpot } from './wild.js';
 import { beyondDaily, MILL_R, inLot } from './beyond.js';
 import { courseOf } from './moot.js';
+import { spoilDaily } from './spoil.js';
+import { siegeWatch } from './militia.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -209,6 +211,7 @@ export class Planner {
     else if (ph === 56 && (g.tick + g.colony.id * 7) % 300 === 56) this.planDefenses();
     else if (ph === 46 && (g.tick + g.colony.id * 7) % 600 === 46) scanStains(g, g.colony);
     if (g.tick % DAY_TICKS === 30 + g.colony.id) this.daily();
+    if ((g.tick + g.colony.id) % 30 === 0) siegeWatch(g); // the townsfolk take up arms in a long siege
   }
 
   planWalls() {
@@ -402,7 +405,7 @@ export class Planner {
     const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : 'house';
     if (beds < pop + (K === 'grow' ? 7 : 3) && !pending('house')) wants.push([homeKind(), 1.6]);
     if (pop >= 60 && col.house && count('manor') < 1 && !pending('manor') && col.res.stone >= 200 && col.alert === 0) wants.push(['manor', 0.7]);
-    if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
+    if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) + ((col.spoiled || 0) > 6 ? Math.min(3, 1 + Math.floor(col.res.food / 800)) : 0) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
     if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
@@ -673,6 +676,7 @@ export class Planner {
     let beds = 0; for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) beds += b.def.beds;
     const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
     col.threatMemory *= 0.93;
+    spoilDaily(g);
     dailySocial(g);
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
