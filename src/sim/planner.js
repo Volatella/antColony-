@@ -48,6 +48,8 @@ function rowMates(g, w, x, y, def) {
   return n;
 }
 
+const GREAT_ON_RING = new Set(['keep', 'castle', 'minster', 'monument', 'longhall', 'market']);
+
 export class Planner {
   constructor(g) {
     this.g = g;
@@ -268,8 +270,9 @@ export class Planner {
           }
           continue;
         }
-        if (b.crop) { g.removeBuilding(b); }
-        else continue;
+        if (b.crop || !b.def.blocks) { g.removeBuilding(b); } // Phase 97: an orchard, a garden or a yard on the line is cleared, not left as a hole in the wall
+        else if (GREAT_ON_RING.has(b.type)) continue; // a keep, a castle, a minster stands in the wall as part of it
+        else { if (!b.decon) b.decon = true; missing++; continue; } // a hut on the line comes down for the wall
       }
       if (ter === T.ROAD) w.setTerrain(i, T.DIRT); // the wall runs across an old road
       if (!w.buildable(t.x, t.y)) continue;
