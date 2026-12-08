@@ -442,6 +442,8 @@ export class UI {
     const p = byId(s.partner); if (p) rows.push(['Partner', nm(p) + (s.married ? ' (married)' : '')]);
     const par = s.parents.map(byId).filter(Boolean); if (par.length) rows.push(['Parents', par.map(nm).join(', ')]);
     if (s.foster) { const f = byId(s.foster); if (f) rows.push(['Raised by', nm(f)]); }
+    if (s.namedFor) rows.push(['Named for', `${esc(s.namedFor.rel)}, ${esc(s.namedFor.name)}`]);
+    if (s.twin) { const t = byId(s.twin); rows.push(['Twin', t ? esc(t.name) + (t.dead ? ' (dead)' : '') : 'lost']); }
     if (s.schoolDays) rows.push(['School', `${s.schoolDays} days at ${esc(((g.colonistById(s.taughtBy) || {}).name || 'the').split(' ')[0])}'s school${s.schoolDone ? '' : ' (still a pupil)'}`]);
     if (s.tourneys) rows.push(['Tourneys', `champion ${s.tourneys} time${s.tourneys > 1 ? 's' : ''}`]);
     if (s.wasRaider) rows.push(['Once', `a raider of ${esc(s.wasRaider)}, taken captive and sworn to the town${s.provedLoyal ? '; stood on the wall against their own' : ''}`]);

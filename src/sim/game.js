@@ -29,6 +29,7 @@ import { tourneyDaily } from './tourney.js';
 import { updateEclipse, inEclipse } from './eclipse.js';
 import { updateLocusts } from './locust.js';
 import { schoolDaily } from './school.js';
+import { noteLost } from './namesake.js';
 import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
@@ -438,6 +439,7 @@ export class Game {
       houseDeath(this, u);
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       famousDeath(this, u, how);
+      noteLost(this, u, how); // Phase 64: a name to give a child later
       this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;

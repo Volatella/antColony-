@@ -1,6 +1,7 @@
 import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
+import { namesake, idRoll } from './namesake.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
 export const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
@@ -172,7 +173,13 @@ export function dailySocial(g) {
       const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
       baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
       g.stats.born++; room--;
-      g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}.`, 'good', { x: c.x, y: c.y });
+      const why = namesake(g, col, baby, c, p); // Phase 64
+      if (room > 0 && idRoll(baby.id, 2) < 0.03) { // twins (a roll of their own: the game's dice are not moved)
+        const two = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
+        two.home = c.home; g.unstick(two); g.stats.born++; room--;
+        baby.twin = two.id; two.twin = baby.id; baby.rel[two.id] = 60; two.rel[baby.id] = 60;
+        g.say(`Twins, ${baby.name.split(' ')[0]} and ${two.name.split(' ')[0]}, are born to ${c.name} and ${p.name}${why}.`, 'good', { x: c.x, y: c.y });
+      } else g.say(`A child, ${baby.name.split(' ')[0]}, is born to ${c.name} and ${p.name}${why}.`, 'good', { x: c.x, y: c.y });
       g.addThought(c, 'A new child!', 14, DAY_TICKS * 3); g.addThought(p, 'A new child!', 14, DAY_TICKS * 3);
     }
   }

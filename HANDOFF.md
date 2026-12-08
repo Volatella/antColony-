@@ -1375,6 +1375,24 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Seed 21 to day 70: three schools, five teachers in turn, 42 taught, about 11 school days each. A/B at day 50
   over 32 seeds: alive 217.5 vs 208.4 (no harm).
 
+## Phase 64: twins and namesakes
+
+- `namesake.js`: `noteLost` (game.js `killUnit`, every colonist death) keeps `g.lost` [{ id, first, sex, parents,
+  col, why, how, day, age }] (the last 400; `why` is Champion/steward/captain/fighter or null). At a birth
+  (social.js) `namesake` has a 40% chance, when someone fits, of naming the child for the most recent loss of the
+  child's sex, in this order: a brother or sister who died, a grandparent, an aunt or uncle, then the town's
+  remembered dead of the last 30 days; never a name a living child of the same mother has, and each lost soul
+  is a namesake twice at most (`d.used`). Sets `c.namedFor` { name, rel }; the birth notice says who.
+- Twins: a 3% chance per birth when there is a bed for both; `c.twin`, and they start with 60 regard for each
+  other (so they grieve each other as friends do). The notice reads "Twins, A and B, are born to ...".
+- Inspector rows "Named for" and "Twin".
+- Both roll their own dice (`idRoll(baby.id, salt)`, a hash), not `g.rng`: with namesakes alone the game runs
+  exactly as without them (seeds 15-20 identical). A/B at day 50 over 32 seeds: alive 213.8 vs 217.5.
+- Lesson: the first version used `g.rng` at every birth, and three batches (48 seeds) came out 26-35 alive worse
+  for a change that does nothing to the game. One extra roll on a frequent path moves every later roll, and these
+  runs are heavy-tailed enough that the divergence alone shifted the mean. For flavour that should not change the
+  game, roll from a hash of an id instead of `g.rng`.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
