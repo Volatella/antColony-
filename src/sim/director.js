@@ -571,7 +571,7 @@ export class Director {
     ];
     for (const row of table) row[1] *= eraEvent(g, row[0]);
     const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)
-    for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors'].includes(row[0])) row[1] *= 0.4 + 0.6 * wild;
+    for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors'].includes(row[0])) row[1] *= wild;
     const total = table.reduce((s, r) => s + r[1], 0);
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }

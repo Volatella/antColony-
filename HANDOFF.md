@@ -1541,10 +1541,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   (now `P.weighed`). Still never fading, left as earned: tech, chapels and other buildings kept in repair,
   hamlets, named streets, cult pacts (until their lair is cleared, which the companies now do).
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
-  storyteller's attack weights fall (to a quarter of the wild's strength by day 115; attack weights to 0.4 + 0.6 of
-  that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
+  storyteller's attack weights fall (to a quarter of the wild's strength by day 115, and attack weights with
+  it), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
   time (up to 2.5x by day 160), a big town (60+, twice the other) near a smaller one sours faster still, and wars
-  last longer later on (10 to 18 days, 4 failed hosts).
+  last longer later on (10 to 18 days, 4 failed hosts). A daughter's loyalty erodes up to 0.9 a day faster late
+  on, so the realm breaks into free towns that become each other's rivals.
 - A/B for Phases 69-72 together (32 seeds, day 50): 165.0 alive vs 173.1 for 69 alone (spoil, militia, ebb) and
   192.6 on main; lairs cleared 4.1 vs 2.0. Found on the way: decline counted settlers who left as dying (fixed),
   and fortification plus the shield ways kept too many soldiers (fortBias cap 0.12 -> 0.05; ways lean 1.6 -> 1.0).
