@@ -1,4 +1,4 @@
-import { Game } from './game.js';
+import { Game, COLONIST_KEYS } from './game.js';
 import { World } from './world.js';
 import { Pathfinder } from './path.js';
 import { Planner } from './planner.js';
@@ -18,7 +18,7 @@ export const SAVE_VERSION = 2; // 2: many settlements (v1 saves are migrated on 
 
 const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
 const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
-const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow', '_stC', '_uUsed', '_eUsed', '_hashOk'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
+const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow', '_stC', '_uUsed', '_eUsed', '_hashOk', '_bc', '_bcT', '_ciArr', '_ciLen', '_eiArr', '_eiLen', '_ciLast', '_eiLast'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
 
 let statics = null;
 function staticTable() {
@@ -68,7 +68,8 @@ export function serialize(game) {
       const cname = proto && proto !== Object.prototype ? proto.constructor.name : null;
       if (cname && !CLASSES[cname]) throw new Error('save: unregistered class ' + cname);
       const skip = SKIP[cname] || [], d = {};
-      for (const k of Object.keys(v)) if (!skip.includes(k)) d[k] = enc(v[k]);
+      const person = v.kind === 'colonist' && 'traits' in v;
+      for (const k of Object.keys(v)) if (!skip.includes(k) && !(person && v[k] === undefined)) d[k] = enc(v[k]); // a colonist's unset fields are put back on load
       out = cname ? { t: 'C', c: cname, d } : { t: 'O', d };
     }
     objs[id] = out;
@@ -106,6 +107,10 @@ export function deserialize(data) {
     if (o.t === 'A') for (const e of o.d) x.push(dec(e));
     else if (o.t === 'M') for (const [k, e] of o.d) x.set(dec(k), dec(e));
     else if (o.t === 'S') for (const e of o.d) x.add(dec(e));
+    else if (o.t === 'O' && o.d.kind === 'colonist' && 'traits' in o.d) { // one shape for every colonist (game.js COLONIST_KEYS)
+      for (const k of COLONIST_KEYS) x[k] = k in o.d ? dec(o.d[k]) : undefined;
+      for (const k in o.d) if (!(k in x)) x[k] = dec(o.d[k]);
+    }
     else if (o.t === 'C' || o.t === 'O') for (const k in o.d) {
       if (data.v === 1 && o.t === 'C' && o.c === 'Game' && k === 'planner') { x.__planner = dec(o.d[k]); continue; } // now a getter
       x[k] = dec(o.d[k]);

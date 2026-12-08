@@ -1,3 +1,4 @@
+import { isShell } from './decline.js';
 import { T, POWERS, ENEMIES, BUILDINGS, DAY_TICKS, RAIDER_CLANS } from './defs.js';
 import { festival, discord, surname } from './social.js';
 import { completeResearch, pickResearch } from './research.js';
@@ -516,6 +517,7 @@ export class Director {
   }
 
   migrants(t, n, auto, pre = '') {
+    if (auto && isShell(this.g.colony, this.g.popOf(this.g.colony))) return false; // nobody walks into the shell of a great town
     const g = this.g;
     const sp = this.walkIn(this.edgeSpawn(t && t.x !== undefined ? t : null));
     if (!sp) return false;
@@ -567,7 +569,7 @@ export class Director {
       ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
-      ['migrants', (pop < 12 ? 16 : (g.colony.decline || 0) > 0.4 ? 1.5 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
+      ['migrants', (isShell(g.colony, pop) ? 0 : pop < 12 ? 16 : (g.colony.decline || 0) > 0.4 ? 1.5 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     for (const row of table) row[1] *= eraEvent(g, row[0]);
     const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)

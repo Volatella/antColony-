@@ -375,7 +375,7 @@ function ambushed(g, v) {
     else { c.dead = true; g.stats.died++; g.stats.memorial.push({ col: from.name, name: c.name, kills: c.kills || 0, day: g.day, how: 'slain on the road', age: Math.floor(c.age || 0), role: c.role }); }
   }
   const home = g.nearestColony(v.x, v.y, c => c.keepWasBuilt) || from;
-  for (const c of survivors) { c.col = home.id; delete c.lentFrom; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
+  for (const c of survivors) { c.col = home.id; c.lentFrom = undefined; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
   g.addFx('debris', v.x, v.y, 40, { size: 2 });
   g.fire.ignite(Math.round(v.x), Math.round(v.y), 100);
   if (v.kind === 'settlers') { to.abandoned = true; if (to.ruinOf !== undefined) g.colonies[to.ruinOf].resettled = undefined; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }

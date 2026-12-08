@@ -244,7 +244,7 @@ ARRIVALS.relief = (g, v, from, to) => {
     c.col = to.alive ? to.id : from.id;
     c.x = (k ? k.x + 1 : to.cx) + g.rng.range(-2, 2); c.y = (k ? k.y + 3 : to.cy) + g.rng.range(0, 2);
     g.colonists.push(c); g.unstick(c);
-    if (!to.alive) delete c.lentFrom;
+    if (!to.alive) c.lentFrom = undefined;
   }
   if (!to.alive) return;
   addRelation(g, from, to, 14);
@@ -259,9 +259,9 @@ function sendHome(g, col) {
   const groups = new Map();
   for (const c of lent) { const h = g.colonies[c.lentFrom]; if (!groups.has(h)) groups.set(h, []); groups.get(h).push(c); }
   for (const [home, men] of groups) {
-    if (!home || !home.alive) { for (const c of men) delete c.lentFrom; continue; } // nothing to return to: they stay
+    if (!home || !home.alive) { for (const c of men) c.lentFrom = undefined; continue; } // nothing to return to: they stay
     const v = makeCaravan(g, 'return', col, home, gateToward(g, col, { x: home.cx, y: home.cy }), {});
-    if (!v) { for (const c of men) { c.col = home.id; delete c.lentFrom; } continue; }
+    if (!v) { for (const c of men) { c.col = home.id; c.lentFrom = undefined; } continue; }
     v.speed = 2.2; v.hp = v.maxHp = 80 + men.length * 30; v.color = home.color;
     for (const c of men) board(g, c, v);
     g.say(`The riders of ${home.name} take their leave of ${col.name}, ${men.length} strong.`, 'info', { x: col.cx, y: col.cy });
@@ -272,7 +272,7 @@ ARRIVALS.return = (g, v, from, to) => {
   if (!to.alive) to = g.nearestColony(v.x, v.y) || from;
   const k = to.keepId ? g.buildings.get(to.keepId) : null;
   for (const c of v.riders) {
-    delete c.lentFrom; c.col = to.id;
+    c.lentFrom = undefined; c.col = to.id;
     c.x = (k ? k.x + 1 : to.cx) + g.rng.range(-2, 2); c.y = (k ? k.y + 3 : to.cy) + g.rng.range(0, 2);
     g.colonists.push(c); g.unstick(c);
     g.addThought(c, 'Home from the wars', 6, DAY_TICKS * 2);
