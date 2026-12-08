@@ -171,7 +171,7 @@ export function updateDread(g) {
       const home0 = col.alive ? col : null;
       if (home0 && (home0.risenNight || 0) >= risenCap(g, home0) && home0.risenOn === g.day) continue; // the dead rise a few at a time (more where many lie unburied)
       let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
-      let p = 0.0012 * (b.foe ? 0.6 : 1) * (b.bitten ? 4 : 1) * (b.risen ? 3 : 1) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      let p = 0.0012 * (b.foe ? 0.2 : 1) * (b.bitten ? 4 : 1) * (b.risen ? 3 : 1) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120);
       if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0)) {
@@ -189,7 +189,7 @@ export function updateDread(g) {
 // the defenders fell). A heap is far worse than a body: it rots, it draws the carrion beasts, and the dead in it
 // get up together.
 export function piles(g, minN = 3) {
-  const bodies = (g.bodies || []).filter(b => !b.carried && g.tick - b.tick > DAY_TICKS * 0.3), used = new Set(), out = [];
+  const bodies = (g.bodies || []).filter(b => !b.carried && !b.foe && g.tick - b.tick > DAY_TICKS * 0.3), used = new Set(), out = [];
   for (const b of bodies) {
     if (used.has(b)) continue;
     const near = bodies.filter(o => !used.has(o) && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4);
@@ -381,7 +381,10 @@ function crypts(g) {
 function dawn(g) {
   gravesAge(g);
   crypts(g);
-  const bodies = g.bodies || [];
+  // Phase 92: the enemy dead strew a battlefield for a few days and then are gone (crows, foxes, the earth); the town
+  // does not mourn them, and they are not the stuff of heaps and terror the town's own unburied are
+  if (g.bodies) for (const b of g.bodies.slice()) if (b.foe && !b.carried && g.tick - b.tick > DAY_TICKS * 3) removeBody(g, b);
+  const bodies = (g.bodies || []).filter(b => !b.foe);
   for (const col of g.colonies) {
     if (!col.alive) continue;
     const lying = bodies.filter(b => !b.carried && rIn(col, b.x, b.y) < col.ringR + 30).length;

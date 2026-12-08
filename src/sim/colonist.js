@@ -495,7 +495,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider((b.foe ? 0.7 : 1.1) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 0.4 : 1.1) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)

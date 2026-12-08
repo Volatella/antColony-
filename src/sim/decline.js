@@ -83,28 +83,41 @@ function remnant(g, col, ppl, pop) {
   return true;
 }
 
-// Phase 93: everything wears, and people keep it up. Each day every standing building of a living town weathers (wood
-// 2.5% of its strength, stone 1.2%, the keep, a castle, a minster or a monument 0.4%; half again in winter). Every
-// soul of 14 or more gives 45 points of quick upkeep a day (a patched roof, a reset stone), spent on the most worn
-// first, at most 10% of a building's strength a day; what was hit in a fight in the last day is left to the repair
-// gangs. A thriving town keeps everything sound. A shrunken one cannot: its works wear down past 80% and the
-// repair gangs are called (colonist.js), and what nobody gets to at all falls in, outermost first.
-const SLOW = new Set(['keep', 'castle', 'minster', 'monument']);
+// Phase 93 (reworked): what nobody uses falls into ruin and clears the ground. A building in use is kept up without
+// thought. One that nobody walks up to (no footfall on any tile round it, w.foot, which fades 7% a day) for 3 days
+// goes derelict: nobody mends it (colonist.js skips derelict repairs), it loses 6% of its strength a day and at 10% it
+// comes down, freeing its ground (and the game of it). Walked to again, it is taken back into use. Not counted: walls,
+// gates, towers and other defences, garrisoned or armed works, the keep, a castle, a minster or a monument, homes
+// (an empty home falls in by growth.js), fields and traps. A town with nobody left in it lets everything go.
+const SLOW = new Set(['keep', 'castle', 'minster', 'monument', 'longhall']);
+function trodden(w, b) {
+  const f = w.foot; if (!f) return true;
+  for (let yy = b.y - 1; yy <= b.y + b.def.h; yy++) for (let xx = b.x - 1; xx <= b.x + b.def.w; xx++) {
+    if ((xx >= b.x && xx < b.x + b.def.w && yy >= b.y && yy < b.y + b.def.h) || !w.inb(xx, yy)) continue;
+    if (f[w.idx(xx, yy)] >= 3) return true;
+  }
+  return false;
+}
+// in use without footfall: a fold with its flock, a mill with fields round it, a chapel (its comfort is felt at home)
+function serves(g, b, fields) {
+  if (b.type === 'chapel') return true;
+  if (b.type === 'fold') return (g.flocks || []).some(f => f.fold === b.id && f.n > 0);
+  if (b.type === 'mill') return fields.some(f => Math.abs(f.x - b.x) < 9 && Math.abs(f.y - b.y) < 9);
+  return false;
+}
 function upkeep(g, col) {
-  let hands = 0; for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && c.age >= 14) hands++;
-  let cap = hands * 45;
-  const winter = g.seasonIdx === 3 ? 1.5 : 1, list = [];
+  const w = g.world;
+  let hands = 0; for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && c.age >= 14) { hands = 1; break; }
+  let fell = 0, what = null, fields = null;
   for (const b of g.owned()) {
-    if (!b.built || b.crop || b.def.trap || b.forsaken || b.derelict || b.decon) continue;
-    b.hp -= b.maxHp * (SLOW.has(b.type) ? 0.004 : (b.def.flammable || 0) >= 0.5 ? 0.025 : 0.012) * winter;
-    if (g.tick - (b.lastHit || -1e9) < DAY_TICKS) continue;
-    list.push(b);
+    if (!b.built || b.crop || b.def.trap || b.forsaken || b.decon || b.def.home) continue;
+    if (hands && (b.def.wall || b.def.garrison || b.def.armed || SLOW.has(b.type))) continue;
+    if (hands && (trodden(w, b) || serves(g, b, fields || (fields = g.owned().filter(f => f.crop))) || g.tick - (b.builtAt ?? -1e9) < DAY_TICKS * 3)) { if (b.idle) { b.idle = 0; b.derelict = false; } continue; }
+    b.idle = (b.idle || 0) + 1;
+    if (b.idle < 3) continue;
+    b.derelict = true;
+    b.hp -= b.maxHp * 0.06;
+    if (b.hp < b.maxHp * 0.1 && !SLOW.has(b.type)) { what = b; fell++; g.removeBuilding(b, false); }
   }
-  list.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id - b.id);
-  let fell = 0, what = null;
-  for (const b of list) {
-    if (cap > 0 && b.hp < b.maxHp) { const r = Math.min(b.maxHp - b.hp, b.maxHp * 0.1, cap); b.hp += r; cap -= r; }
-    if (b.hp < b.maxHp * 0.1 && !SLOW.has(b.type) && b.type !== 'longhall') { what = b; fell++; g.removeBuilding(b, false); }
-  }
-  if (fell) g.say(`${fell === 1 ? `A ${what.def.name.toLowerCase()}` : `${fell} buildings`} in ${col.name} ${fell === 1 ? 'has' : 'have'} fallen in for want of upkeep. There are not hands enough to keep it all standing.`, 'warn', { x: what.x, y: what.y });
+  if (fell) g.say(`${fell === 1 ? `${/^[aeiou]/i.test(what.def.name) ? 'An' : 'A'} ${what.def.name.toLowerCase()}` : `${fell} buildings`} in ${col.name}, long unused, ${fell === 1 ? 'has' : 'have'} fallen into ruin and been cleared away.`, 'build', { x: what.x, y: what.y });
 }

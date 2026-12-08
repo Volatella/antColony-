@@ -79,7 +79,7 @@ export class Fire {
       } else if (w.terrain[i] === T.FOREST) {
         // Phase 89: a stand of living trees often only scorches: the fire there dies down before it is all burnt, and
         // the burns are patchy instead of a whole forest gone black
-        if (w.amount[i] > 6 && g.rng.chance(0.012)) { this.douse(i, 255); (this.spent || (this.spent = new Map())).set(i, g.tick + DAY_TICKS / 4); continue; }
+        if (w.amount[i] > 4 && g.rng.chance(0.03)) { this.douse(i, 255); (this.spent || (this.spent = new Map())).set(i, g.tick + DAY_TICKS / 2); continue; }
         if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); if (g.ashSet) g.ashSet.add(i); treeBurned(g, i); } }
       } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); if (g.ashSet) g.ashSet.add(i); }
       // scorch anyone standing in it
@@ -97,7 +97,7 @@ export class Fire {
           if (this.spent && this.spent.has(j)) { if (this.spent.get(j) > g.tick) continue; this.spent.delete(j); } // scorched trees: wet, bare of litter
           const fj = this.fuel(j); if (fj <= 0.01) continue;
           const windBias = 1 + 1.6 * Math.max(0, dx * wind.x + dy * wind.y) / Math.hypot(dx, dy);
-          const p = fj * 0.06 * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1);
+          const p = fj * (w.terrain[j] === T.FOREST && !w.bgrid[j] ? 0.04 : 0.06) * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1); // Phase 97: living woods catch less readily
           if (g.rng.chance(p)) { heat[j] = 60; this.burning.add(j); }
         }
       }

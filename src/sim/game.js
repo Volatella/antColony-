@@ -339,6 +339,7 @@ export class Game {
     }
   }
   onBuilt(b, initial) {
+    b.builtAt = this.tick; // Phase 93: a new building is given a few days to come into use (decline.js upkeep)
     if (b.def.storage && this._stC) this._stC.delete(b.col); // a new storehouse is in use at once (storages())
     const col = this.colonies[b.col];
     if (SEAT.has(b.type) && col) {
