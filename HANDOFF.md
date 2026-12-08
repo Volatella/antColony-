@@ -2346,6 +2346,21 @@ User ask: past a certain size towns grow by births, not migrants; migrants slow 
   (they were 140/16/24), but they lunge: anyone within reach is caught (grabbed 45 ticks), so a lone zombie
   still kills a lone civilian (5 of 8 at night in zomb.mjs). A heap's risen count against the night's risenCap.
 
+## Batch A/B and the last fixes (Phases 91-103)
+
+- First 32-seed A/B of the batch at day 50: -55 alive vs ab80p, with 3-5 realms wiped out (the baselines had none).
+  Causes found by tracing the wipeouts (scratchpad early.mjs, bodies.mjs, food.mjs, tasks.mjs):
+  - undead chain reactions (fixed in Phase 103, above);
+  - Death Knights in hamlets: graveLords now needs a town of 50+ with 5+ soldiers, takes only bodies within
+    ringR + 40 of the town, and the chance is min(0.45, 0.15 + 0.05 per old body);
+  - starvation with ripe fields: a hungry town (col.hungry) harvests at 3x, and when food is under 2 per head
+    (col.popT) everyone but the soldiers looks for work before fairs, outings or leisure (colonist.js choose).
+- Final A/B (abl_fix2, 32 seeds, day 50): alive 187.0, peak 192.8; -13.1 (se 16.4) vs ab80p, -11.4 (se 22.7) vs
+  ab90, +41.8 (se 17.9) vs the batch before the fixes. No wipeouts. Rise counts are still about 12 (3.8 in ab80p):
+  the dead are a bigger part of the game now, by request.
+- src/version.js (PHASE, NEW): the start screen's build tag shows the phase, and hovering it lists what is new.
+  Bump both with each merged batch.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
