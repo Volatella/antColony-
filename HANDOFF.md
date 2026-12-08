@@ -1553,8 +1553,14 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   daughter's loyalty erodes up to 0.9 a day faster late on (vassals break free and become rivals). Seeds 15-18 to
   day 120, last third raid vs war kills (+ levy dead over the run): 113 vs 101 (+157), 59 vs 33 (+71), 50 vs 10
   (+31), 37 vs 1 (+3; one town most of the run, no rivals to fight). No wipe-outs; 96-271 alive at day 120.
-  Day-50 A/B: 169.6 alive (165.0 before, 192.6 on main before 69-72). Next to look at: the large "other" kills
-  late on (disease, hunger, fights; 60-120 in the last third) and towns that never get a rival.
+  Day-50 A/B: 169.6 alive (165.0 before, 192.6 on main before 69-72). Next to look at: towns that never get a rival
+  (a lone town keeps the raiders as its main threat).
+- Fix: famine in full towns. Late-game "other" deaths were mostly starvation (seed 15: 142 starved after day 60),
+  in towns holding thousands of food: the starving could not reach a storehouse (the eat task retried a failed
+  path every 40 ticks) and families moving away (decline, feuds) or deserting carried nothing. Now someone
+  starving within 6 tiles of their own walls is brought bread from the stores (every 90 ticks while food lasts),
+  and a family moving away packs 3 days' food (a deserter steals 2) and eats it on the road (`c.pack`). Seed 15:
+  31 starved after day 60. A/B over 48 seeds: 158.4 vs 161.7 alive (noise: the two batches went opposite ways).
 - A/B for Phases 69-72 together (32 seeds, day 50): 165.0 alive vs 173.1 for 69 alone (spoil, militia, ebb) and
   192.6 on main; lairs cleared 4.1 vs 2.0. Found on the way: decline counted settlers who left as dying (fixed),
   and fortification plus the shield ways kept too many soldiers (fortBias cap 0.12 -> 0.05; ways lean 1.6 -> 1.0).
