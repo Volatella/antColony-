@@ -442,16 +442,15 @@ export class Renderer {
       }
       case 'smithy': ctx.fillStyle = `rgba(255,${120 + Math.random() * 60 | 0},30,0.8)`; ctx.fillRect(x + 1.37, y + 0.2, 0.2, 0.15); break;
     }
-    if (b.derelict) { // an abandoned house: dark, roof falling in
-      ctx.fillStyle = 'rgba(30,26,22,0.45)'; ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = 'rgba(20,16,12,0.75)'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.3, y + 0.25); ctx.lineTo(x + 0.8, y + 0.9); ctx.lineTo(x + 0.6, y + 1.5); ctx.moveTo(x + 1.5, y + 0.4); ctx.lineTo(x + 1.2, y + 1.1); ctx.stroke();
-    } else if (b.trade && z >= 9 && QUARTER[b.trade]) { // what its folk do: a little sign by the door
+    const own = g.colonies[b.col], ruin = b.derelict || (own && !own.alive);
+    if (ruin && !b.crop) this.drawRuin(ctx, b, x, y, w, h, lw, z);
+    else if (b.trade && z >= 9 && QUARTER[b.trade]) { // what its folk do: a little sign by the door
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + w - 0.5, y + h - 0.5, 0.4, 0.4);
       ctx.fillStyle = QUARTER[b.trade].color; ctx.fillRect(x + w - 0.45, y + h - 0.45, 0.3, 0.3);
     }
     if (b.upgradeTo) { ctx.strokeStyle = 'rgba(140,200,255,0.8)'; ctx.lineWidth = lw; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2); }
     if (b.decon && z >= 12) { ctx.strokeStyle = 'rgba(255,110,80,0.35)'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.2); ctx.lineTo(x + w - 0.2, y + h - 0.2); ctx.moveTo(x + w - 0.2, y + 0.2); ctx.lineTo(x + 0.2, y + h - 0.2); ctx.stroke(); }
-    if (b.hp < b.maxHp * 0.98 && !b.crop && !b.derelict) {
+    if (b.hp < b.maxHp * 0.98 && !b.crop && !ruin) {
       const p = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y - 0.22, w, 0.14);
       ctx.fillStyle = p > 0.5 ? '#7bd06b' : p > 0.25 ? '#e6c040' : '#e04a3a'; ctx.fillRect(x, y - 0.22, w * p, 0.14);
@@ -965,6 +964,31 @@ export class Renderer {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(t.name, x + 1 / z, y + 1.4 + 1 / z);
       ctx.fillStyle = '#d8ecc0'; ctx.fillText(t.name, x, y + 1.4);
       ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    }
+  }
+  // Phase 78: a ruin (its town fallen) or a derelict house shows its decay: the more it has crumbled (hp), the darker
+  // it is, the more of its roof is open to the sky, the more moss and saplings, the more fallen stone round it, and
+  // its walls break into gaps. Every mark sits where a hash of the building's id puts it, so nothing flickers.
+  drawRuin(ctx, b, x, y, w, h, lw, z) {
+    const d = Math.max(0.15, Math.min(1, 1 - b.hp / b.maxHp)), H = k => { let v = Math.imul(b.id * 31 + k * 977, 2654435761) >>> 0; v ^= v >>> 15; return (Math.imul(v, 2246822519) >>> 0) / 4294967296; };
+    ctx.fillStyle = `rgba(28,24,20,${0.3 + 0.35 * d})`; ctx.fillRect(x, y, w, h);
+    if (b.def.wall) { // a wall, gate or tower: gaps where the stones have fallen, grass in them
+      if (H(1) < d * 0.9) { ctx.fillStyle = '#5f8a46'; const gx = x + H(2) * 0.5, gy = y + H(3) * 0.5, s = 0.35 + d * 0.4; ctx.fillRect(gx, gy, Math.min(s, x + w - gx), Math.min(s, y + h - gy)); }
+    } else { // the roof falls in: dark holes, a broken rafter across them
+      const holes = 1 + Math.floor(d * 4);
+      ctx.fillStyle = 'rgba(12,10,8,0.7)';
+      for (let k = 0; k < holes; k++) { const hw = 0.3 + H(10 + k) * 0.45 * Math.min(w, 2), hh = 0.25 + H(20 + k) * 0.4 * Math.min(h, 2); ctx.fillRect(x + 0.1 + H(30 + k) * (w - hw - 0.2), y + 0.1 + H(40 + k) * (h - hh - 0.2), hw, hh); }
+      if (z >= 6) { ctx.strokeStyle = 'rgba(70,50,30,0.9)'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 0.2 + H(50) * 0.4, y + 0.2); ctx.lineTo(x + w - 0.3 - H(51) * 0.4, y + h - 0.25); ctx.stroke(); }
+    }
+    if (z < 6) return;
+    // moss and saplings take it, and stones lie fallen round it
+    const green = Math.floor(d * 6 * Math.sqrt(w * h));
+    for (let k = 0; k < green; k++) { ctx.fillStyle = H(60 + k) < 0.5 ? 'rgba(86,128,62,0.85)' : 'rgba(60,98,48,0.9)'; ctx.beginPath(); ctx.arc(x + 0.1 + H(70 + k) * (w - 0.2), y + 0.1 + H(80 + k) * (h - 0.2), 0.08 + H(90 + k) * 0.12 * (0.5 + d), 0, 7); ctx.fill(); }
+    if (d > 0.45 && !b.def.wall) { ctx.fillStyle = '#3f6e34'; const tx = x + 0.3 + H(100) * (w - 0.6), ty = y + 0.3 + H(101) * (h - 0.6); ctx.beginPath(); ctx.arc(tx, ty, 0.22 + d * 0.15, 0, 7); ctx.fill(); }
+    const stones = Math.floor(d * 5 * Math.sqrt(w * h));
+    for (let k = 0; k < stones; k++) {
+      const a = H(110 + k) * Math.PI * 2, side = H(120 + k), sx = x + w / 2 + Math.cos(a) * (w / 2 + 0.1 + side * 0.35), sy = y + h / 2 + Math.sin(a) * (h / 2 + 0.1 + side * 0.35);
+      ctx.fillStyle = H(130 + k) < 0.5 ? '#8d877c' : '#6f695f'; ctx.fillRect(sx - 0.07, sy - 0.06, 0.14 + H(140 + k) * 0.1, 0.11);
     }
   }
   drawPlace(ctx, P, z) { // Phase 23: a named place: a cairn, a standing stone, a wyrm's ribs
