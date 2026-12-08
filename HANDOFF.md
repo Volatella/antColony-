@@ -2444,3 +2444,10 @@ ground with a string line, timber or stone stacked in a corner, then corner post
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
   when the difference is under ~30 alive).
 
+
+## Phase 105: joined walls
+
+Palisade, wall, gate and tower pieces were drawn as separate blocks, so a ring read as a dotted line. `wallLinks` (renderer.js)
+draws a band from each piece to its same-colony neighbours (E, S, and the two diagonals when no orthogonal corner already
+joins them): an outer edge then an inner fill, stone grey for walls, timber brown for palisades. The bands are drawn in a
+pass before any building body (both in the zoomed-out building layer and the per-building path), so posts sit on top.
