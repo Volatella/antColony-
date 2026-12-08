@@ -13,6 +13,7 @@ import { moonWord } from '../sim/skin.js';
 import { dreadWord } from '../sim/dread.js';
 import { TRADES } from '../sim/guild.js';
 import { dateWord } from '../sim/custom.js';
+import { COURSES } from '../sim/moot.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -323,6 +324,7 @@ export class UI {
         <span>Beds</span><span>${beds}</span>
         <span>Average mood</span><span>${Math.round(mood)}</span>
         <span>Steward</span><span>${esc((g.colonists.find(c => c.id === col.stewardId && !c.dead) || { name: 'none' }).name)}</span>
+        ${col.course ? `<span>Course</span><span>${COURSES[col.course.id].short} <span class="muted">(since day ${col.course.since}${col.course.made || col.course.failed ? `; ${col.course.made || 0} came good, ${col.course.failed || 0} failed` : ''})</span></span>` : ''}
         <span>Captain</span><span>${esc((g.colonists.find(c => c.id === col.captainId && !c.dead) || { name: 'none' }).name)}</span>
         <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>
         <span>Couples</span><span>${alive.filter(c => c.partner).length / 2 | 0}</span>
@@ -335,7 +337,7 @@ export class UI {
         <span>Houses / halls / storehouses</span><span>${cnt('house')} / ${cnt('hall')} / ${cnt('storehouse')}</span>
         ${(() => { const m = g.director.realmMul(); return `<span>Threat</span><span>${m < 1.15 ? 'Quiet' : m < 1.45 ? 'Rising' : m < 1.8 ? 'Grave' : 'Dire'} <span class="muted">(hosts ×${m.toFixed(2)}: a greater realm draws greater hosts)</span>${col.rout ? ' · <b style="color:#ff7a66">ROUTED: its people are fleeing</b>' : ''}</span>`; })()}
         ${(col.quarters || []).length ? `<span>Quarters</span><span>${col.quarters.map(q => esc(q.name)).join(', ')}</span>` : ''}
-        <span>Dread</span><span>${dreadWord(col.dread || 0)} <span class="muted">(${Math.round(col.dread || 0)})${(col.graves || []).length ? ` · ${col.graves.length} graves` : ''}${(g.bodies || []).filter(b => b.col === col.id).length ? ` · ${(g.bodies || []).filter(b => b.col === col.id).length} unburied` : ''}</span></span>
+        <span>Dread</span><span>${dreadWord(col.dread || 0)} <span class="muted">(${Math.round(col.dread || 0)})${(col.graves || []).length ? ` · ${col.graves.length} graves` : ''}${(() => { const n = [...g.buildings.values()].filter(b => b.col === col.id && b.type === 'crypt' && b.built).reduce((s, b) => s + (b.interred || []).length, 0); return n ? ` · ${n} in the crypt` : ''; })()}${(g.bodies || []).filter(b => b.col === col.id).length ? ` · ${(g.bodies || []).filter(b => b.col === col.id).length} unburied` : ''}</span></span>
         ${col.vigils ? `<span>Long night</span><span>kept ${col.vigils} time${col.vigils > 1 ? 's' : ''}</span>` : ''}
         ${g.minstrel && g.minstrel.at === col.id ? `<span>Minstrel</span><span>${esc(g.minstrel.name)} is singing in the square</span>` : g.minstrel && g.minstrel.to === col.id ? `<span>Minstrel</span><span>${esc(g.minstrel.name)} is on the road here</span>` : ''}
         ${col.school && col.school.teacher ? `<span>School</span><span>kept by ${esc((g.colonistById(col.school.teacher) || { name: '?' }).name)} <span class="muted">(since day ${col.school.since}; ${col.school.taught} taught)</span></span>` : ''}

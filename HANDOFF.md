@@ -1434,6 +1434,52 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 - Nothing is rolled. Town panel row "Long night" (`col.vigils`).
 - Seed 21: vigils on days 21, 45, 69; towns under attack skip it. A/B at day 50 over 32 seeds: alive 198.6 vs 207.3.
 
+## Phase 67: the moot
+
+- `moot.js` `moot` (social.js `dailySocial`, after the election): every town of 6+ meets on the first day of each
+  season (and early, at most every three days, when the larder is nearly bare or a war begins) and settles on a
+  course for the season: `granary` (fill the granaries), `arms` (take up arms), `grow` (build and grow), `stone`
+  (quarry and raise), `rest` (ease the people's burden). Each course is scored from how the town stands (food per
+  head, beds, mood, dread, unrest, `threatMemory`, wars, stone and timber, deeds) and the steward's traits
+  (industrious: stone; brave: arms, coward: less; optimist: grow; gloomy: granary; lazy: rest), plus a hash roll,
+  plus 0.6 for keeping a course that is working. State: `col.course` { id, day, since, by, start, made, failed,
+  war }, `col.courses` (seasons on each).
+- What a course does: granary: farm/fish/hunt/forage priority x1.35, fields x1.15; stone: chop/mine priority x1.35
+  and 30% bigger stock targets, monuments from 220 stone (not 320); arms: soldier ratio +0.08, repairs x1.3; grow:
+  build priority x1.25, cottages until 7 spare beds (not 3), migrants from mood 40 (not 45), +1 mood; rest: work
+  -5%, +4 mood.
+- At the next moot the last course is judged (granary: food up 25%; arms: violent deaths at most max(2, 6% of
+  pop); grow: pop up max(3, 10%); stone: stone and timber up 25%; rest: mood up 4). The steward who chose it gains
+  +4 regard from everyone, or loses 6 (which counts at the next election), and a failed course gives "The moot
+  chose badly" (-2).
+- Chronicle: a new course always; a course held, now and then. Town panel row "Course".
+- A/B at day 50 over 32 seeds (with Phase 68): alive 192.6 vs 198.6 (noise).
+
+## Phase 68: homes of many kinds
+
+- New home types (`def.home`; every "is it a home" check now reads that): `hovel` (2x2, 3 beds, 8 wood, burns
+  easily), `rowhouse` (3x2, 10 beds, 36 wood + 24 stone), `manor` (3x3, 8 beds, 60 wood + 70 stone).
+- The planner picks the kind (`homeKind` in planInner): a hovel when timber is under 30 and folk are sleeping out
+  (beds < pop - 2), row houses in a town of 90+ (one per 45 souls, with 60 stone), else a cottage. A town of 60+
+  with a ruling house (`col.house`) and 200 stone raises one manor near its heart, and the steward's household
+  (partner, young children, parents) lives there; no one else does (planRoles).
+- growth.js `hovels`: with 120 timber and no alarm, one hovel at a time is rebuilt as a cottage (`upgradeTo`).
+- Thoughts by home, refreshed every 600 ticks: hovel -3, row houses -1, stone hall +2, manor +4, farmstead +1.
+- Drawn: cottages with one of four roofs (red tile, thatch, slate, shingle, by id) and a door and windows,
+  farmsteads with a fenced yard; a sagging turf hovel; three narrow houses under one roof; a slate-roofed manor
+  with a walled yard and a banner.
+
+## Crypts, and old graves fade
+
+- dread.js `gravesAge` and `crypts` (at dawn): a grave 48+ days old is drawn as a leaning, mossy stone; from 96
+  days each day a 5% chance it is gone (tile and record), and the chronicle sometimes says nobody remembers whose
+  it was. An opened grave (the dead rose) is filled in after 3 days. Rolls are hashes.
+- A living town with 90 stone, no alarm, and 14+ unopened graves within 3.6 tiles of one grave lays out a `crypt`
+  (2x2, 50 stone + 10 wood) on the cluster (`w.buildable(x, y, true)`; the graves under it go at once, their
+  names into `b.interred`). When it is built the rest of the cluster (`b.lift`) is lifted in: graves cleared, names
+  on `b.interred`, dread -5, "Our dead lie safe in the crypt" (+3). Crypt dead never stir.
+- Seed 21: two crypts in Hearthmoor by day 81 (17 and 15 dead). Town panel dread row adds "N in the crypt".
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day

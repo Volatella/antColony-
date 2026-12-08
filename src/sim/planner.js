@@ -5,6 +5,7 @@ import { EDGE_BINS, rIn, ringPoint, line8 } from './shape.js';
 import { storeScore, growDaily, homeWant, scanStains, hamletHome } from './growth.js';
 import { isFishingSpot } from './wild.js';
 import { beyondDaily, MILL_R, inLot } from './beyond.js';
+import { courseOf } from './moot.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -55,7 +56,7 @@ export class Planner {
         const i = w.idx(x, y);
         if (f) raw[k] += Math.min(120, f[i]) / 120;
         const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
-        if (b && b.col === col.id) raw[k] += b.type === 'house' || b.type === 'hall' ? 1.5 : b.crop ? 0.4 : b.def.wall ? 0 : 0.8;
+        if (b && b.col === col.id) raw[k] += b.def.home ? 1.5 : b.crop ? 0.4 : b.def.wall ? 0 : 0.8;
       }
     }
     // a hamlet out in the fields is a place of its own: the wall does not reach out to swallow it (settlements.js
@@ -291,7 +292,8 @@ export class Planner {
     const sd = this.streetDist(), span = Math.ceil(R * 1.25) + 1;
     const gates = col.ringPlan.filter(t => t.type === 'gate');
     const gateD = (x, y) => { let m = 99; for (const t of gates) m = Math.min(m, Math.abs(t.x - x) + Math.abs(t.y - y)); return m; };
-    const want = type === 'house' ? homeWant(g, col) : null; // cottages lean towards where the ill-housed work
+    const homely = type === 'house' || type === 'hovel' || type === 'rowhouse';
+    const want = homely ? homeWant(g, col) : null; // cottages lean towards where the ill-housed work
     let best = null, bs = 1e9;
     for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
       const mx = x + def.w / 2 - 0.5, my = y + def.h / 2 - 0.5, rr = rIn(col, mx, my);
@@ -302,8 +304,9 @@ export class Planner {
       if (outer && front > 2) continue;
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
-      if (type === 'house') sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
+      if (homely) sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
       else if (type === 'storehouse') sc += storeScore(g, col, mx, my) + rel * 1.5;
+      else if (type === 'manor') sc += Math.abs(rel - 0.35) * 5; // the manor stands near the heart of the town, a little apart
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep' || type === 'longhall') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
@@ -383,7 +386,7 @@ export class Planner {
     const pop = this.pop;
     const all = g.owned();
     const count = t => all.filter(b => b.type === t).length;
-    const pending = t => all.some(b => b.type === t && !b.built);
+    const pending = t => all.some(b => (t === 'house' ? b.def.home && b.type !== 'manor' : b.type === t) && !b.built);
     let beds = 0; for (const b of all) if (b.def.beds && b.type !== 'infirmary') beds += b.def.beds;
     const wants = [];
     // the hall is the heart of a young town (a keep comes later, raiseKeep): with no seat standing, raise a hall again
@@ -393,7 +396,12 @@ export class Planner {
       if (g.footprintFree('longhall', kx, ky)) { const k = g.addBuilding('longhall', kx, ky, false); k.prioBoost = 2.5; g.say('The survivors vow to raise their hall again.', 'story', { x: kx, y: ky }); }
       else { const k = this.placeInner('longhall'); if (k) k.prioBoost = 2.5; }
     }
-    if (beds < pop + 3 && !pending('house')) wants.push(['house', 1.6]);
+    const K = courseOf(col);
+    // Phase 68: what kind of home: a hovel thrown up when timber is short and folk sleep in the open, row houses in a
+    // big crowded town, else a cottage
+    const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : 'house';
+    if (beds < pop + (K === 'grow' ? 7 : 3) && !pending('house')) wants.push([homeKind(), 1.6]);
+    if (pop >= 60 && col.house && count('manor') < 1 && !pending('manor') && col.res.stone >= 200 && col.alert === 0) wants.push(['manor', 0.7]);
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
@@ -402,8 +410,8 @@ export class Planner {
     if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
     if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
     // great deeds are carved in stone once the town can spare it
-    if (col.deeds && col.deeds.length && pop >= 32 && col.res.stone >= 320 && (col.ringComplete || 0) > 0.95 && !pending('monument') && count('monument') < Math.floor(pop / 30) && col.alert === 0 && col.res.food > pop * 4) wants.push(['monument', 0.5]);
-    if (beds < pop + 3 && pending('house') && all.filter(b => b.type === 'house' && !b.built).length < 1 + Math.floor(pop / 25)) wants.push(['house', 1.4]);
+    if (col.deeds && col.deeds.length && pop >= 32 && col.res.stone >= (K === 'stone' ? 220 : 320) && (col.ringComplete || 0) > 0.95 && !pending('monument') && count('monument') < Math.floor(pop / 30) && col.alert === 0 && col.res.food > pop * 4) wants.push(['monument', 0.5]);
+    if (beds < pop + 3 && pending('house') && all.filter(b => b.def.home && !b.built).length < 1 + Math.floor(pop / 25)) wants.push([homeKind(), 1.4]);
     const maxR = this.maxRing();
     if (pop > col.ringR * col.ringR * 0.3 && col.ringR + 6 <= maxR) this.expand();
     for (const [type, boost] of wants) {
@@ -412,6 +420,7 @@ export class Planner {
       const spill = type === 'house' && pop >= 30 && col.alert === 0 && g.rng.chance(0.2) ? (g.rng.chance(0.5) && hamletHome(g, this, col)) || this.placeInner('house', true) : null;
       if (spill) { spill.prioBoost = boost * 0.9; continue; }
       const b = this.placeInner(type);
+      if (b && type === 'manor') g.say(`House ${col.house} begins a manor of stone in ${col.name}, fit for the stewards of a great town.`, 'build', { x: b.x, y: b.y });
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
       if (b) { b.prioBoost = boost; continue; }
       if (col.ringR + 6 <= maxR) this.expand();
@@ -455,7 +464,7 @@ export class Planner {
     const g = this.g, w = g.world, col = g.colony;
     const pop = this.pop;
     let farms = 0; for (const b of g.owned()) if (b.crop) farms++;
-    const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25)) + 10);
+    const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25) * (courseOf(col) === 'granary' ? 1.15 : 1)) + 10);
     if (farms >= want) return;
     const R = col.ringR;
     let best = null, bs = 0;
@@ -493,7 +502,7 @@ export class Planner {
     // forget designations that are no longer valid
     for (const i of col.chop) if (w.terrain[i] !== T.FOREST || inLot(col, i, w.W)) col.chop.delete(i); // Phase 36: a growing woodlot is let be
     for (const i of col.mine) if (w.terrain[i] !== T.ROCK && w.terrain[i] !== T.ORE) col.mine.delete(i);
-    const woodWant = 220 + pop * 4, stoneWant = 200 + pop * 3;
+    const raise = courseOf(col) === 'stone' ? 1.3 : 1, woodWant = (220 + pop * 4) * raise, stoneWant = (200 + pop * 3) * raise;
     const exposed = i => { const x = i % w.W, y = (i / w.W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (w.inb(x + dx, y + dy) && !w.cblock[w.idx(x + dx, y + dy)]) return true; } return false; };
     const scan = (pred, want, set, minR) => {
       if (set.size >= want) return;
@@ -546,6 +555,19 @@ export class Planner {
     }
     for (const c of alive) if (c.role === 'soldier' && !c.gear && col.res.weapons > 0) { c.gear = 1; col.res.weapons--; }
     for (const c of alive) if (c.role === 'soldier' && !c.armor && (col.res.armor || 0) > 0) { c.armor = 1; col.res.armor--; }
+    // Phase 68: the steward's household lives in the manor (and no one else does)
+    const manor = g.owned().find(b => b.type === 'manor' && b.built);
+    if (manor) {
+      const st = mine.find(c => c.id === col.stewardId && !c.dead && !c.gone);
+      const fam = new Set();
+      if (st) { fam.add(st.id); if (st.partner) fam.add(st.partner); for (const c of mine) if (!c.dead && !c.gone && (c.parents.includes(st.id) && c.age < 20 || st.parents.includes(c.id))) fam.add(c.id); }
+      let room = manor.def.beds;
+      for (const c of mine) {
+        if (c.dead || c.gone) continue;
+        if (fam.has(c.id) && room > 0) { c.home = manor.id; room--; }
+        else if (c.home === manor.id) c.home = 0;
+      }
+    }
     // homes
     const cap = new Map();
     for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
@@ -585,6 +607,12 @@ export class Planner {
     P.build = 1.3;
     P.repair = col.alert ? 2 : 1.2;
     if (g.seasonIdx === 3) P.farm *= 0.5;
+    // Phase 67: the moot's course
+    const K = courseOf(col);
+    if (K === 'granary') { P.farm *= 1.35; P.fish *= 1.35; P.hunt *= 1.35; P.forage *= 1.35; }
+    else if (K === 'stone') { P.chop *= 1.35; P.mine *= 1.35; }
+    else if (K === 'arms') P.repair *= 1.3;
+    else if (K === 'grow') P.build *= 1.25;
   }
 
   // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda
@@ -649,7 +677,7 @@ export class Planner {
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
-    if (mood > 45 && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
+    if (mood > (courseOf(col) === 'grow' ? 40 : 45) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
     // traders at the market: surplus timber buys what the colony lacks
     if (g.owned().some(b => b.built && b.def.market)) {
       const res = col.res, woodWant = 220 + pop * 4;
