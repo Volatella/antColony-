@@ -33,7 +33,7 @@ function vnoise(x, y) {
 const FLAT = new Set(FLAT_TYPES());
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-const bodyVariant = b => b.type === 'townhouse' ? b.id % 4 : b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
+const bodyVariant = b => b.type === 'dock' ? (b.sea ? `${b.sea.dx},${b.sea.dy}` : '1,0') : b.type === 'townhouse' ? b.id % 4 : b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
 
@@ -232,7 +232,7 @@ export class Renderer {
       let o = seen.get(b.id);
       if (o) { o.f = f; if (o.key === key) continue; dirty.push(o); seen.delete(b.id); }
       if (key === null) continue;
-      o = { key, f, x0: b.x - 1, y0: b.y - 1, x1: b.x + b.def.w + 1, y1: b.y + b.def.h + 1 };
+      const m = b.type === 'dock' ? 3 : 1; o = { key, f, x0: b.x - m, y0: b.y - m, x1: b.x + b.def.w + m, y1: b.y + b.def.h + m };
       seen.set(b.id, o); dirty.push(o);
     }
     for (const [id, o] of seen) if (o.f !== f) { dirty.push(o); seen.delete(id); }
@@ -245,7 +245,7 @@ export class Renderer {
       L.setTransform(S, 0, 0, S, 0, 0);
       for (const b of g.buildings.values()) if (b.built && LINKED.has(b.type) && b.x + 2 >= x0 && b.x - 1 <= x1 && b.y + 2 >= y0 && b.y - 1 <= y1) this.wallLinks(L, b);
       for (const b of g.buildings.values()) {
-        if (!b.built || b.x + b.def.w + 1 < x0 || b.x - 1 > x1 || b.y + b.def.h + 1 < y0 || b.y - 1 > y1) continue;
+        if (!b.built || b.x + b.def.w + 3 < x0 || b.x - 3 > x1 || b.y + b.def.h + 3 < y0 || b.y - 3 > y1) continue;
         L.setTransform(S, 0, 0, S, b.x * S, b.y * S);
         this.drawBody(L, b.type, b.def.w, b.def.h, bodyVariant(b), 1.4 / S);
       }
@@ -509,6 +509,7 @@ export class Renderer {
     if (b.type === 'trap') return;
     // live parts
     switch (b.type) {
+      case 'dock': if (!b.boatOut && b.sea && !b.derelict) this.drawBoat(ctx, b.x + 0.5 + b.sea.dx * 1.4 + b.sea.dy * 0.55, b.y + 0.5 + b.sea.dy * 1.4 + b.sea.dx * 0.55, Math.atan2(b.sea.dy, b.sea.dx) + Math.PI / 2, lw, Math.sin(g.tick * 0.05 + b.id) * 0.03); break;
       case 'ballista': case 'cannon': {
         const cn = b.type === 'cannon', a = b.aim ?? -Math.PI / 2;
         ctx.save(); ctx.translate(x + 0.5, y + 0.5); ctx.rotate(a);
@@ -593,6 +594,19 @@ export class Renderer {
     const x = 0, y = 0;
     if (!FLAT.has(type)) { ctx.fillStyle = 'rgba(10,14,6,0.26)'; ctx.fillRect(x + 0.14, y + 0.2, w, h); } // a soft drop shadow so buildings stand up off the ground
     switch (type) {
+      case 'dock': { // Phase 106: a timber landing on the bank, its jetty run out over the water (boats.js)
+        const [sx, sy] = String(va).split(',').map(Number), L = 2.2;
+        const jx = sx ? (sx > 0 ? 0.6 : -L + 0.4) : 0.3, jy = sy ? (sy > 0 ? 0.6 : -L + 0.4) : 0.3, jw = sx ? L : 0.4, jh = sy ? L : 0.4;
+        ctx.fillStyle = '#4a3220'; for (const [px, py] of [[jx, jy], [jx + jw, jy], [jx, jy + jh], [jx + jw, jy + jh]]) { ctx.beginPath(); ctx.arc(x + px, y + py, 0.07, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#8a6440'; ctx.fillRect(x + jx, y + jy, jw, jh);
+        ctx.fillStyle = '#9c7650'; ctx.fillRect(x + 0.08, y + 0.08, 0.84, 0.84);
+        ctx.strokeStyle = 'rgba(60,40,20,0.55)'; ctx.lineWidth = lw * 0.8; ctx.beginPath();
+        for (let k = 1; k < 4; k++) { if (sx) { ctx.moveTo(x + 0.08, y + 0.08 + k * 0.21); ctx.lineTo(x + 0.92, y + 0.08 + k * 0.21); } else { ctx.moveTo(x + 0.08 + k * 0.21, y + 0.08); ctx.lineTo(x + 0.08 + k * 0.21, y + 0.92); } }
+        for (let k = 1; k < 7; k++) { if (sx) { const px = sx > 0 ? x + 0.6 + k * 0.31 : x + 0.4 - k * 0.31; ctx.moveTo(px, y + jy); ctx.lineTo(px, y + jy + jh); } else { const py = sy > 0 ? y + 0.6 + k * 0.31 : y + 0.4 - k * 0.31; ctx.moveTo(x + jx, py); ctx.lineTo(x + jx + jw, py); } }
+        ctx.stroke();
+        ctx.fillStyle = '#6b5a44'; ctx.beginPath(); ctx.arc(x + 0.25, y + 0.25, 0.12, 0, 7); ctx.fill(); // a coil of net and rope
+        break;
+      }
       case 'farm': {
         ctx.fillStyle = '#6b4f2a'; ctx.fillRect(x, y, 1, 1);
         ctx.fillStyle = 'rgba(0,0,0,0.18)'; for (let k = 0; k < 4; k++) ctx.fillRect(x, y + 0.12 + k * 0.25, 1, 0.06);
@@ -959,8 +973,18 @@ export class Renderer {
     }
   }
 
+  // Phase 106: a small rowing boat, bow along angle a
+  drawBoat(ctx, x, y, a, lw, bob = 0) {
+    ctx.save(); ctx.translate(x, y + bob); ctx.rotate(a); ctx.scale(1.7, 1.7);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(-0.55, 0, 0.3, 0.12, 0, 0, 7); ctx.fill(); // wake
+    ctx.fillStyle = '#5a3c22'; ctx.beginPath(); ctx.moveTo(0.55, 0); ctx.quadraticCurveTo(0.2, -0.3, -0.45, -0.24); ctx.lineTo(-0.45, 0.24); ctx.quadraticCurveTo(0.2, 0.3, 0.55, 0); ctx.fill();
+    ctx.fillStyle = '#8a6440'; ctx.beginPath(); ctx.moveTo(0.42, 0); ctx.quadraticCurveTo(0.15, -0.2, -0.36, -0.16); ctx.lineTo(-0.36, 0.16); ctx.quadraticCurveTo(0.15, 0.2, 0.42, 0); ctx.fill();
+    ctx.fillStyle = '#5a3c22'; ctx.fillRect(-0.05, -0.2, 0.08, 0.4);
+    ctx.restore();
+  }
   drawColonist(ctx, c, z, ui) {
     const x = c.x + 0.5, y = c.y + 0.5, lw = 1 / z;
+    if (c.afloat && z >= 7) { const sw = Math.sin(this.g.tick * 0.2 + c.id) * 0.25; this.drawBoat(ctx, x, y, c.heading || 0, lw); ctx.strokeStyle = '#4a3220'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(x - Math.sin(c.heading || 0) * 0.45 + Math.cos(c.heading || 0) * sw, y + Math.cos(c.heading || 0) * 0.45 + Math.sin(c.heading || 0) * sw); ctx.lineTo(x + Math.sin(c.heading || 0) * 0.45 + Math.cos(c.heading || 0) * sw, y - Math.cos(c.heading || 0) * 0.45 + Math.sin(c.heading || 0) * sw); ctx.stroke(); }
     const r = c.hero ? 0.36 : c.age < 14 ? 0.17 + c.age * 0.007 : 0.27;
     if (z < 7) { ctx.fillStyle = c.role === 'soldier' ? '#5aa0ef' : '#f0d0a8'; ctx.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); return; }
     if (c.hero) { ctx.fillStyle = 'rgba(255,215,80,0.25)'; ctx.beginPath(); ctx.arc(x, y, 0.6, 0, 7); ctx.fill(); }

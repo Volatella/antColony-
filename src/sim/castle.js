@@ -27,18 +27,18 @@ export function castle(g, planner, col, all) {
   if (all.some(b => b.type === 'castle')) return false;
   const dirs = col.raidDirs || [0, 0, 0, 0, 0, 0, 0, 0];
   let best = null, bs = -1e9;
-  for (let k = 0; k < 32; k++) for (let d = R + 8; d <= R + 16; d += 2) {
+  for (let k = 0; k < 32; k++) for (let d = R + 4; d <= R + 12; d++) { // Phase 107: hard against the town wall, its curtain sharing the town's own
     const a = k / 32 * Math.PI * 2;
     const cx = Math.round(col.cx + Math.cos(a) * d), cy = Math.round(col.cy + Math.sin(a) * d);
     const x = cx - 2, y = cy - 2, x0 = x - PAD, y0 = y - PAD, x1 = x + CW - 1 + PAD, y1 = y + CW - 1 + PAD;
     if (!w.inb(x0 - 1, y0 - 1) || !w.inb(x1 + 1, y1 + 1)) continue;
-    if (rIn(col, cx, cy) < R + 7) continue;
+    if (rIn(col, cx, cy) < R + 4) continue;
     if (g.colonies.some(o => o !== col && (o.alive || o.keepWasBuilt) && rIn(o, cx, cy) < o.ringR + 14)) continue;
-    let ok = true, natural = 0, chop = 0;
+    let ok = true, natural = 0, chop = 0, shared = 0;
     for (let yy = y0; yy <= y1 && ok; yy++) for (let xx = x0; xx <= x1; xx++) {
       const i = w.idx(xx, yy), edge = xx === x0 || xx === x1 || yy === y0 || yy === y1;
       const inCastle = xx >= x && xx < x + CW && yy >= y && yy < y + CW;
-      if (w.bgrid[i]) { const b = g.buildings.get(w.bgrid[i]); if (!b || !(b.crop && b.col === col.id)) { ok = false; break; } }
+      if (w.bgrid[i]) { const b = g.buildings.get(w.bgrid[i]); if (b && edge && !inCastle && b.def.wall && b.col === col.id) { shared++; continue; } if (!b || !(b.crop && b.col === col.id)) { ok = false; break; } }
       if (!w.tpass[i]) { if (edge) { natural++; continue; } ok = false; break; } // rock or water serve as the curtain
       if (w.terrain[i] === T.FOREST) { chop++; if (inCastle) { ok = false; break; } continue; }
       if (!w.buildable(xx, yy, true) && w.terrain[i] !== T.ROAD) { ok = false; break; }
@@ -48,7 +48,10 @@ export function castle(g, planner, col, all) {
     let around = 0;
     for (let yy = y0 - 3; yy <= y1 + 3; yy += 2) for (let xx = x0 - 3; xx <= x1 + 3; xx += 2) if (w.inb(xx, yy) && !w.tpass[w.idx(xx, yy)]) around++;
     const bin = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
-    const s = natural * 2 + around + dirs[bin] * 2 - chop - (d - R) * 0.3;
+    // an inner edge on or just by the town wall: it is part of the town, not a fort out in the fields
+    let touch = 0; for (let xx = x0 - 1; xx <= x1 + 1; xx++) for (let yy = y0 - 1; yy <= y1 + 1; yy++) { if (xx > x0 && xx < x1 && yy > y0 && yy < y1) continue; if (rIn(col, xx, yy) <= R + 0.5) touch++; }
+    if (!touch && !shared) continue;
+    const s = natural * 2 + around + dirs[bin] * 2 - chop - (d - R) * 1.5 + Math.min(shared + touch, 10);
     if (s > bs) { bs = s; best = { x, y, x0, y0, x1, y1 }; }
   }
   if (!best) return false;
@@ -72,9 +75,25 @@ export function castle(g, planner, col, all) {
   tiles.sort((p, q) => (towers.some(t => t[0] === q[0] && t[1] === q[1]) ? 1 : 0) - (towers.some(t => t[0] === p[0] && t[1] === p[1]) ? 1 : 0));
   col.castleWall = { tiles, gate, towers, kind: 'castleWall' };
   raiseLine(g, col, col.castleWall);
-  const where = bs > 12 ? 'on the strong ground beyond the walls, with the rocks and the water at its back' : 'just beyond the walls';
+  openWay(g, col, gate);
+  const where = bs > 12 ? 'against the town wall on its strongest side, with the rocks and the water at its back' : 'against the town wall, its curtain joined to the town\'s own';
   g.say(`${col.name} is rich beyond all its neighbours, and its lords mean the world to know it: they begin a castle ${where}, ${b.name}, with its own walls and towers.`, 'story', { x: best.x + 2, y: best.y + 2 });
   return true;
+}
+
+// a way through from the town: the castle's gatehouse faces the town wall, so the town wall gets a gate there too
+function openWay(g, col, gate) {
+  const w = g.world, [gx, gy] = gate;
+  const ux = Math.sign(col.cx - gx), uy = Math.sign(col.cy - gy), ax = Math.abs(col.cx - gx) > Math.abs(col.cy - gy);
+  for (let k = 0; k <= 4; k++) {
+    const x = ax ? gx + ux * k : gx, y = ax ? gy : gy + uy * k; if (!w.inb(x, y)) return;
+    const id = w.bgrid[w.idx(x, y)], b = id && g.buildings.get(id);
+    if (b && b.def.wall && b.col === col.id && b.type !== 'gate' && b.type !== 'tower') {
+      g.within(col, () => { g.removeBuilding(b, false); g.addBuilding('gate', x, y, true); });
+      if (!b.castleWall) return; // through the town wall: done
+    }
+    if (k > 0 && rIn(col, x, y) < col.ringR - 1.5) return; // inside the town
+  }
 }
 
 function mendCurtain(g, col) {

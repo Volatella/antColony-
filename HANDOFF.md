@@ -2451,3 +2451,40 @@ Palisade, wall, gate and tower pieces were drawn as separate blocks, so a ring r
 draws a band from each piece to its same-colony neighbours (E, S, and the two diagonals when no orthogonal corner already
 joins them): an outer edge then an inner fill, stone grey for walls, timber brown for palisades. The bands are drawn in a
 pass before any building body (both in the zoomed-out building layer and the per-building path), so posts sit on top.
+
+## Phase 106: docks and boats; companies walk the land
+
+- boats.js: a town of 20+ that fishes its shore and sits by open water (60+ tiles reachable) builds a dock (defs 'dock',
+  1x1, non-blocking) on a bank tile outside its walls with 3 tiles of water straight out (b.sea). One per town, more at
+  60/120 people, three at most. beyondDaily calls docks() after camps().
+- colonist.js task 'sail': a fisher (by day, no alarm) walks to a dock whose boat is moored (freeDock), rows a BFS
+  route over the water (seaRoute: 6-24 tiles out, to fish not yet fished out), fishes three catches of 3-5 (2 in
+  winter), rows back and hauls the catch to the stores. c.afloat while on the water; an alarm turns the boat round
+  (interrupt). Safety: anyone afloat without a live sail trip is put back on the bank at their dock (c.afloatAt).
+- decline.js: a dock is in use while a boat has gone out within 8 days.
+- renderer: the dock body draws the landing and a jetty out over the water (bodyVariant carries the sea side; the
+  building layer repaints 3 tiles round a dock); drawBoat draws the moored boat by the jetty and the boat under a
+  fisher out on the water.
+- company.js walk(): companies follow an A* path (g.pf.find, 60000 nodes, kept per leg) instead of a straight line;
+  with no path they fall back to the straight way at half speed. Test: 0 of ~1060 sampled march steps on water/rock.
+
+## Phase 107: wall-walks, climbing out, joined castles, old walls down, the dead first
+
+- rampart.js: soldiers in peacetime (r 0.35-0.6) take task 'rampart': walk to the town-side foot of a wall piece,
+  climb on (c.onWall), walk piece to piece along their own town's palisade/wall/gate/tower (8-neighbours, no corner
+  cutting, straight on where possible, turning at the end of a run), look out at towers, climb down after 12-26 pieces.
+  Bows +2 range on the wall; they shoot at enemies in reach; an alarm keeps them up there (interrupt), a rout or the
+  piece falling puts them down (offWall). Safety: c.onWall without a live walk -> offWall.
+- colonist.js climbOut: after 3 failed paths in a row, if the colonist's open pocket is under 80 tiles, they hop over
+  one or two blocked tiles to open ground outside the pocket.
+- castle.js: the castle is sited R+4..R+12 out, its curtain allowed to share the town's own wall pieces and required
+  to touch the ring; closeness scores high. openWay turns the town wall piece in front of the castle gate into a gate.
+- planner.js wall sweep: once the new ring is 60% up (was 97%) every old ring is marked for dismantling at once, and a
+  daily sweep marks stray old pieces inside the ring (rIn < R-2.5, not inner/outwork/castle) and forsaken pieces of
+  the town within R+30. Dismantling a wall piece is quicker (0.3 of its work) and wanted more (1.2 x P.build).
+- Burial: bury weight 2.4 (own) / 1.2 (foe), was 1.1 / 0.4. pyreTask: a soldier in peacetime burns an unclaimed body
+  near the town when the town has under 4 adult civilians, more bodies than twice its civilians, or the body has lain
+  1.5 days (task 'bury' with burn: the pyre stage).
+- freeTower: never a forsaken/derelict/dismantled tower; in peacetime only towers on the town's own ring (rIn <= R+3).
+  A guard too hungry or tired gives up the walk to a tower (they wandered out to field towers and back at Rest 0).
+- 8-seed A/B at day 50 vs the previous batch: -27 alive, se 34 (noise).

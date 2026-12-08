@@ -14,6 +14,8 @@ import { rIn, ringPoint } from './shape.js';
 import { bodyById, graveSpot, bury, removeBody } from './dread.js';
 import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
+import { freeDock, seaRoute, row, land } from './boats.js';
+import { rampartTask, walkWall, offWall } from './rampart.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
 import { questById, lairById, brokeThrough } from './quests.js';
@@ -120,6 +122,38 @@ function shelterOf(g, c) {
 }
 
 // ---- movement ----
+// Phase 107: walled in. Someone whose paths keep failing and who stands in a small pocket of ground shut in by walls
+// (a stray piece built round them, an old wall and a new one with a gap between) climbs out over the lowest piece
+// of it to the open ground on the far side, instead of standing there for ever.
+function climbOut(g, c) {
+  const w = g.world, W = w.W, s0 = w.idx(Math.round(c.x), Math.round(c.y));
+  const seen = new Set([s0]), q = [s0];
+  while (q.length) {
+    const i = q.pop(); if (seen.size > 80) return false; // room enough: not shut in, just a long way round
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (!w.inb(nx, ny)) continue;
+      const j = w.idx(nx, ny); if (seen.has(j) || w.cblock[j]) continue;
+      seen.add(j); q.push(j);
+    }
+  }
+  // over one blocked tile (a wall piece) to open ground that is not part of the pocket
+  let best = null, bd = 1e9;
+  for (const i of seen) {
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const k of [2, 3]) {
+      const mx = x + dx, my = y + dy, ox = x + dx * k, oy = y + dy * k;
+      if (!w.inb(ox, oy) || !w.cblock[w.idx(mx, my)]) continue;
+      const o = w.idx(ox, oy); if (w.cblock[o] || seen.has(o)) continue;
+      if (k === 3 && !w.cblock[w.idx(x + dx * 2, y + dy * 2)]) continue;
+      const d = Math.hypot(ox - c.x, oy - c.y); if (d < bd) { bd = d; best = { x: ox, y: oy }; }
+    }
+  }
+  if (!best) return false;
+  c.x = best.x; c.y = best.y; c.path = null; c.failKey = null;
+  g.addFx('chip', best.x, best.y, 10);
+  return true;
+}
 function goTo(g, c, rect, key) {
   const w = g.world;
   const tx = Math.round(c.x), ty = Math.round(c.y);
@@ -132,7 +166,8 @@ function goTo(g, c, rect, key) {
     // a long way round (or none) with water in the way: a wish to cross it (bridges grow from these)
     const gx = (rect.x0 + rect.x1) / 2, gy = (rect.y0 + rect.y1) / 2, sd = Math.hypot(gx - c.x, gy - c.y);
     if (sd > 6 && (!p || p.length > sd * 1.7 + 8)) wishCross(w, c.x, c.y, gx, gy);
-    if (!p) { c.path = null; c.failKey = key; c.failUntil = g.tick + 90; c.idleUntil = g.tick + 20; return 'fail'; }
+    if (!p) { c.path = null; c.failKey = key; c.failUntil = g.tick + 90; c.idleUntil = g.tick + 20; c.fails = (c.fails || 0) + 1; if (c.fails >= 3 && climbOut(g, c)) c.fails = 0; return 'fail'; }
+    c.fails = 0;
     if (!p.length) { c.path = null; return 'arrived'; }
     c.path = p; c.pathI = 0; c.pathKey = key;
   }
@@ -178,7 +213,7 @@ export function colonistDamage(c) {
   d *= heirMul(c, 'blade'); // an heirloom blade (byname.js)
   return d;
 }
-function attackRange(c) { return c.role === 'soldier' && c.weapon === 'bow' ? (c.traits.includes('sharpeye') ? 8.5 : 7.5) : 1.3; }
+function attackRange(c) { return c.role === 'soldier' && c.weapon === 'bow' ? (c.traits.includes('sharpeye') ? 8.5 : 7.5) + (c.onWall ? 2 : 0) : 1.3; } // Phase 107: further from up on the wall
 function tryAttack(g, c, e) {
   if (c.cd > 0) return false;
   const d = distTo(c, e.x, e.y), r = attackRange(c);
@@ -257,6 +292,8 @@ function updateNeeds(g, c) {
 // ---- decision making ----
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
+  if (tt === 'rampart' && c.onWall) { if (col.rout) { offWall(g, c); endTask(g, c); } else return; } // Phase 107: up on the wall they stay to fight from it
+  if (tt === 'sail' && c.afloat) { if ((col.alert > 0 || col.rout) && c.task.stage !== 'home') c.task.stage = 'turn'; return; } // Phase 106: out on the water, an alarm only turns the boat round
   if (c.aflame > 0 && tt !== 'burn' && !c.inside && !c.delving) { endTask(g, c); return setTask(g, c, { type: 'burn' }); } // on fire: nothing else matters
   if (c.searchCall) { const id = c.searchCall; c.searchCall = 0; if (tt !== 'search') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'search', lost: id }); } }
   // caught in the flames: whatever they were doing (even a breakdown), they run for the nearest cool ground
@@ -361,8 +398,10 @@ function chooseTask(g, c) {
   if (c.role !== 'soldier' && c.hunger > 40 && c.rest > 35) { const s = eveningSpot(g, col, c, 0.18); if (s) return setTask(g, c, { type: 'wander', stage: 'move', tree: true, px: s.x, py: s.y }); } // the meeting tree (tree.js)
   if (c.role === 'soldier') {
     // peacetime duties
+    { const bt = pyreTask(g, c, col); if (bt && claimKey(c, bt.key, 1)) return setTask(g, c, bt); } // Phase 107: no one left to bury them: the guard burns the dead
     const r = g.rng.next();
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
+    if (r >= 0.35 && r < 0.6) { const rt = rampartTask(g, c, col); if (rt) return setTask(g, c, rt); } // Phase 107: up on the wall-walk
     if (col.thickAt && r >= 0.35 && r < 0.55) return setTask(g, c, { type: 'patrol', walk: true }); // Phase 94: the watch walks the walls of a great town
     const job = findWork(g, c, true, false);
     if (job) return setTask(g, c, job);
@@ -383,11 +422,33 @@ function chooseChild(g, c) {
   return setTask(g, c, { type: 'play' });
 }
 
+// Phase 107: the dead lie unburied and there are too few townsfolk to bury them (or they have lain a day and a half):
+// a guard burns them where they lie. Nearest first, within reach of the town; not in a fight.
+function pyreTask(g, c, col) {
+  if (!g.bodies || !g.bodies.length || col.alert >= 2) return null;
+  let civs = 0; for (const k of g.colonists) if (!k.dead && !k.gone && k.col === col.id && k.role !== 'soldier' && k.age >= 14) civs++;
+  let near = 0; const reach = col.ringR + 30;
+  for (const b of g.bodies) if (!b.carried && Math.hypot(b.x - col.cx, b.y - col.cy) < reach) near++;
+  if (!near) return null;
+  const few = civs < 4 || near > civs * 2;
+  let best = null, bd = 1e9;
+  for (const b of g.bodies) {
+    if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
+    if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
+    if (!few && g.tick - b.tick < DAY_TICKS * 1.5) continue;
+    const key = 'd' + b.id; if (col.claims.has(key)) continue;
+    const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
+  }
+  return best ? { type: 'bury', body: best.id, key: 'd' + best.id, cap: 1, tx: best.x, ty: best.y, burn: true } : null;
+}
+
 function freeTower(g, c, nearThreat) {
   let best = null, bs = 1e9;
-  const td = g.colony.threatDir, me = g.colony.id;
+  const td = g.colony.threatDir, me = g.colony.id, col = g.colony;
   for (const b of g.ownedBy(me)) {
     if (b.col !== me || !b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
+    if (b.forsaken || b.decon || b.derelict) continue; // Phase 107: not an old tower left standing in the fields
+    if (!nearThreat && rIn(col, b.x, b.y) > col.ringR + 3) continue; // a peacetime watch is kept on the town's own walls
     let s = distTo(c, b.x, b.y);
     if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
     if (s < bs) { bs = s; best = b; }
@@ -444,7 +505,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       if (!b.paid && !canAfford(res, BUILDINGS[b.upgradeTo].cost)) continue;
       consider(P.build * 0.7 * skillF(c.skills.build) / (1 + d / 14), { type: 'build', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     } else if (b.decon) {
-      consider(P.build * 0.7 / (1 + d / 14), { type: 'decon', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
+      consider(P.build * (b.def.wall ? 1.2 : 0.7) / (1 + d / 14), { type: 'decon', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y }); // Phase 107: old walls come down briskly
     } else if (b.crop) {
       if (defensiveOnly) continue;
       if (!b.crop.planted && !winter) consider(P.farm * (hungry ? 2.5 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
@@ -500,7 +561,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider((b.foe ? 0.4 : 1.1) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 1.2 : 2.4) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -511,6 +572,14 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         const key = 'f' + i; if (col.claims.has(key) || !ok(key)) continue;
         const x = i % W, y = (i / W) | 0;
         consider(P.fish * kf * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 24), { type: 'fish', i, key, cap: 1, tx: x, ty: y });
+      }
+    }
+    // Phase 106: a dock with its boat moored: row out to the deeper water (boats.js)
+    if (col.fishing && (P.fish || 0) > 0.05 && !insideOnly && col.alert < 1 && g.dayFrac > 0.12 && g.dayFrac < 0.6) {
+      for (const b of g.ownedBy(col.id)) {
+        if (b.type !== 'dock') continue;
+        const key = 'boat' + b.id; if (col.claims.has(key) || !ok(key) || !freeDock(g, b)) continue;
+        consider(P.fish * 3 * knack('fish') * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, b.x, b.y) / 24), { type: 'sail', dock: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     if (g.herds && (P.hunt || 0) > 0.05 && !insideOnly) {
@@ -581,7 +650,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', muster: 'Mustering for war', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', sail: 'Out in the boat', rampart: 'Walking the walls', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', muster: 'Mustering for war', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   search: 'Searching the woods with a torch', burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', leisure: 'Out for the evening', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -664,7 +733,7 @@ function runTask(g, c) {
         if (b.hp >= b.maxHp || t.t > 900) endTask(g, c);
       } else if (t.type === 'decon') {
         t.work = (t.work || 0) + sp;
-        if (t.work >= b.def.work * 0.5) {
+        if (t.work >= b.def.work * (b.def.wall ? 0.3 : 0.5)) {
           for (const [k, n] of Object.entries(b.def.cost)) col.res[k] += Math.floor(n * 0.6);
           g.removeBuilding(b); endTask(g, c);
         }
@@ -865,6 +934,54 @@ function runTask(g, c) {
       }
       return;
     }
+    case 'rampart': { // Phase 107: walking the walls (rampart.js)
+      if (t.stage === 'go') {
+        const b = g.buildings.get(t.cur); if (!b || !b.built) return endTask(g, c);
+        const r = goTo(g, c, rectAt(t.fx, t.fy, 0), 'rp' + t.fx + ',' + t.fy);
+        if (r === 'fail') return endTask(g, c);
+        if (r !== 'arrived') return;
+        c.onWall = true; c.path = null; t.nx = b.x; t.ny = b.y; t.stage = 'walk'; t.look = 0;
+        return;
+      }
+      const e = g.nearestEnemy(c.x, c.y, attackRange(c) + 0.5);
+      if (e) { tryAttack(g, c, e); return; }
+      if (walkWall(g, c, t, col) === 'done') endTask(g, c);
+      return;
+    }
+    case 'sail': { // Phase 106: out in the dock's boat (boats.js)
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      const b = g.buildings.get(t.dock);
+      if (t.stage === 'go') {
+        if (!b || !freeDock(g, b)) return endTask(g, c);
+        const r = goTo(g, c, rectAt(b.x, b.y, 0), t.key);
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r !== 'arrived') return;
+        t.route = seaRoute(g, b); if (!t.route) { b.sailed = g.day; return endTask(g, c); }
+        t.lx = b.x; t.ly = b.y; t.ri = 0; t.stage = 'out'; t.catches = 0; t.work = 0;
+        b.boatOut = c.id; b.sailed = g.day; c.afloat = true; c.afloatAt = { x: b.x, y: b.y, dx: b.sea.dx, dy: b.sea.dy }; c.path = null;
+        return;
+      }
+      if (t.stage === 'out') { if (row(g, c, t.route, t)) t.stage = 'work'; return; }
+      if (t.stage === 'work') {
+        t.work += workSpeed(c) * skillF(c.skills.plants * 0.5 + 5);
+        if (t.work >= 150) {
+          t.work = 0; t.catches++;
+          const i = t.route[t.route.length - 1]; fished(g.world, i); plied(c, 'fish', Math.floor(c.x), Math.floor(c.y));
+          const n = g.seasonIdx === 3 ? 2 : g.rng.int(3, 5);
+          c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n };
+          if (t.catches >= 3) t.stage = 'turn';
+        }
+        return;
+      }
+      if (t.stage === 'turn') { t.route = t.route.slice(0, Math.max(1, Math.min(t.ri, t.route.length))).reverse(); t.ri = 0; t.stage = 'home'; return; }
+      if (t.stage === 'home') {
+        if (!row(g, c, t.route, t)) return;
+        land(g, c, b && b.type === 'dock' ? b : null);
+        if (c.carry) { t.stage = 'carry'; releaseClaims(g, c); } else endTask(g, c);
+        return;
+      }
+      return endTask(g, c);
+    }
     case 'hunt': {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
       const h = herdById(g, t.herd);
@@ -902,14 +1019,14 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
-        if (r === 'arrived' && b.foe) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
+        if (r === 'arrived' && (b.foe || t.burn)) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
         return;
       }
       if (t.stage === 'pyre') {
         t.work = (t.work || 0) + workSpeed(c);
         if (g.tick % 30 === 0) g.addFx('burn', b.x, b.y, 20);
-        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); endTask(g, c); }
+        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); if (t.burn && !b.foe) { col.dread = Math.max(0, (col.dread || 0) - 1); g.addThought(c, 'Burned our own dead', -1, DAY_TICKS); } endTask(g, c); }
         return;
       }
       const W = g.world.W, gx = t.spot % W, gy = (t.spot / W) | 0;
@@ -1080,6 +1197,7 @@ function runTask(g, c) {
       if (!b || !b.built) { if (c.inside) leaveBuilding(g, c); return endTask(g, c); }
       if (t.stage === 'go') {
         if (b.garrison.length >= garrisonCap(g, b.def)) return endTask(g, c);
+        if ((c.hunger < 22 || c.rest < 12) && col.alert < 2) return endTask(g, c); // Phase 107: a watch they are too tired or hungry to keep
         const r = goTo(g, c, rectB(b), 'b' + b.id);
         if (r === 'arrived') { enterBuilding(g, c, b, true); t.stage = 'in'; }
         else if (r === 'fail') markUnreachable(g, c, 'b' + b.id);
@@ -1260,6 +1378,8 @@ export function updateColonist(g, c) {
     g.addFx('chat', c.x, c.y, 40, { bad: !hope });
   }
   if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
+  if (c.afloat && !(c.task && c.task.type === 'sail' && /out|work|turn|home/.test(c.task.stage))) land(g, c, null); // Phase 106: never left on the water
+  if (c.onWall && !(c.task && c.task.type === 'rampart' && c.task.stage === 'walk')) offWall(g, c); // Phase 107: never left standing on a wall
   if (!c.task && (c.idleUntil || 0) > g.tick) return;
   if (!c.task) chooseTask(g, c);
   if (c.task) runTask(g, c);
