@@ -181,8 +181,59 @@ export function updateDread(g) {
     }
   }
   const f = g.tick % DAY_TICKS;
+  if (f === Math.floor(DAY_TICKS * 0.86)) graveLords(g);
+  if (night && g.tick % 200 === 77) lichCast(g);
   if (f === Math.floor(DAY_TICKS * 0.82)) midnight(g);
   if (f === 70) dawn(g);
+}
+
+// Phase 98: the long-unburied. One of a town's own dead left lying six days and more is no shambling corpse when it
+// gets up: deep in the night it may rise as a Death Knight (one who died by violence, or has risen before: a great
+// armoured thing that breaks walls) or a Lich (one who died in their bed: it hangs back and calls the other dead up
+// out of the ground round it). Neither fears the sun. Each stays until it is cut down, and while it walks the town
+// knows terror. At most one a night against a town; the chance grows with every body left lying past its week.
+function graveLords(g) {
+  const bodies = g.bodies || [];
+  for (const col of g.colonies) {
+    if (!col.alive || !col.keepWasBuilt) continue;
+    const old = bodies.filter(b => b.col === col.id && !b.foe && !b.carried && g.tick - b.tick > DAY_TICKS * 6);
+    if (!old.length || g.enemies.some(e => !e.dead && e.def.dread && e.goal === col.id && g.raids.get(e.raid)?.col === col.id)) continue;
+    if (!g.rng.chance(Math.min(0.6, 0.25 + old.length * 0.05))) continue;
+    old.sort((a, b) => a.tick - b.tick);
+    const b = old[0], knight = b.violent || b.risen;
+    g.within(col, () => {
+      const w = g.world; g.ensureFlow(col, true);
+      const i = w.nearest(b.x, b.y, q => w.tpass[q] && !w.cblock[q] && g.pf.dist[q] < 1e8, 8); if (i < 0) return;
+      const raid = { id: g.nextId++, col: col.id, name: knight ? 'A Death Knight' : 'A Lich', kind: 'horrors', size: 1, alive: 1, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS * 8, fleeing: false, list: [knight ? 'deathknight' : 'lich'] };
+      g.raids.set(raid.id, raid);
+      const e = g.spawnEnemy(knight ? 'deathknight' : 'lich', (i % w.W) + 0.5, ((i / w.W) | 0) + 0.5, raid.id);
+      e.name = knight ? `${b.name}, the Death Knight` : `${b.name}, the Lich`;
+      removeBody(g, b);
+      g.addFx('burn', e.x, e.y, 80); addDread(col, 25);
+      g.say(knight ? `${b.name} lay unburied outside ${col.name} for ${Math.floor((g.tick - b.tick) / DAY_TICKS)} days. Tonight what is left of them stands up in black iron and comes for the town. A Death Knight walks, and it does not fear the morning.`
+        : `${b.name} lay unburied outside ${col.name} for ${Math.floor((g.tick - b.tick) / DAY_TICKS)} days. Tonight cold lights burn in its eyes. A Lich has risen, and where it walks the dead get up with it.`, 'bad', { x: Math.round(e.x), y: Math.round(e.y) });
+      for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, knight ? 'A Death Knight walks' : 'A Lich walks', -12, DAY_TICKS * 3);
+    });
+  }
+}
+// a Lich calls up the unburied round it, two at a time
+function lichCast(g) {
+  for (const e of g.enemies) {
+    if (e.dead || e.type !== 'lich') continue;
+    const col = g.colonies[g.raids.get(e.raid)?.col]; if (!col || !col.alive) continue;
+    const near = (g.bodies || []).filter(b => !b.carried && Math.hypot(b.x - e.x, b.y - e.y) < 10).slice(0, 2);
+    let up = 0;
+    for (const b of near) if (rise(g, col, b.x, b.y, b.name, up ? '' : `${e.name} lifts a withered hand, and the dead round it get up.`, b.risen || 0)) { removeBody(g, b); up++; }
+    if (up) g.addFx('burn', e.x, e.y, 30);
+  }
+}
+export function lordSlain(g, e, src) {
+  const col = g.colonies[g.raids.get(e.raid)?.col]; if (!col) return;
+  g.addFx('burn', e.x, e.y, 80);
+  addDread(col, -20);
+  const who = src && src.kind === 'colonist' ? src.name : null;
+  g.say(`${e.name} is destroyed${who ? ` by ${who}` : ''}. What is left of it is burnt to ash before the gates of ${col.name}, and this time it stays down.`, 'good', { x: Math.round(e.x), y: Math.round(e.y) });
+  for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'The dread thing is destroyed', 6, DAY_TICKS * 2);
 }
 
 // Heaps of the unburied: bodies lying within a few paces of each other (a battlefield nobody cleared, a gate where

@@ -17,7 +17,7 @@ const INK = '#2a1c10';
 const UNINKED = new Set([...FLAT_TYPES(), 'wall', 'palisade', 'gate', 'tower', 'bridge', 'ditch', 'siegecamp', 'minster', 'castle']); // walls run on as one band; the great works draw their own lines
 const TERRAIN_COLORS = {
   [T.GRASS]: [104, 138, 70], [T.FOREST]: [62, 98, 56], [T.ROCK]: [128, 120, 110], [T.WATER]: [52, 98, 128],
-  [T.SAND]: [206, 186, 136], [T.ORE]: [118, 102, 92], [T.FERTILE]: [88, 114, 54], [T.DIRT]: [138, 110, 76], [T.ASH]: [98, 88, 76], [T.DITCH]: [88, 68, 48], [T.ROAD]: [176, 152, 114], [T.BRIDGE]: [130, 96, 60],
+  [T.SAND]: [206, 186, 136], [T.ORE]: [118, 102, 92], [T.FERTILE]: [88, 114, 54], [T.DIRT]: [126, 120, 78], [T.ASH]: [98, 88, 76], [T.DITCH]: [88, 68, 48], [T.ROAD]: [176, 152, 114], [T.BRIDGE]: [130, 96, 60],
 };
 
 // What distinguishes one look of a finished building from another (crop growth, armed trap).
@@ -1415,6 +1415,24 @@ export class Renderer {
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.45, y - 0.9 + k * 0.32, 0.9, 0.05);
       ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) { ctx.beginPath(); ctx.arc(x + ox, y + 0.4, 0.13, 0, 7); ctx.fill(); }
       if (!e.unloaded) { ctx.fillStyle = e.banner || '#c0392b'; ctx.fillRect(x - 0.3, y - 1.25, 0.6, 0.18); }
+    } else if (e.type === 'deathknight') { // Phase 98: black plate, a horned helm, a greatsword, eyes of cold fire
+      ctx.fillStyle = 'rgba(90,140,255,0.18)'; ctx.beginPath(); ctx.arc(x, y, 0.85, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1e1e28'; ctx.beginPath(); ctx.moveTo(x - 0.5, y + 0.45); ctx.lineTo(x - 0.42, y - 0.2); ctx.lineTo(x + 0.42, y - 0.2); ctx.lineTo(x + 0.5, y + 0.45); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#8890a8'; ctx.lineWidth = lw * 1.5; ctx.stroke();
+      ctx.fillStyle = '#2e2e3c'; ctx.beginPath(); ctx.arc(x, y - 0.38, 0.27, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#d8d0c0'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x - 0.22, y - 0.5); ctx.lineTo(x - 0.4, y - 0.78); ctx.moveTo(x + 0.22, y - 0.5); ctx.lineTo(x + 0.4, y - 0.78); ctx.stroke();
+      ctx.fillStyle = '#7ad0ff'; ctx.fillRect(x - 0.15, y - 0.42, 0.1, 0.06); ctx.fillRect(x + 0.05, y - 0.42, 0.1, 0.06);
+      ctx.strokeStyle = '#a8b0c8'; ctx.lineWidth = lw * 2.5; ctx.beginPath(); ctx.moveTo(x + 0.45, y + 0.4); ctx.lineTo(x + 0.75, y - 0.7); ctx.stroke();
+      ctx.strokeStyle = '#5a4a3a'; ctx.beginPath(); ctx.moveTo(x + 0.38, y + 0.12); ctx.lineTo(x + 0.66, y + 0.2); ctx.stroke();
+    } else if (e.type === 'lich') { // Phase 98: a robed, hooded thing with a staff and a violet glow
+      const pu = 0.5 + 0.5 * Math.sin((this.g.tick + e.id * 13) * 0.08);
+      ctx.fillStyle = `rgba(170,90,230,${0.15 + 0.15 * pu})`; ctx.beginPath(); ctx.arc(x, y, 0.9, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a2e52'; ctx.beginPath(); ctx.moveTo(x - 0.45, y + 0.5); ctx.quadraticCurveTo(x - 0.3, y - 0.3, x, y - 0.65); ctx.quadraticCurveTo(x + 0.3, y - 0.3, x + 0.45, y + 0.5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#b090e0'; ctx.lineWidth = lw * 1.5; ctx.stroke();
+      ctx.fillStyle = '#0c0814'; ctx.beginPath(); ctx.ellipse(x, y - 0.3, 0.15, 0.13, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d0a0ff'; ctx.fillRect(x - 0.1, y - 0.33, 0.06, 0.05); ctx.fillRect(x + 0.04, y - 0.33, 0.06, 0.05);
+      ctx.strokeStyle = '#6a5a40'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x - 0.55, y + 0.5); ctx.lineTo(x - 0.55, y - 0.75); ctx.stroke();
+      ctx.fillStyle = `rgba(210,150,255,${0.6 + 0.4 * pu})`; ctx.beginPath(); ctx.arc(x - 0.55, y - 0.82, 0.12, 0, 7); ctx.fill();
     } else if (d.siege) {
       ctx.fillStyle = d.color; ctx.fillRect(x - 0.55, y - 0.35, 1.1, 0.7);
       ctx.fillStyle = '#3e2a1e'; ctx.fillRect(x - 0.7, y - 0.08, 1.4, 0.16);

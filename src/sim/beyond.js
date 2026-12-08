@@ -487,7 +487,7 @@ function landDaily(g) {
     if (w.bgrid[i] || streets.has(i)) continue;
     const fo = foot ? foot[i] : 0;
     if (t === T.ROAD) { if (fo < 4 && g.rng.chance(0.12)) w.setTerrain(i, T.DIRT); continue; }
-    if (t === T.DIRT) { if (fo < 3 && !(pit && pit[i]) && g.rng.chance(0.05)) w.setTerrain(i, T.GRASS); continue; }
+    if (t === T.DIRT) { if (fo < 25 && !(pit && pit[i]) && g.rng.chance(fo < 3 ? 0.3 : 0.15)) w.setTerrain(i, T.GRASS); continue; } // Phase 98: trodden ground grasses over soon, so a town is not a patchwork of dirt
     if (fo >= 2 || !g.rng.chance(0.03)) continue;
     const x = i % w.W, y = (i / w.W) | 0;
     if (g.colonies.some(c => c.alive && (rIn(c, x, y) < c.ringR + 12 || (c.bridge && c.bridge.includes(i))))) continue;

@@ -130,11 +130,28 @@ function daily(g) {
   const cols = g.liveColonies().filter(c => c.keepWasBuilt);
   if (!cols.length) return;
   foundDaughters(g, cols);
+  loot(g, cols);
   hamletTown(g, cols);
   trade(g, cols);
   loyalty(g, cols);
   diplomacy(g, cols);
   borders(g, g.liveColonies().filter(c => c.keepWasBuilt));
+}
+
+// ---------------------------------------------------------------- Phase 98: looting the dead
+// A dead town stays dead (nobody reclaims it), but what is left in its stores is fair game: the nearest living town
+// within a few days' walk carts off a share of it every day (a fifth, at most 120 of each) until nothing is left.
+function loot(g, cols) {
+  for (const r of g.colonies) {
+    if (r.alive || !r.keepWasBuilt || !r.res) continue;
+    let left = 0; for (const k in r.res) left += r.res[k] || 0;
+    if (left < 5) continue;
+    let to = null, bd = 160; for (const c of cols) { const d = Math.hypot(c.cx - r.cx, c.cy - r.cy); if (d < bd) { bd = d; to = c; } }
+    if (!to) continue;
+    let got = 0;
+    for (const k in r.res) { const n = Math.min(120, Math.ceil((r.res[k] || 0) * 0.2)); if (n <= 0) continue; r.res[k] -= n; to.res[k] = (to.res[k] || 0) + n; got += n; }
+    if (got && r.lootedBy !== to.id) { r.lootedBy = to.id; g.say(`Carts from ${to.name} pick over the empty stores of dead ${r.name}: grain, timber, stone and iron, whatever the rats and the rain have left.`, 'info', { x: r.cx, y: r.cy }); }
+  }
 }
 
 // ---------------------------------------------------------------- founding
@@ -147,11 +164,7 @@ function foundDaughters(g, cols) {
     const crowded = pop > col.ringR * col.ringR * 0.15 || col.ringR + 6 > col.planner.maxRing();
     if (pop < 36 || !crowded || col.alert || col.res.food < pop * 3 || col.res.wood < 150) continue;
     if (!g.rng.chance(0.6)) continue;
-    // the ruins of a fallen town call to settlers: walls half-standing, fields gone to seed
-    const ruin = g.colonies.filter(r => !r.alive && r.keepWasBuilt && r.resettled === undefined && !r.abandoned && !r.swallowed && r.id !== col.id)
-      .filter(r => { const d = Math.hypot(r.cx - col.cx, r.cy - col.cy); return d > 40 && d < 150 && !g.colonies.some(o => o.alive && o !== col && Math.hypot(o.cx - r.cx, o.cy - r.cy) < 40); })
-      .sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
-    const site = ruin && g.rng.chance(0.75) ? { x: ruin.cx, y: ruin.cy, ruin } : findSite(g, col);
+    const site = findSite(g, col); // Phase 98: a dead town stays dead; settlers who build on its ground start afresh
     if (site && launchSettlers(g, col, site)) { R.nextFound = g.tick + DAY_TICKS * g.rng.range(6, 10); return; }
   }
 }
@@ -167,7 +180,7 @@ export function findSite(g, from, near = null) {
     const dFrom = Math.hypot(x - from.cx, y - from.cy);
     if (!near && (dFrom < 58 || dFrom > 110)) continue;
     let ok = true;
-    for (const o of g.colonies) if ((o.alive || o.keepWasBuilt) && Math.hypot(o.cx - x, o.cy - y) < (near ? 40 : 56) + o.ringR * 0.3) { ok = false; break; }
+    for (const o of g.colonies) if ((o.alive || o.keepWasBuilt) && Math.hypot(o.cx - x, o.cy - y) < (o.alive ? (near ? 40 : 56) + o.ringR * 0.3 : 14)) { ok = false; break; } // the ground of a dead town is open to new settlers (not its very heart while the keep stands)
     if (!ok) continue;
     let open = 0, n = 0, wood = 0, stone = 0, water = 0, trod = 0;
     for (let yy = y - 9; yy <= y + 9; yy++) for (let xx = x - 9; xx <= x + 9; xx++) {

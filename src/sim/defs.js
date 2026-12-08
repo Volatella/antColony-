@@ -84,7 +84,10 @@ export const ENEMIES = {
   firearcher: { name: 'Fire Archer', hp: 50, speed: 0.055, dmg: 6, cd: 50, range: 7, bdmg: 2, cost: 16, color: '#ff8c2a', r: 0.3, ranged: true, fire: true },
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true, bite: 0.08 },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
-  risen:   { name: 'Risen Dead', hp: 60, speed: 0.045, dmg: 7, cd: 30, range: 1.1, bdmg: 4, cost: 12, color: '#8a9a78', r: 0.32, undead: true },
+  risen:   { name: 'Risen Dead', hp: 140, speed: 0.05, dmg: 16, cd: 24, range: 1.1, bdmg: 6, cost: 12, color: '#8a9a78', r: 0.32, undead: true },
+  // Phase 98: what a body left lying a week becomes (dread.js graveLords): they do not fear the sun
+  deathknight: { name: 'Death Knight', hp: 1100, speed: 0.052, dmg: 34, cd: 30, range: 1.3, bdmg: 45, cost: 0, color: '#2a2a38', r: 0.5, undead: true, endure: true, dread: true },
+  lich:    { name: 'Lich', hp: 400, speed: 0.04, dmg: 16, cd: 48, range: 6.5, bdmg: 4, cost: 0, color: '#4a3a6a', r: 0.42, undead: true, endure: true, ranged: true, dread: true },
   ghoul:   { name: 'Ghoul', hp: 170, speed: 0.062, dmg: 15, cd: 24, range: 1.2, bdmg: 4, cost: 20, color: '#7a8a6e', r: 0.4, beast: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
   sapper:  { name: 'Sapper', hp: 55, speed: 0.05, dmg: 5, cd: 30, range: 1.1, bdmg: 14, cost: 14, color: '#a0784a', r: 0.28, sapper: true },

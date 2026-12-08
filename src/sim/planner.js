@@ -62,7 +62,7 @@ export class Planner {
   maxRing() {
     const g = this.g, col = g.colony, w = g.world; let m = Math.floor(Math.min(col.cx, col.cy, w.W - 1 - col.cx, w.H - 1 - col.cy) - 8);
     for (const o of g.colonies) {
-      if (o === col || !(o.alive || o.keepId)) continue;
+      if (o === col || !o.alive) continue; // Phase 98: the dead do not hold land; a growing town walls over their ruins
       // friendly neighbours may grow right up to each other (and then into one town: settlements.borders)
       const k = o.alive && friendly(g, col, o) ? 1 : 0.55, d = Math.hypot(o.cx - col.cx, o.cy - col.cy); // friends: wall to wall
       m = Math.min(m, Math.floor((d - o.ringR * (k > 0.6 ? 1 : 1.15)) * k));
@@ -257,7 +257,7 @@ export class Planner {
       total++;
       if (ter === T.FOREST) { col.chop.add(i); missing++; continue; }
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
-      if (b && b.col !== col.id) continue; // a neighbour's works: leave them be
+      if (b && b.col !== col.id) { if (g.colonies[b.col] && g.colonies[b.col].alive) continue; g.removeBuilding(b); missing++; continue; } // a neighbour's works: leave them be; a dead town's ruin on the line is cleared away
       if (b && b.farmstead) { if (!b.decon) b.decon = true; missing++; continue; } // the new wall runs through an old farm
       if (b) {
         if (b.def.wall) {

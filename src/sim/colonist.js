@@ -143,6 +143,7 @@ function goTo(g, c, rect, key) {
   if (c.hero) sp *= 1.3;
   if (rides(g.colony, c)) sp *= 1.5; // Phase 57: on horseback
   if (c.hp < c.maxHp * 0.4) sp *= 0.7;
+  if (c.grabbed > g.tick) sp *= 0.35; // Phase 98: caught by the dead, dragging free
   if (c.carry) sp *= 0.9;
   if (d <= sp) {
     c.x = nx; c.y = ny; c.pathI++;
@@ -157,7 +158,7 @@ function goTo(g, c, rect, key) {
 export function wear(w, i, n) {
   const f = w.foot || (w.foot = new Uint16Array(w.N));
   const v = f[i] + n; f[i] = v > 65000 ? 65000 : v;
-  if (v >= 45 && v - n < 45 && !w.bgrid[i]) { const t = w.terrain[i]; if (t === T.GRASS || t === T.FERTILE) w.setTerrain(i, T.DIRT); }
+  if (v >= 70 && v - n < 70 && !w.bgrid[i]) { const t = w.terrain[i]; if (t === T.GRASS || t === T.FERTILE) w.setTerrain(i, T.DIRT); }
 }
 function distTo(c, x, y) { return Math.hypot(c.x - x, c.y - y); }
 function insideRing(g, x, y, pad = 1) { return rIn(g.colony, x, y) <= g.colony.ringR - pad; }
