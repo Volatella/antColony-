@@ -2178,6 +2178,22 @@ User ask (item 12): battlefields should leave more corpses. Only colonists left 
 - Scenario (foe92.mjs, the Nether Farm / Gold End war on the day-101 save, five days): 54 enemy bodies left;
   most burnt within a day; 35 lying after the battle on day 106.
 
+## Phase 93: everything wears; people keep it up
+
+User ask (item 15): everything should decay unless maintained, but maintenance by civilians is quick.
+
+- decline.js upkeep (daily per living town, from declineDaily):
+  - Wear: every standing building (not crops, traps, forsaken, derelict or ones being taken down) wears 2.5% of
+    max hp a day if flammable >= 0.5, else 1.2%, or 0.4% for a keep, castle, minster or monument. Winter is 1.5x.
+  - Upkeep: every soul aged 14+ gives 45 hp of upkeep a day. It goes to the most worn buildings first, at most 10%
+    of a building's max hp a day. Anything hit in a fight in the last day is left to the repair gangs.
+- A thriving town keeps everything sound. A shrunken one cannot: its works wear below 80% and the ordinary repair
+  task takes over (colonist.js). What nobody gets to falls in below 10% ("... fallen in for want of upkeep"), though
+  never a keep, castle, minster, monument or longhall. Untended, wood falls in after about 36 days, stone about 75.
+- Scenario (up93.mjs, day-151 save, 8 days): towns with people for their buildings stayed at 0-2 below 80%.
+  Nether Hearthmoor (15-22 people, 280 buildings) wore to 92-114 below 80%. No falls in 8 days (as expected from the
+  rates).
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2221,7 +2237,7 @@ User ask (item 12): battlefields should leave more corpses. Only colonists left 
     12. (DONE, Phase 92) Battlefields should leave more corpses.
     13. (DONE, Phase 86) Be more visual in showing where wars and battles are happening.
     14. (DONE, Phase 86) Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
-    15. Everything should decay unless maintained, but maintenance by civilians is quick.
+    15. (DONE, Phase 93) Everything should decay unless maintained, but maintenance by civilians is quick.
     16. (DONE, Phase 86) If two cities touch they should either decide to merge or one should destroy the other.
     17. (DONE, Phase 86) Towns at war fight on sight: their people attack each other wherever they meet.
     18. (DONE, Phase 86) Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a

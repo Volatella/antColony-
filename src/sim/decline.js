@@ -19,6 +19,7 @@ const surname = c => c.name.split(' ').slice(1).join(' ');
 
 export function declineDaily(g) {
   const col = g.colony;
+  upkeep(g, col);
   // Phase 87b: a forsaken wall (planner.condense) crumbles; nobody mends it, and in a fortnight or so it is gone
   for (const b of g.owned()) if (b.forsaken) { b.hp -= b.maxHp * 0.065; if (b.hp <= b.maxHp * 0.1) g.removeBuilding(b, false); }
   const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
@@ -80,4 +81,30 @@ function remnant(g, col, ppl, pop) {
     ? `${col.name} is given up. The last ${pop} of the ${Math.round(col.peakEver)} it once held bank the hearth for the final time and walk to ${to.name}. Nobody stays to mend its walls.`
     : `${col.name} is given up. The last ${pop} of its people take to the roads, and the gates are left open behind them.`, 'story', { x: col.cx, y: col.cy });
   return true;
+}
+
+// Phase 93: everything wears, and people keep it up. Each day every standing building of a living town weathers (wood
+// 2.5% of its strength, stone 1.2%, the keep, a castle, a minster or a monument 0.4%; half again in winter). Every
+// soul of 14 or more gives 45 points of quick upkeep a day (a patched roof, a reset stone), spent on the most worn
+// first, at most 10% of a building's strength a day; what was hit in a fight in the last day is left to the repair
+// gangs. A thriving town keeps everything sound. A shrunken one cannot: its works wear down past 80% and the
+// repair gangs are called (colonist.js), and what nobody gets to at all falls in, outermost first.
+const SLOW = new Set(['keep', 'castle', 'minster', 'monument']);
+function upkeep(g, col) {
+  let hands = 0; for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && c.age >= 14) hands++;
+  let cap = hands * 45;
+  const winter = g.seasonIdx === 3 ? 1.5 : 1, list = [];
+  for (const b of g.owned()) {
+    if (!b.built || b.crop || b.def.trap || b.forsaken || b.derelict || b.decon) continue;
+    b.hp -= b.maxHp * (SLOW.has(b.type) ? 0.004 : (b.def.flammable || 0) >= 0.5 ? 0.025 : 0.012) * winter;
+    if (g.tick - (b.lastHit || -1e9) < DAY_TICKS) continue;
+    list.push(b);
+  }
+  list.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id - b.id);
+  let fell = 0, what = null;
+  for (const b of list) {
+    if (cap > 0 && b.hp < b.maxHp) { const r = Math.min(b.maxHp - b.hp, b.maxHp * 0.1, cap); b.hp += r; cap -= r; }
+    if (b.hp < b.maxHp * 0.1 && !SLOW.has(b.type) && b.type !== 'longhall') { what = b; fell++; g.removeBuilding(b, false); }
+  }
+  if (fell) g.say(`${fell === 1 ? `A ${what.def.name.toLowerCase()}` : `${fell} buildings`} in ${col.name} ${fell === 1 ? 'has' : 'have'} fallen in for want of upkeep. There are not hands enough to keep it all standing.`, 'warn', { x: what.x, y: what.y });
 }
