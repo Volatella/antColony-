@@ -6,6 +6,7 @@ import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
 import { minsterCourse, minsterDone } from './minster.js';
+import { leisureSpot, atLeisure, ROOKERY_THOUGHT } from './districts.js';
 import { doomed, mortalDeath } from './mortality.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
@@ -170,6 +171,7 @@ export function colonistDamage(c) {
   if (c.hero) d *= 2.5;
   if (c.traits.includes('brave')) d *= 1.1;
   if (c.role === 'soldier' && c._g) d *= c._g.colony.policy.dmg;
+  if (c.role === 'soldier' && !c.inside) d *= 1.15; // out on the walls or in the field, not behind a tower's slits: a little stronger
   if (isChild(c)) d *= 0.4;
   d *= heirMul(c, 'blade'); // an heirloom blade (byname.js)
   return d;
@@ -230,7 +232,7 @@ function updateNeeds(g, c) {
     else m += gardenMood(g, c);
     if (c.home && g.tick % 600 === c.id % 600) { // Phase 68: what kind of home
       const hb = g.buildings.get(c.home);
-      const t = !hb || !hb.built ? null : hb.type === 'hovel' ? ['Living in a hovel', -3] : hb.type === 'rowhouse' ? ['Crowded in the row houses', -1] : hb.type === 'hall' ? ['A fine stone house', 2] : hb.type === 'manor' ? ['Living in the manor', 4] : hb.farmstead ? ['Our own farmstead', 1] : null;
+      const t = !hb || !hb.built ? null : hb.type === 'hovel' ? ['Living in a hovel', -3] : hb.type === 'rookery' ? ROOKERY_THOUGHT : hb.type === 'rowhouse' ? ['Crowded in the row houses', -1] : hb.type === 'hall' ? ['A fine stone house', 2] : hb.type === 'manor' ? ['Living in the manor', 4] : hb.farmstead ? ['Our own farmstead', 1] : null;
       if (t) g.addThought(c, t[0], t[1], DAY_TICKS / 3 + 60);
     }
     if (c.sick) m -= 10;
@@ -349,6 +351,7 @@ function chooseTask(g, c) {
   { const P = pilgrimage(g, col); if (P && c.pilDay !== g.day && c.age < 65 && c.hp > c.maxHp * 0.6 && g.rng.chance(c.role === 'soldier' ? 0.03 : 0.08)) { c.pilDay = g.day; return setTask(g, c, { type: 'pilgrim', place: P.id }); } }
   { const o = pickOuting(g, c, col); if (o) return setTask(g, c, o); } // free time beyond the walls (outings.js)
   { const s = shepherdTask(g, c, col); if (s) return setTask(g, c, s); } // out with the flock (flock.js)
+  { const L = leisureSpot(g, col, c); if (L) return setTask(g, c, { type: 'leisure', bid: L.id }); } // an evening's pleasure (districts.js)
   if (c.role !== 'soldier' && c.hunger > 40 && c.rest > 35) { const s = eveningSpot(g, col, c, 0.18); if (s) return setTask(g, c, { type: 'wander', stage: 'move', tree: true, px: s.x, py: s.y }); } // the meeting tree (tree.js)
   if (c.role === 'soldier') {
     // peacetime duties
@@ -356,7 +359,7 @@ function chooseTask(g, c) {
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
     const job = findWork(g, c, true, false);
     if (job) return setTask(g, c, job);
-    const bar = g.ownedBy(col.id).find(b => b.built && b.def.train && b.col === col.id);
+    const trn = g.ownedBy(col.id).filter(b => b.built && b.def.train && b.col === col.id), bar = trn.find(b => b.type === 'drillyard') || trn[0]; // the training ground first (districts.js)
     if (bar && r < 0.75) return setTask(g, c, { type: 'train', bid: bar.id });
     return setTask(g, c, { type: 'patrol' });
   }
@@ -572,7 +575,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
-  search: 'Searching the woods with a torch', burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+  search: 'Searching the woods with a torch', burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', leisure: 'Out for the evening', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
 function runTask(g, c) {
@@ -1072,9 +1075,16 @@ function runTask(g, c) {
       const b = g.buildings.get(t.bid);
       if (!b) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'work'; else if (r === 'fail') endTask(g, c); return; }
-      c.skills.combat = Math.min(20, c.skills.combat + (col.drill && col.drill !== c.id ? 0.008 : 0.004)); // Phase 49: a veteran's drill
+      c.skills.combat = Math.min(20, c.skills.combat + (col.drill && col.drill !== c.id ? 0.008 : 0.004) * (b.type === 'drillyard' ? 2 : 1)); // Phase 49: a veteran's drill; Phase 80: the training ground
       if (g.tick % 25 === 0) g.addFx('slash', c.x + g.rng.range(-0.5, 0.5), c.y, 6);
       if (t.t > 500) endTask(g, c);
+      return;
+    }
+    case 'leisure': {
+      const b = g.buildings.get(t.bid);
+      if (!b || !b.built || col.alert) return endTask(g, c);
+      if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') { t.stage = 'work'; t.t = 0; } else if (r === 'fail') endTask(g, c); return; }
+      if (t.t > 240) { atLeisure(g, c, b); endTask(g, c); }
       return;
     }
     case 'riot': {

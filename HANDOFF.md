@@ -1981,6 +1981,61 @@ fall (src/sim/minster.js).
 - Note: legacy.js cannot import minster.js (minster imports legacy). The bundle (tools/build.mjs) breaks on import
   cycles, so the mood bonus is inline in legacyMood.
 
+## Phase 80: towns fill their walls (and smaller asks)
+
+User asks: "have well developed cities try to completely fill their walls with something. this can be recreation,
+slums, whorehouses, arenas, training grounds, gardens, districts, anything"; "how about a town only merges with another
+when their walls start to touch"; "stop the pop ups"; "have guards and soldiers be slightly stronger outside towers";
+and a fix found while answering "how are formations".
+
+- Infill (src/sim/districts.js, districtsDaily, once a day per town).
+  - Who: a town with 40+ souls, its seat built, walls whole (ringComplete 0.9), no alarm, rout or Mortality, and no
+    home waiting to be built.
+  - When: a tenth or more of its inner land is open (not built on, sown, paved or kept for planned streets; col.fill).
+  - What: one building at a time, chosen by what the town is and lacks (choose(), hash-weighted):
+    - Pleasure garden (3x3, flat) and fountain square (3x3, counts as a well).
+    - Wayside shrine (1x1): fills the gaps nothing else fits.
+    - Alehouse and bawdy house (2x2): both have names and are lit at night.
+    - Bathhouse (washes off sickness).
+    - Playhouse (3x3) and arena (4x4, for a town of 90+).
+    - Training ground (4x3, flat): soldiers drill there at twice the barracks rate.
+    - Rookery (3x2, 9 beds), when 5+ people sleep in the street. It is a slum: -4 to its residents, and it crowds
+      against the walls.
+  - Packed placement (planner.placeInner(type, false, tight) + fits(..., tight) + keepsAccess):
+    - Ordinary placement keeps a one-tile margin round every building, so "open" towns were really full.
+    - Infill may stand wall to wall with its neighbours, provided it fronts a street and every building it touches
+      keeps a free tile (a street tile, if it had one).
+  - Leisure (colonist.js, task 'leisure'; districts.js leisureSpot and atLeisure):
+    - Who goes: grown folk who are fed and rested, never soldiers. Between dayFrac 0.5 and 0.8, 22% go out to the
+      nearest of the town's pleasures; only alehouses and bawdy houses stay open late.
+    - At any pleasure: a thought of +3 to +7, more for elders in the garden.
+    - Fountain and alehouse: friendships warm.
+    - Alehouse: 1.5% chance of a brawl (-12 hp; a chronicle line at most every 6 days per town).
+    - Bawdy house: 2% chance of the pox; a married visitor's partner may hear of it (-8).
+    - Bathhouse: -0.25 sickness.
+    - c.funDay is added to COLONIST_KEYS.
+  - Districts: three or more of a kind within 8 tiles get a name in col.quarters ('revels': the Stews, Lantern
+    Row...; 'green': the Greens...; 'slum': the Rookery, Rats' Alley...). The name is lost when they are gone.
+  - Measured on the day-101 late save over 15 days: 39 infill buildings in 8 towns, up to 45 people out of an
+    evening, "Tavern Street" named in Silver End.
+- Merging (settlements.js borders → wallsTouch): friends fuse only when a stretch of one town's wall line lies on or
+  against the other's ring. planner.maxRing lets friendly neighbours grow wall to wall (k 0.85 → 1).
+- Pop-ups (src/ui/prefs.js popupsOn, localStorage 'bulwark.popups'):
+  - Fate's choice cards, their chime and the headline banner are now off by default. A hidden card resolves to its
+    default when it expires ("fate decides").
+  - Skipping ahead no longer wakes on a card unless pop-ups are on.
+  - ⚙ has a "Pop-ups" checkbox to bring them back.
+- Soldiers out of towers (on the walls, in the field): +15% damage (colonistDamage) and -10% damage taken (damageUnit).
+- Formations (formation.js):
+  - The bug: a host drawing up beside a lake or crag laid its line across the water, and most of it bunched up off
+    its slots (on the day-101 test war, Silver End's lag was 6.4).
+  - The fix: fitLine shifts the standard up to 5 tiles to where most slots are open ground, and formOrder pulls any
+    slot still on rock or water in toward the standard. Silver End's lag is now 1.1.
+  - Natural play on the day-151 save over 12 days: 28 of 161 levies formed up (most levies have fewer than 6
+    fighters), 9 hosts met in the field, and 2 reached a pitched battle.
+- A/B at day 50 over 64 seeds, all of the above against main: alive 195.9 vs 186.7 (paired diff +9.2, SE 12.4).
+- Note: idRoll (namesake.js) returns a fraction in [0, 1), not an integer.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -1991,7 +2046,29 @@ fall (src/sim/minster.js).
     and derelict buildings.
   - DONE (Phase 78): ditches still round ruins; something better with 'old' cities (a merged town is taken inside the
     walls); more decay shown on ruined structures.
-  - (list empty: Phase 79, the Minster, was my own pick.)
+  - (Phase 79, the Minster, was my own pick.)
+  - DONE (fix with Phase 80): "how are formations": battle lines laid out across rock or water left most of a host
+    bunched off its slots. Now formation.js fitLine shifts the standard (up to 5 tiles) to open ground, and a slot
+    still on rock or water is pulled in toward the standard.
+  - DONE (Phase 80): well-developed towns fill their walls: recreation, slums, bawdy houses, arenas, training grounds,
+    gardens, districts.
+  - DONE (with Phase 80): a town only merges with another when their walls start to touch.
+  - DONE (with Phase 80): stop the pop-ups (off by default; ⚙ "Pop-ups" brings them back).
+  - DONE (with Phase 80): guards and soldiers slightly stronger outside towers.
+  - TODO, in order:
+    1. Different kinds of structures and defences; inns between cities; cottages away from cities; small rural
+       farming hamlets outside cities; free-standing watchtowers that raise the alarm.
+    2. Kingdoms build walls at nearby chokepoints if it helps their defence.
+    3. Extremely rich towns build large structures such as a castle with its own walls and defences.
+    4. Peasants sometimes (not often) rebel.
+    5. A city's growth should look like the organic growth of a real medieval city.
+    6. A pass through the powers (the Influence panel) to make them more interesting and useful.
+    7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
+    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom.
+    9. Forest fires scar the land too much (screenshot: large dark ash patches across the map).
+    10. Monsters can sometimes roam outside town walls, killing travellers.
+    11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
+        old walls go on rotting.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

@@ -514,7 +514,7 @@ function diplomacy(g, cols) {
 // ---------------------------------------------------------------- towns that grow into each other (Phase 15)
 // Nobody plans a merger. Towns grow until their fields, farmsteads and suburbs run into each other (reach: the
 // least distance between any two of their buildings); then what they already feel for each other
-// decides. Friends (kin, sworn allies, or simply warm) grow into one town: the smaller becomes a quarter of the
+// decides. Friends only become one town once their walls meet (wallsTouch); until then they are neighbours. Friends (kin, sworn allies, or simply warm) grow into one town: the smaller becomes a quarter of the
 // larger, its walls come down, its people and stores join. Strangers and rivals rub at the border every day
 // until it comes to war.
 function reach(g, a, b, max) {
@@ -531,6 +531,12 @@ function reach(g, a, b, max) {
   }
   return best;
 }
+// the walls touch: some stretch of a's wall line lies on or against b's
+function wallsTouch(a, b) {
+  if (!a.ringPlan || !b.ringPlan) return false;
+  for (const t of a.ringPlan) if (rIn(b, t.x, t.y) <= b.ringR + 1.5) return true;
+  return false;
+}
 function borders(g, cols) {
   for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
     const a = cols[i], b = cols[j];
@@ -543,7 +549,7 @@ function borders(g, cols) {
     const friendly = !war && (kin || allied(g, a, b) || relation(g, a, b) >= 45);
     if (friendly) {
       const young = [a, b].some(c => c.hamletDay != null && g.day - c.hamletDay < 60); // a hamlet just made a town wants to be one
-      if (gap <= 3 && !young && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) {
+      if (gap <= 3 && wallsTouch(a, b) && !young && !a.rout && !b.rout && !a.alert && !b.alert && g.rng.chance(0.25)) { // only when their walls meet
         const cap = g.capital;
         const [big, small] = a === cap ? [a, b] : b === cap ? [b, a] : alivePeople(g, a).length >= alivePeople(g, b).length ? [a, b] : [b, a];
         fuse(g, big, small);

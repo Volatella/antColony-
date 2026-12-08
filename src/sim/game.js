@@ -48,6 +48,7 @@ import { updatePlaces, noteKill, battleSite, famousDeath } from './places.js';
 import { updatePlague } from './plague.js';
 import { updateMortality } from './mortality.js';
 import { minsterTick, onMinsterBuilt, onMinsterLost } from './minster.js';
+import { districtsDaily } from './districts.js';
 import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 import { updateFeuds } from './feud.js';
 import { updateOutlaws } from './outlaw.js';
@@ -81,7 +82,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -479,6 +480,7 @@ export class Game {
       if (u.hero) dmg *= 0.5;
       if (u.inside && src && !cause) return; // safe inside
       if (u.armor && src) dmg *= 0.65;
+      if (u.role === 'soldier' && !u.inside && src) dmg *= 0.9; // a soldier out in the open stands a little harder
     }
     u.hp -= dmg; u.lastHit = this.tick;
     if (dmg > 3) { const w = this.world; const i = w.idx(Math.round(u.x), Math.round(u.y)); if (w.inb(Math.round(u.x), Math.round(u.y))) w.blood[i] = Math.min(255, w.blood[i] + 40); }
@@ -603,6 +605,7 @@ export class Game {
     updatePlague(this);
     updateMortality(this);
     minsterTick(this);
+    districtsDaily(this);
     updateSkin(this);
     updateFeuds(this);
     updateOutlaws(this);

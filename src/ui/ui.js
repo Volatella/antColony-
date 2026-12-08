@@ -18,6 +18,8 @@ import { companyName } from '../sim/company.js';
 import { WAYS } from '../sim/culture.js';
 import { COURSES } from '../sim/moot.js';
 import { sayingText } from '../sim/omens.js';
+
+import { popupsOn } from './prefs.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -46,6 +48,7 @@ export class UI {
     $('colonyName').textContent = this.g.colony.name;
     $('storyteller').value = this.g.director.mode;
     $('sandbox').checked = this.g.director.sandbox;
+    $('popups').checked = popupsOn();
     this.lastBannerIdx = 0;
   }
 
@@ -145,6 +148,7 @@ export class UI {
     document.querySelectorAll('.speed button').forEach(b => b.onclick = () => this.app.setSpeed(Number(b.dataset.speed)));
     $('storyteller').onchange = e => { this.g.director.mode = e.target.value; this.g.say(`The storyteller is now ${STORYTELLERS[e.target.value].name}.`, 'story'); };
     $('sandbox').onchange = e => { this.g.director.sandbox = e.target.checked; };
+    $('popups').onchange = e => { try { localStorage.setItem('bulwark.popups', e.target.checked ? '1' : '0'); } catch (err) { /* private mode */ } };
     $('showPlan').onchange = e => { this.showPlan = e.target.checked; };
     $('newWorld').onclick = () => { $('settings').classList.add('hidden'); this.app.extras.refreshContinue(); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
     $('settingsBtn').onclick = () => $('settings').classList.remove('hidden');
@@ -301,6 +305,7 @@ export class UI {
   }
 
   banner(text, good) {
+    if (!popupsOn()) return;
     const b = $('banner'); b.textContent = text; b.className = 'show' + (good ? ' good' : '');
     clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { b.className = ''; }, 4500);
   }

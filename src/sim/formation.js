@@ -65,6 +65,21 @@ function stepRoad(g, F) {
 }
 
 function face(F, x, y) { const d = Math.hypot(x - F.x, y - F.y) || 1; F.fx = (x - F.x) / d; F.fy = (y - F.y) / d; }
+const open = (g, x, y) => { const w = g.world, i = w.idx(ci(x, w.W), ci(y, w.H)); return !!w.tpass[i] && !w.bgrid[i]; };
+// a host drawing up beside a lake or a crag shifts its standard (up to 5 tiles) to where most of its line has open ground
+function fitLine(g, F) {
+  const x0 = F.x, y0 = F.y;
+  let best = null, bs = 1e9;
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const d = Math.hypot(dx, dy); if (d > 5.01) continue;
+    F.x = x0 + dx; F.y = y0 + dy;
+    if (!open(g, F.x, F.y)) continue;
+    let bad = 0; for (let k = 0; k < F.n; k++) { const p = slotPos(F, k); if (!open(g, p.x, p.y)) bad++; }
+    const sc = bad * 4 + d; if (sc < bs) { bs = sc; best = [F.x, F.y]; }
+    if (!bad && !d) break;
+  }
+  [F.x, F.y] = best || [x0, y0];
+}
 const hostName = r => r.name.replace(/^The /, 'the ');
 
 function survey(g, r, F) {
@@ -99,7 +114,7 @@ function lead(g, r, F) {
       if (FF && FF.st !== 'charge') {
         const d = Math.hypot(FF.x - F.x, FF.y - F.y);
         if (d < MEET && FF.st === 'march') { // they meet: both draw up facing each other
-          for (const [H, X] of [[F, FF], [FF, F]]) { H.st = 'line'; H.t = 0; face(H, X.x, X.y); }
+          for (const [H, X] of [[F, FF], [FF, F]]) { H.st = 'line'; H.t = 0; face(H, X.x, X.y); fitLine(g, H); }
           F.field = FF.field = { x: Math.round((F.x + FF.x) / 2), y: Math.round((F.y + FF.y) / 2), day: g.day };
           r.breakAt = foe.breakAt = FIELD_BREAK;
           g.say(`The hosts of ${g.colonies[r.fromCol]?.name || '?'} and ${g.colonies[foe.fromCol]?.name || '?'} meet in the open field and draw up in battle lines.`, 'bad', F.field);
@@ -110,11 +125,11 @@ function lead(g, r, F) {
         return;
       }
       if (rIn(goal, F.x, F.y) <= goal.ringR + 14) {
-        F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy);
+        F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy); fitLine(g, F);
         if (r.levy || r.size >= 20) g.say(`${hostName(r)[0].toUpperCase() + hostName(r).slice(1)} draws up in battle line before the walls of ${goal.name}.`, 'bad', { x: Math.round(F.x), y: Math.round(F.y) });
         return;
       }
-      if (F.lag < 2.5 && !stepRoad(g, F)) { F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy); }
+      if (F.lag < 2.5 && !stepRoad(g, F)) { F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy); fitLine(g, F); }
       if (F.t > DAY_TICKS * 1.2) F.st = 'charge';
       return;
     }
@@ -170,6 +185,8 @@ export function formOrder(g, e) {
   }
   const p = slotPos(F, e.slot), W = g.world.W, Hh = g.world.H;
   p.x = Math.max(1, Math.min(W - 2, p.x)); p.y = Math.max(1, Math.min(Hh - 2, p.y)); // ranks behind a host at the map's edge
+  // a place on rock or water: the nearest open ground on the way in to the standard
+  if (!open(g, p.x, p.y)) { const dx = F.x - p.x, dy = F.y - p.y, d = Math.hypot(dx, dy); for (let s = 0.5; s < d; s += 0.5) if (open(g, p.x + dx / d * s, p.y + dy / d * s)) { p.x += dx / d * s; p.y += dy / d * s; break; } }
   if (Math.hypot(p.x - e.x, p.y - e.y) > 12) return { x: F.x, y: F.y, go: true }; // fallen behind: make for the standard
   return p;
 }

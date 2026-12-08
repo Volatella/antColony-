@@ -43,7 +43,7 @@ export class Planner {
     for (const o of g.colonies) {
       if (o === col || !(o.alive || o.keepId)) continue;
       // friendly neighbours may grow right up to each other (and then into one town: settlements.borders)
-      const k = o.alive && friendly(g, col, o) ? 0.85 : 0.55, d = Math.hypot(o.cx - col.cx, o.cy - col.cy);
+      const k = o.alive && friendly(g, col, o) ? 1 : 0.55, d = Math.hypot(o.cx - col.cx, o.cy - col.cy); // friends: wall to wall
       m = Math.min(m, Math.floor((d - o.ringR * (k > 0.6 ? 1 : 1.15)) * k));
     }
     return Math.max(11, m);
@@ -298,7 +298,7 @@ export class Planner {
   // Phase 12: find a spot that suits the building. Not the first free square spiralling out from the keep, but the
   // best-scored one: fronting a street, and in its quarter (stores and the market by the square, barracks and
   // smithies by the gates, houses in the middle rings, scattered). `outer` places suburbs outside the walls.
-  placeInner(type, outer = false) {
+  placeInner(type, outer = false, tight = false) {
     const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
     const R = outer ? col.ringR + 11 : col.ringR - 2.2, minR = outer ? col.ringR + 5.5 : 0;
     const sd = this.streetDist(), span = Math.ceil(R * 1.25) + 1;
@@ -306,7 +306,7 @@ export class Planner {
     const gateD = (x, y) => { let m = 99; for (const t of gates) m = Math.min(m, Math.abs(t.x - x) + Math.abs(t.y - y)); return m; };
     // a town with no room for it does not sweep its whole ring again every minute: it looks again after a third of a
     // day, or as soon as its walls grow (a full sweep, per wanted building, per town, was a fifth of the game late on)
-    const nr = this.noRoom || (this.noRoom = {}), nk = type + (outer ? '+' : '');
+    const nr = this.noRoom || (this.noRoom = {}), nk = type + (outer ? '+' : '') + (tight ? '!' : '');
     if (nr[nk] && nr[nk].r === col.ringR && g.tick - nr[nk].t < DAY_TICKS / 3) return null;
     const homely = type === 'house' || type === 'hovel' || type === 'rowhouse';
     const want = homely ? homeWant(g, col) : type === 'well' ? wellWant(col) : null; // cottages lean towards where the ill-housed work
@@ -319,6 +319,7 @@ export class Planner {
       let front = 255;
       for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) front = Math.min(front, sd.at(xx, yy));
       if (outer && front > 2) continue;
+      if (tight && def.blocks && front > 1) continue; // packed in: it must front a street
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
       if (homely) sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
@@ -326,13 +327,17 @@ export class Planner {
       else if (type === 'manor') sc += Math.abs(rel - 0.35) * 5; // the manor stands near the heart of the town, a little apart
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'minster' || type === 'keep' || type === 'longhall') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
+    else if (type === 'rookery') sc += (1 - rel) * 4; // the slum crowds against the walls
+    else if (type === 'drillyard') sc += gateD(mx, my) * 0.3;
+    else if (type === 'garden' || type === 'fountain' || type === 'playhouse' || type === 'arena') sc += Math.abs(rel - 0.45) * 3;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
       else if (type === 'well' && want) sc += rel * 0.5 + Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.12; // dug where the houses burned
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
       else sc += rel * 1.5;
       sc += (((x * 73856093) ^ (y * 19349663) ^ (g.tick * 83492791)) >>> 0) % 1000 / 700; // a little disorder
       if (sc >= bs) continue;
-      if (!this.fits(type, x, y, R, minR)) continue;
+      if (!this.fits(type, x, y, R, minR, tight)) continue;
+      if (tight && !this.keepsAccess(type, x, y)) continue;
       bs = sc; best = { x, y };
     }
     if (!best) { nr[nk] = { t: g.tick, r: col.ringR }; return null; }
@@ -345,7 +350,9 @@ export class Planner {
     maybeSlate(g, col, b);
     return b;
   }
-  fits(type, x, y, R, minR = 0) {
+  // Phase 80 (districts.js): `tight` lets a building stand wall to wall with its neighbours (a packed old town),
+  // so long as nobody is shut in (keepsAccess)
+  fits(type, x, y, R, minR = 0, tight = false) {
     const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
     for (const [px, py] of [[x, y], [x + def.w - 1, y], [x, y + def.h - 1], [x + def.w - 1, y + def.h - 1]]) {
       const r = rIn(col, px, py);
@@ -355,6 +362,7 @@ export class Planner {
       if (!w.inb(xx, yy)) return false;
       const i = w.idx(xx, yy);
       const inner = xx >= x && xx < x + def.w && yy >= y && yy < y + def.h;
+      if (tight && !inner) continue;
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
       if (b && (!b.crop || b.col !== col.id)) return false;
       if (inner) {
@@ -364,6 +372,28 @@ export class Planner {
         if (ter === T.FOREST) { if (!inLot(col, i, w.W)) col.chop.add(i); return false; }
         if (!TERRAIN[ter].build) return false;
       } else if (!w.tpass[i] && w.terrain[i] !== T.FOREST) return false;
+    }
+    return true;
+  }
+
+  // a packed building must leave itself and every neighbour it touches a free tile to come and go by (a street or road
+  // tile if the neighbour had one)
+  keepsAccess(type, x, y) {
+    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
+    const inFoot = (xx, yy) => xx >= x && xx < x + def.w && yy >= y && yy < y + def.h;
+    const free = i => w.tpass[i] && (!w.bgrid[i] || g.buildings.get(w.bgrid[i])?.crop);
+    const street = i => (col.streets && col.streets.has(i)) || w.terrain[i] === T.ROAD;
+    const ways = (bx, by, bw, bh, skipFoot) => { let any = 0, st = 0; for (let yy = by - 1; yy <= by + bh; yy++) for (let xx = bx - 1; xx <= bx + bw; xx++) {
+      if ((xx >= bx && xx < bx + bw && yy >= by && yy < by + bh) || !w.inb(xx, yy) || (skipFoot && inFoot(xx, yy))) continue;
+      const i = w.idx(xx, yy); if (free(i)) { any++; if (street(i)) st++; } } return { any, st }; };
+    if (def.blocks && !ways(x, y, def.w, def.h, false).st) return false;
+    const seen = new Set();
+    for (let yy = y - 1; yy <= y + def.h; yy++) for (let xx = x - 1; xx <= x + def.w; xx++) {
+      if (inFoot(xx, yy) || !w.inb(xx, yy)) continue;
+      const id = w.bgrid[w.idx(xx, yy)]; if (!id || seen.has(id)) continue; seen.add(id);
+      const b = g.buildings.get(id); if (!b || b.crop || b.def.wall || !def.blocks) continue;
+      const before = ways(b.x, b.y, b.def.w, b.def.h, false), after = ways(b.x, b.y, b.def.w, b.def.h, true);
+      if (!after.any || (before.st && !after.st)) return false;
     }
     return true;
   }
