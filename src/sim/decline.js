@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { relation } from './settlements.js';
 
 // Death spirals. A town that is losing its people loses heart, and losing heart loses it more people. Each day the
 // town weighs its decline (col.decline, 0..1): the share of its people who died in the last week, and the share who
@@ -33,7 +34,7 @@ export function declineDaily(g) {
   if (d < 0.45) return;
   // flight: the most disheartened households leave for a town at peace with this one
   const R = g.realm;
-  const to = g.colonies.filter(o => o !== col && o.alive && o.keepWasBuilt && !o.rout && !(o.alert >= 2) && !(R && R.wars.some(w => (w.a === o.id && w.b === col.id) || (w.a === col.id && w.b === o.id))))
+  const to = g.colonies.filter(o => o !== col && o.alive && o.keepWasBuilt && !o.rout && !(o.alert >= 2) && relation(g, col, o) >= 0 && !(R && R.wars.some(w => (w.a === o.id && w.b === col.id) || (w.a === col.id && w.b === o.id))))
     .sort((x, y) => Math.hypot(x.cx - col.cx, x.cy - col.cy) - Math.hypot(y.cx - col.cx, y.cy - col.cy))[0];
   if (!to || Math.hypot(to.cx - col.cx, to.cy - col.cy) > 220) return;
   const fams = new Map();

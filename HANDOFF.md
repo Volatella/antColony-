@@ -1553,8 +1553,16 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   daughter's loyalty erodes up to 0.9 a day faster late on (vassals break free and become rivals). Seeds 15-18 to
   day 120, last third raid vs war kills (+ levy dead over the run): 113 vs 101 (+157), 59 vs 33 (+71), 50 vs 10
   (+31), 37 vs 1 (+3; one town most of the run, no rivals to fight). No wipe-outs; 96-271 alive at day 120.
-  Day-50 A/B: 169.6 alive (165.0 before, 192.6 on main before 69-72). Next to look at: towns that never get a rival
-  (a lone town keeps the raiders as its main threat).
+  Day-50 A/B: 169.6 alive (165.0 before, 192.6 on main before 69-72). Lone realms now get strangers (Phase 73).
+- Phase 73, strangers from beyond the hills (`strangers.js` `strangersTick`, daily at tick 520+10, from day 60):
+  when every live town shares one root lord (or there is only one town) for 24+ days, a people from beyond the map
+  (5% a day, at most one every 60 days) founds a town on the open grass farthest from every town (90+ tiles):
+  18-26 settlers (5 of them soldiers), 200 wood, 120 stone, 30 iron, 300 food, 6 weapons, 3 armour, a culture the
+  realm does not keep, no lord, relations -25 with every town (strangers: the rivalry in settlements.js does the
+  rest). `col.strangers`; a week before the wild may attack them (`lastAttack` in the future). Also: families
+  fleeing a dying town only go to towns that think well of it (relation >= 0). Tested by forcing a lone realm
+  (scratchpad strtest2.mjs): the newcomers are knocked down to 4 in their first days and grow back to 62 by day
+  86. Day-50 A/B: 150.2 vs 151.1 (strangers come only after day 60).
 - Fix: famine in full towns. Late-game "other" deaths were mostly starvation (seed 15: 142 starved after day 60),
   in towns holding thousands of food: the starving could not reach a storehouse (the eat task retried a failed
   path every 40 ticks) and families moving away (decline, feuds) or deserting carried nothing. Now someone
