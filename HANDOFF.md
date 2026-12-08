@@ -1541,10 +1541,20 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   (now `P.weighed`). Still never fading, left as earned: tech, chapels and other buildings kept in repair,
   hamlets, named streets, cult pacts (until their lair is cleared, which the companies now do).
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
-  storyteller's attack weights fall (to a quarter of the wild's strength by day 115; attack weights to 0.4 + 0.6 of
-  that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
+  storyteller's attack weights fall (to a quarter of the wild's strength by day 115, and attack weights with
+  it), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
   time (up to 2.5x by day 160), a big town (60+, twice the other) near a smaller one sours faster still, and wars
-  last longer later on (10 to 18 days, 4 failed hosts).
+  last longer later on (10 to 18 days, 4 failed hosts). A daughter's loyalty erodes up to 0.9 a day faster late
+  on, so the realm breaks into free towns that become each other's rivals.
+- The rebalance, measured (scratchpad long2.mjs: killers by third of the run, the last third broken down by raid
+  kind and name). Main, day 120: late raid/war kills 308/27 and 256/9 (two seeds). After #96 the clans still did
+  most late killing: the storyteller's attack weights only fell to 0.55, and clan envoys (refused tribute brings
+  retribution) did not ebb at all. Now attack weights fall with the wild (x wild, to 0.25), envoys too, and a
+  daughter's loyalty erodes up to 0.9 a day faster late on (vassals break free and become rivals). Seeds 15-18 to
+  day 120, last third raid vs war kills (+ levy dead over the run): 113 vs 101 (+157), 59 vs 33 (+71), 50 vs 10
+  (+31), 37 vs 1 (+3; one town most of the run, no rivals to fight). No wipe-outs; 96-271 alive at day 120.
+  Day-50 A/B: 169.6 alive (165.0 before, 192.6 on main before 69-72). Next to look at: the large "other" kills
+  late on (disease, hunger, fights; 60-120 in the last third) and towns that never get a rival.
 - A/B for Phases 69-72 together (32 seeds, day 50): 165.0 alive vs 173.1 for 69 alone (spoil, militia, ebb) and
   192.6 on main; lairs cleared 4.1 vs 2.0. Found on the way: decline counted settlers who left as dying (fixed),
   and fortification plus the shield ways kept too many soldiers (fortBias cap 0.12 -> 0.05; ways lean 1.6 -> 1.0).
@@ -1552,12 +1562,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
-  1. Still open: measure the rebalance with long runs to day 120+ (scratchpad long.mjs: raid vs war kills by third
-     of the run, wipe-outs, towns alive over time). Goal: late on, rival towns, not raiders, are the main killer;
-     a map is rarely wiped out, and one last kingdom is left to resettle it. First numbers (two seeds, before the
-     steeper ebb): main late raid/war kills 308/27 and 256/9; the branch 161/81 (+206 levy dead) and 174/62. Tune
-     `wild()` and rivalry in settlements.js `diplomacy` from what the long runs show.
-  Done (Phases 69-72, one PR): defence learning (fort.js), cultures (culture.js), free companies (company.js),
+  (empty: every request so far is done; pick new phases, or tune what the long runs below show)
+  Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
   turns; run A/Bs in the foreground (scratchpad resume.sh skips seeds already in the log).

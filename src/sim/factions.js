@@ -126,7 +126,7 @@ export function dailyFactions(g) {
       for (const k in gift) col.res[k] += gift[k];
       c.truceUntil = g.tick + DAY_TICKS * 3; c.grudge *= 0.7;
       g.say(`${clanTitle(c)}, cowed by their losses, send gifts (${gift.food} food, ${gift.iron} iron, ${gift.stone} stone) and beg for peace.`, 'good');
-    } else if (g.day >= 5 && !onTruce(g, c) && g.tick - c.lastEnvoy > DAY_TICKS * 5 && g.rng.chance(0.05 * CLAN_TEMPERS[c.temper].envoy)) {
+    } else if (g.day >= 5 && !onTruce(g, c) && g.tick - c.lastEnvoy > DAY_TICKS * 5 && g.rng.chance(0.05 * CLAN_TEMPERS[c.temper].envoy * g.director.wild())) { // (the clans grow fewer and humbler as the wild ebbs)
       sendEnvoy(g, c);
     }
   }

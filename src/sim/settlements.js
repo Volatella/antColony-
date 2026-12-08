@@ -459,6 +459,7 @@ function loyalty(g, cols) {
     if (st && st.traits.includes('brave')) d -= 1;
     if (st && st.traits.includes('coward')) d += 1;
     if (col.res.food < pop * 2) d -= 2; // a hungry town blames its lord
+    d -= 0.6 * Math.max(0, Math.min(1.5, (g.day - 40) / 80)); // as the land fills, old oaths wear thin (the rivals rise)
     col.loyalty = clamp(col.loyalty + d + eraAdd(g, 'loyalty'), 0, 100);
     if (g.rng.chance(0.04) && col.loyalty < 70) { col.loyalty -= 12; g.say(`Firebrands in ${col.name} ask why they should feed the granaries of ${lord.name}.`, 'warn', { x: col.cx, y: col.cy }); }
     if (col.loyalty < 12) secede(g, col, lord);
