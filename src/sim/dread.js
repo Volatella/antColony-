@@ -245,7 +245,11 @@ function midnight(g) {
         if (i >= 0) {
           if (c.inside) c.inside = null;
           c.task = { type: 'lost', tx: i % w.W, ty: (i / w.W) | 0, stage: 'go', t: 0 }; c.path = null;
-          g.say(`${c.name} gets up in the night, opens the door and walks out toward the dark trees. No one stops them.`, 'warn', { x: Math.round(c.x), y: Math.round(c.y) });
+          const party = searchParty(g, col, c);
+          const first = k => k.name.split(' ')[0];
+          const dg = (g.dogs || []).find(d => d.owner === c.id);
+          g.say(party.length ? `${c.name} gets up in the night${dg ? `; ${dg.name} whines at the door` : ''} and walks out toward the dark trees. ${party[0].name} wakes to the open door and ${party.length > 1 ? `goes after them with ${party.slice(1).map(first).join(' and ')}, carrying torches.` : 'goes after them with a torch.'}`
+            : `${c.name} gets up in the night, opens the door and walks out toward the dark trees. No one stops them.`, 'warn', { x: Math.round(c.x), y: Math.round(c.y) });
         }
       }
     }
@@ -355,3 +359,20 @@ function dawn(g) {
 }
 
 export function dreadWord(d) { return d >= 70 ? 'Terror' : d >= 45 ? 'Dread' : d >= 25 ? 'Uneasy' : d >= 8 ? 'Wary' : 'Calm'; }
+
+// A search party: those who love someone who has walked out into the dark (partner, parents, children, close friends)
+// may wake and go after them with torches (task 'search' in colonist.js). If one of them catches up before the
+// trees close round the lost one, they bring them home; but the woods at night take searchers too.
+function searchParty(g, col, lost) {
+  const kin = g.colonists.filter(k => !k.dead && !k.gone && k !== lost && k.col === col.id && k.age >= 14 && !k.delving &&
+    !(k.task && /lost|escape|quest|fight|garrison|search/.test(k.task.type)) &&
+    (k.id === lost.partner || lost.parents.includes(k.id) || k.parents.includes(lost.id) || ((k.rel && k.rel[lost.id]) || 0) >= 40));
+  const party = [], dog = (g.dogs || []).find(d => d.owner === lost.id); // a dog whining at the door wakes the house (dogs.js)
+  for (const k of kin.sort((a, b) => ((b.rel && b.rel[lost.id]) || 0) - ((a.rel && a.rel[lost.id]) || 0))) {
+    if (party.length >= 3) break;
+    if (!g.rng.chance((k.id === lost.partner ? 0.85 : 0.55) + (dog ? 0.3 : 0))) continue;
+    k.searchCall = lost.id; k.think = 0; // colonist.js interrupt() takes them out of bed and off their work
+    party.push(k);
+  }
+  return party;
+}

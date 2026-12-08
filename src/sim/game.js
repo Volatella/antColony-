@@ -59,6 +59,9 @@ import { updateTrees } from './tree.js';
 import { updateBynames, bynameDeath, wounded, fullCalled, passHeirloom } from './byname.js';
 import { onBurnedDown, fireLoreDaily } from './firelore.js';
 import { onStarved, leanDaily } from './lean.js';
+import { updateDogs } from './dogs.js';
+import { updateRats } from './rats.js';
+import { updateCrows } from './crows.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -76,7 +79,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -605,6 +608,9 @@ export class Game {
     updateRepute(this);
     updateTrees(this);
     updateBynames(this);
+    updateDogs(this);
+    updateRats(this);
+    updateCrows(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
     if (this.tick % DAY_TICKS === 44) hermitsDaily(this);
