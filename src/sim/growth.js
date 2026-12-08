@@ -20,9 +20,9 @@ function heat(w, x, y) {
 }
 
 // lower is better: a storehouse wants traffic and distance from the stores it would relieve
-export function storeScore(g, col, x, y) {
+export function storeScore(g, col, x, y, stores) {
   let near = 99;
-  for (const b of g.buildings.values()) if (b.col === col.id && b.def.storage) near = Math.min(near, Math.hypot(b.x - x, b.y - y));
+  for (const b of stores || g.ownedBy(col.id)) if (b.col === col.id && b.def.storage) near = Math.min(near, Math.hypot(b.x - x, b.y - y));
   return -Math.min(3, heat(g.world, x, y) / 60) - Math.min(near, 18) * 0.15;
 }
 

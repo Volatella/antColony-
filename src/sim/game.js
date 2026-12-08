@@ -70,9 +70,10 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
   'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt').split(' ');
-export function shapeColonist(src) {
-  const o = {};
-  for (const k of COLONIST_KEYS) o[k] = src[k];
+// built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
+const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
+export function shapeColonist(src = {}) {
+  const o = colonistLiteral(src);
   for (const k in src) if (!(k in o)) o[k] = src[k];
   return o;
 }
@@ -178,14 +179,20 @@ export class Game {
   // every building grouped by town, rebuilt once a tick (or when a building is added or removed): findWork, the planner
   // and the soldiers each swept every building in the realm per call, which grew with towns x buildings x people.
   // A building that changes hands mid-tick is seen by its new town on the next tick. Read-only: never mutate the array.
-  ownedBy(id) {
-    if (this._bcT !== this.tick || !this._bc) {
-      const m = new Map();
-      for (const b of this.buildings.values()) { let a = m.get(b.col); if (!a) m.set(b.col, a = []); a.push(b); }
-      this._bc = m; this._bcT = this.tick;
+  ownedBy(id) { this.indexBuildings(); return this._bc.get(id) || []; }
+  // the index is kept until a building is added, removed, changes kind (an upgrade) or changes hands (bIdxDirty), and
+  // rebuilt every 60 ticks besides in case a change went unmarked. _act: the buildings that do something on their own
+  // each tick (crops grow, towers and engines shoot), for updateBuildings
+  indexBuildings() {
+    if (this._bc && !this._bcDirty && this.tick - this._bcT < 60) return;
+    const m = new Map(), act = [];
+    for (const b of this.buildings.values()) {
+      let a = m.get(b.col); if (!a) m.set(b.col, a = []); a.push(b);
+      if (b.crop || b.def.armed || b.def.garrison) act.push(b);
     }
-    return this._bc.get(id) || [];
+    this._bc = m; this._act = act; this._bcT = this.tick; this._bcDirty = false;
   }
+  bIdxDirty() { this._bcDirty = true; }
   nearestColony(x, y, pred) {
     let best = null, bd = 1e9;
     for (const c of this.colonies) { if (!c.alive || (pred && !pred(c))) continue; const d = Math.hypot(c.cx - x, c.cy - y); if (d < bd) { bd = d; best = c; } }
@@ -286,7 +293,7 @@ export class Game {
     const mhp = Math.round(def.hp * (this.colony.tech ? hpMult(this, def) : 1));
     const b = { id: this.nextId++, col: this.colony.id, type, def, x, y, hp: built ? mhp : Math.max(1, mhp * 0.1), maxHp: mhp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
     if (def.crop) b.crop = { planted: false, growth: 0 };
-    this.buildings.set(b.id, b); this._bcT = -1;
+    this.buildings.set(b.id, b); this._bcDirty = true;
     const w = this.world;
     for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) {
       const i = w.idx(xx, yy); w.bgrid[i] = b.id; w.refreshTile(i);
@@ -340,7 +347,7 @@ export class Game {
     if (!this.buildings.has(b.id)) return;
     const col = this.colonies[b.col];
     if (col && col !== this.colony) return this.within(col, () => this.removeBuilding(b, destroyed));
-    this.buildings.delete(b.id); this._bcT = -1;
+    this.buildings.delete(b.id); this._bcDirty = true;
     if (b.type === 'monument' && b.built && !b.worn) onMonumentLost(this, b);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
@@ -696,10 +703,13 @@ export class Game {
     const g = this, season = this.seasonIdx;
     const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow'), cropEra = eraMul(this, 'crops'), cols = this.colonies;
     const sight = this.weather.get('sight');
-    for (const b of this.buildings.values()) {
-      if (!b.built) continue;
+    const boost = this.director.harvestBoost > this.tick ? 3 : 1, cropMul = [];
+    this.indexBuildings();
+    for (const b of this._act) {
+      if (!b.built || (!b.crop && !b.def.armed && !b.def.garrison) || this.buildings.get(b.id) !== b) continue; // most buildings do nothing on their own
       if (b.crop && b.crop.planted && b.crop.growth < 1) {
-        b.crop.growth = Math.min(1, b.crop.growth + growRate * cropEra * specMul(cols[b.col], 'crops') * (this.director.harvestBoost > this.tick ? 3 : 1));
+        const m = cropMul[b.col] ?? (cropMul[b.col] = growRate * cropEra * specMul(cols[b.col], 'crops') * boost);
+        b.crop.growth = Math.min(1, b.crop.growth + m);
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
       // armed structures (keep, ballistae, cannons) fire on their own

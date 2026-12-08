@@ -390,7 +390,7 @@ function claimOrphans(g) {
       if (d < c.ringR + 50 && d < bd) { bd = d; to = c; }
     }
     if (!to || !g.rng.chance(0.3)) continue;
-    b.col = to.id; b.hp = Math.max(b.hp, b.maxHp * 0.5);
+    b.col = to.id; g.bIdxDirty(); b.hp = Math.max(b.hp, b.maxHp * 0.5);
     for (const f of g.flocks || []) if (f.fold === b.id && f.n > 0) { f.col = to.id; f.shep = 0; } // the sheep too, if any are left
     const k = to.id + ':' + dead.id; if (!told.has(k)) told.set(k, { to, dead, what: [], at: b });
     told.get(k).what.push(b.name || CLAIM[b.type]);

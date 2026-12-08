@@ -179,7 +179,7 @@ export class Director {
       case 'fortify': {
         let n = 0;
         for (const b of g.owned()) if (b.type === 'palisade') {
-          b.type = 'wall'; b.def = BUILDINGS.wall; b.maxHp = b.def.hp; b.hp = Math.max(b.hp, b.maxHp * 0.9); b.upgradeTo = null; b.paid = false; n++;
+          b.type = 'wall'; b.def = BUILDINGS.wall; g.bIdxDirty(); b.maxHp = b.def.hp; b.hp = Math.max(b.hp, b.maxHp * 0.9); b.upgradeTo = null; b.paid = false; n++;
         }
         g.world.version++;
         g.say(pre + `Overnight, ${n} wooden palisades turn to stone.`, 'good'); return true;

@@ -1,4 +1,4 @@
-import { Game, COLONIST_KEYS } from './game.js';
+import { Game, COLONIST_KEYS, shapeColonist } from './game.js';
 import { World } from './world.js';
 import { Pathfinder } from './path.js';
 import { Planner } from './planner.js';
@@ -18,7 +18,7 @@ export const SAVE_VERSION = 2; // 2: many settlements (v1 saves are migrated on 
 
 const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
 const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
-const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow', '_stC', '_uUsed', '_eUsed', '_hashOk', '_bc', '_bcT', '_ciArr', '_ciLen', '_eiArr', '_eiLen', '_ciLast', '_eiLast'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
+const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow', '_stC', '_uUsed', '_eUsed', '_hashOk', '_bc', '_bcT', '_bcDirty', '_act', '_ciArr', '_ciLen', '_eiArr', '_eiLen', '_ciLast', '_eiLast'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
 
 let statics = null;
 function staticTable() {
@@ -84,14 +84,27 @@ export function serialize(game) {
 export function deserialize(data) {
   if (!data || (data.v !== SAVE_VERSION && data.v !== 1)) throw new Error('Unsupported save version');
   const { byKey } = staticTable();
+  // objects are rebuilt from object literals of their own keys: filled key by key from {} (or Object.create), any
+  // object of more than a handful of fields fell into V8's slow dictionary mode, so a loaded game ran far slower
+  // than a fresh one (the Game, every town, every colonist). Records that are really dictionaries (keyed by ids or
+  // names) are left as they are.
+  const facts = new Map(), IDENT = /^[A-Za-z_$][\w$]*$/;
+  const shaped = d => {
+    const ks = Object.keys(d);
+    if (ks.length < 8 || ks.length > 200 || ks.includes('__proto__') || !ks.every(k => IDENT.test(k))) return null;
+    const sig = ks.join(',');
+    let f = facts.get(sig);
+    if (!f) { if (facts.size >= 4000) return null; f = new Function(`return { ${ks.map(k => k + ': undefined').join(', ')} };`); facts.set(sig, f); }
+    return f();
+  };
   const live = data.objs.map(o => {
     switch (o.t) {
       case 'A': return [];
       case 'M': return new Map();
       case 'S': return new Set();
       case 'T': { const u8 = fromB64(o.d); const C = TYPED[o.c]; return new C(u8.buffer, 0, u8.byteLength / C.BYTES_PER_ELEMENT); }
-      case 'C': return Object.create(CLASSES[o.c].prototype);
-      default: return {};
+      case 'C': { const x = shaped(o.d); return x ? Object.setPrototypeOf(x, CLASSES[o.c].prototype) : Object.create(CLASSES[o.c].prototype); }
+      default: return o.d && o.d.kind === 'colonist' && 'traits' in o.d ? shapeColonist() : shaped(o.d) || {};
     }
   });
   const dec = v => {

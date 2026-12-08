@@ -366,6 +366,8 @@ function findWork(g, c, defensiveOnly, insideOnly) {
   const ok = key => { const u = unreach.get(key); return !u || u < g.tick; };
   for (const b of g.ownedBy(col.id)) {
     if (b.col !== col.id) continue;
+    // a standing, sound building with no trade in it offers no work: passed over before any lookups (most of a big town)
+    if (b.built && !b.upgradeTo && !b.decon && !b.crop && !b.def.research && !b.def.craft && !(b.hp < b.maxHp * 0.8 && !b.derelict && g.tick - (b.lastHit || -999) > 60)) continue;
     const key = 'b' + b.id;
     if (!ok(key)) continue;
     const ctr = bCenter(b);
@@ -542,8 +544,8 @@ function runTask(g, c) {
         let bed = c.home ? g.buildings.get(c.home) : null;
         if (t.heal) { // the infirmary is chosen once (a sweep of every building in the realm, every tick of the walk, was half the game's time late on)
           let inf = t.inf ? g.buildings.get(t.inf) : null;
-          if (t.inf === undefined || (inf && !inf.built)) { inf = g.nearestOf(g.ownedBy(col.id).filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); t.inf = inf ? inf.id : 0; }
-          if (inf && inf.built) bed = inf;
+          if (t.inf === undefined || (inf && (!inf.built || inf.occupants.length >= inf.def.beds))) { inf = g.nearestOf(g.ownedBy(col.id).filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); t.inf = inf ? inf.id : 0; }
+          if (inf && inf.built && inf.occupants.length < inf.def.beds) bed = inf; // full by the time they come: home to bed
         }
         if (!bed || !bed.built) { t.stage = 'sleeping'; t.ground = true; g.addThought(c, 'Slept on the ground', -5, DAY_TICKS); return; }
         const r = goTo(g, c, rectB(bed), 'b' + bed.id);
@@ -587,7 +589,7 @@ function runTask(g, c) {
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
         if (b.upProgress >= BUILDINGS[b.upgradeTo].work) {
           const frac = b.hp / b.maxHp;
-          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; b.maxHp = Math.round(b.def.hp * hpMult(g, b.def)); b.hp = Math.max(frac, 0.8) * b.maxHp;
+          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; g.bIdxDirty(); b.maxHp = Math.round(b.def.hp * hpMult(g, b.def)); b.hp = Math.max(frac, 0.8) * b.maxHp;
           b.upgradeTo = null; b.paid = false; b.upProgress = 0; g.world.version++;
           endTask(g, c);
         }
