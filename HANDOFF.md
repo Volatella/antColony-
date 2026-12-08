@@ -1420,6 +1420,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   `idRoll(tile, day)`, not `g.rng`. Seed 21: 29 far pits at day 50, none by day 60.
 - Graveyards are denser: graves go on every tile of every other row (was every other tile of every other row)
   within 4 of the plot centre (was 5). A first yard in seed 21 is 4x3 tiles instead of 7x9.
+- A/B at day 50 over 32 seeds: alive 207.3 vs 201.8.
 
 ## Known gaps / ideas backlog
 
