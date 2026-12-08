@@ -72,7 +72,7 @@ export function fortDaily(g, planner) {
     }
   }
   // the inner ward
-  if (!col.inner && col.beaten >= 3 && planner.pop >= 40 && res.wood >= 60) innerWard(g, col);
+  if (!col.inner && col.beaten >= 4 && planner.pop >= 60 && res.wood >= 60) innerWard(g, col);
 }
 
 function innerWard(g, col) {
@@ -90,4 +90,4 @@ function innerWard(g, col) {
   if (n) g.say(`${col.name} has been broken into too often. Its people raise an inner wall about the hall, so that there is somewhere left to stand.`, 'build', { x: col.cx, y: col.cy });
 }
 
-export const fortBias = col => Math.min(0.12, Math.max(0, (col.beaten || 0) - 1) * 0.03);
+export const fortBias = col => Math.min(0.05, Math.max(0, (col.beaten || 0) - 2) * 0.015);

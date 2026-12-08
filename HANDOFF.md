@@ -1500,8 +1500,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   every 30 ticks: an enemy inside the walls counts a quarter of a breach) fill `col.breaches` (16 sides, fading
   1.5% a day); the first enemy inside marks the raid `breached` and adds 1 to `col.beaten` (fading the same).
   `fortDaily`: a side at 2+ gets its palisades rebuilt in stone and up to 3 more towers (every third wall tile of
-  that side in `ringPlan` becomes a tower, `t.fort`); `fortBias` adds up to +0.12 to the soldier ratio; a town of
-  40+ with `beaten >= 3` raises an inner wall (`col.inner`, radius 40% of the ring, 4-8) round the hall,
+  that side in `ringPlan` becomes a tower, `t.fort`); `fortBias` adds up to +0.05 to the soldier ratio (from beaten 3); a town of
+  60+ with `beaten >= 4` raises an inner wall (`col.inner`, radius 40% of the ring, 4-8) round the hall,
   palisade or stone on free tiles and gates on the streets (`b.inner`, `b.ring = -1`). Seed 21: towers on broken
   sides of two towns and an inner wall in Hearthmoor by day 60.
 - `decline.js` `declineDaily` (planner daily): `col.decline` = (2 x non-old-age deaths in the last 7 days + those
@@ -1510,10 +1510,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   x(1 + 0.8 decline) (a dying town draws the raiders); from 0.45 the most disheartened households (whole
   families, mood < 40, up to 8% of the town a day) leave for the nearest town at peace within 220. Nothing rolled.
 - Phase 70, the ways of a town (`culture.js`): every town lives by one of five ways (`col.ways`): hearth
-  (granary/grow, farms x1.15, +2 mood with 300+ food), shield (arms, +0.05 soldiers, +0.05 damage, sours
+  (granary/grow, farms x1.15, +2 mood with 300+ food), shield (arms, +0.03 soldiers, +0.06 damage, sours
   strangers), mason (stone, +0.04 work, woods and quarries worked harder), wayfaring (grow, +1 mood, migrants welcome
-  at mood 5 lower, warms neighbours) and the old ways (rest, +2 mood, -0.02 work, fear fades 0.4 a day faster).
-  The moot adds 1.6 to the ways' course (0.6 to hearth's second, grow). Like ways warm two towns +0.35 a day, unlike
+  at mood 5 lower, warms neighbours) and the old ways (rest, +2 mood, fear fades 0.4 a day faster).
+  The moot adds 1.0 to the ways' course (0.5 to hearth's second, grow). Like ways warm two towns +0.35 a day, unlike
   sour them -0.15. A daughter takes its mother's ways (1 in 4 strike out on their own); a town under a lord of
   other ways for 3+ seasons takes the lord's (1.2% a day); a town whose season moots chose its own course at most
   once in eight while another ways' course came 4+ times takes those ways (grow counts for no ways). UI "Ways" row.

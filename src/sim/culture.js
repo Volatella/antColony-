@@ -34,7 +34,7 @@ function pick(col, salt) { return IDS[Math.floor(idRoll(col.id * 131 + 7, salt) 
 export function waysLean(col, course) {
   const W = WAYS[waysOf(col)];
   if (!W) return 0;
-  return W.course === course ? 1.6 : W.also === course ? 0.6 : 0;
+  return W.course === course ? 1.0 : W.also === course ? 0.5 : 0;
 }
 
 // how two towns' ways colour what they feel for each other (settlements.js diplomacy, per day)
@@ -50,9 +50,9 @@ export function waysDrift(a, b) {
 // social.js updatePolicy
 export function waysPolicy(col, p) {
   switch (waysOf(col)) {
-    case 'shield': p.soldierBias += 0.05; p.dmg += 0.05; break;
+    case 'shield': p.soldierBias += 0.03; p.dmg += 0.06; break;
     case 'mason': p.work += 0.04; break;
-    case 'old': p.mood += 2; p.work -= 0.02; break;
+    case 'old': p.mood += 2; break;
     case 'wayfaring': p.mood += 1; break;
     case 'hearth': p.mood += (col.res.food || 0) > 300 ? 2 : 0; break;
   }
