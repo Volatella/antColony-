@@ -93,10 +93,27 @@ function raise(g, col) {
   return C;
 }
 
-function walk(C, tx, ty) {
+// Phase 106: a company goes on foot like anyone else: round the lakes and the rock, through the gates, along the
+// ground a person can walk (g.pf, the colonists' A*). The path is found once per leg and kept on the company; if no
+// path is found (a lair cut off by water) they go the straight way, slowly, as before.
+function walk(g, C, tx, ty) {
   const dx = tx - C.x, dy = ty - C.y, d = Math.hypot(dx, dy);
-  if (d < 2.5) return true;
-  C.x += dx / d * SPEED; C.y += dy / d * SPEED;
+  if (d < 2.5) { C.path = null; return true; }
+  const key = Math.round(tx) + ',' + Math.round(ty);
+  if (C.pathTo !== key || (!C.path && !(C.retry > g.tick))) {
+    C.pathTo = key; C.pathI = 0;
+    const rx = Math.round(tx), ry = Math.round(ty);
+    C.path = g.pf.find(C.x, C.y, { x0: rx - 2, y0: ry - 2, x1: rx + 2, y1: ry + 2 }, 60000);
+    if (!C.path) C.retry = g.tick + 300;
+  }
+  if (C.path && C.pathI < C.path.length) {
+    const W = g.world.W, i = C.path[C.pathI], px = i % W, py = (i / W) | 0;
+    const ex = px - C.x, ey = py - C.y, e = Math.hypot(ex, ey);
+    if (e <= SPEED) { C.x = px; C.y = py; C.pathI++; } else { C.x += ex / e * SPEED; C.y += ey / e * SPEED; }
+    return false;
+  }
+  if (C.path) { C.path = null; C.retry = g.tick + 300; }
+  C.x += dx / d * SPEED * 0.5; C.y += dy / d * SPEED * 0.5;
   return false;
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -111,7 +128,7 @@ function step(g, C) {
   if (C.state === 'march') {
     const L = lairOf(g, C.lair);
     if (!L || L.cleared) { if (L && L.cleared) g.say(`${cap(companyName(C))} reach ${L.name} to find it already quiet, and turn for home.`, 'info', { x: L.x, y: L.y }); return goHome(g, C); }
-    if (walk(C, L.x, L.y)) { C.state = 'delve'; C.round = 0; C.until = g.tick; C.big = L.danger >= 45; g.say(`${cap(companyName(C))} light their torches and go down into ${L.name}.`, 'story', { x: L.x, y: L.y }); }
+    if (walk(g, C, L.x, L.y)) { C.state = 'delve'; C.round = 0; C.until = g.tick; C.big = L.danger >= 45; g.say(`${cap(companyName(C))} light their torches and go down into ${L.name}.`, 'story', { x: L.x, y: L.y }); }
     return;
   }
   if (C.state === 'delve') {
@@ -122,7 +139,7 @@ function step(g, C) {
   if (C.state === 'return') {
     let to = home && home.alive ? home : null;
     if (!to) { to = towns(g).sort((a, b) => Math.hypot(a.cx - C.x, a.cy - C.y) - Math.hypot(b.cx - C.x, b.cy - C.y))[0]; if (!to) { C.state = 'done'; return; } C.home = to.id; C.homeName = to.name; }
-    if (walk(C, to.cx, to.cy + 2)) homecoming(g, C, to);
+    if (walk(g, C, to.cx, to.cy + 2)) homecoming(g, C, to);
   }
 }
 

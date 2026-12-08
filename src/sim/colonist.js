@@ -14,6 +14,7 @@ import { rIn, ringPoint } from './shape.js';
 import { bodyById, graveSpot, bury, removeBody } from './dread.js';
 import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
+import { freeDock, seaRoute, row, land } from './boats.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
 import { questById, lairById, brokeThrough } from './quests.js';
@@ -257,6 +258,7 @@ function updateNeeds(g, c) {
 // ---- decision making ----
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
+  if (tt === 'sail' && c.afloat) { if ((col.alert > 0 || col.rout) && c.task.stage !== 'home') c.task.stage = 'turn'; return; } // Phase 106: out on the water, an alarm only turns the boat round
   if (c.aflame > 0 && tt !== 'burn' && !c.inside && !c.delving) { endTask(g, c); return setTask(g, c, { type: 'burn' }); } // on fire: nothing else matters
   if (c.searchCall) { const id = c.searchCall; c.searchCall = 0; if (tt !== 'search') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'search', lost: id }); } }
   // caught in the flames: whatever they were doing (even a breakdown), they run for the nearest cool ground
@@ -513,6 +515,14 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         consider(P.fish * kf * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, x, y) / 24), { type: 'fish', i, key, cap: 1, tx: x, ty: y });
       }
     }
+    // Phase 106: a dock with its boat moored: row out to the deeper water (boats.js)
+    if (col.fishing && (P.fish || 0) > 0.05 && !insideOnly && col.alert < 1 && g.dayFrac > 0.12 && g.dayFrac < 0.6) {
+      for (const b of g.ownedBy(col.id)) {
+        if (b.type !== 'dock') continue;
+        const key = 'boat' + b.id; if (col.claims.has(key) || !ok(key) || !freeDock(g, b)) continue;
+        consider(P.fish * 3 * knack('fish') * skillF(c.skills.plants * 0.5 + 5) / (1 + distTo(c, b.x, b.y) / 24), { type: 'sail', dock: b.id, key, cap: 1, tx: b.x, ty: b.y });
+      }
+    }
     if (g.herds && (P.hunt || 0) > 0.05 && !insideOnly) {
       const kh = knack('hunt');
       for (const h of g.herds) {
@@ -581,7 +591,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', muster: 'Mustering for war', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', sail: 'Out in the boat', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', muster: 'Mustering for war', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   search: 'Searching the woods with a torch', burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', leisure: 'Out for the evening', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -864,6 +874,40 @@ function runTask(g, c) {
         if (c.carry.n >= 9) { t.stage = 'carry'; releaseClaims(g, c); }
       }
       return;
+    }
+    case 'sail': { // Phase 106: out in the dock's boat (boats.js)
+      if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
+      const b = g.buildings.get(t.dock);
+      if (t.stage === 'go') {
+        if (!b || !freeDock(g, b)) return endTask(g, c);
+        const r = goTo(g, c, rectAt(b.x, b.y, 0), t.key);
+        if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r !== 'arrived') return;
+        t.route = seaRoute(g, b); if (!t.route) { b.sailed = g.day; return endTask(g, c); }
+        t.lx = b.x; t.ly = b.y; t.ri = 0; t.stage = 'out'; t.catches = 0; t.work = 0;
+        b.boatOut = c.id; b.sailed = g.day; c.afloat = true; c.afloatAt = { x: b.x, y: b.y, dx: b.sea.dx, dy: b.sea.dy }; c.path = null;
+        return;
+      }
+      if (t.stage === 'out') { if (row(g, c, t.route, t)) t.stage = 'work'; return; }
+      if (t.stage === 'work') {
+        t.work += workSpeed(c) * skillF(c.skills.plants * 0.5 + 5);
+        if (t.work >= 150) {
+          t.work = 0; t.catches++;
+          const i = t.route[t.route.length - 1]; fished(g.world, i); plied(c, 'fish', Math.floor(c.x), Math.floor(c.y));
+          const n = g.seasonIdx === 3 ? 2 : g.rng.int(3, 5);
+          c.carry = { type: 'food', n: (c.carry ? c.carry.n : 0) + n };
+          if (t.catches >= 3) t.stage = 'turn';
+        }
+        return;
+      }
+      if (t.stage === 'turn') { t.route = t.route.slice(0, Math.max(1, Math.min(t.ri, t.route.length))).reverse(); t.ri = 0; t.stage = 'home'; return; }
+      if (t.stage === 'home') {
+        if (!row(g, c, t.route, t)) return;
+        land(g, c, b && b.type === 'dock' ? b : null);
+        if (c.carry) { t.stage = 'carry'; releaseClaims(g, c); } else endTask(g, c);
+        return;
+      }
+      return endTask(g, c);
     }
     case 'hunt': {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
@@ -1260,6 +1304,7 @@ export function updateColonist(g, c) {
     g.addFx('chat', c.x, c.y, 40, { bad: !hope });
   }
   if (--c.think <= 0) { c.think = 10; interrupt(g, c); }
+  if (c.afloat && !(c.task && c.task.type === 'sail' && /out|work|turn|home/.test(c.task.stage))) land(g, c, null); // Phase 106: never left on the water
   if (!c.task && (c.idleUntil || 0) > g.tick) return;
   if (!c.task) chooseTask(g, c);
   if (c.task) runTask(g, c);

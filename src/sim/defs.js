@@ -83,6 +83,7 @@ export const BUILDINGS = {
   stoneyard: { name: 'Stoneyard', w: 3, h: 2, hp: 500, cost: { wood: 20, stone: 30 }, work: 120, blocks: true, eblock: true, flammable: 0.1 },
   brewhouse: { name: 'Brewhouse', w: 2, h: 2, hp: 380, cost: { wood: 30, stone: 10 }, work: 130, blocks: true, eblock: true, flammable: 0.6 },
   moothall:  { name: 'Moot Hall', w: 3, h: 2, hp: 700, cost: { wood: 30, stone: 60 }, work: 220, blocks: true, eblock: true, flammable: 0.3 },
+  dock:      { name: 'Dock', w: 1, h: 1, hp: 160, cost: { wood: 30 }, work: 70, blocks: false, eblock: false, flammable: 0.7 }, // Phase 106 (boats.js)
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 

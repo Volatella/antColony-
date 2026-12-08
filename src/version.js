@@ -1,7 +1,9 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 105;
+export const PHASE = 106;
 export const NEW = [
+  'Docks and boats: fishing towns build a dock on the bank; their fishers row out to deeper water and bring the catch home',
+  'Town companies walk round lakes and rock like everyone else instead of straight over them',
   'Walls, gates and towers drawn as one joined line instead of separate blocks',
   'No more ink box round every building; unfinished buildings are staked-out construction sites that rise as they are built',
   'Town companies: raised from a town\'s own people, they march out to clear lairs and come home',

@@ -2451,3 +2451,19 @@ Palisade, wall, gate and tower pieces were drawn as separate blocks, so a ring r
 draws a band from each piece to its same-colony neighbours (E, S, and the two diagonals when no orthogonal corner already
 joins them): an outer edge then an inner fill, stone grey for walls, timber brown for palisades. The bands are drawn in a
 pass before any building body (both in the zoomed-out building layer and the per-building path), so posts sit on top.
+
+## Phase 106: docks and boats; companies walk the land
+
+- boats.js: a town of 20+ that fishes its shore and sits by open water (60+ tiles reachable) builds a dock (defs 'dock',
+  1x1, non-blocking) on a bank tile outside its walls with 3 tiles of water straight out (b.sea). One per town, more at
+  60/120 people, three at most. beyondDaily calls docks() after camps().
+- colonist.js task 'sail': a fisher (by day, no alarm) walks to a dock whose boat is moored (freeDock), rows a BFS
+  route over the water (seaRoute: 6-24 tiles out, to fish not yet fished out), fishes three catches of 3-5 (2 in
+  winter), rows back and hauls the catch to the stores. c.afloat while on the water; an alarm turns the boat round
+  (interrupt). Safety: anyone afloat without a live sail trip is put back on the bank at their dock (c.afloatAt).
+- decline.js: a dock is in use while a boat has gone out within 8 days.
+- renderer: the dock body draws the landing and a jetty out over the water (bodyVariant carries the sea side; the
+  building layer repaints 3 tiles round a dock); drawBoat draws the moored boat by the jetty and the boat under a
+  fisher out on the water.
+- company.js walk(): companies follow an A* path (g.pf.find, 60000 nodes, kept per leg) instead of a straight line;
+  with no path they fall back to the straight way at half speed. Test: 0 of ~1060 sampled march steps on water/rock.
