@@ -298,8 +298,13 @@ export class Planner {
     const sd = this.streetDist(), span = Math.ceil(R * 1.25) + 1;
     const gates = col.ringPlan.filter(t => t.type === 'gate');
     const gateD = (x, y) => { let m = 99; for (const t of gates) m = Math.min(m, Math.abs(t.x - x) + Math.abs(t.y - y)); return m; };
+    // a town with no room for it does not sweep its whole ring again every minute: it looks again after a third of a
+    // day, or as soon as its walls grow (a full sweep, per wanted building, per town, was a fifth of the game late on)
+    const nr = this.noRoom || (this.noRoom = {}), nk = type + (outer ? '+' : '');
+    if (nr[nk] && nr[nk].r === col.ringR && g.tick - nr[nk].t < DAY_TICKS / 3) return null;
     const homely = type === 'house' || type === 'hovel' || type === 'rowhouse';
     const want = homely ? homeWant(g, col) : null; // cottages lean towards where the ill-housed work
+    const stores = type === 'storehouse' ? g.ownedBy(col.id).filter(b => b.def.storage) : null;
     let best = null, bs = 1e9;
     for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
       const mx = x + def.w / 2 - 0.5, my = y + def.h / 2 - 0.5, rr = rIn(col, mx, my);
@@ -311,7 +316,7 @@ export class Planner {
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
       if (homely) sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
-      else if (type === 'storehouse') sc += storeScore(g, col, mx, my) + rel * 1.5;
+      else if (type === 'storehouse') sc += storeScore(g, col, mx, my, stores) + rel * 1.5;
       else if (type === 'manor') sc += Math.abs(rel - 0.35) * 5; // the manor stands near the heart of the town, a little apart
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep' || type === 'longhall') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
@@ -323,7 +328,8 @@ export class Planner {
       if (!this.fits(type, x, y, R, minR)) continue;
       bs = sc; best = { x, y };
     }
-    if (!best) return null;
+    if (!best) { nr[nk] = { t: g.tick, r: col.ringR }; return null; }
+    delete nr[nk];
     const { x, y } = best;
     // clear crops in the way
     for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop && b.col === col.id) g.removeBuilding(b); }
@@ -513,8 +519,8 @@ export class Planner {
     const scan = (pred, want, set, minR) => {
       if (set.size >= want) return;
       for (let r = minR; r < 70 && set.size < want; r++) {
-        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        // the square's border only, row by row (the same order as sweeping the square and skipping its inside)
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r, edge = dy === -r || dy === r; dx <= r; dx = edge || dx === r ? dx + 1 : r) {
           const x = col.cx + dx, y = col.cy + dy; if (!w.inb(x, y)) continue;
           const i = w.idx(x, y);
           if (pred(i) && !set.has(i) && !(col.unreach && col.unreach.get('t' + i) > g.tick)) { set.add(i); if (set.size >= want) return; }

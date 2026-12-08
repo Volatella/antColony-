@@ -110,7 +110,7 @@ function hamletTown(g, cols) {
       }
       // children follow their parents
       for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id && isChild(c) && (c.parents || []).some(p => folk.some(f => f.id === p))) { g.within(col, () => releaseClaims(g, c)); c.col = nc.id; c.task = null; c.path = null; }
-      for (const b of mine) { b.col = nc.id; delete b.suburb; }
+      for (const b of mine) { b.col = nc.id; b.suburb = undefined; } g.bIdxDirty();
       g.within(nc, () => {
         for (let yy = y - 1; yy < y + 2; yy++) for (let xx = x - 1; xx < x + 2; xx++) { const j = w.idx(xx, yy); if (w.terrain[j] === T.FOREST) w.setTerrain(j, T.GRASS); }
         g.addBuilding('longhall', x - 1, y - 1, true);
@@ -353,7 +353,7 @@ function reclaim(g, col, ruin) {
   for (const b of [...g.buildings.values()]) {
     if (b.col !== ruin.id) continue;
     if (!b.built) { g.removeBuilding(b); continue; }
-    b.col = col.id;
+    b.col = col.id; g.bIdxDirty();
     if (b.type === 'keep' || (b.type === 'longhall' && !col.keepId)) col.keepId = b.id;
     if (b.type === 'monument') { ruin.monuments = Math.max(0, (ruin.monuments || 1) - 1); col.monuments = (col.monuments || 0) + 1; }
   }
@@ -375,7 +375,7 @@ function ambushed(g, v) {
     else { c.dead = true; g.stats.died++; g.stats.memorial.push({ col: from.name, name: c.name, kills: c.kills || 0, day: g.day, how: 'slain on the road', age: Math.floor(c.age || 0), role: c.role }); }
   }
   const home = g.nearestColony(v.x, v.y, c => c.keepWasBuilt) || from;
-  for (const c of survivors) { c.col = home.id; delete c.lentFrom; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
+  for (const c of survivors) { c.col = home.id; c.lentFrom = undefined; c.x = v.x + g.rng.range(-1, 1); c.y = v.y + g.rng.range(-1, 1); g.colonists.push(c); g.unstick(c); g.addThought(c, 'Survived an ambush on the road', -10, DAY_TICKS * 3); }
   g.addFx('debris', v.x, v.y, 40, { size: 2 });
   g.fire.ignite(Math.round(v.x), Math.round(v.y), 100);
   if (v.kind === 'settlers') { to.abandoned = true; if (to.ruinOf !== undefined) g.colonies[to.ruinOf].resettled = undefined; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }
@@ -562,7 +562,7 @@ export function fuse(g, big, small) {
   }
   for (const b of g.buildings.values()) {
     if (b.col !== small.id) continue;
-    b.col = big.id;
+    b.col = big.id; g.bIdxDirty();
     if ((b.def.wall || b.ring) && b.built && b.type !== 'gate') b.decon = true; // the walls between them come down
   }
   for (const k in small.res) { big.res[k] = (big.res[k] || 0) + (small.res[k] || 0); small.res[k] = 0; }

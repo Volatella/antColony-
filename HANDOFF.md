@@ -1582,6 +1582,37 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   192.6 on main; lairs cleared 4.1 vs 2.0. Found on the way: decline counted settlers who left as dying (fixed),
   and fortification plus the shield ways kept too many soldiers (fortBias cap 0.12 -> 0.05; ways lean 1.6 -> 1.0).
 
+## Late-game speed; shells of great towns are given up
+User: "by year 17, things are starting to slow down"; "no reason why hearthmoor should still be standing, should be ruins".
+Profiled from a day-90 save (596 souls, 10 towns, 2437 buildings): 14.6 s of sim per game day on main, 5.3 s after;
+a day-151 save (606 souls, 18 towns, 5761 buildings): 13.0 s on main, 6.3 s after.
+- colonist.js sleep (heal): the infirmary is chosen once per sleep, not by sweeping every building in the realm each
+  tick of the walk (was ~48% of all time).
+- game.js ownedBy(id): buildings grouped by town, rebuilt once a tick (or on add/remove). findWork, freeTower, the
+  barracks and infirmary lookups and owned() use it instead of sweeping the realm's buildings per call.
+- game.js rebuildHash: the id maps are rebuilt only when the unit lists change (new array, length or last unit).
+- findWork caches the town's head count per tick (col.popT).
+- Colonists have one object shape (game.js COLONIST_KEYS / shapeColonist; save.js leaves undefined colonist fields
+  out and restores the order on load, so old saves are fixed on load too). Before: 413 shapes among 596 colonists,
+  which made every colonist field read megamorphic. Never `delete` a colonist field (set it to undefined): new
+  colonist fields should be appended to COLONIST_KEYS.
+- Loaded saves: save.js builds every object of 8-200 plain keys from an object literal of its keys (and class
+  instances by setPrototypeOf on one): filled key by key, the Game, every town and colonist were in V8's dictionary
+  mode after a load. Colonists get the canonical literal (shapeColonist).
+- planner placeInner: a type with no room is not swept for again for a third of a day unless the ring grows
+  (planner.noRoom); the storehouse score uses the town's store list once per call, not a realm sweep per tile.
+- planGathering scan walks each square's border only (was the whole square per radius: O(r^3)), same order.
+- updateBuildings walks game._act (crops, armed buildings, towers), kept with the building index; the index is
+  persistent: call g.bIdxDirty() whenever a building changes hands (b.col) or kind (b.def); it is also rebuilt every
+  60 ticks in case. findWork passes over sound, idle buildings before any lookups.
+- g.raids: raids over for 3+ days with nobody left on the field are dropped (the map grew all game).
+Measuring: scratchpad prof.mjs (load a save, time N days), bytask.mjs (cost of a colonist update by task),
+profsum.cjs / lines.cjs / under.cjs on a --cpu-prof profile.
+Given up (decline.js remnant): a town that once held 30+ (col.peakEver) and is down to max(6, 5% of that) for five
+days is abandoned; its last people go to the nearest town at peace with it (moveTo) or take to the roads, and it falls
+to ruin. director.migrants sends no wanderers to the shell of a great town (decline.js isShell: under max(8, 15%
+of its peak)); before, a husk of 5 drew a wanderer a day and never fell.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):

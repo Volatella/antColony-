@@ -1,4 +1,4 @@
-import { Game } from './game.js';
+import { Game, COLONIST_KEYS, shapeColonist } from './game.js';
 import { World } from './world.js';
 import { Pathfinder } from './path.js';
 import { Planner } from './planner.js';
@@ -18,7 +18,7 @@ export const SAVE_VERSION = 2; // 2: many settlements (v1 saves are migrated on 
 
 const CLASSES = { Game, World, Planner, Director, Weather, Fire, RNG };
 const TYPED = { Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Int16Array, Uint16Array, Int8Array };
-const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow', '_stC', '_uUsed', '_eUsed', '_hashOk'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
+const SKIP = { Game: ['pf', 'uhash', 'ehash', 'cIdx', 'eIdx', 'noFlow', '_stC', '_uUsed', '_eUsed', '_hashOk', '_bc', '_bcT', '_bcDirty', '_act', '_ciArr', '_ciLen', '_eiArr', '_eiLen', '_ciLast', '_eiLast'], World: ['dirtyTiles'], Planner: ['sd', 'sdKey'] };
 
 let statics = null;
 function staticTable() {
@@ -68,7 +68,8 @@ export function serialize(game) {
       const cname = proto && proto !== Object.prototype ? proto.constructor.name : null;
       if (cname && !CLASSES[cname]) throw new Error('save: unregistered class ' + cname);
       const skip = SKIP[cname] || [], d = {};
-      for (const k of Object.keys(v)) if (!skip.includes(k)) d[k] = enc(v[k]);
+      const person = v.kind === 'colonist' && 'traits' in v;
+      for (const k of Object.keys(v)) if (!skip.includes(k) && !(person && v[k] === undefined)) d[k] = enc(v[k]); // a colonist's unset fields are put back on load
       out = cname ? { t: 'C', c: cname, d } : { t: 'O', d };
     }
     objs[id] = out;
@@ -83,14 +84,27 @@ export function serialize(game) {
 export function deserialize(data) {
   if (!data || (data.v !== SAVE_VERSION && data.v !== 1)) throw new Error('Unsupported save version');
   const { byKey } = staticTable();
+  // objects are rebuilt from object literals of their own keys: filled key by key from {} (or Object.create), any
+  // object of more than a handful of fields fell into V8's slow dictionary mode, so a loaded game ran far slower
+  // than a fresh one (the Game, every town, every colonist). Records that are really dictionaries (keyed by ids or
+  // names) are left as they are.
+  const facts = new Map(), IDENT = /^[A-Za-z_$][\w$]*$/;
+  const shaped = d => {
+    const ks = Object.keys(d);
+    if (ks.length < 8 || ks.length > 200 || ks.includes('__proto__') || !ks.every(k => IDENT.test(k))) return null;
+    const sig = ks.join(',');
+    let f = facts.get(sig);
+    if (!f) { if (facts.size >= 4000) return null; f = new Function(`return { ${ks.map(k => k + ': undefined').join(', ')} };`); facts.set(sig, f); }
+    return f();
+  };
   const live = data.objs.map(o => {
     switch (o.t) {
       case 'A': return [];
       case 'M': return new Map();
       case 'S': return new Set();
       case 'T': { const u8 = fromB64(o.d); const C = TYPED[o.c]; return new C(u8.buffer, 0, u8.byteLength / C.BYTES_PER_ELEMENT); }
-      case 'C': return Object.create(CLASSES[o.c].prototype);
-      default: return {};
+      case 'C': { const x = shaped(o.d); return x ? Object.setPrototypeOf(x, CLASSES[o.c].prototype) : Object.create(CLASSES[o.c].prototype); }
+      default: return o.d && o.d.kind === 'colonist' && 'traits' in o.d ? shapeColonist() : shaped(o.d) || {};
     }
   });
   const dec = v => {
@@ -106,6 +120,10 @@ export function deserialize(data) {
     if (o.t === 'A') for (const e of o.d) x.push(dec(e));
     else if (o.t === 'M') for (const [k, e] of o.d) x.set(dec(k), dec(e));
     else if (o.t === 'S') for (const e of o.d) x.add(dec(e));
+    else if (o.t === 'O' && o.d.kind === 'colonist' && 'traits' in o.d) { // one shape for every colonist (game.js COLONIST_KEYS)
+      for (const k of COLONIST_KEYS) x[k] = k in o.d ? dec(o.d[k]) : undefined;
+      for (const k in o.d) if (!(k in x)) x[k] = dec(o.d[k]);
+    }
     else if (o.t === 'C' || o.t === 'O') for (const k in o.d) {
       if (data.v === 1 && o.t === 'C' && o.c === 'Game' && k === 'planner') { x.__planner = dec(o.d[k]); continue; } // now a getter
       x[k] = dec(o.d[k]);

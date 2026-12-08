@@ -61,6 +61,23 @@ export const MAP_W = 380, MAP_H = 270;
 // that pointer (use()) to the colony whose people, buildings or invaders are being updated, so the same code
 // runs for each settlement. Invaders march on one colony (e.goal) and each colony has its own flow field.
 
+// Every colonist carries the same fields in the same order, so the engine sees one shape: built up a field at a
+// time (a wedding here, a school day there), the realm's people came in hundreds of shapes, and every read of a
+// colonist's field anywhere in the game went the slow way. Unset fields are undefined (never deleted: delete has
+// the same cost); saves leave them out and loading puts them back in this order (save.js).
+export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood moodTarget role weapon gear skills traits task path pathKey pathI ' +
+  'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
+  '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
+  'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt').split(' ');
+// built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
+const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
+export function shapeColonist(src = {}) {
+  const o = colonistLiteral(src);
+  for (const k in src) if (!(k in o)) o[k] = src[k];
+  return o;
+}
+
 export class Game {
   constructor(opts = {}) {
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
@@ -158,7 +175,24 @@ export class Game {
   // the current colony's people (alive or not) and buildings
   popOf(col) { let n = 0; for (const c of this.colonists) if (c.col === col.id && !c.dead && !c.gone) n++; return n; }
   members() { const id = this.colony.id; return this.colonists.filter(c => c.col === id); }
-  owned() { const id = this.colony.id, out = []; for (const b of this.buildings.values()) if (b.col === id) out.push(b); return out; }
+  owned() { return this.ownedBy(this.colony.id).slice(); }
+  // every building grouped by town, rebuilt once a tick (or when a building is added or removed): findWork, the planner
+  // and the soldiers each swept every building in the realm per call, which grew with towns x buildings x people.
+  // A building that changes hands mid-tick is seen by its new town on the next tick. Read-only: never mutate the array.
+  ownedBy(id) { this.indexBuildings(); return this._bc.get(id) || []; }
+  // the index is kept until a building is added, removed, changes kind (an upgrade) or changes hands (bIdxDirty), and
+  // rebuilt every 60 ticks besides in case a change went unmarked. _act: the buildings that do something on their own
+  // each tick (crops grow, towers and engines shoot), for updateBuildings
+  indexBuildings() {
+    if (this._bc && !this._bcDirty && this.tick - this._bcT < 60) return;
+    const m = new Map(), act = [];
+    for (const b of this.buildings.values()) {
+      let a = m.get(b.col); if (!a) m.set(b.col, a = []); a.push(b);
+      if (b.crop || b.def.armed || b.def.garrison) act.push(b);
+    }
+    this._bc = m; this._act = act; this._bcT = this.tick; this._bcDirty = false;
+  }
+  bIdxDirty() { this._bcDirty = true; }
   nearestColony(x, y, pred) {
     let best = null, bd = 1e9;
     for (const c of this.colonies) { if (!c.alive || (pred && !pred(c))) continue; const d = Math.hypot(c.cx - x, c.cy - y); if (d < bd) { bd = d; best = c; } }
@@ -223,7 +257,7 @@ export class Game {
     const tough = traits.includes('tough');
     const age = opts.age ?? r.range(17, 46);
     const maxHp = age < ADULT_AGE ? 60 : tough ? 130 : 100;
-    return {
+    return shapeColonist({
       id: this.nextId++, kind: 'colonist', col: this.colony.id,
       name: opts.name || this.uniqueName(opts.surname),
       x, y, hp: maxHp, maxHp, hunger: r.range(60, 100), rest: r.range(60, 100), mood: 60, moodTarget: 60,
@@ -233,7 +267,7 @@ export class Game {
       home: 0, inside: 0, sick: 0, hero: false, thoughts: [], kills: 0, arrived: this.day,
       think: r.int(0, 10), dead: false, status: 'Idle', breakUntil: 0,
       age, sex: r.chance(0.5) ? 'f' : 'm', parents: opts.parents || [], partner: 0, rel: {}, temper: r.range(-1.5, 1.5), prophet: opts.prophet || null,
-    };
+    });
   }
   freshSurname() {
     const used = new Set(this.colonists.filter(c => !c.dead).map(c => c.name.split(' ').slice(1).join(' ')));
@@ -259,7 +293,7 @@ export class Game {
     const mhp = Math.round(def.hp * (this.colony.tech ? hpMult(this, def) : 1));
     const b = { id: this.nextId++, col: this.colony.id, type, def, x, y, hp: built ? mhp : Math.max(1, mhp * 0.1), maxHp: mhp, built, progress: built ? def.work : 0, garrison: [], occupants: [], cd: 0 };
     if (def.crop) b.crop = { planted: false, growth: 0 };
-    this.buildings.set(b.id, b);
+    this.buildings.set(b.id, b); this._bcDirty = true;
     const w = this.world;
     for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) {
       const i = w.idx(xx, yy); w.bgrid[i] = b.id; w.refreshTile(i);
@@ -313,7 +347,7 @@ export class Game {
     if (!this.buildings.has(b.id)) return;
     const col = this.colonies[b.col];
     if (col && col !== this.colony) return this.within(col, () => this.removeBuilding(b, destroyed));
-    this.buildings.delete(b.id);
+    this.buildings.delete(b.id); this._bcDirty = true;
     if (b.type === 'monument' && b.built && !b.worn) onMonumentLost(this, b);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
@@ -380,9 +414,10 @@ export class Game {
   rebuildHash() {
     // id lookups, rebuilt every tick (cheaper than scanning the unit lists)
     const ci = this.cIdx || (this.cIdx = new Map()), ei = this.eIdx || (this.eIdx = new Map());
-    ci.clear(); ei.clear();
-    for (const c of this.colonists) ci.set(c.id, c);
-    for (const e of this.enemies) ei.set(e.id, e);
+    // ...only when a list changed: a new array (the 30-tick sweep), a new length or a new last unit (push, splice)
+    const C = this.colonists, E = this.enemies;
+    if (C !== this._ciArr || C.length !== this._ciLen || C[C.length - 1] !== this._ciLast) { ci.clear(); for (const c of C) ci.set(c.id, c); this._ciArr = C; this._ciLen = C.length; this._ciLast = C[C.length - 1]; }
+    if (E !== this._eiArr || E.length !== this._eiLen || E[E.length - 1] !== this._eiLast) { ei.clear(); for (const e of E) ei.set(e.id, e); this._eiArr = E; this._eiLen = E.length; this._eiLast = E[E.length - 1]; }
     // clear only the cells filled last tick (the map has thousands of empty ones)
     const uu = this._uUsed || (this._uUsed = []), eu = this._eUsed || (this._eUsed = []);
     if (!this._hashOk) { for (const a of this.uhash) a.length = 0; for (const a of this.ehash) a.length = 0; this._hashOk = true; uu.length = 0; eu.length = 0; }
@@ -626,6 +661,11 @@ export class Game {
 
   updateRaids() {
     if (this.tick % 20) return;
+    // a raid long over, with nobody of it left on the field, is forgotten (the list grew all game long)
+    if (this.tick % DAY_TICKS === 0) {
+      const live = new Set(); for (const e of this.enemies) if (!e.dead && !e.gone && e.raid) live.add(e.raid);
+      for (const [id, r] of this.raids) if (r.done && !live.has(id)) { if (r.doneSeen === undefined) r.doneSeen = this.tick; else if (this.tick - r.doneSeen >= DAY_TICKS * 3) this.raids.delete(id); }
+    }
     for (const r of this.raids.values()) {
       if (r.done) continue;
       const members = this.enemies.filter(e => e.raid === r.id && !e.dead && !e.gone);
@@ -663,10 +703,13 @@ export class Game {
     const g = this, season = this.seasonIdx;
     const growRate = [1, 1.2, 0.7, 0][season] / (DAY_TICKS * 1.5) * this.weather.get('grow'), cropEra = eraMul(this, 'crops'), cols = this.colonies;
     const sight = this.weather.get('sight');
-    for (const b of this.buildings.values()) {
-      if (!b.built) continue;
+    const boost = this.director.harvestBoost > this.tick ? 3 : 1, cropMul = [];
+    this.indexBuildings();
+    for (const b of this._act) {
+      if (!b.built || (!b.crop && !b.def.armed && !b.def.garrison) || this.buildings.get(b.id) !== b) continue; // most buildings do nothing on their own
       if (b.crop && b.crop.planted && b.crop.growth < 1) {
-        b.crop.growth = Math.min(1, b.crop.growth + growRate * cropEra * specMul(cols[b.col], 'crops') * (this.director.harvestBoost > this.tick ? 3 : 1));
+        const m = cropMul[b.col] ?? (cropMul[b.col] = growRate * cropEra * specMul(cols[b.col], 'crops') * boost);
+        b.crop.growth = Math.min(1, b.crop.growth + m);
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
       // armed structures (keep, ballistae, cannons) fire on their own

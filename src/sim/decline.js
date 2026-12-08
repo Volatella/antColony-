@@ -1,5 +1,6 @@
 import { DAY_TICKS } from './defs.js';
 import { relation } from './settlements.js';
+import { releaseClaims } from './colonist.js';
 
 // Death spirals. A town that is losing its people loses heart, and losing heart loses it more people. Each day the
 // town weighs its decline (col.decline, 0..1): the share of its people who died in the last week, and the share who
@@ -8,6 +9,9 @@ import { relation } from './settlements.js';
 // - word gets round: wanderers stop coming (director.js), and the raiders hear it too (a dying town draws more of
 //   the storyteller's attacks);
 // - families with no heart left pack up and go to a town at peace with this one (whole households, a few a day; from 0.45).
+// - a remnant gives up: a town that once held 30 or more and is down to a handful (6, or a twentieth of the most it
+//   ever held) for five days running is abandoned: its last people go to the nearest town that will have them, or take
+//   to the roads, and the empty town falls to ruin like any other (settlements.js ruins).
 // A town can still climb out: the decline fades as soon as the dying stops. Nothing is rolled.
 // State: col.decline, col.peakPop, col.declineSaid.
 
@@ -24,6 +28,8 @@ export function declineDaily(g) {
   const dead = lost.filter(d => d.day >= g.day - 6).length;
   const d = Math.max(0, Math.min(1, dead / peak * 2 + lost.length / peak));
   col.decline = d;
+  col.peakEver = Math.max(col.peakEver || col.peakPop || 0, pop); // old saves: the fading peak is the best guess
+  if (remnant(g, col, ppl, pop)) return;
   if (d < 0.4 || pop < 6) return;
   const hurt = Math.round(3 + (d - 0.4) * 12);
   for (const c of ppl) g.addThought(c, 'Our town is dying', -hurt, DAY_TICKS);
@@ -48,4 +54,28 @@ export function declineDaily(g) {
     left += x.f.length; names.push(x.s);
   }
   if (names.length) g.say(`${names.length > 1 ? `The ${names.slice(0, -1).join(', ')} and ${names.slice(-1)[0]} families pack` : `The ${names[0]} family packs`} up and leave${names.length > 1 ? '' : 's'} ${col.name} for ${to.name}.`, 'warn', { x: col.cx, y: col.cy });
+}
+
+// the shell of a great town: once 30 or more, now down to a few (director.js sends no wanderers to one)
+export const isShell = (col, pop) => (col.peakEver || col.peakPop || 0) >= 30 && pop < Math.max(8, (col.peakEver || col.peakPop) * 0.15);
+
+function remnant(g, col, ppl, pop) {
+  const few = col.keepWasBuilt && (col.peakEver || 0) >= 30 && pop > 0 && pop <= Math.max(6, Math.round(col.peakEver * 0.05));
+  if (!few) { col.remnantSince = undefined; return false; }
+  if (col.remnantSince === undefined) { col.remnantSince = g.day; return false; }
+  if (g.day - col.remnantSince < 5) return false;
+  const R = g.realm;
+  const to = g.colonies.filter(o => o !== col && o.alive && o.keepWasBuilt && !o.rout && relation(g, col, o) >= 0 && !(R && R.wars.some(w => (w.a === o.id && w.b === col.id) || (w.a === col.id && w.b === o.id))))
+    .sort((x, y) => Math.hypot(x.cx - col.cx, x.cy - col.cy) - Math.hypot(y.cx - col.cx, y.cy - col.cy))[0];
+  const near = to && Math.hypot(to.cx - col.cx, to.cy - col.cy) <= 320;
+  for (const c of ppl) {
+    if (c.delving) continue;
+    if (near) c.moveTo = to.id;
+    else { c.gone = true; c.dead = true; g.within(col, () => releaseClaims(g, c)); }
+  }
+  col.givenUp = g.day;
+  g.say(near
+    ? `${col.name} is given up. The last ${pop} of the ${Math.round(col.peakEver)} it once held bank the hearth for the final time and walk to ${to.name}. Nobody stays to mend its walls.`
+    : `${col.name} is given up. The last ${pop} of its people take to the roads, and the gates are left open behind them.`, 'story', { x: col.cx, y: col.cy });
+  return true;
 }

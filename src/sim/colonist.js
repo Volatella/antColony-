@@ -308,7 +308,7 @@ function chooseTask(g, c) {
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
     const job = findWork(g, c, true, false);
     if (job) return setTask(g, c, job);
-    const bar = [...g.buildings.values()].find(b => b.built && b.def.train && b.col === col.id);
+    const bar = g.ownedBy(col.id).find(b => b.built && b.def.train && b.col === col.id);
     if (bar && r < 0.75) return setTask(g, c, { type: 'train', bid: bar.id });
     return setTask(g, c, { type: 'patrol' });
   }
@@ -328,7 +328,7 @@ function chooseChild(g, c) {
 function freeTower(g, c, nearThreat) {
   let best = null, bs = 1e9;
   const td = g.colony.threatDir, me = g.colony.id;
-  for (const b of g.buildings.values()) {
+  for (const b of g.ownedBy(me)) {
     if (b.col !== me || !b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
     let s = distTo(c, b.x, b.y);
     if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
@@ -361,11 +361,13 @@ function findWork(g, c, defensiveOnly, insideOnly) {
   const consider = (score, job) => { score *= 0.85 + g.rng.next() * 0.3; if (score > bs) { bs = score; best = job; } };
   const unreach = col.unreach || (col.unreach = new Map());
   // a town short of food sows before it clears the forest (cached per tick)
-  if (col.hungryT !== g.tick) { col.hungryT = g.tick; col.hungry = res.food < g.popOf(col) * 5; }
+  if (col.hungryT !== g.tick) { col.hungryT = g.tick; col.popT = g.popOf(col); col.hungry = res.food < col.popT * 5; }
   const hungry = col.hungry;
   const ok = key => { const u = unreach.get(key); return !u || u < g.tick; };
-  for (const b of g.buildings.values()) {
+  for (const b of g.ownedBy(col.id)) {
     if (b.col !== col.id) continue;
+    // a standing, sound building with no trade in it offers no work: passed over before any lookups (most of a big town)
+    if (b.built && !b.upgradeTo && !b.decon && !b.crop && !b.def.research && !b.def.craft && !(b.hp < b.maxHp * 0.8 && !b.derelict && g.tick - (b.lastHit || -999) > 60)) continue;
     const key = 'b' + b.id;
     if (!ok(key)) continue;
     const ctr = bCenter(b);
@@ -474,7 +476,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
       if (!col.claims.has(key) && ok(key)) { const x = bi % W, y = (bi / W) | 0; consider(0.8 * P.build / (1 + distTo(c, x, y) / 16), { type: 'bridge', i: bi, key, cap: 1, tx: x, ty: y }); }
     }
     // cleaning up: blood and ash in the town's streets, when nothing presses
-    if (col.stains && col.stains.size && !g.colony.alert && scrubbers(g, col) < 1 + Math.floor(g.popOf(col) / 30)) {
+    if (col.stains && col.stains.size && !g.colony.alert && scrubbers(g, col) < 1 + Math.floor(col.popT / 30)) {
       n = 0;
       for (const i of col.stains) {
         if (++n > 40) break;
@@ -540,7 +542,11 @@ function runTask(g, c) {
     case 'sleep': {
       if (t.stage === 'go') {
         let bed = c.home ? g.buildings.get(c.home) : null;
-        if (t.heal) { const inf = g.nearestOf([...g.buildings.values()].filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); if (inf) bed = inf; }
+        if (t.heal) { // the infirmary is chosen once (a sweep of every building in the realm, every tick of the walk, was half the game's time late on)
+          let inf = t.inf ? g.buildings.get(t.inf) : null;
+          if (t.inf === undefined || (inf && (!inf.built || inf.occupants.length >= inf.def.beds))) { inf = g.nearestOf(g.ownedBy(col.id).filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); t.inf = inf ? inf.id : 0; }
+          if (inf && inf.built && inf.occupants.length < inf.def.beds) bed = inf; // full by the time they come: home to bed
+        }
         if (!bed || !bed.built) { t.stage = 'sleeping'; t.ground = true; g.addThought(c, 'Slept on the ground', -5, DAY_TICKS); return; }
         const r = goTo(g, c, rectB(bed), 'b' + bed.id);
         if (r === 'arrived') { enterBuilding(g, c, bed, false); t.stage = 'sleeping'; }
@@ -583,7 +589,7 @@ function runTask(g, c) {
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
         if (b.upProgress >= BUILDINGS[b.upgradeTo].work) {
           const frac = b.hp / b.maxHp;
-          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; b.maxHp = Math.round(b.def.hp * hpMult(g, b.def)); b.hp = Math.max(frac, 0.8) * b.maxHp;
+          b.type = b.upgradeTo; b.def = BUILDINGS[b.type]; g.bIdxDirty(); b.maxHp = Math.round(b.def.hp * hpMult(g, b.def)); b.hp = Math.max(frac, 0.8) * b.maxHp;
           b.upgradeTo = null; b.paid = false; b.upProgress = 0; g.world.version++;
           endTask(g, c);
         }
