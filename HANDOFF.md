@@ -1530,7 +1530,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   renown stars over it (from zoom 3), a square on the minimap, and an "Adventurers" row in the town panel. Own
   dice (mulberry32 on `C.s`). Seed 21: 4-5 companies by day 80, about 8 lairs cleared, several beaten.
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
-  storyteller's attack weights fall (to a third of the wild's strength by day 200; attack weights to 0.4 + 0.6 of
+  storyteller's attack weights fall (to a quarter of the wild's strength by day 115; attack weights to 0.4 + 0.6 of
   that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
   time (up to 2.5x by day 160), a big town (60+, twice the other) near a smaller one sours faster still, and wars
   last longer later on (10 to 18 days, 4 failed hosts). Measured with long runs, see below.

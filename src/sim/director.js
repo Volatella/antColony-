@@ -279,12 +279,12 @@ export class Director {
   }
   raidPoints(mult) { return Math.round((30 + this.strength() * 0.36) * mult * eraMul(this.g, 'raidMul') * this.realmMul() * this.wild()); }
   // The wild ebbs. In the first years the clans and beasts are the great danger; as the land fills with towns and
-  // roads they are pushed back and thinned (from day 40, down to a third by day 200), and the danger that grows
+  // roads they are pushed back and thinned (from day 40, down to a quarter by day 115), and the danger that grows
   // instead is the towns themselves (settlements.js rivalry). The last towns standing are mostly let be, so a
   // realm is seldom wiped out: one kingdom is left to fill the land again.
   wild() {
     const g = this.g, d = g.day, live = g.liveColonies().length;
-    let m = d < 40 ? 1 : Math.max(0.35, 1 - (d - 40) / 160);
+    let m = d < 40 ? 1 : Math.max(0.25, 1 - (d - 40) / 100);
     if (live <= 2 && d >= 30) m *= 0.7;
     if (live <= 1 && d >= 30) m *= 0.7;
     return m;
