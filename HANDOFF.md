@@ -2194,6 +2194,22 @@ User ask (item 15): everything should decay unless maintained, but maintenance b
   Nether Hearthmoor (15-22 people, 280 buildings) wore to 92-114 below 80%. No falls in 8 days (as expected from the
   rates).
 
+## Phase 94: great towns' walls grow thick; the watch walks them
+
+User ask (item 19): when a colony gets big enough, its walls grow thicker and guards patrol along them.
+
+- planner.js thicken (from planWalls): a town of 120+ whose ring is 95% built, quiet and not mid-expansion lays a
+  second course just inside every wall and tower tile.
+  - Not within 2 tiles of a gate, and not on a street.
+  - It is part of the same ring plan (col.ringPlan entries with thick: true; col.thickAt = ringR), so it is built,
+    mended, dismantled on expansion and forsaken on condense with the ring.
+  - computeRing clears col.thickAt, so a new ring, or the plan rebuilt on load, is thickened again (stones already
+    standing count as built). Told once per ring (col.thickSaid).
+- colonist.js: in such a town a soldier at peace takes a walking patrol 20% of the time: 7 legs of 0.3 rad round the
+  ring, all one way, at ringR - 2.6, with a short look-out at each.
+- Scenario (thick94.mjs, Hearthmoor, 340 people, R23, day-101 save): 170 stones of a second course planned and built
+  within two days; up to 28 of the watch walking the walls at once.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2243,7 +2259,7 @@ User ask (item 15): everything should decay unless maintained, but maintenance b
     18. (DONE, Phase 86) Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a
         town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
         and visible.
-    19. When a colony gets big enough, its walls grow thicker and guards patrol along them.
+    19. (DONE, Phase 94) When a colony gets big enough, its walls grow thicker and guards patrol along them.
     20. A more consistent, interesting and unique stylised art style.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.

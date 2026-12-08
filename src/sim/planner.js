@@ -189,6 +189,7 @@ export class Planner {
     }
     col.ringPlan = tiles;
     this.ringSet = new Set(tiles.map(t => w.idx(t.x, t.y)));
+    col.thickAt = undefined; // a fresh plan (a new ring, or a load): thickened again by planWalls if the town is great
     // a town moved (ruins resettled elsewhere): its old street plan no longer applies
     if (col.streetsAt !== cx + ',' + cy) { col.streets = new Set(); col.pave = new Set(); col.streetsAt = cx + ',' + cy; }
     // old streets that the new wall line crosses give way to it (except at the gates)
@@ -245,6 +246,7 @@ export class Planner {
   planWalls() {
     const g = this.g, w = g.world, col = g.colony;
     const res = col.res;
+    if (col.thickAt !== col.ringR && (col.ringComplete || 0) > 0.95 && !col.alert && !col.oldRings.length && g.popOf(col) >= 120) this.thicken();
     let missing = 0, total = 0;
     for (const t of col.ringPlan) {
       const i = w.idx(t.x, t.y);
@@ -523,6 +525,27 @@ export class Planner {
     col.lastExpand = g.tick;
     this.grow(6);
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
+  }
+
+  // Phase 94: a great town's walls grow thick. Once it holds 120 and its ring stands, a second course is laid just
+  // inside every stretch of wall and every tower (not within two tiles of a gate, so the gateways stay open), part of the
+  // same ring: built, mended, dismantled and forsaken with it. A new ring is thickened again once it stands.
+  thicken() {
+    const g = this.g, w = g.world, col = g.colony, { cx, cy } = col;
+    col.thickAt = col.ringR;
+    const gates = col.ringPlan.filter(t => t.type === 'gate'), add = [];
+    for (const t of col.ringPlan) {
+      if (t.type !== 'wall' && t.type !== 'tower') continue;
+      const d = Math.hypot(cx - t.x, cy - t.y); if (d < 3) continue;
+      const x = Math.round(t.x + (cx - t.x) / d), y = Math.round(t.y + (cy - t.y) / d);
+      if (!w.inb(x, y)) continue;
+      const i = w.idx(x, y);
+      if (this.ringSet.has(i) || gates.some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) <= 2)) continue;
+      if (col.streets && col.streets.has(i)) continue;
+      this.ringSet.add(i); add.push({ x, y, a: t.a, type: 'wall', thick: true });
+    }
+    col.ringPlan.push(...add);
+    if (add.length && col.thickSaid !== col.ringR) col.thickSaid = col.ringR, g.say(`The walls of ${col.name} are thickened: a second course of ${add.length} stones goes up behind the first, wide enough for the guard to walk.`, 'build', { x: cx, y: cy });
   }
 
   // Phase 87b: a town that has lost most of the people its walls were raised for cannot man them. After four days that

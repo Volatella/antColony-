@@ -358,6 +358,7 @@ function chooseTask(g, c) {
     // peacetime duties
     const r = g.rng.next();
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
+    if (col.thickAt && r >= 0.35 && r < 0.55) return setTask(g, c, { type: 'patrol', walk: true }); // Phase 94: the watch walks the walls of a great town
     const job = findWork(g, c, true, false);
     if (job) return setTask(g, c, job);
     const trn = g.ownedBy(col.id).filter(b => b.built && b.def.train && b.col === col.id), bar = trn.find(b => b.type === 'drillyard') || trn[0]; // the training ground first (districts.js)
@@ -1190,7 +1191,13 @@ function runTask(g, c) {
     case 'patrol': case 'wander': case 'daze': {
       if (t.stage === 'go') {
         let px, py;
-        if (t.type === 'patrol') {
+        if (t.type === 'patrol' && t.walk) {
+          // along the wall, a leg at a time, all one way round (7 legs, a short look-out at each)
+          if (t.a === undefined) { t.a = Math.atan2(c.y - col.cy, c.x - col.cx); t.dir = g.rng.chance(0.5) ? 1 : -1; t.leg = 0; }
+          else t.a += t.dir * 0.3;
+          const p = ringPoint(col, t.a, Math.max(2, col.ringR - (col.thickAt ? 2.6 : 1.8)));
+          px = Math.round(p.x); py = Math.round(p.y);
+        } else if (t.type === 'patrol') {
           const p = ringPoint(col, g.rng.range(0, Math.PI * 2), Math.max(2, col.ringR - 2));
           px = Math.round(p.x); py = Math.round(p.y);
         } else {
@@ -1209,6 +1216,7 @@ function runTask(g, c) {
         if (r !== 'moving') { t.stage = 'wait'; t.t = 0; if (t.tree && r === 'arrived') underTree(g, col, c); }
         return;
       }
+      if (t.walk && t.t > 15) { if (++t.leg >= 7) return endTask(g, c); t.stage = 'go'; t.t = 0; return; }
       if (t.t > (t.type === 'daze' ? 40 : t.tree ? 260 : 90)) endTask(g, c);
       return;
     }
