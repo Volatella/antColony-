@@ -2433,6 +2433,14 @@ ground with a string line, timber or stone stacked in a corner, then corner post
     28. (DONE, Phase 103) Battles between cities are fought by their own people, not spawned in.
     29. (DONE, Phase 103) Sieging armies stop just before destroying the enemy longhall.
     20. (DONE, Phase 95) A more consistent, interesting and unique stylised art style.
+    30. (DONE, Phase 104) No brown ink box round every building.
+    31. (DONE, Phase 105) Walls drawn as one joined line, not separate blocks.
+    32. (DONE, Phase 106) Docks and boats.
+    33. (DONE, Phase 106) Companies walk round terrain instead of straight over it.
+    34. (DONE, Phase 107) Guards walk along the walls.
+    35. (DONE, Phase 107) Units stuck behind walls (walled-in pockets): they climb out; old walls come down sooner.
+    36. (DONE, Phase 107) Keeps/castles attached to the town they belong to.
+    37. (DONE, Phase 107) Burying the dead is a priority; guards burn bodies when too few townsfolk are left.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js; town companies since Phase 102),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
