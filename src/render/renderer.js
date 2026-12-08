@@ -966,6 +966,10 @@ export class Renderer {
         for (let k = 0; k < 5; k++) { const bx = x - 1.2 + k * 0.6; ctx.beginPath(); ctx.moveTo(bx, y + 0.4); ctx.quadraticCurveTo(bx + 0.4, y - 1.1, bx + 0.9, y - 0.2); ctx.stroke(); }
         ctx.beginPath(); ctx.moveTo(x - 1.5, y + 0.4); ctx.lineTo(x + 1.9, y + 0.4); ctx.stroke();
         ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.ellipse(x + 2.2, y + 0.3, 0.45, 0.25, 0.3, 0, 7); ctx.fill();
+      } else if (P.kind === 'pit') { // Phase 76: a plague pit: a long scar of turned earth, pale with lime
+        ctx.fillStyle = '#4a3a28'; ctx.beginPath(); ctx.ellipse(x, y, 1.6, 0.8, 0.2, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(225,222,205,0.55)';
+        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(x - 1 + k * 0.5, y - 0.2 + ((k * 7) % 3) * 0.2, 0.3, 0.12, 0.2, 0, 7); ctx.fill(); }
       } else if (P.stone) {
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x + 0.2, y + 0.4, 0.5, 0.18, 0, 0, 7); ctx.fill();
         ctx.fillStyle = '#8d8a80'; ctx.beginPath(); ctx.moveTo(x - 0.3, y + 0.4); ctx.lineTo(x - 0.22, y - 1.1); ctx.lineTo(x + 0.15, y - 1.25); ctx.lineTo(x + 0.3, y + 0.4); ctx.fill();

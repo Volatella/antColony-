@@ -1,5 +1,8 @@
 import { DAY_TICKS } from './defs.js';
-import { addDread } from './dread.js';
+import { addDread, removeBody } from './dread.js';
+import { namePlace } from './places.js';
+import { haunt } from './haunt.js';
+import { rIn } from './shape.js';
 import { addDeed } from './legacy.js';
 
 // Phase 75: the Great Mortality. Once the realm is very large (several hundred souls) a deadly sickness may come
@@ -12,8 +15,11 @@ import { addDeed } from './legacy.js';
 // - Who lives: anyone who comes through it (c.pestDay) cannot catch it again, and a town it has passed is spared for
 //   three years. A new one can only come four years after the last has ended.
 // - After: the dead leave empty beds, so births (social.js: births need room) fill the towns back up: rise and fall.
+// - Plague pits (Phase 76): the dead come faster than graves can be dug one by one, so a stricken town with five or
+//   more of its dead lying unburied digs a pit beyond the walls (a named place, kind 'pit') and carts up to 12 a day
+//   into it. A pit that took 25 or more may be haunted once the Mortality leaves (half the time).
 // State: g.mortality { since, seed, from, dead, towns } | null, g.lastMortality (day it ended);
-//   col.mortal { since, until, n0, dead } | null, col.mortalDone (day it passed), col.mortalSeed (caught by caravan).
+//   col.mortal { since, until, n0, dead, pit (place id) }; a pit place has P.dead | null, col.mortalDone (day it passed), col.mortalSeed (caught by caravan).
 
 const MIN_REALM = 500, GAP = 96, SPARED = 72;
 
@@ -62,6 +68,34 @@ function finish(g) {
   g.lastMortality = g.day; g.mortality = null;
 }
 
+function pitSpot(g, col) {
+  const w = g.world, a0 = g.rng.range(0, Math.PI * 2);
+  for (let k = 0; k < 16; k++) {
+    const a = a0 + k / 16 * Math.PI * 2, r = col.ringR + 9 + (k % 3) * 3;
+    const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
+    if (!w.inb(x, y) || !w.buildable(x, y) || rIn(col, x, y) < col.ringR + 5) continue;
+    const P = namePlace(g, x, y, 'pit', `the Plague Pit of ${col.name}`, `Dug in Year ${g.year} for the dead of the Great Mortality`);
+    if (P) return P;
+  }
+  return null;
+}
+
+function pit(g, col) {
+  const lying = (g.bodies || []).filter(b => !b.carried && b.col === col.id && Math.hypot(b.x - col.cx, b.y - col.cy) < col.ringR + 20);
+  if (!lying.length) return;
+  let P = col.mortal.pit ? (g.places || []).find(p => p.id === col.mortal.pit) : null;
+  if (!P) {
+    if (lying.length < 5) return;
+    P = pitSpot(g, col); if (!P) return;
+    P.dead = 0; col.mortal.pit = P.id;
+    g.say(`${col.name} cannot dig graves fast enough. A pit is opened beyond the walls, and the dead go into it by the cartload.`, 'bad', { x: P.x, y: P.y });
+  }
+  const k = Math.min(lying.length, 12);
+  for (let i = 0; i < k; i++) removeBody(g, lying[i]);
+  P.dead += k; P.story = `${P.dead} of the dead of the Great Mortality from ${col.name} lie there, put in without names. Dug in Year ${P.year}.`;
+  addDread(col, -0.5 * k);
+}
+
 function daily(g) {
   if (!g.mortality) {
     if (g.day < 60 || g.day - (g.lastMortality ?? -999) < GAP) return;
@@ -89,8 +123,11 @@ function daily(g) {
     if (!col.mortal) continue;
     if (!col.alive) { col.mortal = null; continue; }
     const { n, homeless } = living(g, col);
+    pit(g, col);
     if (g.day >= col.mortal.until || !n) {
       const mo = col.mortal; col.mortal = null; col.mortalDone = g.day;
+      const P = mo.pit ? (g.places || []).find(p => p.id === mo.pit) : null;
+      if (P && P.dead >= 25 && g.rng.chance(0.5)) { haunt(g, P, 'the nameless dead of the Great Mortality', 20); g.say(`Lights are seen over ${P.name} at night. No one from ${col.name} will go near it after dark.`, 'story', { x: P.x, y: P.y }); }
       g.say(`The Great Mortality leaves ${col.name}. ${mo.dead} of its ${mo.n0} people died of it.`, mo.dead ? 'bad' : 'info', { x: col.cx, y: col.cy });
       if (mo.dead >= Math.max(5, mo.n0 * 0.15)) addDeed(g, col, `Lost ${mo.dead} souls to the Great Mortality`);
       continue;
