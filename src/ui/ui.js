@@ -19,7 +19,7 @@ import { WAYS } from '../sim/culture.js';
 import { COURSES } from '../sim/moot.js';
 import { sayingText } from '../sim/omens.js';
 
-import { popupsOn } from './prefs.js';
+import { popupsOn, lofiOn, setLofi } from './prefs.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
 const $ = id => document.getElementById(id);
@@ -49,6 +49,7 @@ export class UI {
     $('storyteller').value = this.g.director.mode;
     $('sandbox').checked = this.g.director.sandbox;
     $('popups').checked = popupsOn();
+    $('lofi').checked = lofiOn();
     this.lastBannerIdx = 0;
   }
 
@@ -150,6 +151,7 @@ export class UI {
     $('sandbox').onchange = e => { this.g.director.sandbox = e.target.checked; };
     $('popups').onchange = e => { try { localStorage.setItem('bulwark.popups', e.target.checked ? '1' : '0'); } catch (err) { /* private mode */ } };
     $('showPlan').onchange = e => { this.showPlan = e.target.checked; };
+    $('lofi').onchange = e => { setLofi(e.target.checked); this.r.setLofi(e.target.checked); };
     $('newWorld').onclick = () => { $('settings').classList.add('hidden'); this.app.extras.refreshContinue(); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
     $('settingsBtn').onclick = () => $('settings').classList.remove('hidden');
     $('settingsClose').onclick = () => $('settings').classList.add('hidden');

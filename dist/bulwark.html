@@ -122,6 +122,9 @@ canvas.lightLayer { position: fixed; left: 0; top: 0; pointer-events: none; imag
 .summary .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .summary h3 { margin: 6px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #aaa; }
 .summary ol, .summary ul { margin: 0; padding-left: 18px; font-size: 13px; }
+/* the moonlit lo-fi look (render/lofi.js): night falls in hard blocks and the edges of the view sink into violet */
+body.lofi canvas.lightLayer { image-rendering: pixelated; }
+body.lofi .vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 48%, rgba(16,6,30,0.6) 100%); }
 </style>
 </head>
 <body>
@@ -233,6 +236,7 @@ canvas.lightLayer { position: fixed; left: 0; top: 0; pointer-events: none; imag
       </label>
       <label class="check"><input type="checkbox" id="sandbox"> Unlimited influence (god mode)</label>
       <label class="check"><input type="checkbox" id="popups"> Pop-ups: fate's choices and headline banners (when off, fate chooses)</label>
+      <label class="check"><input type="checkbox" id="lofi"> Moonlit lo-fi look: chunky pixels and dithered colour (display only)</label>
       <label class="check"><input type="checkbox" id="showPlan"> Show the wall plan and footfall trails (P)</label>
       <label>Volume <input type="range" id="volume" min="0" max="100" step="1"></label>
     </div>
@@ -15350,6 +15354,67 @@ class Game {
 return { MAP_W, COLONIST_KEYS, shapeColonist, Game };
 })();
 
+// ---- src/render/lofi.js ----
+__mods["src/render/lofi.js"] = (() => {
+
+// The "moonlit lo-fi" look (⚙ World settings, off by default): the finished world view is shrunk to chunky pixels,
+// cooled towards moonlight, cut down to a few shades per channel with an ordered dither, and blown back up with
+// hard edges. It runs on the picture alone, after the world is drawn and before the overlay and labels, so every
+// building and unit takes the look without being redrawn and the simulation never knows.
+const LOFI_PX = 3;   // screen pixels per chunky pixel
+const STEP = 17;            // 16 shades a channel
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+
+class Lofi {
+  constructor() {
+    this.c = document.createElement('canvas');
+    this.x = this.c.getContext('2d', { willReadFrequently: true });
+  }
+  // ctx must be at the identity transform
+  apply(ctx, cv) {
+    const P = LOFI_PX, w = Math.ceil(cv.width / P), h = Math.ceil(cv.height / P), c = this.c, x = this.x;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    x.imageSmoothingEnabled = true;
+    x.drawImage(cv, 0, 0, w * P, h * P, 0, 0, w, h);
+    const img = x.getImageData(0, 0, w, h), d = img.data;
+    for (let y = 0, o = 0; y < h; y++) {
+      const row = (y & 3) * 4;
+      for (let px = 0; px < w; px++, o += 4) {
+        const r = d[o], g = d[o + 1], b = d[o + 2], t = BAYER[row + (px & 3)];
+        const l = r * 0.3 + g * 0.59 + b * 0.11, k = 0.72;           // drain a little colour...
+        const sh = 1 - l / 255;                                       // ...and push the shadows towards violet
+        let R = (l + (r - l) * k) * 0.93 + sh * 9, G = (l + (g - l) * k) * 0.96, B = (l + (b - l) * k) * 1.02 + sh * 20;
+        R = ((R / STEP + t) | 0) * STEP; G = ((G / STEP + t) | 0) * STEP; B = ((B / STEP + t) | 0) * STEP;
+        d[o] = R > 255 ? 255 : R; d[o + 1] = G > 255 ? 255 : G; d[o + 2] = B > 255 ? 255 : B;
+      }
+    }
+    x.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, 0, 0, w, h, 0, 0, w * P, h * P);
+    ctx.imageSmoothingEnabled = true;
+  }
+}
+
+return { LOFI_PX, Lofi };
+})();
+
+// ---- src/ui/prefs.js ----
+__mods["src/ui/prefs.js"] = (() => {
+
+// pop-ups (fate's choice cards and the headline banner) are off unless asked for in ⚙ (localStorage)
+const popupsOn = () => { try { return localStorage.getItem('bulwark.popups') === '1'; } catch (e) { return false; } };
+// the moonlit lo-fi look (render/lofi.js) is a display choice kept the same way; a page can ask for it by default
+let lofiMem = null;
+const lofiOn = () => {
+  if (lofiMem !== null) return lofiMem;
+  try { const v = localStorage.getItem('bulwark.lofi'); if (v !== null) return v === '1'; } catch (e) { /* private mode */ }
+  return typeof globalThis !== 'undefined' && !!globalThis.BULWARK_LOFI;
+};
+const setLofi = on => { lofiMem = !!on; try { localStorage.setItem('bulwark.lofi', on ? '1' : '0'); } catch (e) { /* private mode */ } };
+
+return { popupsOn, lofiOn, setLofi };
+})();
+
 // ---- src/render/renderer.js ----
 __mods["src/render/renderer.js"] = (() => {
 const { T } = __mods["src/sim/defs.js"];
@@ -15360,6 +15425,10 @@ const { STALLS } = __mods["src/sim/market.js"];
 const { rides } = __mods["src/sim/horse.js"];
 const { eclipseDark } = __mods["src/sim/eclipse.js"];
 const { minsterDone } = __mods["src/sim/minster.js"];
+const { Lofi } = __mods["src/render/lofi.js"];
+const { lofiOn } = __mods["src/ui/prefs.js"];
+
+
 
 
 
@@ -15442,6 +15511,8 @@ class Renderer {
     this.shake = 0;
     this.hover = null;
     this.sprites = new Map(); // pre-rendered static looks of buildings and units
+    this.lofi = lofiOn() ? new Lofi() : null; // the moonlit lo-fi look (lofi.js)
+    if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('lofi', !!this.lofi);
     this.setGame(game);
   }
 
@@ -15468,6 +15539,16 @@ class Renderer {
     this.blayer.width = w.W * TS; this.blayer.height = w.H * TS;
     this.bctx = this.blayer.getContext('2d');
     this.bseen = new Map(); this.bframe = 0;
+  }
+
+  // switch the moonlit lo-fi look on or off: the ground is redrawn (it carries a coarse grain under that look)
+  setLofi(on) {
+    if (!!this.lofi === !!on) return;
+    this.lofi = on ? new Lofi() : null;
+    document.body.classList.toggle('lofi', !!on);
+    const w = this.g.world;
+    for (let i = 0; i < w.N; i++) this.drawTile(i);
+    this.mipctx.drawImage(this.cache, 0, 0, this.mip.width, this.mip.height);
   }
 
   drawTile(i) {
@@ -15545,6 +15626,10 @@ class Renderer {
       c.fillStyle = 'rgba(40,32,24,0.18)'; for (let k = 0; k < 4; k++) c.fillRect(px, py + k * 4, TS, 0.6);
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
+    }
+    if (this.lofi) { // a coarse grain, like a small texture stretched over the ground
+      const q = new RNG(i * 40503 + 11);
+      for (let k = 0; k < 6; k++) { const up = q.chance(0.5); c.fillStyle = up ? `rgba(255,255,240,${q.range(0.03, 0.09)})` : `rgba(10,0,30,${q.range(0.05, 0.14)})`; c.fillRect(px + q.int(0, 3) * 4, py + q.int(0, 3) * 4, 4, 4); }
     }
     const [mr, mg, mb] = TERRAIN_COLORS[t];
     const d = this.miniImg.data, o = i * 4; d[o] = mr; d[o + 1] = mg; d[o + 2] = mb; d[o + 3] = 255;
@@ -15775,6 +15860,7 @@ class Renderer {
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
     this.drawWeather(ctx, z);
+    if (this.lofi) { ctx.setTransform(1, 0, 0, 1, 0, 0); this.lofi.apply(ctx, cv); }
     this.drawLighting(ox, oy, z);
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
@@ -16942,15 +17028,6 @@ class Renderer {
 return { Renderer };
 })();
 
-// ---- src/ui/prefs.js ----
-__mods["src/ui/prefs.js"] = (() => {
-
-// pop-ups (fate's choice cards and the headline banner) are off unless asked for in ⚙ (localStorage)
-const popupsOn = () => { try { return localStorage.getItem('bulwark.popups') === '1'; } catch (e) { return false; } };
-
-return { popupsOn };
-})();
-
 // ---- src/ui/ui.js ----
 __mods["src/ui/ui.js"] = (() => {
 const { POWERS, BUILDINGS, TRAITS, DAY_TICKS, TECHS } = __mods["src/sim/defs.js"];
@@ -16973,7 +17050,7 @@ const { companyName } = __mods["src/sim/company.js"];
 const { WAYS } = __mods["src/sim/culture.js"];
 const { COURSES } = __mods["src/sim/moot.js"];
 const { sayingText } = __mods["src/sim/omens.js"];
-const { popupsOn } = __mods["src/ui/prefs.js"];
+const { popupsOn, lofiOn, setLofi } = __mods["src/ui/prefs.js"];
 
 
 
@@ -17024,6 +17101,7 @@ class UI {
     $('storyteller').value = this.g.director.mode;
     $('sandbox').checked = this.g.director.sandbox;
     $('popups').checked = popupsOn();
+    $('lofi').checked = lofiOn();
     this.lastBannerIdx = 0;
   }
 
@@ -17125,6 +17203,7 @@ class UI {
     $('sandbox').onchange = e => { this.g.director.sandbox = e.target.checked; };
     $('popups').onchange = e => { try { localStorage.setItem('bulwark.popups', e.target.checked ? '1' : '0'); } catch (err) { /* private mode */ } };
     $('showPlan').onchange = e => { this.showPlan = e.target.checked; };
+    $('lofi').onchange = e => { setLofi(e.target.checked); this.r.setLofi(e.target.checked); };
     $('newWorld').onclick = () => { $('settings').classList.add('hidden'); this.app.extras.refreshContinue(); $('seedIn').value = (Math.random() * 1e6) | 0; $('start').classList.remove('hidden'); this.app.setSpeed(0); };
     $('settingsBtn').onclick = () => $('settings').classList.remove('hidden');
     $('settingsClose').onclick = () => $('settings').classList.add('hidden');

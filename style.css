@@ -114,3 +114,6 @@ canvas.lightLayer { position: fixed; left: 0; top: 0; pointer-events: none; imag
 .summary .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .summary h3 { margin: 6px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #aaa; }
 .summary ol, .summary ul { margin: 0; padding-left: 18px; font-size: 13px; }
+/* the moonlit lo-fi look (render/lofi.js): night falls in hard blocks and the edges of the view sink into violet */
+body.lofi canvas.lightLayer { image-rendering: pixelated; }
+body.lofi .vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 48%, rgba(16,6,30,0.6) 100%); }

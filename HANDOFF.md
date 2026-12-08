@@ -2080,3 +2080,12 @@ and a fix found while answering "how are formations".
 - A/B noise: single seeds diverge from the first extra RNG call, so judge every change on 16+ seeds (two batches
   when the difference is under ~30 alive).
 
+
+- The moonlit lo-fi look (opt-in, ⚙ "Moonlit lo-fi look", off by default; `bulwark.lofi` in localStorage):
+  `render/lofi.js` is a post-process on the finished world view (3 px chunky pixels, a cool grade with violet
+  shadows, 16 shades a channel through a 4x4 ordered dither), run in `render()` after the weather and before the
+  light layer, overlay and labels, so no building or unit art was redrawn. `drawTile` adds a coarse grain under
+  it (`Renderer.setLofi` redraws the ground), and `body.lofi` makes the night layer blocky and the vignette
+  violet. Costs about 3 ms a frame at 1280x760 headless. Known: names drawn inside the world pass (a free
+  company's banner) are crushed by the chunky pixels; town labels are drawn after it and stay sharp.
+  `preview/lofi-assets.html` is a separate 3D concept sheet, not part of the game.

@@ -6,6 +6,8 @@ import { STALLS } from '../sim/market.js';
 import { rides } from '../sim/horse.js';
 import { eclipseDark } from '../sim/eclipse.js';
 import { minsterDone } from '../sim/minster.js';
+import { Lofi } from './lofi.js';
+import { lofiOn } from '../ui/prefs.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
 const TS = 16; // terrain cache pixels per tile
@@ -80,6 +82,8 @@ export class Renderer {
     this.shake = 0;
     this.hover = null;
     this.sprites = new Map(); // pre-rendered static looks of buildings and units
+    this.lofi = lofiOn() ? new Lofi() : null; // the moonlit lo-fi look (lofi.js)
+    if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('lofi', !!this.lofi);
     this.setGame(game);
   }
 
@@ -106,6 +110,16 @@ export class Renderer {
     this.blayer.width = w.W * TS; this.blayer.height = w.H * TS;
     this.bctx = this.blayer.getContext('2d');
     this.bseen = new Map(); this.bframe = 0;
+  }
+
+  // switch the moonlit lo-fi look on or off: the ground is redrawn (it carries a coarse grain under that look)
+  setLofi(on) {
+    if (!!this.lofi === !!on) return;
+    this.lofi = on ? new Lofi() : null;
+    document.body.classList.toggle('lofi', !!on);
+    const w = this.g.world;
+    for (let i = 0; i < w.N; i++) this.drawTile(i);
+    this.mipctx.drawImage(this.cache, 0, 0, this.mip.width, this.mip.height);
   }
 
   drawTile(i) {
@@ -183,6 +197,10 @@ export class Renderer {
       c.fillStyle = 'rgba(40,32,24,0.18)'; for (let k = 0; k < 4; k++) c.fillRect(px, py + k * 4, TS, 0.6);
     } else if (t === T.DIRT || t === T.SAND) {
       c.fillStyle = 'rgba(0,0,0,0.1)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 14), py + r.int(0, 14), 2, 1);
+    }
+    if (this.lofi) { // a coarse grain, like a small texture stretched over the ground
+      const q = new RNG(i * 40503 + 11);
+      for (let k = 0; k < 6; k++) { const up = q.chance(0.5); c.fillStyle = up ? `rgba(255,255,240,${q.range(0.03, 0.09)})` : `rgba(10,0,30,${q.range(0.05, 0.14)})`; c.fillRect(px + q.int(0, 3) * 4, py + q.int(0, 3) * 4, 4, 4); }
     }
     const [mr, mg, mb] = TERRAIN_COLORS[t];
     const d = this.miniImg.data, o = i * 4; d[o] = mr; d[o + 1] = mg; d[o + 2] = mb; d[o + 3] = 255;
@@ -413,6 +431,7 @@ export class Renderer {
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
     this.drawWeather(ctx, z);
+    if (this.lofi) { ctx.setTransform(1, 0, 0, 1, 0, 0); this.lofi.apply(ctx, cv); }
     this.drawLighting(ox, oy, z);
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
