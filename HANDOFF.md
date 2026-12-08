@@ -2085,6 +2085,23 @@ restless dead, war hosts).
 - Scenario on the day-101 save (pow87.mjs): every power fired; March to War led to a siege; Lift the Siege broke it
   within 20 ticks; two forced risings both overthrew their rulers (at night the guards are slow to the keep).
 
+## Phase 87b: shrunken towns draw in their walls
+
+User ask (item 7): towns give up land they can no longer hold and condense, especially after losing much of their
+population.
+
+- planner.js condense (daily, after declineDaily): a town whose pop has stayed under (R-6)^2 * 0.3 * 0.55 for 4 days
+  (never below a ring of 11, and not mid-expansion) waits for a quiet day (alert < 2, not besieged or routed, ring
+  90%+ built), then draws in to a ring 6 smaller.
+  - The new wall is planned round only what stands inside it (ringSkip); homes left outside become a suburb.
+  - Every old ring piece is forsaken: b.forsaken, b.derelict, b.ring = -1. It is not mended, upgraded, counted by
+    computeRing's need or by fort.js noteBreach, and it crumbles 6.5% a day (decline.js) until it is removed.
+  - Hysteresis: the town would have to grow back past (R-6)^2 * 0.3 to expand again.
+- Scenario (late_d151 save, Hearthmoor cut to 34 people, cond87.mjs): it drew in on day 160 (R23 to R17, 192 old
+  pieces forsaken) and had the new ring standing in two days.
+- A/B, Phases 81-86 against main (ab80p), 32 seeds at day 50: alive 196.5 vs 195.9, paired diff -3.6 (SE 17.1).
+  Neutral.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2118,7 +2135,7 @@ restless dead, war hosts).
   - DONE (Phase 86, on branch): the war overhaul, items 13, 14, 16, 17, 18 below (siege.js and the rest).
   - TODO, in order:
     6. (DONE, Phase 87) A pass through the powers (the Influence panel) to make them more interesting and useful.
-    7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
+    7. (DONE, Phase 87b) Towns give up land they can no longer hold and condense, especially after losing much of their population.
     8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
        unburied corpses fall back into corpses when killed, so the threat has not gone.
     9. Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).

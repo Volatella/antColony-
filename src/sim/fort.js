@@ -17,7 +17,7 @@ const SIDES = ['west', 'west', 'north-west', 'north-west', 'north', 'north', 'no
 
 // game.js damageBuilding: an enemy has broken a wall section
 export function noteBreach(g, col, b, src) {
-  if (!col || !col.alive || !b.def.wall || b.inner || b.outwork) return;
+  if (!col || !col.alive || !b.def.wall || b.inner || b.outwork || b.forsaken) return;
   const B = col.breaches || (col.breaches = new Array(NB).fill(0));
   B[binOf(col, b.x, b.y)] += 1;
   const r = src && src.raid ? g.raids.get(src.raid) : null;

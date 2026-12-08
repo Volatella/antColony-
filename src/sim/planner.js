@@ -116,7 +116,7 @@ export class Planner {
     // the town's own buildings in each direction: the wall must pass outside them
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
-      if (b.col !== col.id || b.crop || b.def.trap || b.decon || b.outwork) continue;
+      if (b.col !== col.id || b.crop || b.def.trap || b.decon || b.outwork || b.forsaken) continue;
       if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost' || b.type === 'watchtower' || b.type === 'castle' || b.type === 'siegecamp' || b.type === 'mill' || b.type === 'fold' || b.type === 'orchard') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
       if (this.ringSkip && this.ringSkip.has(b.id)) continue; // fuse: what stood beyond the old town's walls
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
@@ -291,7 +291,7 @@ export class Planner {
       let n = 0;
       for (const b of g.owned()) {
         if (n >= 4) break;
-        if (b.type === 'palisade' && b.built && !b.upgradeTo && !b.decon) { b.upgradeTo = 'wall'; n++; }
+        if (b.type === 'palisade' && b.built && !b.upgradeTo && !b.decon && !b.forsaken) { b.upgradeTo = 'wall'; n++; }
       }
     }
   }
@@ -523,6 +523,35 @@ export class Planner {
     col.lastExpand = g.tick;
     this.grow(6);
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
+  }
+
+  // Phase 87b: a town that has lost most of the people its walls were raised for cannot man them. After four days that
+  // thin, it draws in behind a ring 6 tiles smaller (never below 11): the new wall is planned round only what stands
+  // inside it, the old one is forsaken (not mended, not counted, crumbling daily, see forsakenDaily), and houses left
+  // outside the new line become a suburb. Hysteresis: it would have to grow back past (R-6)^2*0.3 to expand again.
+  condense(pop) {
+    const g = this.g, col = g.colony, R = col.ringR, nr = R - 6;
+    const thin = nr >= 11 && pop < nr * nr * 0.3 * 0.55 && !col.oldRings.length;
+    if (!thin) { col.thinSince = undefined; return; }
+    if (col.thinSince === undefined) { col.thinSince = g.day; return; }
+    if (g.day - col.thinSince < 4 || col.alert >= 2 || col.besieged || col.rout || (col.ringComplete || 0) < 0.9) return; // waits for a quiet day
+    col.thinSince = undefined;
+    const skip = new Set();
+    for (const b of g.owned()) {
+      if (b.def.wall || b.crop) continue;
+      if (rIn(col, b.x + (b.def.w - 1) / 2, b.y + (b.def.h - 1) / 2) > nr - 1.5) { skip.add(b.id); if (b.def.home || b.def.beds) b.suburb = true; }
+    }
+    let old = 0;
+    for (const b of g.owned()) if (b.def.wall && !b.outwork && !b.inner && !b.forsaken && b.type !== 'castle') { b.forsaken = true; b.derelict = true; b.ring = -1; b.upgradeTo = null; if (!b.built) b.decon = true; old++; }
+    col.ringR = nr;
+    this.ringSkip = skip;
+    this.computeRing(nr);
+    this.ringSkip = null;
+    col.ringComplete = 0;
+    col.condensed = (col.condensed || 0) + 1;
+    g.world.version++;
+    for (const c of g.members()) if (!c.dead) g.addThought(c, 'We gave up the outer town', -4, DAY_TICKS * 2);
+    g.say(`${col.name} can no longer man the walls it raised in better days. Its ${pop} folk draw in behind a smaller ring, and the old wall${skip.size ? `, with ${skip.size} buildings beyond the new line,` : ''} is left to the weather.`, 'story', { x: col.cx, y: col.cy });
   }
 
   // a new, wider ring (expand, and settlements.js fuse: the outline bends out round everything the town owns); the old
@@ -760,6 +789,7 @@ export class Planner {
     spoilDaily(g);
     fortDaily(g, this);
     declineDaily(g);
+    this.condense(pop);
     waysDaily(g);
     dailySocial(g);
     this.raiseKeep(pop);
