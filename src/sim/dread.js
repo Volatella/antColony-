@@ -196,9 +196,13 @@ function graveLords(g) {
   const bodies = g.bodies || [];
   for (const col of g.colonies) {
     if (!col.alive || !col.keepWasBuilt) continue;
-    const old = bodies.filter(b => b.col === col.id && !b.foe && !b.carried && g.tick - b.tick > DAY_TICKS * 6);
+    // Phase 103: only a town grown enough to stand against one draws a lord (a hamlet of 25 was simply eaten), and only
+    // from its dead left lying within reach of its gravediggers (neglect, not a body lost far out on the roads)
+    let pop = 0, guards = 0; for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id) { pop++; if (c.role === 'soldier') guards++; }
+    if (pop < 50 || guards < 5) continue;
+    const old = bodies.filter(b => b.col === col.id && !b.foe && !b.carried && g.tick - b.tick > DAY_TICKS * 6 && Math.hypot(b.x - col.cx, b.y - col.cy) <= col.ringR + 40);
     if (!old.length || g.enemies.some(e => !e.dead && e.def.dread && e.goal === col.id && g.raids.get(e.raid)?.col === col.id)) continue;
-    if (!g.rng.chance(Math.min(0.6, 0.25 + old.length * 0.05))) continue;
+    if (!g.rng.chance(Math.min(0.45, 0.15 + old.length * 0.05))) continue;
     old.sort((a, b) => a.tick - b.tick);
     const b = old[0], knight = b.violent || b.risen;
     g.within(col, () => {

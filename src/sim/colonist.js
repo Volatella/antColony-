@@ -350,6 +350,8 @@ function chooseTask(g, c) {
   }
   if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
   if (c.rest < 15 || (night && c.rest < 80)) return setTask(g, c, { type: 'sleep' });
+  const lean = col.hungry || col.res.food < (col.popT || 0) * 2; // Phase 103: with the stores near empty there is no time for pleasures: everyone works
+  if (lean && c.role !== 'soldier') { const job = findWork(g, c, false, false); if (job) return setTask(g, c, job); }
   if (fairGoing(g, col) && !c.fairDay && g.rng.chance(c.role === 'soldier' ? 0.1 : 0.3)) { c.fairDay = g.day; return setTask(g, c, { type: 'fair' }); }
   if (c.fairDay && c.fairDay !== g.day) c.fairDay = 0;
   { const P = pilgrimage(g, col); if (P && c.pilDay !== g.day && c.age < 65 && c.hp > c.maxHp * 0.6 && g.rng.chance(c.role === 'soldier' ? 0.03 : 0.08)) { c.pilDay = g.day; return setTask(g, c, { type: 'pilgrim', place: P.id }); } }
@@ -446,7 +448,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
     } else if (b.crop) {
       if (defensiveOnly) continue;
       if (!b.crop.planted && !winter) consider(P.farm * (hungry ? 2.5 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
-      else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
+      else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * (hungry ? 3 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
     } else if (b.hp < b.maxHp * 0.8 && !b.derelict && g.tick - (b.lastHit || -999) > 60) {
       consider(P.repair * (b.def.wall ? 1.3 : 1) * (1.2 - b.hp / b.maxHp) / (1 + d / 14), { type: 'repair', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     } else if (b.def.research && !defensiveOnly && col.tech.done.length < 9) {
