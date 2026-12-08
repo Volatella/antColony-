@@ -1554,6 +1554,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   day 120, last third raid vs war kills (+ levy dead over the run): 113 vs 101 (+157), 59 vs 33 (+71), 50 vs 10
   (+31), 37 vs 1 (+3; one town most of the run, no rivals to fight). No wipe-outs; 96-271 alive at day 120.
   Day-50 A/B: 169.6 alive (165.0 before, 192.6 on main before 69-72). Lone realms now get strangers (Phase 73).
+- Phase 74, kingdoms (`kingdom.js` `kingdomsTick`, daily at tick 540): a free town with 3+ sworn towns and 150+
+  souls under it (not within 20 days of losing a crown) is crowned (`col.crown`): its steward is king, a deed, a
+  "♔" before its name on the map, a "Crown" row in the panel (vassals show whose kingdom they are sworn to). While
+  it holds, vassals gain +0.3 loyalty a day. When the steward changes, every vassal weighs the new king: an heir of
+  the king's house costs 6-14 loyalty, anyone else 16-26 (so successions start secessions). A kingdom falls when
+  its seat swears to another, holds fewer than 2 towns for 8 days, or its seat falls; `g.realm.kingdoms` keeps the
+  last 12 (from, to, reigns, kings). Seed 17: crowned day 37, four kings, vassals breaking away at each
+  succession, and on day 100 Hearthmoor itself sworn to Windham, once its vassal. Seed 16: crowned, fell, crowned
+  again. Day-50 A/B: 142.4 vs 150.2 (within seed noise; crownings before day 50 are rare).
 - Phase 73, strangers from beyond the hills (`strangers.js` `strangersTick`, daily at tick 520+10, from day 60):
   when every live town shares one root lord (or there is only one town) for 24+ days, a people from beyond the map
   (5% a day, at most one every 60 days) founds a town on the open grass farthest from every town (90+ tiles):

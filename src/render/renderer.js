@@ -696,7 +696,7 @@ export class Renderer {
       const sx = (col.cx + 0.5) * z + ox, sy = (col.cy - (z > 12 ? 2.4 : 3)) * z + oy;
       if (sx < -100 || sy < -30 || sx > cv.width + 100 || sy > cv.height + 30) continue;
       const war = g.realm.wars.some(w => w.a === col.id || w.b === col.id);
-      const text = col.alive ? col.name + (war ? ' ⚔' : '') : `${col.name} (ruins)`;
+      const text = col.alive ? (col.crown ? '♔ ' : '') + col.name + (war ? ' ⚔' : '') : `${col.name} (ruins)`;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, sx, sy);
       ctx.fillStyle = !col.alive ? '#999' : war ? '#ff8a7a' : col.color; ctx.fillText(text, sx, sy);
     }

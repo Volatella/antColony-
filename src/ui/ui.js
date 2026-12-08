@@ -325,6 +325,7 @@ export class UI {
         <span>Sick</span><span>${alive.filter(c => c.sick).length}</span>
         <span>Beds</span><span>${beds}</span>
         <span>Average mood</span><span>${Math.round(mood)}</span>
+        ${col.crown ? `<span>Crown</span><span>${esc(col.crown.name)}: ${esc(col.crown.kingName)} reigns <span class="muted">(${col.crown.reigns === 1 ? 'the first king' : `king no. ${col.crown.reigns}`}, since day ${col.crown.since})</span></span>` : col.lord >= 0 && g.colonies[col.lord] && g.colonies[col.lord].crown ? `<span>Crown</span><span>Sworn to ${esc(g.colonies[col.lord].crown.name)}</span>` : ''}
         <span>Steward</span><span>${esc((g.colonists.find(c => c.id === col.stewardId && !c.dead) || { name: 'none' }).name)}</span>
         ${col.ways ? `<span>Ways</span><span>${WAYS[col.ways.id].name[0].toUpperCase() + WAYS[col.ways.id].name.slice(1)} <span class="muted">(since day ${col.ways.since})</span></span>` : ''}
         ${col.course ? `<span>Course</span><span>${COURSES[col.course.id].short} <span class="muted">(since day ${col.course.since}${col.course.made || col.course.failed ? `; ${col.course.made || 0} came good, ${col.course.failed || 0} failed` : ''})</span></span>` : ''}

@@ -32,6 +32,7 @@ import { minstrelTick } from './minstrel.js';
 import { companiesTick } from './company.js';
 import { fadingTick } from './fading.js';
 import { strangersTick } from './strangers.js';
+import { kingdomsTick } from './kingdom.js';
 import { noteBreach } from './fort.js';
 import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
@@ -533,6 +534,7 @@ export class Game {
     companiesTick(this);
     fadingTick(this);
     strangersTick(this);
+    kingdomsTick(this);
     midwinterTick(this);
     updateDread(this);
     updateBeyond(this);
