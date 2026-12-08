@@ -63,11 +63,14 @@ export class Fire {
     const wind = wx.wind;
     const list = [...this.burning];
     const col = g.colony;
+    // Phase 99: bucket houses (trades.js): a fire within 14 tiles of one is fought hard
+    const buckets = []; if (g.tick % 40 === 0 || !this.bk) { for (const b of g.buildings.values()) if (b.type === 'buckethouse' && b.built && g.colonies[b.col]?.alive) buckets.push(b); this.bk = buckets; }
     for (const i of list) {
       let h = heat[i];
       const f = this.fuel(i);
       if (f <= 0.01) { this.douse(i, 255); continue; }
       h = Math.min(255, h + 12 * f - 3 - douse);
+      if (this.bk.length) { const x0 = i % w.W, y0 = (i / w.W) | 0; for (const b of this.bk) if (Math.abs(b.x - x0) < 14 && Math.abs(b.y - y0) < 14) { h -= 9; break; } }
       if (h <= 0) { heat[i] = 0; this.burning.delete(i); continue; }
       heat[i] = h;
       const x = i % w.W, y = (i / w.W) | 0;

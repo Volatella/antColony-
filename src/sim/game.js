@@ -53,6 +53,7 @@ import { onCastleBuilt, onCastleLost } from './castle.js';
 import { revoltTick } from './revolt.js';
 import { warTick } from './siege.js';
 import { districtsDaily } from './districts.js';
+import { tradesDaily } from './trades.js';
 import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 import { updateFeuds } from './feud.js';
 import { updateOutlaws } from './outlaw.js';
@@ -619,7 +620,7 @@ export class Game {
     revoltTick(this);
     warTick(this);
     if (this.tick % DAY_TICKS === 977) roamDaily(this);
-    districtsDaily(this);
+    districtsDaily(this); if (this.tick % DAY_TICKS === 690) tradesDaily(this); // Phase 99
     updateSkin(this);
     updateFeuds(this);
     updateOutlaws(this);

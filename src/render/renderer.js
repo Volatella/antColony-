@@ -679,6 +679,87 @@ export class Renderer {
         ctx.fillStyle = '#241a10'; ctx.fillRect(x + 0.85, y + h - 0.55, 0.3, 0.4);
         break;
       }
+      // Phase 99: the trades (trades.js)
+      case 'bakehouse': { // a plastered bakehouse under red tile, the round brick oven built out at the side, glowing
+        ctx.fillStyle = '#d6bf94'; ctx.fillRect(x + 0.05, y + 0.3, 1.4, h - 0.4);
+        ctx.fillStyle = '#9a4630'; ctx.beginPath(); ctx.moveTo(x, y + 1.0); ctx.lineTo(x + 0.25, y + 0.1); ctx.lineTo(x + 1.25, y + 0.1); ctx.lineTo(x + 1.5, y + 1.0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#a0583a'; ctx.beginPath(); ctx.arc(x + 1.55, y + 1.35, 0.42, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw * 1.2; ctx.stroke();
+        ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(x + 1.55, y + 1.48, 0.16, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#5a4a3e'; ctx.fillRect(x + 1.0, y + 0.0, 0.2, 0.35);
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.55, y + 1.35, 0.3, 0.55);
+        ctx.fillStyle = '#c89048'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(x + 0.25 + k * 0.08, y + 1.55 - k * 0.12, 0.12, 0.07, 0, 0, 7); ctx.fill(); }
+        break;
+      }
+      case 'granary': { // a planked store on stone legs, under thatch
+        ctx.fillStyle = '#8a857a'; for (const [px, py] of [[0.3, 1.7], [1.5, 1.7], [2.7, 1.7], [0.3, 0.4], [2.7, 0.4]]) { ctx.beginPath(); ctx.arc(x + px, y + py, 0.14, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#7a5a36'; ctx.fillRect(x + 0.15, y + 0.35, w - 0.3, h - 0.65);
+        ctx.strokeStyle = 'rgba(40,24,10,0.5)'; ctx.lineWidth = lw; for (let k = 1; k < 8; k++) { ctx.beginPath(); ctx.moveTo(x + 0.15 + k * 0.34, y + 0.35); ctx.lineTo(x + 0.15 + k * 0.34, y + h - 0.3); ctx.stroke(); }
+        ctx.fillStyle = '#b8964a'; ctx.beginPath(); ctx.moveTo(x, y + 1.05); ctx.lineTo(x + 0.3, y + 0.05); ctx.lineTo(x + w - 0.3, y + 0.05); ctx.lineTo(x + w, y + 1.05); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(90,60,20,0.5)'; for (let k = 1; k < 9; k++) { ctx.beginPath(); ctx.moveTo(x + 0.15 + k * 0.32, y + 0.1); ctx.lineTo(x + 0.1 + k * 0.32, y + 1.0); ctx.stroke(); }
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.3, y + 1.2, 0.4, 0.5);
+        break;
+      }
+      case 'apothecary': { // a narrow shop with a bow window of coloured jars and a green sign
+        ctx.fillStyle = '#cfc0a0'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
+        ctx.fillStyle = '#4a6a52'; ctx.beginPath(); ctx.moveTo(x + 0.02, y + 0.95); ctx.lineTo(x + 0.35, y + 0.06); ctx.lineTo(x + w - 0.35, y + 0.06); ctx.lineTo(x + w - 0.02, y + 0.95); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#2a2018'; ctx.fillRect(x + 0.2, y + 1.15, 0.95, 0.6);
+        for (const [k, c] of [[0, '#5ad070'], [1, '#d05a5a'], [2, '#5a8ad0'], [3, '#d0b05a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 0.35 + k * 0.22, y + 1.5, 0.08, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.35, y + 1.2, 0.35, 0.7);
+        ctx.fillStyle = '#3a8a4a'; ctx.fillRect(x + 1.55, y + 0.95, 0.4, 0.22); ctx.fillStyle = '#e8e0c8'; ctx.fillRect(x + 1.71, y + 0.99, 0.08, 0.14); ctx.fillRect(x + 1.68, y + 1.02, 0.14, 0.08);
+        break;
+      }
+      case 'buckethouse': { // a red-painted shed, ladders racked on its wall, leather buckets hung in a row
+        ctx.fillStyle = '#a8402e'; ctx.fillRect(x + 0.06, y + 0.35, w - 0.12, h - 0.45);
+        ctx.fillStyle = '#5d6570'; ctx.fillRect(x + 0.02, y + 0.06, w - 0.04, 0.55);
+        ctx.strokeStyle = '#d8b878'; ctx.lineWidth = lw * 1.4; for (const ox of [0.2, 0.55]) { ctx.beginPath(); ctx.moveTo(x + ox, y + 0.75); ctx.lineTo(x + ox, y + 1.85); ctx.moveTo(x + ox + 0.22, y + 0.75); ctx.lineTo(x + ox + 0.22, y + 1.85); ctx.stroke(); for (let r = 0.85; r < 1.85; r += 0.2) { ctx.beginPath(); ctx.moveTo(x + ox, y + r); ctx.lineTo(x + ox + 0.22, y + r); ctx.stroke(); } }
+        ctx.fillStyle = '#4a2a18'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 1.05 + k * 0.22, y + 0.85); ctx.lineTo(x + 1.21 + k * 0.22, y + 0.85); ctx.lineTo(x + 1.18 + k * 0.22, y + 1.1); ctx.lineTo(x + 1.08 + k * 0.22, y + 1.1); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(x + w / 2, y + 0.3, 0.13, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke();
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.25, y + 1.35, 0.5, 0.55);
+        break;
+      }
+      case 'masons': { // a stone lodge with dressed blocks stacked before it and a timber lifting frame
+        ctx.fillStyle = '#9c968a'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, 1.25);
+        ctx.fillStyle = '#6a6a72'; ctx.fillRect(x + 0.02, y + 0.02, w - 0.04, 0.5);
+        ctx.strokeStyle = 'rgba(42,28,16,0.4)'; ctx.lineWidth = lw; for (let r = 0.65; r < 1.3; r += 0.22) { ctx.beginPath(); ctx.moveTo(x + 0.06, y + r); ctx.lineTo(x + w - 0.06, y + r); ctx.stroke(); }
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.8, y + 0.8, 0.4, 0.5);
+        ctx.fillStyle = '#c8c2b4'; for (const [px, py] of [[0.15, 1.5], [0.5, 1.5], [0.32, 1.3], [1.35, 1.55]]) { ctx.beginPath(); ctx.rect(x + px, y + py, 0.32, 0.22); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(x + 1.3, y + 1.95); ctx.lineTo(x + 1.6, y + 1.2); ctx.lineTo(x + 1.9, y + 1.95); ctx.moveTo(x + 1.6, y + 1.2); ctx.lineTo(x + 1.6, y + 1.5); ctx.stroke();
+        break;
+      }
+      case 'sawyard': { // an open shed over a sawpit, logs stacked and planks drying
+        ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x + 0.1, y + 0.1, 1.4, 1.5);
+        ctx.fillStyle = '#6e4f30'; ctx.fillRect(x + 0.05, y + 0.05, 1.5, 0.6);
+        ctx.fillStyle = '#2a1a10'; ctx.fillRect(x + 0.35, y + 0.85, 0.9, 0.45);
+        ctx.fillStyle = '#c8a070'; ctx.fillRect(x + 0.25, y + 1.0, 1.1, 0.12);
+        ctx.fillStyle = '#8a6440'; for (let k = 0; k < 3; k++) for (let j = 0; j < 3 - k; j++) { ctx.beginPath(); ctx.arc(x + 1.85 + j * 0.3 + k * 0.15, y + 1.55 - k * 0.26, 0.15, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); ctx.fillStyle = '#d8b888'; ctx.beginPath(); ctx.arc(x + 1.85 + j * 0.3 + k * 0.15, y + 1.55 - k * 0.26, 0.07, 0, 7); ctx.fill(); ctx.fillStyle = '#8a6440'; }
+        ctx.fillStyle = '#d8b888'; for (let k = 0; k < 4; k++) ctx.fillRect(x + 1.75, y + 0.2 + k * 0.16, 1.1, 0.1);
+        break;
+      }
+      case 'stoneyard': { // dressed blocks in rows and a lifting tripod
+        ctx.fillStyle = '#8a8274'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+        ctx.fillStyle = '#c4bdae'; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { if ((r + k) % 3 === 2) continue; ctx.beginPath(); ctx.rect(x + 0.2 + k * 0.42, y + 0.25 + r * 0.5, 0.36, 0.34); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(x + 2.1, y + 1.8); ctx.lineTo(x + 2.45, y + 0.3); ctx.lineTo(x + 2.85, y + 1.8); ctx.moveTo(x + 2.45, y + 0.3); ctx.lineTo(x + 2.45, y + 1.1); ctx.stroke();
+        ctx.fillStyle = '#c4bdae'; ctx.fillRect(x + 2.3, y + 1.1, 0.3, 0.25);
+        break;
+      }
+      case 'brewhouse': { // a tall malt house with a louvred kiln roof and barrels in the yard
+        ctx.fillStyle = '#c8b48c'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, 1.3);
+        ctx.fillStyle = '#7a5236'; ctx.beginPath(); ctx.moveTo(x, y + 0.95); ctx.lineTo(x + 0.4, y + 0.05); ctx.lineTo(x + w - 0.4, y + 0.05); ctx.lineTo(x + w, y + 0.95); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.moveTo(x + 0.75, y + 0.35); ctx.lineTo(x + 1.0, y - 0.1); ctx.lineTo(x + 1.25, y + 0.35); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke();
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.2, y + 0.95, 0.35, 0.45);
+        for (const [px, py] of [[0.8, 1.65], [1.2, 1.65], [1.6, 1.65], [1.0, 1.4]]) { ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.ellipse(x + px, y + py, 0.18, 0.15, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.3; ctx.beginPath(); ctx.moveTo(x + px - 0.18, y + py); ctx.lineTo(x + px + 0.18, y + py); ctx.stroke(); }
+        break;
+      }
+      case 'moothall': { // a half-timbered hall raised on stone arches, a bell turret on the ridge
+        ctx.fillStyle = '#e2d4b4'; ctx.fillRect(x + 0.06, y + 0.3, w - 0.12, h - 0.4);
+        ctx.strokeStyle = '#4a3020'; ctx.lineWidth = lw * 1.4; for (let k = 0; k <= 6; k++) { ctx.beginPath(); ctx.moveTo(x + 0.06 + k * 0.48, y + 0.3); ctx.lineTo(x + 0.06 + k * 0.48, y + 1.1); ctx.stroke(); } for (let k = 0; k < 6; k += 2) { ctx.beginPath(); ctx.moveTo(x + 0.06 + k * 0.48, y + 0.3); ctx.lineTo(x + 0.54 + k * 0.48, y + 1.1); ctx.stroke(); }
+        ctx.fillStyle = '#5d6570'; ctx.fillRect(x + 0.02, y + 0.02, w - 0.04, 0.42);
+        ctx.fillStyle = '#9c968a'; ctx.fillRect(x + 0.06, y + 1.1, w - 0.12, 0.8);
+        ctx.fillStyle = '#2a2018'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 0.25 + k * 0.68, y + 1.9); ctx.lineTo(x + 0.25 + k * 0.68, y + 1.45); ctx.arc(x + 0.5 + k * 0.68, y + 1.45, 0.25, Math.PI, 0); ctx.lineTo(x + 0.75 + k * 0.68, y + 1.9); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = '#7a5236'; ctx.fillRect(x + 1.3, y - 0.3, 0.4, 0.45); ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(x + 1.5, y - 0.05, 0.1, 0, 7); ctx.fill();
+        ctx.fillStyle = '#5d6570'; ctx.beginPath(); ctx.moveTo(x + 1.25, y - 0.3); ctx.lineTo(x + 1.5, y - 0.6); ctx.lineTo(x + 1.75, y - 0.3); ctx.closePath(); ctx.fill();
+        break;
+      }
       case 'townhouse': { // Phase 96: a narrow gabled house end-on to the street, jettied upper floor, a chimney
         const k = +va || 0, roof = ['#8e3b2e', '#5d6570', '#7a5236', '#9a4a32'][k], wall = ['#d2b98e', '#c9b48a', '#d8c6a0', '#bfa27a'][k];
         ctx.fillStyle = wall; ctx.fillRect(x + 0.05, y + 0.05, 0.9, h - 0.1);

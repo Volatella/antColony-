@@ -73,6 +73,16 @@ export const BUILDINGS = {
   rookery:   { name: 'Rookery', w: 3, h: 2, hp: 240, cost: { wood: 14 }, work: 60, blocks: true, eblock: true, beds: 9, inside: true, flammable: 0.95, home: true },
   chapel:    { name: 'Chapel', w: 2, h: 2, hp: 520, cost: { stone: 40, wood: 20 }, work: 180, blocks: true, eblock: true, inside: true },
   orchard:   { name: 'Orchard', w: 3, h: 3, hp: 280, cost: { wood: 20 }, work: 70, blocks: true, eblock: false, flammable: 0.18 },
+  // Phase 99 (trades.js): the trades of a grown town, each with one use
+  bakehouse: { name: 'Bakehouse', w: 2, h: 2, hp: 380, cost: { wood: 40 }, work: 120, blocks: true, eblock: true, flammable: 0.6 },
+  granary:   { name: 'Granary', w: 3, h: 2, hp: 420, cost: { wood: 60, stone: 30 }, work: 160, blocks: true, eblock: true, flammable: 0.5 },
+  apothecary:{ name: 'Apothecary', w: 2, h: 2, hp: 360, cost: { wood: 20, stone: 20 }, work: 120, blocks: true, eblock: true, flammable: 0.5 },
+  buckethouse:{ name: 'Bucket House', w: 2, h: 2, hp: 400, cost: { wood: 30 }, work: 100, blocks: true, eblock: true, flammable: 0.3 },
+  masons:    { name: "Masons' Lodge", w: 2, h: 2, hp: 600, cost: { wood: 20, stone: 60 }, work: 160, blocks: true, eblock: true, flammable: 0.2 },
+  sawyard:   { name: 'Sawyard', w: 3, h: 2, hp: 300, cost: { wood: 30 }, work: 100, blocks: true, eblock: true, flammable: 0.8 },
+  stoneyard: { name: 'Stoneyard', w: 3, h: 2, hp: 500, cost: { wood: 20, stone: 30 }, work: 120, blocks: true, eblock: true, flammable: 0.1 },
+  brewhouse: { name: 'Brewhouse', w: 2, h: 2, hp: 380, cost: { wood: 30, stone: 10 }, work: 130, blocks: true, eblock: true, flammable: 0.6 },
+  moothall:  { name: 'Moot Hall', w: 3, h: 2, hp: 700, cost: { wood: 30, stone: 60 }, work: 220, blocks: true, eblock: true, flammable: 0.3 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 

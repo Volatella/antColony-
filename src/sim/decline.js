@@ -1,3 +1,4 @@
+import { TRADES } from './trades.js';
 import { DAY_TICKS } from './defs.js';
 import { relation } from './settlements.js';
 import { releaseClaims } from './colonist.js';
@@ -100,7 +101,7 @@ function trodden(w, b) {
 }
 // in use without footfall: a fold with its flock, a mill with fields round it, a chapel (its comfort is felt at home)
 function serves(g, b, fields) {
-  if (b.type === 'chapel') return true;
+  if (b.type === 'chapel' || TRADES[b.type]) return true; // Phase 99: a trade is in use while the town lives
   if (b.type === 'fold') return (g.flocks || []).some(f => f.fold === b.id && f.n > 0);
   if (b.type === 'mill') return fields.some(f => Math.abs(f.x - b.x) < 9 && Math.abs(f.y - b.y) < 9);
   return false;

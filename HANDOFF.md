@@ -2242,6 +2242,23 @@ and 10-bed row houses, with 29% of the ground inside its walls built on.
   chimney.
 - Scenario (dense96.mjs, day-101 save, 6 days): Hearthmoor 34 -> 47 homes (11 townhouses); Cowden 12 -> 20.
 
+## Phase 99: the trades of a grown town (trades.js)
+
+User ask: a lot more kinds of buildings in a city, each useful in some way.
+
+- Nine trades. A town of 45 or more raises them one at a time (two at a time at 120+), choosing by need. When its
+  walls are full, it puts them just outside the gate. They count as in use while the town has people.
+  - Bakehouse: food spoils 20% slower (two at most).
+  - Granary: 500 more food kept dry.
+  - Apothecary: the sick mend 60% faster.
+  - Bucket house: a fire within 14 tiles loses 9 heat a step.
+  - Masons' lodge: building work 20% faster.
+  - Sawyard: felling 25% faster.
+  - Stoneyard: mining 25% faster.
+  - Brewhouse: an evening at the alehouse gives +3 mood.
+  - Moot hall: a revolt needs mood below 40 (not 50).
+- Each has its own drawing in the house style.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2292,6 +2309,14 @@ and 10-bed row houses, with 29% of the ground inside its walls built on.
         town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
         and visible.
     19. (DONE, Phase 94) When a colony gets big enough, its walls grow thicker and guards patrol along them.
+    21. (DONE, Phase 97) Dungeons look bad: lairs redrawn. Fires still too devastating: woods catch less, scorch more.
+    22. (DONE, Phase 98) A corpse ignored a long time becomes something powerful (Death Knight / Lich); zombies must be
+        able to kill a civilian; fewer dirt patches; dead colonies stay dead, are looted, and a new town there starts fresh.
+    23. (DONE, Phase 99) Many more kinds of building in a city, each useful.
+    24. Sieges give up too easily: they must be aggressive and deadly, burning down as many buildings as they can. A
+        large uncontested army should usually succeed in destroying a city.
+    25. Past a certain size a city grows by births (no realistic ageing needed) instead of migrants; migrants slow or
+        stop under many conditions (size, a town already in a death spiral).
     20. (DONE, Phase 95) A more consistent, interesting and unique stylised art style.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.

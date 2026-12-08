@@ -1,6 +1,7 @@
 import { DAY_TICKS, T } from './defs.js';
 import { rIn } from './shape.js';
 import { idRoll } from './namesake.js';
+import { TRADES, TRADE_NAMES, tradeN, tradeWants } from './trades.js';
 
 // Phase 80: a town fills its walls. A well-grown town (40+ souls, walls whole, a seat built, no alarm) with open
 // ground left inside its ring (a tenth or more of the inner land neither built on, sown, paved nor kept for streets) puts something
@@ -40,7 +41,7 @@ const DISTRICT = {
   green:  ['the Greens', 'Fountain Close', 'the Walks', 'Garden Row', 'the Pleasance'],
   slum:   ['the Rookery', 'Rats\' Alley', 'the Warrens', 'Mud Lane', 'Beggars\' Row', 'the Shambles'],
 };
-export const FILL_TYPES = new Set([...Object.keys(AMEN), 'drillyard', 'rookery']);
+export const FILL_TYPES = new Set([...Object.keys(AMEN), 'drillyard', 'rookery', ...Object.keys(TRADES)]);
 const pick = (g, col, list, salt) => list[Math.floor(idRoll(col.id * 131 + salt, g.day) * list.length)];
 
 // how much of the inner land is open ground
@@ -124,8 +125,8 @@ export function districtsDaily(g) {
     for (t of choose(g, col, pop, all)) { const tt = t; b = g.within(col, () => col.planner.placeInner(tt) || col.planner.placeInner(tt, false, true)); if (b) break; }
     if (!b) continue;
     b.prioBoost = 0.5;
-    if (NAMES[t]) b.name = pick(g, col, NAMES[t], b.id);
-    g.say(`${col.name} ${SAY[t](b.name)}.`, 'build', { x: b.x, y: b.y });
+    if (NAMES[t] || TRADE_NAMES[t]) b.name = pick(g, col, NAMES[t] || TRADE_NAMES[t], b.id);
+    g.say(`${col.name} ${(SAY[t] || TRADES[t].say)(b.name)}.`, 'build', { x: b.x, y: b.y });
   }
 }
 
@@ -146,7 +147,7 @@ export function leisureSpot(g, col, c) {
 export function atLeisure(g, c, b) {
   const A = AMEN[b.type]; if (!A) return;
   const col = g.colonies[c.col];
-  let mood = A.mood;
+  let mood = A.mood + (b.type === 'tavern' && tradeN(col, 'brewhouse') ? 3 : 0); // Phase 99
   if (b.type === 'garden' && c.age > 55) mood += 2;
   g.addThought(c, A.thought, mood, DAY_TICKS);
   if (b.type === 'bathhouse' && c.sick > 0) c.sick = Math.max(0, c.sick - 0.25);

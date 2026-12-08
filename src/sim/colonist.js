@@ -1,3 +1,4 @@
+import { tradeN } from './trades.js';
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
 import { coldFelt } from './wool.js';
@@ -204,7 +205,7 @@ function updateNeeds(g, c) {
   if (c.sick > 0) {
     // Phase 75: in a town the Great Mortality is in, the doomed do not mend
     const mc = g.mortality && !c.pestDay ? g.colonies[c.col] : null, mort = !!(mc && mc.mortal), doom = mort && doomed(g, c, mc);
-    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (doom ? 0 : mort ? 0.8 : 1);
+    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (tradeN(g.colonies[c.col], 'apothecary') ? 1.6 : 1) * (doom ? 0 : mort ? 0.8 : 1);
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
     if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
@@ -638,7 +639,7 @@ function runTask(g, c) {
         if (r === 'arrived') { t.stage = 'work'; if (c.carry && c.carry.forBuild) c.carry = null; }
         return;
       }
-      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build) * guildMul(col, t.type === 'craft' ? 'craft' : 'build');
+      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build) * guildMul(col, t.type === 'craft' ? 'craft' : 'build') * (t.type !== 'craft' && tradeN(col, 'masons') ? 1.2 : 1);
       if (t.type === 'build' && b.upgradeTo) {
         b.upProgress = (b.upProgress || 0) + sp;
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
@@ -716,7 +717,7 @@ function runTask(g, c) {
         return;
       }
       const skill = t.type === 'chop' ? c.skills.plants * 0.5 + 5 : c.skills.mining;
-      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type) * (t.type === 'mine' ? guildMul(col, 'mining') : 1);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type) * (t.type === 'mine' ? guildMul(col, 'mining') : 1) * (tradeN(col, t.type === 'chop' ? 'sawyard' : 'stoneyard') ? 1.25 : 1);
       if (g.tick % 15 === 0) g.addFx(t.type === 'chop' ? 'chip' : 'spark', t.tx, t.ty, 10);
       if (t.work >= 30) {
         t.work = 0;
