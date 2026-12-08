@@ -50,6 +50,7 @@ import { updateMortality } from './mortality.js';
 import { minsterTick, onMinsterBuilt, onMinsterLost } from './minster.js';
 import { onCastleBuilt, onCastleLost } from './castle.js';
 import { revoltTick } from './revolt.js';
+import { warTick } from './siege.js';
 import { districtsDaily } from './districts.js';
 import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 import { updateFeuds } from './feud.js';
@@ -610,6 +611,7 @@ export class Game {
     updateMortality(this);
     minsterTick(this);
     revoltTick(this);
+    warTick(this);
     districtsDaily(this);
     updateSkin(this);
     updateFeuds(this);

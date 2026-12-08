@@ -1,3 +1,4 @@
+import { beginSiege, siegeLead } from './siege.js';
 import { DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
 import { namePlace, placeNear } from './places.js';
@@ -40,7 +41,7 @@ function init(g, r) {
 }
 
 export function slotPos(F, k) {
-  const W = F.st === 'line' || F.st === 'battle' ? F.wide : F.files;
+  const W = F.st === 'line' || F.st === 'battle' || F.st === 'siege' ? F.wide : F.files;
   const row = Math.floor(k / W), file = k % W, inRow = Math.min(W, F.n - row * W);
   const along = (file - (inRow - 1) / 2) * 1.05, back = row * 1.15;
   return { x: F.x - F.fx * back - F.fy * along, y: F.y - F.fy * back + F.fx * along };
@@ -58,10 +59,24 @@ function stepStd(g, F, tx, ty) {
   return true;
 }
 // one step along the road to the goal (the goal's flow field is g.pf while its enemies update)
+// Phase 86: no road and no straight way: try headings round the obstacle, keeping to the side that worked last
+function sidestep(g, F, tx, ty) {
+  const a0 = Math.atan2(ty - F.y, tx - F.x), side = F.side || 1;
+  for (const k of [1, 2, 3, 4]) for (const sg of [side, -side]) {
+    const a = a0 + sg * k * Math.PI / 6;
+    if (stepStd(g, F, F.x + Math.cos(a) * 2, F.y + Math.sin(a) * 2)) { F.side = sg; return true; }
+  }
+  return false;
+}
 function stepRoad(g, F) {
   const w = g.world, n = g.pf.flowNext(w.idx(ci(F.x, w.W), ci(F.y, w.H)));
-  if (n < 0) return false;
-  return stepStd(g, F, (n % w.W) + 0.5, ((n / w.W) | 0) + 0.5);
+  if (n >= 0 && stepStd(g, F, n % w.W, (n / w.W) | 0)) return true; // tile centres are whole numbers (positions round)
+  // Phase 86: the standard stands where the road gives no way on (water's edge, a corner): step to open ground that does
+  const cur = w.idx(ci(F.x, w.W), ci(F.y, w.H)), d0 = g.pf.dist[cur] < 1e8 ? g.pf.dist[cur] : 1e9;
+  const j = w.nearest(ci(F.x, w.W), ci(F.y, w.H), k => k !== cur && w.tpass[k] && g.pf.dist[k] < d0, 4);
+  if (j < 0) return false;
+  F.x = j % w.W; F.y = (j / w.W) | 0;
+  return true;
 }
 
 function face(F, x, y) { const d = Math.hypot(x - F.x, y - F.y) || 1; F.fx = (x - F.x) / d; F.fy = (y - F.y) / d; }
@@ -102,6 +117,9 @@ function lead(g, r, F) {
   if (F.t % 15 === 1) survey(g, r, F);
   if (F.alive < 4 && F.st !== 'battle') { F.st = 'charge'; return; }
   const foe = F.foe ? g.raids.get(F.foe) : null, FF = foe && !foe.done && !foe.fleeing ? foe.form : null;
+  // Phase 86: a host whose ranks never quite close up (a man stuck behind a fence) does not wait forever
+  if (F.lag >= 2.5) F.wait = (F.wait || 0) + 1; else if (F.lag < 2) F.wait = 0;
+  const lagOk = F.lag < 2.5 || F.wait > 90;
   switch (F.st) {
     case 'muster':
       if ((F.t > 100 && F.lag < 1.5) || F.t > 420) {
@@ -110,7 +128,7 @@ function lead(g, r, F) {
       }
       return;
     case 'march': {
-      if (F.eng > 0.34) { F.st = 'charge'; return; }
+      if (F.eng > 0.34) { if (r.levy && !FF && rIn(goal, F.x, F.y) <= goal.ringR + 22) { F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy); fitLine(g, F); } else F.st = 'charge'; return; } // Phase 86: a kingdom's host near the walls digs in rather than rushing
       if (FF && FF.st !== 'charge') {
         const d = Math.hypot(FF.x - F.x, FF.y - F.y);
         if (d < MEET && FF.st === 'march') { // they meet: both draw up facing each other
@@ -120,8 +138,12 @@ function lead(g, r, F) {
           g.say(`The hosts of ${g.colonies[r.fromCol]?.name || '?'} and ${g.colonies[foe.fromCol]?.name || '?'} meet in the open field and draw up in battle lines.`, 'bad', F.field);
           return;
         }
-        if (F.lag < 2.5 && FF.st === 'march' && !stepStd(g, F, FF.x, FF.y)) stepRoad(g, F);
-        else if (F.lag < 2.5 && FF.st === 'muster') { /* wait for them to come on */ }
+        if (lagOk && FF.st === 'march') { // straight at them; once the straight way is blocked, the road for a while (Phase 86: it rocked between the two at a cliff)
+          if (!(F.roadUntil > g.tick) && stepStd(g, F, FF.x, FF.y)) { /* on */ }
+          else if (stepRoad(g, F)) { if (!(F.roadUntil > g.tick)) F.roadUntil = g.tick + 150; }
+          else sidestep(g, F, FF.x, FF.y);
+        }
+        else if (lagOk && FF.st === 'muster') { /* wait for them to come on */ }
         return;
       }
       if (rIn(goal, F.x, F.y) <= goal.ringR + 14) {
@@ -129,11 +151,12 @@ function lead(g, r, F) {
         if (r.levy || r.size >= 20) g.say(`${hostName(r)[0].toUpperCase() + hostName(r).slice(1)} draws up in battle line before the walls of ${goal.name}.`, 'bad', { x: Math.round(F.x), y: Math.round(F.y) });
         return;
       }
-      if (F.lag < 2.5 && !stepRoad(g, F)) { F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy); fitLine(g, F); }
-      if (F.t > DAY_TICKS * 1.2) F.st = 'charge';
+      if (lagOk && !stepRoad(g, F)) { F.st = 'line'; F.t = 0; face(F, goal.cx, goal.cy); fitLine(g, F); }
+      if (F.t > DAY_TICKS * (r.levy ? 3 : 1.2)) F.st = 'charge';
       return;
     }
     case 'line':
+      if (!F.field && r.levy && !r.siege && (goal.ringComplete || 0) > 0.5 && rIn(goal, F.x, F.y) <= goal.ringR + 22 && beginSiege(g, r, F, goal)) { F.st = 'siege'; F.t = 0; return; } // Phase 86 (siege.js)
       if (F.field) {
         if (!FF) return win(g, r, F); // the other host broke before it came to blows
         if (F.t > 120 && FF.t > 120) { F.st = FF.st = 'battle'; F.t = FF.t = 0; g.say(`Horns sound across the field, and the two lines go at each other.`, 'bad', F.field); }
@@ -141,6 +164,9 @@ function lead(g, r, F) {
       }
       if (F.eng > 0.34 || F.t > 150) { F.st = 'charge'; if (r.levy) g.say(`${hostName(r)[0].toUpperCase() + hostName(r).slice(1)} sounds the charge on ${goal.name}.`, 'bad', { x: Math.round(F.x), y: Math.round(F.y) }); }
       return;
+    case 'siege': // close in to just out of bowshot, then sit (siege.js)
+      if (!r.siege || !r.siege.assault) { if (lagOk && rIn(goal, F.x, F.y) > goal.ringR + 9 && !stepStd(g, F, goal.cx, goal.cy)) stepRoad(g, F); }
+      return siegeLead(g, r, F, goal);
     case 'battle':
       if (!FF) return win(g, r, F);
       if (F.t > DAY_TICKS) F.st = 'charge'; // a slogging match that will not end: it becomes a brawl to the walls
@@ -152,7 +178,7 @@ function lead(g, r, F) {
 function win(g, r, F) {
   const foe = g.raids.get(F.foe), goal = g.colonies[r.col];
   F.foe = 0; F.won = true; F.st = 'muster'; F.t = 0;
-  r.breakAt = 0.22; r.maxDuration = Math.max(r.maxDuration, g.tick - r.start + DAY_TICKS * 2);
+  r.breakAt = 0.15; r.maxDuration = Math.max(r.maxDuration, g.tick - r.start + DAY_TICKS * 3);
   for (const e of g.enemies) if (e.raid === r.id) e.foeT = 0;
   const f = F.field; F.field = null; F.fought = f;
   if (f && !placeNear(g, f.x, f.y, 20)) {

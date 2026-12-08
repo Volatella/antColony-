@@ -2036,6 +2036,35 @@ and a fix found while answering "how are formations".
 - A/B at day 50 over 64 seeds, all of the above against main: alive 195.9 vs 186.7 (paired diff +9.2, SE 12.4).
 - Note: idRoll (namesake.js) returns a fraction in [0, 1), not an integer.
 
+## Phase 86: kingdoms make war in earnest
+
+User asks (items 13, 14, 16, 17, 18): wars shown plainly on the map; kingdom wars deadlier than raids; touching towns
+merge or one destroys the other; war on sight; armies that lay sieges, dig trenches, starve a town out, stay the
+course and are ruthless.
+
+- siege.js (new). A levy host that draws up within ringR+22 of a walled town (ringComplete > 0.5) begins a siege
+  (formation 'siege' state) instead of charging.
+  - beginSiege: a Siege Camp (defs 'siegecamp', 3x2, tents and banner) about 7 tiles behind the line; breakAt 0.33,
+    +5 days on maxDuration; goal.besieged = {by, raid, since, x, y}; a Besieged thought.
+  - siegeLead: the host closes to ringR+9 (rIn is warped, so it measures in ring terms); digs a trench (T.DITCH along
+    ringPoint at ringR+6, a gap every 4th tile); builds engines (a ram, then trebuchets) that wait in camp; foragers
+    trample crops and burn buildings outside the walls.
+  - Assault once the siege is 0.75 day old with engines (or 2 days without) and the town is weak (food < pop*1.5, or
+    fewer guards than besiegers), or after 1.5 days anyway, or always by 3.5 days. Assault: charge, breakAt 0.1.
+  - warTick (every 30 ticks): lifts a siege when its host is gone (camp removed); war on sight: people of two towns
+    at war who meet outside their own walls fight (soldiers 7 + combat*0.6). The first kill is told as "First blood".
+- formation.js: F.wait/lagOk so a host can't stall forever on lag; stepRoad aimed half a tile off (fixed); a host
+  stuck at a cliff sidesteps; levy march timeout 3 days, levy maxDuration 4 days, win() +3 days.
+- settlements.js: a besieged town sends no hosts or caravans; no war exhaustion in a total war; a new host is raised
+  while the first sits in its siege. Unfriendly towns whose walls touch either agree to fuse (relation >= 15, 25% a
+  day) or go to total war "for the ground where their walls meet". conquer() now sacks the town: 22% (total war) or
+  10% of civilians put to the sword in a bitter war, up to 4 prisoners taken home, homes burnt; in a total war over
+  touching walls the loser becomes a quarter of the winner.
+- renderer.js: dashed red lines between warring towns with a crossed-swords badge; a pulsing red ring and
+  "BESIEGED by X" round a besieged town; a ring and swords at a field battle; the same on the minimap.
+- Scenario (day-101 save, war declared by hand): siege begun, foragers, trebuchet and ram, the assault after a day,
+  the siege lifted. Not yet seen in a scenario: a sack, prisoners, a total war, first blood.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2066,7 +2095,7 @@ and a fix found while answering "how are formations".
   - PARTLY DONE (Phase 85, on branch): houses fill a town from its heart outward, crowd its busiest streets and
     gather in rows (planner.js footAt/rowMates). Still to do: towns look sparse because a town of 140 has ~18 homes;
     density (more, smaller dwellings; yards and gardens behind street-front rows) is the next step.
-  - NEXT (user's repeated asks, do as one war overhaul): items 13, 14, 16, 17, 18.
+  - DONE (Phase 86, on branch): the war overhaul, items 13, 14, 16, 17, 18 below (siege.js and the rest).
   - TODO, in order:
     6. A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
@@ -2077,14 +2106,16 @@ and a fix found while answering "how are formations".
     11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
     12. Battlefields should leave more corpses.
-    13. Be more visual in showing where wars and battles are happening.
-    14. Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
+    13. (DONE, Phase 86) Be more visual in showing where wars and battles are happening.
+    14. (DONE, Phase 86) Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
     15. Everything should decay unless maintained, but maintenance by civilians is quick.
-    16. If two cities touch they should either decide to merge or one should destroy the other.
-    17. Towns at war fight on sight: their people attack each other wherever they meet.
-    18. Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a
+    16. (DONE, Phase 86) If two cities touch they should either decide to merge or one should destroy the other.
+    17. (DONE, Phase 86) Towns at war fight on sight: their people attack each other wherever they meet.
+    18. (DONE, Phase 86) Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a
         town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
         and visible.
+    19. When a colony gets big enough, its walls grow thicker and guards patrol along them.
+    20. A more consistent, interesting and unique stylised art style.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

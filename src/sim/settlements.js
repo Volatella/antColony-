@@ -412,6 +412,7 @@ function shortOf(g, col) {
 const busy = (g, a, b) => g.caravans.some(v => !v.done && ((v.from === a.id && v.to === b.id) || (v.from === b.id && v.to === a.id)));
 
 function send(g, kind, from, to, cargo) {
+  if (from.besieged || to.besieged) return null; // Phase 86: no wagons in or out of a besieged town
   if (!Object.values(cargo).some(n => n > 0)) return null;
   for (const [k, n] of Object.entries(cargo)) from.res[k] -= n;
   const v = makeCaravan(g, kind, from, to, gateToward(g, from, { x: to.cx, y: to.cy }), cargo);
@@ -502,8 +503,8 @@ function diplomacy(g, cols) {
     const a = g.colonies[war.a], b = g.colonies[war.b];
     if (!a.alive || !b.alive) { endWar(g, war, null); continue; }
     const long = 10 + Math.round(8 * Math.max(0, Math.min(1, (g.day - 40) / 80))); // later wars are fought to the end
-    if (g.day - war.since > long || war.fails >= (long > 14 ? 4 : 3)) { endWar(g, war, `Exhausted, ${a.name} and ${b.name} make peace.`); continue; }
-    if (g.raids.size && [...g.raids.values()].some(r => r.levy && !r.done && r.war === war.id)) continue;
+    if (!war.total && (g.day - war.since > long || war.fails >= (long > 14 ? 4 : 3))) { endWar(g, war, `Exhausted, ${a.name} and ${b.name} make peace.`); continue; }
+    if (g.raids.size && [...g.raids.values()].some(r => r.levy && !r.done && r.war === war.id && !(r.siege && !r.siege.assault && !r.fleeing))) continue; // a host sitting in a siege is joined by the next
     if (g.day < (war.nextHost || 0)) continue;
     const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];
     const host = raiseLevy(g, att, def, war);
@@ -554,6 +555,17 @@ function borders(g, cols) {
         const [big, small] = a === cap ? [a, b] : b === cap ? [b, a] : alivePeople(g, a).length >= alivePeople(g, b).length ? [a, b] : [b, a];
         fuse(g, big, small);
       } else if (gap <= 8 && (!a.metAt || !a.metAt[b.id])) { (a.metAt || (a.metAt = {}))[b.id] = g.day; g.say(`The fields of ${a.name} and ${b.name} now run into each other. Folk walk between the two towns as if they were one.`, 'story', { x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2 }); }
+    } else if (!war && gap <= 3 && wallsTouch(a, b) && !a.rout && !b.rout) {
+      // Phase 86: their walls meet and they are not friends. One town will stand there, not two
+      if (relation(g, a, b) >= 15 && !a.alert && !b.alert && g.rng.chance(0.25)) {
+        const [big, small] = alivePeople(g, a).length >= alivePeople(g, b).length ? [a, b] : [b, a];
+        g.say(`The walls of ${a.name} and ${b.name} have met. Their elders talk it through, and the two towns agree to become one.`, 'story', { x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2 });
+        fuse(g, big, small);
+      } else if (relation(g, a, b) < 15) {
+        const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];
+        const war2 = declareWar(g, att, def, 'for the ground where their walls meet. Only one town will stand there');
+        if (war2) war2.total = true;
+      }
     } else if (!war) {
       const v = addRelation(g, a, b, -Math.max(0.5, (16 - gap) / 4)); // quarrels over fields, wood and wells at the border
       if (v < -35) { const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a]; declareWar(g, att, def, 'over the crowded land between their walls'); }
@@ -662,6 +674,7 @@ export function endWar(g, war, msg) {
 
 // March soldiers out as invader units that remember who they are.
 export function raiseLevy(g, att, def, war) {
+  if (att.besieged) return false; // Phase 86: a town under siege keeps its soldiers on its walls
   const soldiers = alivePeople(g, att).filter(c => c.role === 'soldier' && !isChild(c) && c.hp > c.maxHp * 0.6);
   const n = Math.floor(soldiers.length * 0.7);
   if (n < 4 || soldiers.length - n < 2) return false;
@@ -671,7 +684,7 @@ export function raiseLevy(g, att, def, war) {
     const w = g.world, a = Math.atan2(def.cy - att.cy, def.cx - att.cx), p = ringPoint(att, a, att.ringR + 4);
     const i = w.nearest(Math.round(p.x), Math.round(p.y), j => w.tpass[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 10);
     if (i < 0) return false;
-    const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: 0, alive: 0, start: g.tick, breakAt: 0.22, maxDuration: DAY_TICKS * 2, fleeing: false, men: [] };
+    const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: 0, alive: 0, start: g.tick, breakAt: 0.15, maxDuration: DAY_TICKS * 4, fleeing: false, men: [] };
     g.raids.set(raid.id, raid);
     for (const c of host) {
       board(g, c, { riders: raid.men });
@@ -747,11 +760,43 @@ export function conquer(g, att, def, raid) {
   def.lord = lordId; def.loyalty = 35;
   for (const k of ['food', 'wood', 'stone', 'iron']) { const n = Math.floor((def.res[k] || 0) * 0.3); def.res[k] -= n; att.res[k] = (att.res[k] || 0) + n; }
   raid.won = true;
+  const war0 = g.realm.wars.find(w => w.id === raid.war);
+  sack(g, att, def, war0);
+  if (war0 && war0.total && wallsTouch(att, def)) { // Phase 86: a war to the death between towns whose walls meet: the winner swallows the loser
+    def.lord = -1;
+    g.say(`${def.name} is taken. Its walls are thrown down and what is left of it becomes a quarter of ${att.name}.`, 'story', { x: def.cx, y: def.cy });
+    addDeed(g, att, `${att.name} took ${def.name} and made it its own in Year ${g.year}`);
+    endWar(g, war0, null);
+    fuse(g, att, def);
+    return;
+  }
   addDeed(g, att, `${att.name} brought ${def.name} to heel in Year ${g.year}`);
   g.say(`${def.name} falls to the host of ${att.name} and swears fealty to ${g.colonies[lordId].name}. A third of its stores are carried off.`, 'story', { x: def.cx, y: def.cy });
   const war = g.realm.wars.find(w => w.id === raid.war);
   if (war) endWar(g, war, null);
   for (const c of g.colonists) if (!c.dead && c.col === def.id) g.addThought(c, 'Conquered', -10, DAY_TICKS * 4);
+}
+
+// Phase 86: a town taken after a long or bitter war is sacked: folk put to the sword, some carried off as prisoners
+// to the victor's town, houses fired. A short war only takes stores (above).
+function sack(g, att, def, war) {
+  const bitter = war && (war.total || g.day - war.since >= 6 || war.fails >= 2);
+  if (!bitter) return;
+  const folk = alivePeople(g, def).filter(c => c.role !== 'soldier' && !c.hero);
+  const kill = Math.min(folk.length - 3, Math.round(folk.length * (war.total ? 0.22 : 0.1)));
+  const dead = g.rng.shuffle(folk.slice()).slice(0, Math.max(0, kill));
+  g.within(def, () => { for (const c of dead) g.killUnit(c, null, `put to the sword when ${att.name} sacked ${def.name}`); });
+  const taken = alivePeople(g, def).filter(c => !isChild(c) && c.role !== 'soldier' && !c.hero && c.age < 40).slice(0, Math.min(4, Math.floor(folk.length / 8)));
+  for (const c of taken) {
+    g.within(def, () => releaseClaims(g, c));
+    if (c.inside) g.within(def, () => leaveBuilding(g, c));
+    c.col = att.id; c.home = 0; c.task = null; c.path = null; c.partner = c.partner || 0; c.wasOf = def.id;
+    g.addThought(c, `Carried off from ${def.name}`, -14, DAY_TICKS * 6);
+  }
+  const homes = g.ownedBy(def.id).filter(b => b.def.home && b.built);
+  for (let k = 0; k < Math.min(4, homes.length); k++) { const b = g.rng.pick(homes); if (g.fire) g.fire.ignite(b.x, b.y, 160); }
+  g.say(`The host of ${att.name} sacks ${def.name}: ${dead.length ? `${dead.length} of its folk are put to the sword, ` : ''}${taken.length ? `${taken.length} carried off as prisoners, ` : ''}and its houses are fired.`, 'bad', { x: def.cx, y: def.cy });
+  for (const c of g.colonists) if (!c.dead && c.col === def.id) g.addThought(c, 'The sack of our town', -14, DAY_TICKS * 6);
 }
 
 export const LEVY_TYPES = Object.keys(ENEMIES).filter(k => k.startsWith('levy'));
