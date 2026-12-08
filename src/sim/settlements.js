@@ -1,3 +1,4 @@
+import { waysDrift } from './culture.js';
 import { T, DAY_TICKS, ENEMIES } from './defs.js';
 import { caravanSpeed } from './horse.js';
 import { townName } from './names.js';
@@ -487,7 +488,7 @@ function diplomacy(g, cols) {
     let drift = kin ? 0.5 : sib ? (d < 95 ? -0.7 * (1 + age * 0.5) : 0) : (d < 95 ? -1.4 * (1 + age) : -0.5 * (1 + age)) - hunger;
     const r = relation(g, a, b);
     if (r < 0 && !warBetween(g, a, b)) drift += 0.4; // old wounds slowly heal
-    drift += eraAdd(g, 'rel');
+    drift += eraAdd(g, 'rel') + waysDrift(a, b); // Phase 70: like ways draw towns together
     for (const bond of bondsOf(g, a, b)) drift += bond.kind === 'alliance' ? 0.8 : 0.5; // in-laws and sworn friends
     const v = addRelation(g, a, b, drift);
     if (v < -55 && !warBetween(g, a, b) && !kin && !sib && !allied(g, a, b)) {

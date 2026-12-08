@@ -1509,6 +1509,15 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   worse), a chronicle line every 10 days, the migrants weight drops to 1.5, and the storyteller's target weight is
   x(1 + 1.5 decline) (a dying town draws the raiders); from 0.45 the most disheartened households (whole
   families, mood < 40, up to 8% of the town a day) leave for the nearest town at peace within 220. Nothing rolled.
+- Phase 70, the ways of a town (`culture.js`): every town lives by one of five ways (`col.ways`): hearth
+  (granary/grow, farms x1.15, +2 mood with 300+ food), shield (arms, +0.05 soldiers, +0.05 damage, sours
+  strangers), mason (stone, +0.04 work, woods and quarries worked harder), wayfaring (grow, +1 mood, migrants welcome
+  at mood 5 lower, warms neighbours) and the old ways (rest, +2 mood, -0.02 work, fear fades 0.4 a day faster).
+  The moot adds 1.6 to the ways' course (0.6 to hearth's second, grow). Like ways warm two towns +0.35 a day, unlike
+  sour them -0.15. A daughter takes its mother's ways (1 in 4 strike out on their own); a town under a lord of
+  other ways for 3+ seasons takes the lord's (1.2% a day); a town whose season moots chose its own course at most
+  once in eight while another ways' course came 4+ times takes those ways (grow counts for no ways). UI "Ways" row.
+  All rolls are hashes. Seed 21: Hearthmoor old, Foxthwaite mason, Southham hearth by day 80.
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
   storyteller's attack weights fall (to a third of the wild's strength by day 200; attack weights to 0.4 + 0.6 of
   that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
@@ -1521,8 +1530,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   1. Defense learning: towns remember where their walls were broken and how often attacks succeed; more successful
      attacks mean more defence: strengthen the weak sections (stone, extra towers at breach points) and, in towns
      broken repeatedly, inner defences (an inner wall or barricades round the keep).
-  2. Cultures that prioritise different things: each town has a culture (daughters inherit it, drifting a little)
-     that weights moot courses, what it builds, how many soldiers it keeps, faith, trade.
+  2. Cultures that prioritise different things (coded as Phase 70, the ways of a town; pending A/B and merge with 5).
   3. Adventurers more obvious and present (a distinct look, names over them, chronicle), and they go into and
      clear dungeons/lairs.
   4. Everything fades in time: the game is about cycles of rise and fall, those who stand the test of time and

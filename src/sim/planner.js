@@ -1,3 +1,4 @@
+import { waysPrio, waysDaily, waysOf } from './culture.js';
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
 import { hasTech, pickResearch } from './research.js';
@@ -618,6 +619,7 @@ export class Planner {
     else if (K === 'stone') { P.chop *= 1.35; P.mine *= 1.35; }
     else if (K === 'arms') P.repair *= 1.3;
     else if (K === 'grow') P.build *= 1.25;
+    waysPrio(col, P); // Phase 70: the town's ways
   }
 
   // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda
@@ -681,11 +683,12 @@ export class Planner {
     spoilDaily(g);
     fortDaily(g, this);
     declineDaily(g);
+    waysDaily(g);
     dailySocial(g);
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
-    if (mood > (courseOf(col) === 'grow' ? 40 : 45) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
+    if (mood > (courseOf(col) === 'grow' ? 40 : 45) - (waysOf(col) === 'wayfaring' ? 5 : 0) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(0.65)) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12)), true);
     // traders at the market: surplus timber buys what the colony lacks
     if (g.owned().some(b => b.built && b.def.market)) {
       const res = col.res, woodWant = 220 + pop * 4;

@@ -13,6 +13,7 @@ import { moonWord } from '../sim/skin.js';
 import { dreadWord } from '../sim/dread.js';
 import { TRADES } from '../sim/guild.js';
 import { dateWord } from '../sim/custom.js';
+import { WAYS } from '../sim/culture.js';
 import { COURSES } from '../sim/moot.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
@@ -324,6 +325,7 @@ export class UI {
         <span>Beds</span><span>${beds}</span>
         <span>Average mood</span><span>${Math.round(mood)}</span>
         <span>Steward</span><span>${esc((g.colonists.find(c => c.id === col.stewardId && !c.dead) || { name: 'none' }).name)}</span>
+        ${col.ways ? `<span>Ways</span><span>${WAYS[col.ways.id].name[0].toUpperCase() + WAYS[col.ways.id].name.slice(1)} <span class="muted">(since day ${col.ways.since})</span></span>` : ''}
         ${col.course ? `<span>Course</span><span>${COURSES[col.course.id].short} <span class="muted">(since day ${col.course.since}${col.course.made || col.course.failed ? `; ${col.course.made || 0} came good, ${col.course.failed || 0} failed` : ''})</span></span>` : ''}
         <span>Captain</span><span>${esc((g.colonists.find(c => c.id === col.captainId && !c.dead) || { name: 'none' }).name)}</span>
         <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>

@@ -1,3 +1,4 @@
+import { waysPolicy } from './culture.js';
 import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
@@ -107,6 +108,7 @@ export function updatePolicy(g) {
   if (K === 'arms') p.soldierBias += 0.08;
   else if (K === 'rest') { p.work -= 0.05; p.mood += 4; }
   else if (K === 'grow') p.mood += 1;
+  waysPolicy(col, p); // Phase 70: the town's ways
   col.policy = p;
 }
 
