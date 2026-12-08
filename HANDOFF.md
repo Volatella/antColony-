@@ -1906,6 +1906,10 @@ armies kind of meet on a 'field of battle' between the cities. And whichever win
   - Nether Farm held the field ("the Field of Silver End"), re-formed, drew up before Silver End's walls, charged,
     and was thrown back.
   - Two days later the war went on with a new pair of hosts.
+- A/B at day 50 over 32 seeds: alive 178.3 vs 168.5 on main (paired diff +9.9, SE 22.6: noise). Fewer heaps of dead
+  rise (2.8 vs 7.7): raiders who fight in ranks leave fewer piles at the walls.
+- Fixed in testing: a raid that came on at the map's edge put its rear ranks off the map, and a fighter walking to
+  such a slot crashed the spatial hash. Slots are clamped inside the map.
 
 ## Known gaps / ideas backlog
 
