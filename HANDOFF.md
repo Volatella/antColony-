@@ -1842,7 +1842,11 @@ The long runs grew realms of 1000-1500 souls with nothing that thins a great rea
   fast; the rest are sick a little longer (colonist.js). Those who come through it have c.pestDay and cannot catch
   it again. Dread +2 a day; a -8 thought; a deed for the town if it lost 15%+; a +6 thought for all when it ends.
 - After: the empty beds let births (social.js, limited by room) refill the towns: the realm falls and rises.
-- Before day 60 it makes no RNG calls, so the day-50 A/B is identical to main.
+- Measured on the day-101 late save (750 souls, forced on): it began on day 104 in Silver End and reached 16 towns
+  in 16 days. About 200 died of it in all (Hearthmoor 79 of 328, Silver End 32 of 104, small towns 0-37%), and the
+  realm was growing back within two weeks of the last town clearing (414 -> 524 alive by day 146). The same save
+  without it fell from 907 to 547 over the same days anyway, from war, so the mortality is one blow among several.
+- Before day 60 it makes no RNG calls, so the day-50 A/B is identical to main (checked: 8 seeds, byte-identical).
 - New colonist field: pestDay (appended to COLONIST_KEYS). State: g.mortality, g.lastMortality, col.mortal,
   col.mortalDone, col.mortalSeed.
 
