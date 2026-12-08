@@ -11,7 +11,7 @@ const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); 
 const TS = 16; // terrain cache pixels per tile
 const TERRAIN_COLORS = {
   [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46], [T.ROAD]: [166, 146, 112], [T.BRIDGE]: [126, 94, 58],
+  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [92, 84, 72], [T.DITCH]: [84, 66, 46], [T.ROAD]: [166, 146, 112], [T.BRIDGE]: [126, 94, 58],
 };
 
 // What distinguishes one look of a finished building from another (crop growth, armed trap).
@@ -163,7 +163,7 @@ export class Renderer {
     } else if (t === T.WATER) {
       c.fillStyle = 'rgba(160,200,255,0.18)'; c.fillRect(px + r.int(0, 10), py + r.int(2, 14), r.int(3, 6), 1);
     } else if (t === T.ASH) {
-      c.fillStyle = 'rgba(20,18,16,0.5)'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
+      c.fillStyle = 'rgba(30,26,22,0.4)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
       if (r.chance(0.4)) { c.fillStyle = 'rgba(30,24,18,0.9)'; c.fillRect(px + r.int(3, 10), py + r.int(3, 10), 3, 1); }
     } else if (t === T.DITCH) {
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 2, py + 2, TS - 4, TS - 4);

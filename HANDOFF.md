@@ -2116,6 +2116,20 @@ zombies risen from unburied corpses fall back into corpses when killed, so the t
   nobody; with 80 (a battlefield) the dead outran the gravediggers and the town fell from 25 to 1 in six days. A dead
   town's bodies walk on the nearest living town (within 120), so the trouble spreads.
 
+## Phase 89: fires scar the land less
+
+User ask (item 9): forest fires scar the land too much (large dark patches). They were ash: it healed only through a
+random sampler over the whole map (about 2% a tile a day), so a big burn stayed black for some fifty days.
+
+- game.js: every ash tile is tracked (g.ashSet, rebuilt by a scan after a load and once a day). Each has a 2.2% chance
+  per 60 ticks to green (30% rich earth, else grass), so half is gone in a little over a day. The woods creep back
+  from their edges as before.
+- fire.js: a burning stand of trees with more than 6 wood has a 1.2% chance per fire step to die down on its own, and
+  is then proof against catching again for a quarter day (fire.spent, not saved). Spread 0.07 -> 0.06.
+- renderer.js: ash is a lighter grey-brown with fewer dark flecks.
+- Scenario (ash89.mjs, wildfire in the densest forest of the day-101 save, 81x81 window), old vs new: forest
+  2172 -> 271 vs 2172 -> 925 (patchy); ash peaked 1835 (still 1675 four days on) vs 794 (150 four days on).
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2152,7 +2166,7 @@ zombies risen from unburied corpses fall back into corpses when killed, so the t
     7. (DONE, Phase 87b) Towns give up land they can no longer hold and condense, especially after losing much of their population.
     8. (DONE, Phase 88) Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
        unburied corpses fall back into corpses when killed, so the threat has not gone.
-    9. Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
+    9. (DONE, Phase 89) Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
     10. Monsters can sometimes roam outside town walls, killing travellers.
     11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.

@@ -842,7 +842,17 @@ export class Game {
         }
       }
     }
-    if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, this.rng.chance(0.4) ? T.FERTILE : T.GRASS); }
+    // Phase 89: burnt ground heals in two or three days (it took fifty, and big fires left the land black). Every ash
+    // tile is known (rebuilt by a scan after a load); it greens to grass or rich earth, and the woods creep back over it
+    // from their edges (above).
+    if (this.tick % 60 === 7) {
+      if (!this.ashSet || this.tick % DAY_TICKS === 7) { this.ashSet = new Set(); for (let i = 0; i < w.N; i++) if (w.terrain[i] === T.ASH) this.ashSet.add(i); }
+      for (const i of [...this.ashSet].sort((a, b) => a - b)) {
+        if (w.terrain[i] !== T.ASH) { this.ashSet.delete(i); continue; }
+        if (this.fire.heat[i] || !this.rng.chance(0.022)) continue;
+        w.setTerrain(i, this.rng.chance(0.3) ? T.FERTILE : T.GRASS); this.ashSet.delete(i);
+      }
+    }
     if (this.tick % 40 === 0) for (let k = 0; k < 200; k++) { const i = this.rng.int(0, w.N - 1); if (w.blood[i]) w.blood[i] = Math.max(0, w.blood[i] - 8); }
     // rain washes the blood away (a storm faster), over a day or so
     if (this.tick % 20 === 0 && this.weather.def.wet) { const d = this.weather.def.lightning ? 6 : 4, b = w.blood; for (let i = 0; i < b.length; i++) if (b[i]) b[i] = b[i] > d ? b[i] - d : 0; }

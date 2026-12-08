@@ -77,8 +77,11 @@ export class Fire {
         if (b.crop) { if (h > 120 && g.rng.chance(0.2)) { b.crop.planted = false; b.crop.growth = 0; } }
         else { b.burning = g.tick; g.damageBuilding(b, 1 + h / 45, null); }
       } else if (w.terrain[i] === T.FOREST) {
-        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); treeBurned(g, i); } }
-      } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
+        // Phase 89: a stand of living trees often only scorches: the fire there dies down before it is all burnt, and
+        // the burns are patchy instead of a whole forest gone black
+        if (w.amount[i] > 6 && g.rng.chance(0.012)) { this.douse(i, 255); (this.spent || (this.spent = new Map())).set(i, g.tick + DAY_TICKS / 4); continue; }
+        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); if (g.ashSet) g.ashSet.add(i); treeBurned(g, i); } }
+      } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); if (g.ashSet) g.ashSet.add(i); }
       // scorch anyone standing in it
       if (h > 90) {
         g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { c.scorched = g.tick; g.damageUnit(c, 1.5, null, 'burned alive'); this.catchFire(c, h); } });
@@ -91,9 +94,10 @@ export class Fire {
           if (!w.inb(nx, ny)) continue;
           const j = w.idx(nx, ny);
           if (heat[j] > 0) continue;
+          if (this.spent && this.spent.has(j)) { if (this.spent.get(j) > g.tick) continue; this.spent.delete(j); } // scorched trees: wet, bare of litter
           const fj = this.fuel(j); if (fj <= 0.01) continue;
           const windBias = 1 + 1.6 * Math.max(0, dx * wind.x + dy * wind.y) / Math.hypot(dx, dy);
-          const p = fj * 0.07 * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1);
+          const p = fj * 0.06 * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1);
           if (g.rng.chance(p)) { heat[j] = 60; this.burning.add(j); }
         }
       }
