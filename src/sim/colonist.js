@@ -5,6 +5,7 @@ import { inEclipse } from './eclipse.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
+import { doomed, mortalDeath } from './mortality.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
 import { bodyById, graveSpot, bury } from './dread.js';
@@ -197,9 +198,12 @@ function updateNeeds(g, c) {
   if (!sleeping) c.rest = Math.max(0, c.rest - (c.traits.includes('nightowl') ? 0.028 : 0.038));
   if (c.hunger <= 0) { c.hp -= 0.025; if (g.tick % 600 === 0) g.addThought(c, 'Starving', -20, DAY_TICKS); if (c.hp <= 0) g.killUnit(c, null, 'starvation'); }
   if (c.sick > 0) {
-    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1);
-    c.hp -= 0.012 * c.sick;
-    if (c.hp <= 0) { g.killUnit(c, null, 'plague'); return; }
+    // Phase 75: in a town the Great Mortality is in, the doomed do not mend
+    const mc = g.mortality && !c.pestDay ? g.colonies[c.col] : null, mort = !!(mc && mc.mortal), doom = mort && doomed(g, c, mc);
+    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (doom ? 0.25 : mort ? 0.8 : 1);
+    c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
+    if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
+    if (c.sick <= 0 && mort) c.pestDay = g.day;
     if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08)) o.sick = 0.6 + g.rng.next() * 0.4; });
     if (c.sick <= 0) { c.sick = 0; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
   }
