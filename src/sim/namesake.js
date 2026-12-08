@@ -5,6 +5,8 @@
 // State on the child: c.namedFor { name, rel }, c.twin (the other twin's id).
 
 const first = n => n.split(' ')[0];
+// a roll of its own (from the child's id), so naming never moves the game's dice
+export const idRoll = (id, salt) => { let h = (id * 2654435761 + salt * 40503) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 const sur = n => n.split(' ').slice(1).join(' ');
 
 // game.js killUnit: remember who died
@@ -19,7 +21,7 @@ export function noteLost(g, c, how) {
 // social.js, at a birth: maybe name the child for someone lost. Returns a phrase for the birth notice, or ''.
 export function namesake(g, col, baby, mum, dad) {
   const L = g.lost;
-  if (!L || !L.length || !g.rng.chance(0.4)) return '';
+  if (!L || !L.length || idRoll(baby.id, 1) >= 0.4) return '';
   const mine = [mum, dad];
   const taken = new Set(g.colonists.filter(k => !k.dead && k.id !== baby.id && (k.parents || []).includes(mum.id)).map(k => first(k.name)));
   const ofSex = L.filter(d => d.sex === baby.sex && (d.used || 0) < 2 && !taken.has(d.first)); // no two living siblings share a name; a name is passed on twice at most
