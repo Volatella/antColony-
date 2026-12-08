@@ -1943,6 +1943,7 @@ User asks (with screenshots):
   - Moss and saplings: more as it decays, and a young tree through the roof past 45%.
   - Fallen stones round the footprint.
   - Every mark is placed by a hash of the building's id, so nothing flickers.
+- A/B at day 50 over 32 seeds: alive 177.8 vs 178.3 on main (paired diff -0.5, SE 13.0).
 
 ## Known gaps / ideas backlog
 
