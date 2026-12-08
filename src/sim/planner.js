@@ -822,7 +822,11 @@ export class Planner {
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
-    if (mood > (courseOf(col) === 'grow' ? 40 : 45) - (waysOf(col) === 'wayfaring' ? 5 : 0) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(Math.min(0.95, 0.65 * migrantMul(col)))) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12) + (col.epithet && col.epithet.kind === 'haven' ? 1 : 0)), true);
+    // Phase 101: a grown town fills itself with its own children; strangers come seldom to a big town and not at all
+    // to one that is dying (a plague on it, besieged, or fallen far below what it was)
+    const spiral = col.mortal || col.besieged || col.rout || pop < (col.peakEver || 0) * 0.7;
+    const migTaper = spiral || pop >= 200 ? 0 : pop >= 60 ? Math.pow(60 / pop, 1.5) : 1;
+    if (migTaper > 0 && g.rng.chance(migTaper) && mood > (courseOf(col) === 'grow' ? 40 : 45) - (waysOf(col) === 'wayfaring' ? 5 : 0) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(Math.min(0.95, 0.65 * migrantMul(col)))) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12) + (col.epithet && col.epithet.kind === 'haven' ? 1 : 0)), true);
     // traders at the market: surplus timber buys what the colony lacks
     if (g.owned().some(b => b.built && b.def.market)) {
       const res = col.res, woodWant = 220 + pop * 4;
