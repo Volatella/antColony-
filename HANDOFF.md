@@ -1859,7 +1859,9 @@ In the Great Mortality the dead came faster than the gravediggers. Now a stricke
   of the town's lying dead until the Mortality leaves; the next Mortality digs a new one.
 - When the Mortality leaves, a pit that took 25+ is haunted half the time (haunt.js, power 20): lights at night.
 - Drawn as a long scar of dark earth with pale lime (renderer drawPlace); the place label and story show the count.
-- Before day 60 nothing runs, so the day-50 A/B is again identical to main.
+- Measured on the day-101 late save (forced on): 6 towns opened pits (Hearthmoor's took 50, Haywick's 28, Cowden's
+  21). Inns tell of them (places.js), two were haunted, and a priest from Oatbridge laid Hearthmoor's to rest.
+- Before day 60 nothing runs, so the day-50 A/B is again identical to main (8 seeds, byte-identical).
 
 ## Known gaps / ideas backlog
 

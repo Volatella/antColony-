@@ -92,7 +92,7 @@ function pit(g, col) {
   }
   const k = Math.min(lying.length, 12);
   for (let i = 0; i < k; i++) removeBody(g, lying[i]);
-  P.dead += k; P.story = `${P.dead} of the dead of the Great Mortality from ${col.name} lie there, put in without names. Dug in Year ${P.year}.`;
+  P.dead += k; P.story = `${P.dead} of the dead of the Great Mortality from ${col.name} lie there, put in without names. Dug in Year ${P.year}`;
   addDread(col, -0.5 * k);
 }
 
