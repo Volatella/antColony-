@@ -48,6 +48,7 @@ import { updatePlaces, noteKill, battleSite, famousDeath } from './places.js';
 import { updatePlague } from './plague.js';
 import { updateMortality } from './mortality.js';
 import { minsterTick, onMinsterBuilt, onMinsterLost } from './minster.js';
+import { onCastleBuilt, onCastleLost } from './castle.js';
 import { districtsDaily } from './districts.js';
 import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 import { updateFeuds } from './feud.js';
@@ -349,6 +350,7 @@ export class Game {
     }
     if (b.type === 'monument' && !initial) { onMonumentBuilt(this, b); b.raisedDay = this.day; }
     if (b.type === 'minster' && !initial) onMinsterBuilt(this, b);
+    if (b.type === 'castle' && !initial) onCastleBuilt(this, b);
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`${b.name ? b.name[0].toUpperCase() + b.name.slice(1) : (/^[aeiou]/i.test(b.def.name) ? 'An ' : 'A ') + b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -364,6 +366,7 @@ export class Game {
     this.buildings.delete(b.id); this._bcDirty = true;
     if (b.type === 'monument' && b.built && !b.worn) onMonumentLost(this, b);
     if (b.type === 'minster') onMinsterLost(this, b);
+    if (b.type === 'castle') onCastleLost(this, b);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
       const i = w.idx(xx, yy); if (w.bgrid[i] === b.id) { w.bgrid[i] = 0; w.refreshTile(i); }

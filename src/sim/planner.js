@@ -97,8 +97,8 @@ export class Planner {
     // the town's own buildings in each direction: the wall must pass outside them
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
-      if (b.col !== col.id || b.crop || b.def.trap || b.decon || b.choke) continue;
-      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost' || b.type === 'watchtower' || b.type === 'mill' || b.type === 'fold' || b.type === 'orchard') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
+      if (b.col !== col.id || b.crop || b.def.trap || b.decon || b.outwork) continue;
+      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost' || b.type === 'watchtower' || b.type === 'castle' || b.type === 'mill' || b.type === 'fold' || b.type === 'orchard') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
       if (this.ringSkip && this.ringSkip.has(b.id)) continue; // fuse: what stood beyond the old town's walls
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
       for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {

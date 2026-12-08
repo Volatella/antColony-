@@ -9,7 +9,7 @@ import { rIn } from './shape.js';
 // (on the road where a road runs through), and keeps it standing: pieces knocked down are put back in peace.
 // A choke wall is not part of the ring: it never drags the ring out (planner.js), never counts as a breach of the town
 // (fort.js), and old rings being dismantled leave it be (b.ring = -1).
-// State: col.chokes = [{ name, x, y, tiles: [[x,y]...], gate: [x,y] }], col.chokeScan (day); b.choke = true.
+// State: col.chokes = [{ name, x, y, tiles: [[x,y]...], gate: [x,y], kind }], col.chokeScan (day); b.choke, b.outwork.
 
 const DIRS8 = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 const binOf = (col, x, y) => ((Math.round(Math.atan2(y - col.cy, x - col.cx) / (Math.PI / 4)) % 8) + 8) % 8;
@@ -124,7 +124,7 @@ export function chokepoints(g, planner, col, all) {
     const ter = w.terrain[w.idx(xx, yy)]; if (ter === T.ROCK) ends.add('rock'); else if (ter === T.WATER) ends.add('water');
   }
   const C = { name: `the ${DIRS8[binOf(col, best.x, best.y)][0].toUpperCase() + DIRS8[binOf(col, best.x, best.y)].slice(1)} ${NAMES[(col.id * 7 + chokes.length * 3 + best.x) % NAMES.length]}`,
-    x: best.x, y: best.y, tiles: best.tiles, gate: mid };
+    x: best.x, y: best.y, tiles: best.tiles, gate: mid, kind: 'choke' };
   chokes.push(C);
   mend(g, col, chokes, true);
   const between = ends.has('rock') && ends.has('water') ? 'between the rocks and the water' : ends.has('water') ? 'between the waters' : ends.has('rock') ? 'between the crags' : 'at the edge of the known land';
@@ -135,21 +135,28 @@ export function chokepoints(g, planner, col, all) {
 
 // put back what is missing of the town's choke walls (all at once when new, else a few pieces a day)
 function mend(g, col, chokes, fresh = false) {
-  const w = g.world; let n = 0;
-  for (const C of chokes) {
-    for (const [x, y] of C.tiles) {
-      const i = w.idx(x, y);
-      if (w.bgrid[i]) continue;
-      if (w.terrain[i] === T.FOREST) { if (col.chop) col.chop.add(i); continue; }
-      const isGate = x === C.gate[0] && y === C.gate[1];
-      if (w.terrain[i] === T.ROAD && !isGate) w.setTerrain(i, T.DIRT);
-      if (!w.buildable(x, y, true)) continue;
-      const stone = (col.res.stone || 0) >= 60;
-      const type = isGate ? 'gate' : stone ? 'wall' : 'palisade';
-      const b = g.addBuilding(type, x, y, false); if (!b) continue;
-      b.choke = true; b.ring = -1; b.prioBoost = isGate ? 1.2 : 1;
-      if (!fresh && ++n >= 3) return true;
-    }
-  }
+  let n = 0;
+  for (const C of chokes) { n += raiseLine(g, col, C, fresh ? 1e9 : 3 - n); if (!fresh && n >= 3) return true; }
   return n > 0;
+}
+
+// raise the missing pieces of a line of outworks C = { tiles, gate, towers? } (up to max pieces); returns how many
+// were laid out. Pieces are marked b.outwork (not part of the ring: planner.js and fort.js leave them be), b.ring -1.
+export function raiseLine(g, col, C, max = 1e9) {
+  const w = g.world; let n = 0;
+  for (const [x, y] of C.tiles) {
+    if (n >= max) break;
+    const i = w.idx(x, y);
+    if (w.bgrid[i] || !w.tpass[i]) continue;
+    if (w.terrain[i] === T.FOREST) { if (col.chop) col.chop.add(i); continue; }
+    const isGate = C.gate && x === C.gate[0] && y === C.gate[1], isTower = C.towers && C.towers.some(t => t[0] === x && t[1] === y);
+    if (w.terrain[i] === T.ROAD && !isGate) w.setTerrain(i, T.DIRT);
+    if (!w.buildable(x, y, true)) continue;
+    const type = isGate ? 'gate' : isTower ? 'tower' : (col.res.stone || 0) >= 60 ? 'wall' : 'palisade';
+    const b = g.addBuilding(type, x, y, false); if (!b) continue;
+    b.outwork = true; b.ring = -1; b.prioBoost = isGate || isTower ? 1.2 : 1;
+    if (C.kind) b[C.kind] = true;
+    n++;
+  }
+  return n;
 }

@@ -479,6 +479,11 @@ export class Renderer {
         ctx.fillStyle = '#b03a2e'; const wv = Math.sin(g.tick * 0.1) * 0.05; ctx.beginPath(); ctx.moveTo(x + 2.6, y + 0.9); ctx.lineTo(x + 3.15, y + 1.0 + wv); ctx.lineTo(x + 2.6, y + 1.15); ctx.fill();
         break;
       }
+      case 'castle': {
+        const wave = Math.sin(g.tick * 0.1) * 0.08; ctx.fillStyle = '#b03a2e'; ctx.beginPath(); ctx.moveTo(x + 2, y + 0.2); ctx.lineTo(x + 3.0, y + 0.38 + wave); ctx.lineTo(x + 2, y + 0.6); ctx.fill();
+        for (const [px, py] of [[0.45, 0.45], [3.55, 0.45]]) { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + px, y + py); ctx.lineTo(x + px, y + py - 0.7); ctx.stroke(); ctx.fillStyle = '#b03a2e'; ctx.beginPath(); ctx.moveTo(x + px, y + py - 0.7); ctx.lineTo(x + px + 0.4, y + py - 0.6 + wave * 0.5); ctx.lineTo(x + px, y + py - 0.5); ctx.fill(); }
+        break;
+      }
       case 'keep': {
         ctx.fillStyle = '#b03a2e'; const wave = Math.sin(g.tick * 0.1) * 0.06; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 0.6); ctx.lineTo(x + 2.3, y - 0.45 + wave); ctx.lineTo(x + 1.5, y - 0.25); ctx.fill();
         break;
@@ -562,6 +567,22 @@ export class Renderer {
         ctx.fillStyle = '#6d6d6d'; for (let k = 0; k < 5; k++) { ctx.fillRect(x + 0.2 + k * 0.56, y + 0.2, 0.3, 0.3); ctx.fillRect(x + 0.2 + k * 0.56, y + 2.5, 0.3, 0.3); }
         ctx.fillStyle = '#a8a8a8'; ctx.fillRect(x + 0.9, y + 0.9, 1.2, 1.2);
         ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 1.5); ctx.lineTo(x + 1.5, y - 0.6); ctx.stroke();
+        break;
+      }
+      case 'castle': { // Phase 83 (castle.js): a great square of stone, round towers at its corners, a donjon in the middle
+        ctx.fillStyle = 'rgba(10,14,6,0.35)'; ctx.fillRect(x + 0.3, y + 0.35, 4, 4);
+        ctx.fillStyle = '#5c5850'; ctx.fillRect(x + 0.1, y + 0.1, 3.8, 3.8);
+        ctx.fillStyle = '#8c877c'; ctx.fillRect(x + 0.4, y + 0.4, 3.2, 3.2);
+        ctx.fillStyle = '#5c5850'; for (let k = 0; k < 7; k++) { ctx.fillRect(x + 0.5 + k * 0.45, y + 0.1, 0.25, 0.22); ctx.fillRect(x + 0.5 + k * 0.45, y + 3.68, 0.25, 0.22); ctx.fillRect(x + 0.1, y + 0.5 + k * 0.45, 0.22, 0.25); ctx.fillRect(x + 3.68, y + 0.5 + k * 0.45, 0.22, 0.25); }
+        for (const [px, py] of [[0.45, 0.45], [3.55, 0.45], [0.45, 3.55], [3.55, 3.55]]) {
+          ctx.fillStyle = '#6c675e'; ctx.beginPath(); ctx.arc(x + px, y + py, 0.55, 0, 7); ctx.fill();
+          ctx.fillStyle = '#a19b8f'; ctx.beginPath(); ctx.arc(x + px, y + py, 0.36, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = '#6c675e'; ctx.fillRect(x + 1.2, y + 1.2, 1.6, 1.6);
+        ctx.fillStyle = '#b4aea2'; ctx.fillRect(x + 1.4, y + 1.4, 1.2, 1.2);
+        ctx.fillStyle = '#6c675e'; for (const [px, py] of [[1.2, 1.2], [2.55, 1.2], [1.2, 2.55], [2.55, 2.55], [1.88, 1.2], [1.2, 1.88], [2.55, 1.88], [1.88, 2.55]]) ctx.fillRect(x + px, y + py, 0.25, 0.25);
+        ctx.fillStyle = '#3a3028'; ctx.fillRect(x + 1.7, y + 3.6, 0.6, 0.3);
+        ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + 2, y + 0.2); ctx.stroke();
         break;
       }
       case 'fold': { // a hurdle pen round trodden ground, a lean-to in one corner
@@ -1508,7 +1529,7 @@ export class Renderer {
       // ruins, emptied towns, and towns whose folk have scattered stand dark
       if (!own || !own.alive || own.givenUp !== undefined || own.scatter || !peopled.has(own.id)) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
-      if (b.type === 'keep') glow(cx, cy, 9, 0.9);
+      if (b.type === 'keep' || b.type === 'castle') glow(cx, cy, 9, 0.9);
       else if (b.type === 'watchtower' && b.litUntil > g.tick) glow(cx, cy, 9, 1); // a beacon burning
       else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);
       else if (b.type === 'tavern' || b.type === 'bawdy' || b.type === 'playhouse' || b.type === 'arena') glow(cx, cy, 4.2, 0.85); // the night's revels (districts.js)

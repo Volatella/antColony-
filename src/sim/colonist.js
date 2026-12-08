@@ -424,7 +424,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
     const ctr = bCenter(b);
     if (insideOnly && !insideRing(g, ctr.x, ctr.y, 0.5)) continue;
     const d = distTo(c, ctr.x, ctr.y);
-    const cap = b.def.stages ? 4 : b.def.w * b.def.h >= 4 ? 2 : 1;
+    const cap = b.def.stages || b.type === 'castle' ? 4 : b.def.w * b.def.h >= 4 ? 2 : 1;
     const claimed = (col.claims.get(key) || []).length;
     if (claimed >= cap) continue;
     if (!b.built) {

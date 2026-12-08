@@ -2060,8 +2060,9 @@ and a fix found while answering "how are formations".
   - DONE (Phase 82, on branch): kingdoms wall off nearby chokepoints when it helps their defence (chokes.js).
   - BATCH MODE (user's request): implement the TODO items one after another on the branch, smoke + scenario each,
     then one bulk 32-seed A/B and one merged PR for the lot.
+  - DONE (Phase 83, on branch): extremely rich towns build a castle with its own curtain wall, towers and gate
+    (castle.js).
   - TODO, in order:
-    3. Extremely rich towns build large structures such as a castle with its own walls and defences.
     4. Peasants sometimes (not often) rebel.
     5. A city's growth should look like the organic growth of a real medieval city.
     6. A pass through the powers (the Influence panel) to make them more interesting and useful.
@@ -2075,6 +2076,7 @@ and a fix found while answering "how are formations".
     12. Battlefields should leave more corpses.
     13. Be more visual in showing where wars and battles are happening.
     14. Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
+    15. Everything should decay unless maintained, but maintenance by civilians is quick.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
