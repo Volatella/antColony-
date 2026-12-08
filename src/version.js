@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 103;
+export const PHASE = 104;
 export const NEW = [
+  'No more ink box round every building; unfinished buildings are staked-out construction sites that rise as they are built',
   'Town companies: raised from a town\'s own people, they march out to clear lairs and come home',
   'War hosts muster from the town\'s soldiers outside the walls before they march',
   'A host that overwhelms a town throws down its hall and gives no terms',

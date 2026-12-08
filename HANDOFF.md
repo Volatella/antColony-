@@ -2361,6 +2361,15 @@ User ask: past a certain size towns grow by births, not migrants; migrants slow 
 - src/version.js (PHASE, NEW): the start screen's build tag shows the phase, and hovering it lists what is new.
   Bump both with each merged batch.
 
+## Phase 104: no ink boxes; construction sites
+
+User: "why is there a brown box around everything in a way that doesn't look good". Phase 95 traced an ink
+rectangle round every building's whole footprint, so anything drawn smaller than its plot sat in a box. Removed
+(UNINKED with it); buildings keep their own detail lines and the soft drop shadow.
+Unfinished buildings were translucent blue boxes; renderer drawSite now draws a construction site: staked-out bare
+ground with a string line, timber or stone stacked in a corner, then corner posts, the frame (from 30%) and rafters
+(from 60%). A wall, gate or tower still to build is a course of foundation stones, laid as the work goes on.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
