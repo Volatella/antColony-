@@ -1468,6 +1468,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   farmsteads with a fenced yard; a sagging turf hovel; three narrow houses under one roof; a slate-roofed manor
   with a walled yard and a banner.
 
+## Crypts, and old graves fade
+
+- dread.js `gravesAge` and `crypts` (at dawn): a grave 48+ days old is drawn as a leaning, mossy stone; from 96
+  days each day a 5% chance it is gone (tile and record), and the chronicle sometimes says nobody remembers whose
+  it was. An opened grave (the dead rose) is filled in after 3 days. Rolls are hashes.
+- A living town with 90 stone, no alarm, and 14+ unopened graves within 3.6 tiles of one grave lays out a `crypt`
+  (2x2, 50 stone + 10 wood) on the cluster (`w.buildable(x, y, true)`; the graves under it go at once, their
+  names into `b.interred`). When it is built the rest of the cluster (`b.lift`) is lifted in: graves cleared, names
+  on `b.interred`, dread -5, "Our dead lie safe in the crypt" (+3). Crypt dead never stir.
+- Seed 21: two crypts in Hearthmoor by day 81 (17 and 15 dead). Town panel dread row adds "N in the crypt".
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day

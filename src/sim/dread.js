@@ -265,8 +265,79 @@ function midnight(g) {
   }
 }
 
+// ---------------------------------------------------------------- crypts and old graves
+// Graves do not last for ever. A grave two years old is a weathered stone (renderer.js); after four years the stone
+// has sunk and the name is gone, and one day the grass simply closes over it. A grave the dead climbed out of is
+// filled in within a few days. And where the dead lie thick (14 within a few strides), a town with stone to spare
+// raises a crypt among them: when it is finished the bones are lifted into it, the names cut on its walls
+// (b.interred), and that ground is open again. A crypt's dead do not stir. Rolls are hashes (game dice unmoved).
+const OLD = 48, GONE = 96, CRYPT_N = 14;
+const hash = (a, b) => { let h = (a * 2654435761 + b * 40503) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+export const graveOld = (g, q) => g.day - q.day >= OLD;
+function gravesAge(g) {
+  const w = g.world;
+  for (const col of g.colonies) {
+    const G = col.graves; if (!G || !G.length) continue;
+    let forgot = 0;
+    col.graves = G.filter(q => {
+      const age = g.day - q.day;
+      const go = q.opened ? age >= 3 && hash(q.i, g.day) < 0.3 : age >= GONE && hash(q.i, g.day) < 0.05;
+      if (!go) return true;
+      if (w.grave) w.grave[q.i] = 0;
+      if (!q.opened) forgot++;
+      return false;
+    });
+    if (forgot && col.alive && hash(col.id, g.day) < 0.15) g.say(`In the old graveyard of ${col.name} another stone has sunk into the grass; nobody living remembers whose it was.`, 'info', { x: col.cx, y: col.cy });
+  }
+}
+function crypts(g) {
+  const w = g.world;
+  for (const col of g.colonies) {
+    if (!col.alive) continue;
+    const mine = [...g.buildings.values()].filter(b => b.col === col.id && b.type === 'crypt');
+    // a finished crypt takes in the graves around it
+    for (const b of mine) if (b.built && b.lift) {
+      const set = new Set(b.lift); let n = 0;
+      col.graves = (col.graves || []).filter(q => { if (!set.has(q.i)) return true; if (w.grave) w.grave[q.i] = 0; if (!q.opened) { (b.interred || (b.interred = [])).push(q.name); n++; } return false; });
+      b.lift = null;
+      g.say(`The crypt of ${col.name} is finished. ${n ? `The bones of ${n} of the town's dead are lifted into it and their names cut on its walls.` : 'It stands ready for the dead.'}`, 'story', { x: b.x, y: b.y });
+      addDread(col, -5);
+      for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id) g.addThought(c, 'Our dead lie safe in the crypt', 3, DAY_TICKS * 2);
+    }
+    if (mine.some(b => !b.built) || col.alert || (col.res.stone || 0) < 90 || g.day % 3 !== col.id % 3) continue;
+    const G = (col.graves || []).filter(q => !q.opened);
+    if (G.length < CRYPT_N) continue;
+    let best = null, bn = CRYPT_N - 1;
+    for (const q of G) {
+      const qx = q.i % w.W, qy = (q.i / w.W) | 0;
+      const near = G.filter(o => Math.hypot((o.i % w.W) - qx, ((o.i / w.W) | 0) - qy) <= 3.6);
+      if (near.length > bn) { bn = near.length; best = { qx, qy, near }; }
+    }
+    if (!best) continue;
+    // a 2x2 footprint on graves or open ground near the middle of the cluster
+    const cx = Math.round(best.near.reduce((s, o) => s + (o.i % w.W), 0) / best.near.length), cy = Math.round(best.near.reduce((s, o) => s + ((o.i / w.W) | 0), 0) / best.near.length);
+    let spot = null;
+    for (let r = 0; r <= 2 && !spot; r++) for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++) {
+      const x = cx + dx, y = cy + dy;
+      let ok = true;
+      for (let yy = y; yy < y + 2 && ok; yy++) for (let xx = x; xx < x + 2 && ok; xx++) ok = w.buildable(xx, yy, true) && !(col.streets && col.streets.has(w.idx(xx, yy)));
+      if (ok) spot = { x, y };
+    }
+    if (!spot) continue;
+    const lift = best.near.map(o => o.i);
+    const under = [];
+    for (let yy = spot.y; yy < spot.y + 2; yy++) for (let xx = spot.x; xx < spot.x + 2; xx++) { const q = G.find(o => o.i === w.idx(xx, yy)); if (q) under.push(q.name); }
+    const b = g.within(col, () => g.addBuilding('crypt', spot.x, spot.y, false)); // the graves under the footprint go at once (game.js clearGraves): their names go on the crypt
+    if (!b) continue;
+    b.interred = under; b.lift = lift.filter(i => w.grave && w.grave[i]); b.prioBoost = 0.8;
+    g.say(`The graveyard of ${col.name} is crowded with the dead. Masons begin a crypt among the stones.`, 'build', { x: spot.x, y: spot.y });
+  }
+}
+
 // morning: fear ebbs, more when the dead are buried and the night was quiet; dread colours everyone's mood
 function dawn(g) {
+  gravesAge(g);
+  crypts(g);
   const bodies = g.bodies || [];
   for (const col of g.colonies) {
     if (!col.alive) continue;

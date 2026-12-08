@@ -287,8 +287,11 @@ export class Renderer {
     for (const col of g.colonies) for (const q of col.graves || []) {
       const x = q.i % w.W, y = (q.i / w.W) | 0; if (x < v.x0 - 1 || x > v.x1 + 1 || y < v.y0 - 1 || y > v.y1 + 1) continue;
       if (q.opened) { ctx.fillStyle = '#2a1e14'; ctx.fillRect(x + 0.25, y + 0.15, 0.5, 0.75); ctx.fillStyle = '#6a5440'; ctx.fillRect(x + 0.1, y + 0.85, 0.8, 0.12); continue; }
-      ctx.fillStyle = '#4e3e2c'; ctx.fillRect(x + 0.28, y + 0.45, 0.44, 0.45);
-      ctx.fillStyle = '#a9a59a'; ctx.beginPath(); ctx.moveTo(x + 0.3, y + 0.5); ctx.lineTo(x + 0.3, y + 0.2); ctx.arc(x + 0.5, y + 0.2, 0.2, Math.PI, 0); ctx.lineTo(x + 0.7, y + 0.5); ctx.fill();
+      const old = g.day - q.day >= 48; // a weathered stone, leaning and green with moss (dread.js)
+      if (!old) { ctx.fillStyle = '#4e3e2c'; ctx.fillRect(x + 0.28, y + 0.45, 0.44, 0.45); }
+      if (old) { ctx.save(); ctx.translate(x + 0.5, y + 0.5); ctx.rotate((q.i % 5 - 2) * 0.12); ctx.translate(-x - 0.5, -y - 0.5); }
+      ctx.fillStyle = old ? '#8a8f80' : '#a9a59a'; ctx.beginPath(); ctx.moveTo(x + 0.3, y + 0.5); ctx.lineTo(x + 0.3, y + 0.2); ctx.arc(x + 0.5, y + 0.2, 0.2, Math.PI, 0); ctx.lineTo(x + 0.7, y + 0.5); ctx.fill();
+      if (old) { ctx.fillStyle = 'rgba(80,110,50,0.6)'; ctx.fillRect(x + 0.3, y + 0.36, 0.4, 0.14); ctx.restore(); continue; }
       if (z >= 14) { ctx.fillStyle = '#6d6a62'; ctx.fillRect(x + 0.45, y + 0.12, 0.1, 0.3); ctx.fillRect(x + 0.37, y + 0.2, 0.26, 0.07); }
     }
     for (const b of g.bodies || []) {
@@ -528,6 +531,16 @@ export class Renderer {
         ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + w / 2 - 0.16, y + h - 0.6, 0.32, 0.5);
         ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.35, y + h - 0.5, 0.22, 0.2); ctx.fillRect(x + w - 0.57, y + h - 0.5, 0.22, 0.2);
         if (k !== 1) { ctx.fillStyle = '#6b5a4a'; ctx.fillRect(x + w - 0.6, y + 0.12, 0.22, 0.36); }
+        break;
+      }
+      case 'crypt': { // a squat house of the dead: grey stone, a pediment, a dark iron door
+        ctx.fillStyle = '#7d7a72'; ctx.fillRect(x + 0.12, y + 0.55, w - 0.24, h - 0.65);
+        ctx.fillStyle = '#9b978c'; ctx.beginPath(); ctx.moveTo(x + 0.02, y + 0.62); ctx.lineTo(x + w / 2, y + 0.05); ctx.lineTo(x + w - 0.02, y + 0.62); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.12, y + 0.62, w - 0.24, 0.1);
+        ctx.fillStyle = '#b5b0a4'; ctx.fillRect(x + 0.22, y + 0.75, 0.16, h - 0.95); ctx.fillRect(x + w - 0.38, y + 0.75, 0.16, h - 0.95);
+        ctx.fillStyle = '#1e1c1a'; ctx.fillRect(x + w / 2 - 0.3, y + 0.95, 0.6, h - 1.05);
+        ctx.strokeStyle = '#4a4640'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + w / 2, y + 0.95); ctx.lineTo(x + w / 2, y + h - 0.1); ctx.stroke();
+        ctx.fillStyle = '#5a564e'; ctx.fillRect(x + w / 2 - 0.04, y + 0.18, 0.08, 0.34); ctx.fillRect(x + w / 2 - 0.13, y + 0.26, 0.26, 0.07);
         break;
       }
       case 'hovel': { // a lean-to of poles and turves, patched and sagging
