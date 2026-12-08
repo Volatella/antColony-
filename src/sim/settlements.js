@@ -86,7 +86,7 @@ function village(g, from, sc) {
 // fill up until the folk who live there are a people of their own, too far from the walls to run to them, too many
 // to be anyone's hamlet. They raise a hall, and the hamlet is a town, sworn to the town it grew out of. Its homes,
 // fields and the folk who live in them go with it, and a share of the stores.
-const HOME = b => b.type === 'house' || b.type === 'hall';
+const HOME = b => !!b.def.home;
 function hamletTown(g, cols) {
   for (const col of cols) {
     if (!col.hamlets || !col.hamlets.length || col.alert >= 2 || col.rout || g.popOf(col) < 50) continue;

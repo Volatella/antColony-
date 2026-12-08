@@ -34,6 +34,7 @@ export function growDaily(g, planner) {
   nameStreet(g, col);
   farmsteads(g, planner, col);
   halls(g, col);
+  hovels(g, col);
   bridges(g, col);
 }
 
@@ -104,6 +105,18 @@ function hamlet(g, col, b) {
   const x = near.reduce((s, o) => s + o.x, 0) / near.length, y = near.reduce((s, o) => s + o.y, 0) / near.length;
   hs.push({ name, x: Math.round(x), y: Math.round(y), day: g.day });
   g.say(`The farmsteads beyond the walls of ${col.name} have grown into a hamlet. Folk call it ${name}.`, 'story', { x, y });
+}
+
+// Phase 68: hovels thrown up in a hard time are rebuilt as cottages once there is timber to spare
+function hovels(g, col) {
+  if (col.res.wood < 120 || col.alert) return;
+  let best = null;
+  for (const b of g.buildings.values()) {
+    if (b.col !== col.id || b.type !== 'hovel') continue;
+    if (b.upgradeTo) return;
+    if (b.built && !b.decon && (!best || b.id < best.id)) best = b;
+  }
+  if (best) best.upgradeTo = 'house';
 }
 
 // ---------------------------------------------------------------- cottages become halls
@@ -197,7 +210,7 @@ export function tradeOf(c) {
   for (const k in tr) { s += tr[k]; if (tr[k] > bv) { bv = tr[k]; best = k; } }
   return bv >= 3 && bv >= s * 0.45 ? best : null;
 }
-const HOMELY = b => b.built && (b.type === 'house' || b.type === 'hall');
+const HOMELY = b => b.built && b.def.home;
 
 // where the town's ill-housed workers work: new cottages lean that way
 export function homeWant(g, col) {

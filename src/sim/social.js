@@ -2,6 +2,7 @@ import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
 import { setSteward, succession, houseOf, eraMul } from './legacy.js';
 import { namesake, idRoll } from './namesake.js';
+import { moot, courseOf } from './moot.js';
 
 // Social life: aging, relationships, romance, families, grief, leaders and unrest.
 export const AGE_DAYS = 2;          // one year of a colonist's life passes every 2 days
@@ -99,6 +100,11 @@ export function updatePolicy(g) {
     if (cap.traits.includes('brave')) p.dmg += 0.08;
     if (cap.traits.includes('coward')) p.dmg -= 0.06;
   }
+  // Phase 67: the course the moot chose
+  const K = courseOf(col);
+  if (K === 'arms') p.soldierBias += 0.08;
+  else if (K === 'rest') { p.work -= 0.05; p.mood += 4; }
+  else if (K === 'grow') p.mood += 1;
   col.policy = p;
 }
 
@@ -188,6 +194,7 @@ export function dailySocial(g) {
   tales(g, col, alive);
   // seasonal elections, or when a post is empty
   if ((g.day - 1) % 6 === 0 || !col.stewardId || !col.captainId) elect(g, alive);
+  moot(g, col, alive); // Phase 67: the town chooses its course
   updatePolicy(g);
   // unrest
   col.unrest = Math.max(0, Math.min(100, (col.unrest || 0) + (mood < 33 ? (33 - mood) * 1.6 : -12)));

@@ -148,7 +148,7 @@ function stalk(g, e) {
     if (!best && !e.door) {
       let hb = null, hd = 35;
       for (const b of g.buildings.values()) {
-        if (b.type !== 'house' || !b.built || b.col !== e.goal || b.id === e.homeB || !b.occupants || !b.occupants.length) continue;
+        if (!b.def.home || !b.built || b.col !== e.goal || b.id === e.homeB || !b.occupants || !b.occupants.length) continue;
         const d = Math.hypot(b.x - e.x, b.y - e.y); if (d < hd) { hd = d; hb = b; }
       }
       if (hb) { const w = g.world, j = w.nearest(hb.x + 1, hb.y + hb.def.h, k => !w.cblock[k] && w.tpass[k], 6); if (j >= 0) e.door = { b: hb.id, x: j % w.W, y: (j / w.W) | 0, t: 0 }; }

@@ -212,6 +212,11 @@ function updateNeeds(g, c) {
     if (c.hunger < 20) m -= 15;
     if (c.rest < 15) m -= 10;
     if (!c.home) m -= 6;
+    if (c.home && g.tick % 600 === c.id % 600) { // Phase 68: what kind of home
+      const hb = g.buildings.get(c.home);
+      const t = !hb || !hb.built ? null : hb.type === 'hovel' ? ['Living in a hovel', -3] : hb.type === 'rowhouse' ? ['Crowded in the row houses', -1] : hb.type === 'hall' ? ['A fine stone house', 2] : hb.type === 'manor' ? ['Living in the manor', 4] : hb.farmstead ? ['Our own farmstead', 1] : null;
+      if (t) g.addThought(c, t[0], t[1], DAY_TICKS / 3 + 60);
+    }
     if (c.sick) m -= 10;
     if (c.hero) m += 15;
     if (c.hp < c.maxHp * 0.5) m -= 8;
