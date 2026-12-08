@@ -1,3 +1,4 @@
+import { houseHold } from './fading.js';
 import { waysPolicy } from './culture.js';
 import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
@@ -121,7 +122,7 @@ function elect(g, alive) {
   for (const cand of adults) {
     let s = cand.mood * 0.2;
     for (const o of alive) if (o !== cand) s += opinion(o, cand);
-    if (col.house && houseOf(cand) === col.house) s += alive.length * 3; // the ruling house has the advantage
+    if (col.house && houseOf(cand) === col.house) s += alive.length * 3 * houseHold(g, col); // the ruling house has the advantage (which wears thin: fading.js)
     if (s > bs) { bs = s; best = cand; }
   }
   if (best && best.id !== col.stewardId) {

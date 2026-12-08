@@ -30,6 +30,7 @@ import { updateEclipse, inEclipse } from './eclipse.js';
 import { updateLocusts } from './locust.js';
 import { minstrelTick } from './minstrel.js';
 import { companiesTick } from './company.js';
+import { fadingTick } from './fading.js';
 import { noteBreach } from './fort.js';
 import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
@@ -297,7 +298,7 @@ export class Game {
           : again ? `The hall of ${col.name} rises again from the ashes.` : `The hall of ${col.name} is raised. A new settlement is born.`, 'good', { x: b.x, y: b.y });
       }
     }
-    if (b.type === 'monument' && !initial) onMonumentBuilt(this, b);
+    if (b.type === 'monument' && !initial) { onMonumentBuilt(this, b); b.raisedDay = this.day; }
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`${b.name ? b.name[0].toUpperCase() + b.name.slice(1) : (/^[aeiou]/i.test(b.def.name) ? 'An ' : 'A ') + b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -311,7 +312,7 @@ export class Game {
     const col = this.colonies[b.col];
     if (col && col !== this.colony) return this.within(col, () => this.removeBuilding(b, destroyed));
     this.buildings.delete(b.id);
-    if (b.type === 'monument' && b.built) onMonumentLost(this, b);
+    if (b.type === 'monument' && b.built && !b.worn) onMonumentLost(this, b);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
       const i = w.idx(xx, yy); if (w.bgrid[i] === b.id) { w.bgrid[i] = 0; w.refreshTile(i); }
@@ -529,6 +530,7 @@ export class Game {
     updateLocusts(this);
     minstrelTick(this);
     companiesTick(this);
+    fadingTick(this);
     midwinterTick(this);
     updateDread(this);
     updateBeyond(this);

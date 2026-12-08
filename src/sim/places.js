@@ -101,7 +101,7 @@ function daily(g) {
 // colonist.js asks: is today a pilgrimage day for this town?
 export function pilgrimage(g, col) { const p = col.pilgrim; return p && p.until > g.tick && col.alert < 2 ? (g.places || []).find(P => P.id === p.place) || null : null; }
 export function pilgrimDone(g, c, P) {
-  P.visits++;
+  P.visits++; P.lastVisit = g.day;
   g.addThought(c, `Walked to ${P.name}`, P.kind === 'battle' ? 4 : 6, DAY_TICKS);
   if (P.visits >= 25 && !P.stone) {
     P.stone = true;

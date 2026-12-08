@@ -1529,6 +1529,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   its favourite town as colonists (named, skilled). Drawn with figures, a banner in its colours and its name with
   renown stars over it (from zoom 3), a square on the minimap, and an "Adventurers" row in the town panel. Own
   dice (mulberry32 on `C.s`). Seed 21: 4-5 companies by day 80, about 8 lairs cleared, several beaten.
+- Phase 72, everything fades (`fading.js` `fadingTick`, daily at tick 520; audit of what never faded is the list
+  below). Named places unvisited for 150 days (360 with a standing stone, 300 for a wyrm's place) are forgotten
+  (1.5% a day) and their land can be named again (`P.lastVisit` from pilgrimages); an unlaid haunting older than
+  90 days loses 1.3 power a day (it gains 0.8) and is quiet at 0; relics are lost or stolen (0.25% a day each;
+  a cursed one in a town with dread > 40 is thrown in the river at 1.2%); monuments weather after 200 days (0.6% a
+  day: `b.worn`, no longer counted in `col.monuments`, so no mood or dread relief; the stones stand); marriage
+  bonds lapse after 80 days (5% a day); an inherited trade (`spec2`) is dropped after 60 days; the ruling house's
+  election edge (`houseHold`) falls from x1 to x0.25 with years in the seat and stewards past the second.
+  Also fixed: custom.js trimmed `cseen` to 60 and then weighed old places again, re-adopting forgotten customs
+  (now `P.weighed`). Still never fading, left as earned: tech, chapels and other buildings kept in repair,
+  hamlets, named streets, cult pacts (until their lair is cleared, which the companies now do).
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
   storyteller's attack weights fall (to a quarter of the wild's strength by day 115; attack weights to 0.4 + 0.6 of
   that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
@@ -1543,9 +1554,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
      broken repeatedly, inner defences (an inner wall or barricades round the keep).
   2. Cultures that prioritise different things (coded as Phase 70, the ways of a town; pending A/B and merge with 5).
   3. Adventurers more obvious and present (coded as Phase 71, free companies; pending A/B and merge with 5).
-  4. Everything fades in time: the game is about cycles of rise and fall, those who stand the test of time and
-     those who do not. Audit what never fades (named places, monuments, deeds, customs, ruling houses, crypts,
-     lairs and clans, legends, roads) and give each a natural fading; what endures should be rare and earned.
+  4. Everything fades in time (coded as Phase 72; pending A/B and merge with 5).
   5. (in progress at the time of writing, see the phases below) food spoilage, siege militia, and the rebalance:
      raiders ebb over time while rival towns become the main danger, so a map is rarely wiped out and one last
      kingdom is left to resettle it. Measure with long runs (tools: scratchpad long.mjs; raid vs war kills by third
