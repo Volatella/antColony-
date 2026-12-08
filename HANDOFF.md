@@ -1363,6 +1363,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
     save is 2.4M.
   - A failed autosave now says so once (and suggests Download).
 
+## Phase 63: the dame school
+
+- `school.js` `schoolDaily` (tick 76 of the day): a town of 50+ with 4+ children aged 7-13 gets a school, kept by
+  its handiest elder at a craft (55+, not the steward or captain, not a hermit): `col.school` { teacher, since,
+  taught }. Each day every child of 7-13 there counts a day (`c.schoolDays`, `c.taughtBy`); the teacher gets
+  "Keeping the school" (+4). Coming of age (14+): +0.22 craft a school day (up to +3; craft also speeds research)
+  and half that to build, once (`c.schoolDone`); a pupil of 12+ days is sometimes named in the chronicle. When the
+  teacher dies their pupils grieve (-4), and the next elder takes the school on.
+- Town panel row "School"; inspector row "School" (days, and whose school).
+- Seed 21 to day 70: three schools, five teachers in turn, 42 taught, about 11 school days each. A/B at day 50
+  over 32 seeds: alive 217.5 vs 208.4 (no harm).
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day

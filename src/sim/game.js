@@ -28,6 +28,7 @@ import { woolDaily } from './wool.js';
 import { tourneyDaily } from './tourney.js';
 import { updateEclipse, inEclipse } from './eclipse.js';
 import { updateLocusts } from './locust.js';
+import { schoolDaily } from './school.js';
 import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
@@ -537,6 +538,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
     if (this.tick % DAY_TICKS === 44) hermitsDaily(this);
     if (this.tick % DAY_TICKS === 72) woolDaily(this);
+    if (this.tick % DAY_TICKS === 76) schoolDaily(this);
     if (this.tick % DAY_TICKS === 600) tourneyDaily(this); // mid-morning
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
