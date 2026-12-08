@@ -1,0 +1,14 @@
+// What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
+// changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
+export const PHASE = 103;
+export const NEW = [
+  'Town companies: raised from a town\'s own people, they march out to clear lairs and come home',
+  'War hosts muster from the town\'s soldiers outside the walls before they march',
+  'A host that overwhelms a town throws down its hall and gives no terms',
+  'Paved roads break up where nobody walks',
+  'Grown towns grow by births; migrants dwindle and stop for a dying town',
+  'Sieges to the death: hosts storm sooner and torch roofs inside the walls',
+  'Nine trades (bakehouse, granary, apothecary, bucket house, masons, sawyard, stoneyard, brewhouse, moot hall)',
+  'Long-unburied dead may rise as a Death Knight or a Lich; zombies catch and hold',
+  'Dead towns stay dead and are looted; townhouses in crowded towns; lairs redrawn',
+];
