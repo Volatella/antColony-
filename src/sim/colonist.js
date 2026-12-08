@@ -22,6 +22,7 @@ import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
 import { shepherdTask, flockById } from './flock.js';
 import { gardenMood } from './garden.js';
 import { eveningSpot, underTree, spared } from './tree.js';
+import { tally, heirMul } from './byname.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -42,6 +43,7 @@ export function workSpeed(c) {
   f *= 0.7 + c.mood / 200;
   if (c.sick) f *= 0.6;
   if (isElder(c)) f *= 0.7;
+  f *= heirMul(c, 'tool');
   const p = c._g && c._g.colony.policy; if (p) f *= p.work;
   const u = c._g && c._g.colony.union; if (u && c._g.day < u.until) f *= 1.12; // two towns made one: many hands (settlements.js fuse)
   return f;
@@ -167,6 +169,7 @@ export function colonistDamage(c) {
   if (c.traits.includes('brave')) d *= 1.1;
   if (c.role === 'soldier' && c._g) d *= c._g.colony.policy.dmg;
   if (isChild(c)) d *= 0.4;
+  d *= heirMul(c, 'blade'); // an heirloom blade (byname.js)
   return d;
 }
 function attackRange(c) { return c.role === 'soldier' && c.weapon === 'bow' ? (c.traits.includes('sharpeye') ? 8.5 : 7.5) : 1.3; }
@@ -233,6 +236,8 @@ function updateNeeds(g, c) {
     if (g.colony.moodBuffUntil > g.tick) m += g.colony.moodBuff;
     m += g.colony.policy.mood + legacyMood(g, g.colony);
     if (c.partner) m += 4;
+    if (c.heirloom && c.heirloom.kind === 'keepsake') m += 4;
+    m += Math.min(4, g.colony.bynamed || 0); // pride in the town's named folk (byname.js)
     c.thoughts = c.thoughts.filter(t => t.until > g.tick);
     for (const t of c.thoughts) m += t.mood * Math.min(t.stack || 1, 3) * (t.stack > 1 ? 0.7 : 1);
     c.moodTarget = Math.max(0, Math.min(100, m));
@@ -850,7 +855,7 @@ function runTask(g, c) {
       if (g.tick % 25 === 0) g.addFx('chip', gx, gy, 10);
       if (t.work >= 60) {
         if (!g.world.buildable(gx, gy)) { t.spot = graveSpot(g, col); t.work = 0; if (t.spot < 0) { b.carried = 0; return endTask(g, c); } t.stage = 'carry'; return; }
-        bury(g, col, b, t.spot);
+        bury(g, col, b, t.spot); tally(c, 'bury');
         for (const k of g.colonists) if (!k.dead && k.col === col.id && Math.hypot(k.x - c.x, k.y - c.y) < 10) g.addThought(k, 'Laid one of our own to rest', 2, DAY_TICKS);
         endTask(g, c);
       }

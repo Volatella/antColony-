@@ -1711,6 +1711,38 @@ of its peak)); before, a husk of 5 drew a wanderer a day and never fell.
     the evening warmth (seeds 31–36, 22 days): main 361, branch 363; one branch seed collapsed (plague, drought,
     refused tribute, then a siege killing 9 of 22 and desertions) with no tree lost, so read as divergence.
   - Ideas: elections held under it; a hanging tree in a hard town; a grove of cuttings around a very old tree.
+- [x] **By-names** (user: "work that is not in the plan"). `src/sim/byname.js` (imports defs); daily at tick 540.
+  - **Tallies**: `c.done` is a lifetime count per deed, kept beside the decaying `c.trade` by `plied()` in growth.js
+    (build, wood, mine, farm, fish, hunt, craft), plus `bury` (colonist.js) and `scars` (game.js `damageUnit` →
+    `wounded`: brought under 20% hp and lived, at most one per half day). Kills, quests, children who lived past 14
+    and age are read as they are.
+  - **Earning**: each day a town gives at most one new by-name, to the grown-up (16+) whose deed is furthest past its
+    mark (kills 12, quests 3, scars 3, build 50 (25 buildings), wood 100, mine 90, farm 120, fish 60, hunt 45, craft
+    100, burials 8, children 5, age 72), and only while it has fewer named folk than max(2, adults / 10). Names
+    depend on the deed (archers "Farshot", fighters "the Red"/"Ironhand", "Stonebreaker", "Greenhand", "the
+    Fruitful", "Gravedigger", "the Unbroken", …); no two living folk in a town share one. `c.byname = { name, why,
+    day, k }`, for life. +6 mood for 4 days to the named one; the chronicle says so ("… has come to be called Kaia
+    Farshot, for 17 foes slain").
+  - **Effects**: every member of a town gets +1 mood per named neighbour (cap 4, `col.bynamed`). A named one's death
+    gives the whole town −3 for 2 days; death notices and the memorial read "Name, called X"; `remember()` keeps
+    them for a street (why 'named'; "Ironhand's Way", or the first name for "the …" by-names) and `famousDeath()`
+    raises a cairn for them when they fall in the open ("Greta Cleverhands' Stone"). `poss()` handles s-endings.
+  - UI: inspector line under the name; colony panel row "Named folk"; a gold pip on named folk when zoomed in.
+  - Tests: first cut named ~10% of people (22 a run, mostly woodcutters and crafters); now 6–7 per 45-day run on
+    seeds 1–3, spread over kills, children, fishing, felling, crafting. Smoke (default, POWERS=1, realm) pass; saves
+    round-trip; browser loads with no console errors.
+  - **Heirlooms** (`passHeirloom`, from `killUnit`): a named one's blade/bow (kills, scars, quests), tool (Axe, Pick,
+    Trowel, Net, … by trade) or keepsake (Cradle, Staff, Lantern, Ring) passes on death to their eldest grown child in
+    the town, else their partner, else the friend with the best opinion of them (≥ 30); with no heir it is lost.
+    Carriers pass it on in turn (`c.heirloom = { name, kind, from, gen }`; "the third to carry it since Isak the
+    Axe"). Blade ×1.15 damage (`colonistDamage`), tool ×1.1 work (`workSpeed`), keepsake +4 mood. Inspector line.
+    1–7 hand-downs per 60-day run on seeds 1–5.
+  - **Namesakes** (`noteLoss` from `killUnit` keeps `col.mourned`, the town's last 8 dead aged 3+, for 8 days;
+    `namesake` from the births in social.js): a baby of the same sex as a recent dead grandparent, aunt/uncle or
+    elder sibling takes their first name (60%), or a named townsperson's (35%). `baby.namesake`; the birth notice
+    says "named for Eir Keen-eye, their grandparent"; parents +4. About one per 60-day run.
+  - Housekeeping: the Phase 2 note "storehouses lose some stock when burned down" is already done (removeBuilding);
+    burning-unit panic is still open.
 
 ## Known gaps / ideas backlog
 
