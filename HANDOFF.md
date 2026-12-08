@@ -1453,6 +1453,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   +4 regard from everyone, or loses 6 (which counts at the next election), and a failed course gives "The moot
   chose badly" (-2).
 - Chronicle: a new course always; a course held, now and then. Town panel row "Course".
+- A/B at day 50 over 32 seeds (with Phase 68): alive 192.6 vs 198.6 (noise).
 
 ## Phase 68: homes of many kinds
 
