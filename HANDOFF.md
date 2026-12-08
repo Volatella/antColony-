@@ -1850,6 +1850,19 @@ The long runs grew realms of 1000-1500 souls with nothing that thins a great rea
 - New colonist field: pestDay (appended to COLONIST_KEYS). State: g.mortality, g.lastMortality, col.mortal,
   col.mortalDone, col.mortalSeed.
 
+## Phase 76: plague pits
+
+In the Great Mortality the dead came faster than the gravediggers. Now a stricken town digs a pit (mortality.js pit()).
+- Daily, while the Mortality is in a town: if 5+ of its own dead lie unburied within ringR+20, it opens a pit 9-15
+  tiles beyond the walls on buildable ground (a named place, kind 'pit', "the Plague Pit of X"; P.dead counts who
+  went in) and carts up to 12 bodies a day into it (removeBody; dread -0.5 each). Once a pit is open it takes any
+  of the town's lying dead until the Mortality leaves; the next Mortality digs a new one.
+- When the Mortality leaves, a pit that took 25+ is haunted half the time (haunt.js, power 20): lights at night.
+- Drawn as a long scar of dark earth with pale lime (renderer drawPlace); the place label and story show the count.
+- Measured on the day-101 late save (forced on): 6 towns opened pits (Hearthmoor's took 50, Haywick's 28, Cowden's
+  21). Inns tell of them (places.js), two were haunted, and a priest from Oatbridge laid Hearthmoor's to rest.
+- Before day 60 nothing runs, so the day-50 A/B is again identical to main (8 seeds, byte-identical).
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
