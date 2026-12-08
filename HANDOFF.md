@@ -1372,6 +1372,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   and half that to build, once (`c.schoolDone`); a pupil of 12+ days is sometimes named in the chronicle. When the
   teacher dies their pupils grieve (-4), and the next elder takes the school on.
 - Town panel row "School"; inspector row "School" (days, and whose school).
+- Seed 21 to day 70: three schools, five teachers in turn, 42 taught, about 11 school days each. A/B at day 50
+  over 32 seeds: alive 217.5 vs 208.4 (no harm).
 
 ## Known gaps / ideas backlog
 
