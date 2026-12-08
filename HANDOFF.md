@@ -1393,6 +1393,23 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   runs are heavy-tailed enough that the divergence alone shifted the mean. For flavour that should not change the
   game, roll from a hash of an id instead of `g.rng`.
 
+## Phase 65: the wandering minstrel
+
+- `minstrel.js` `minstrelTick` (every tick, game.js after the locusts): from day 8, once there are two towns, a
+  minstrel (`g.minstrel` { name, x, y, to, at, until, s, songs, since, fav, last, heard }) walks in from a map edge
+  and goes from town to town at 0.1 tiles a tick, staying a day and a half in each and going on to the nearest town
+  at peace they have not just sung in. A town under attack is passed by; with nowhere safe to go they stay on.
+- In each town one song: one of the town's own deeds (+5 "The minstrel sang of our town"), a deed of a town not at
+  war with it (+3, and the two towns' regard +2), the lay of a cairn or of a beast's bones (`g.places`), or an old
+  tune. They prefer songs that town has not heard from them (`heard`, the last six). The town feeds them 2 food if
+  it has 30.
+- After 60 days on the road they settle in the town they sang in most (`g.realm.minstrels`), and another comes ten
+  days later.
+- Their dice are their own (mulberry32 on `M.s`), not `g.rng`; the thoughts, food and regard do change the game.
+- Drawn in red and green motley with a lute, notes rising while they sing (renderer `drawMinstrel`), a red dot
+  on the minimap; town panel row "Minstrel".
+- Seed 21 to day 70: 27 songs from one minstrel. A/B at day 50 over 32 seeds: alive 201.8 vs 213.8 (noise).
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
