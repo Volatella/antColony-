@@ -13,6 +13,8 @@ import { fortDaily, fortWatch } from './fort.js';
 import { declineDaily } from './decline.js';
 import { migrantMul } from './repute.js';
 import { spared } from './tree.js';
+import { extraWells, wellWant, maybeSlate } from './firelore.js';
+import { farmMul, extraStores } from './lean.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -305,7 +307,7 @@ export class Planner {
     const nr = this.noRoom || (this.noRoom = {}), nk = type + (outer ? '+' : '');
     if (nr[nk] && nr[nk].r === col.ringR && g.tick - nr[nk].t < DAY_TICKS / 3) return null;
     const homely = type === 'house' || type === 'hovel' || type === 'rowhouse';
-    const want = homely ? homeWant(g, col) : null; // cottages lean towards where the ill-housed work
+    const want = homely ? homeWant(g, col) : type === 'well' ? wellWant(col) : null; // cottages lean towards where the ill-housed work
     const stores = type === 'storehouse' ? g.ownedBy(col.id).filter(b => b.def.storage) : null;
     let best = null, bs = 1e9;
     for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
@@ -323,6 +325,7 @@ export class Planner {
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'keep' || type === 'longhall') sc += rel * 6;
       else if (type === 'barracks') sc += gateD(mx, my) * 0.35;
       else if (type === 'smithy') sc += gateD(mx, my) * 0.2 + rel * 0.5;
+      else if (type === 'well' && want) sc += rel * 0.5 + Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.12; // dug where the houses burned
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
       else sc += rel * 1.5;
       sc += (((x * 73856093) ^ (y * 19349663) ^ (g.tick * 83492791)) >>> 0) % 1000 / 700; // a little disorder
@@ -337,6 +340,7 @@ export class Planner {
     for (let yy = y; yy < y + def.h; yy++) for (let xx = x; xx < x + def.w; xx++) { const b = g.buildingAt(xx, yy); if (b && b.crop && b.col === col.id) g.removeBuilding(b); }
     const b = g.addBuilding(type, x, y, false);
     if (outer) b.suburb = true;
+    maybeSlate(g, col, b);
     return b;
   }
   fits(type, x, y, R, minR = 0) {
@@ -416,10 +420,10 @@ export class Planner {
     const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : 'house';
     if (beds < pop + (K === 'grow' ? 7 : 3) && !pending('house')) wants.push([homeKind(), 1.6]);
     if (pop >= 60 && col.house && count('manor') < 1 && !pending('manor') && col.res.stone >= 200 && col.alert === 0) wants.push(['manor', 0.7]);
-    if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) + ((col.spoiled || 0) > 6 ? Math.min(3, 1 + Math.floor(col.res.food / 800)) : 0) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
+    if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) + ((col.spoiled || 0) > 6 ? Math.min(3, 1 + Math.floor(col.res.food / 800)) : 0) + extraStores(col) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
     if (pop >= 20 && count('barracks') < 1 + Math.floor(pop / 70) && !pending('barracks')) wants.push(['barracks', 1.1]);
     if (pop >= 18 && count('infirmary') < 1 + Math.floor(pop / 80) && !pending('infirmary')) wants.push(['infirmary', 1]);
-    if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) && !pending('well')) wants.push(['well', 1.1]);
+    if (pop >= 12 && count('well') < 1 + Math.floor(pop / 35) + extraWells(col) && !pending('well')) wants.push(['well', 1.1]);
     if (pop >= 26 && count('smithy') < 1 + Math.floor(pop / 90) && !pending('smithy')) wants.push(['smithy', 1]);
     if (pop >= 20 && count('library') < 1 + Math.floor(pop / 60) && !pending('library')) wants.push(['library', 0.9]);
     if (pop >= 28 && count('market') < 1 && !pending('market')) wants.push(['market', 0.8]);
@@ -478,7 +482,7 @@ export class Planner {
     const g = this.g, w = g.world, col = g.colony;
     const pop = this.pop;
     let farms = 0; for (const b of g.owned()) if (b.crop) farms++;
-    const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25) * (courseOf(col) === 'granary' ? 1.15 : 1)) + 10);
+    const want = Math.min(320, Math.ceil(pop * (g.seasonIdx >= 1 ? 1.5 : 1.25) * (courseOf(col) === 'granary' ? 1.15 : 1) * farmMul(col)) + 10);
     if (farms >= want) return;
     const R = col.ringR;
     let best = null, bs = 0;

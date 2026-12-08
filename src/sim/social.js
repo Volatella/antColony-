@@ -35,6 +35,17 @@ function compat(a, b) {
   return k;
 }
 
+// the well is where news is swapped: talk there runs a little warmer (wells dug after a fire become meeting places)
+function atWell(g, c) {
+  const w = g.world, x = Math.round(c.x), y = Math.round(c.y);
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    if (!w.inb(x + dx, y + dy)) continue;
+    const id = w.bgrid[w.idx(x + dx, y + dy)];
+    if (id) { const b = g.buildings.get(id); if (b && b.type === 'well' && b.built) return true; }
+  }
+  return false;
+}
+
 // Called every few ticks per colonist: chat with someone nearby.
 export function socialTick(g, c) {
   if (c.inside || (g.tick + c.id) % 30) return;
@@ -46,7 +57,7 @@ export function socialTick(g, c) {
   const o = other;
   const fd = feudBetween(g, c, o);
   const clash = (fd ? -4 : 0) + (Math.abs((c.temper || 0) - (o.temper || 0)) > 1.6 ? -2.2 : 0);
-  const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0);
+  const d = g.rng.range(-2.5, 3.5) + compat(c, o) + clash + ((c.temper || 0) + (o.temper || 0)) * 0.6 + (c.mood - 50) / 40 + (g.colony.festivalUntil > g.tick ? 2 : 0) + (atWell(g, c) ? 1.2 : 0);
   addOpinion(c, o, d); addOpinion(o, c, d * 0.8);
   if (g.rng.chance(0.25)) g.addFx('chat', c.x, c.y, 30, { bad: d < 0 });
   const oc = opinion(c, o), oo = opinion(o, c);

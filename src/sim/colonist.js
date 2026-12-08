@@ -248,6 +248,14 @@ function updateNeeds(g, c) {
 // ---- decision making ----
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
+  // caught in the flames: whatever they were doing (even a breakdown), they run for the nearest cool ground
+  if (c.scorched && g.tick - c.scorched < 8 && tt !== 'outfire') {
+    const s = coolGround(g, c);
+    if (s) {
+      if (!c.burnedOnce || g.tick - c.burnedOnce > DAY_TICKS) { c.burnedOnce = g.tick; g.addThought(c, 'Caught in the flames', -5, DAY_TICKS); }
+      return setTask(g, c, { type: 'outfire', tx: s.x, ty: s.y });
+    }
+  }
   if (c.breakUntil > g.tick) return;
   if (c.moveTo != null && tt !== 'move' && tt !== 'fight' && tt !== 'flee' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'move', to: c.moveTo }); }
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
@@ -278,6 +286,29 @@ function interrupt(g, c) {
   if (c.task && c.task.t > 3200 && tt !== 'shelter' && tt !== 'garrison' && tt !== 'desert' && tt !== 'escape' && tt !== 'lost') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return; }
   if (col.alert === 2 && c.role !== 'soldier' && !c.militia && c.task && c.task.tx !== undefined && !insideRing(g, c.task.tx, c.task.ty, 0)) endTask(g, c);
   if (tt === 'shelter' && col.alert < 2) { leaveBuilding(g, c); endTask(g, c); }
+}
+
+// the nearest walkable tile out of the fire, a step beyond its edge, preferring upwind (the flames run downwind)
+function coolGround(g, c) {
+  const w = g.world, heat = g.fire.heat, wind = g.weather.wind || { x: 0, y: 0 };
+  const cx = Math.round(c.x), cy = Math.round(c.y);
+  let best = null, bs = Infinity;
+  for (let r = 1; r <= 7; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (!w.inb(x, y)) continue;
+      const i = w.idx(x, y);
+      if (w.cblock[i] || heat[i]) continue;
+      let hot = 0;
+      for (let ey = -1; ey <= 1; ey++) for (let ex = -1; ex <= 1; ex++) { const xx = x + ex, yy = y + ey; if (w.inb(xx, yy) && heat[w.idx(xx, yy)]) hot++; }
+      const d = Math.hypot(dx, dy);
+      const s = d + hot * 1.5 + 1.2 * (dx * wind.x + dy * wind.y) / d;
+      if (s < bs) { bs = s; best = { x, y }; }
+    }
+    if (best && bs < r + 1) break;
+  }
+  return best;
 }
 
 function setTask(g, c, task) {
@@ -531,7 +562,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -686,6 +717,11 @@ function runTask(g, c) {
           t.stage = 'carry'; releaseClaims(g, c);
         } else if (c.carry.n >= 15) { t.stage = 'carry'; releaseClaims(g, c); }
       }
+      return;
+    }
+    case 'outfire': {
+      const r = goTo(g, c, rectAt(t.tx, t.ty, 0), 'of' + t.tx + ',' + t.ty);
+      if (r === 'arrived' || r === 'fail' || t.t > 240) { if (r === 'arrived' && g.fire.heat[w.idx(t.tx, t.ty)]) { c.scorched = g.tick; } endTask(g, c); }
       return;
     }
     case 'extinguish': {

@@ -36,6 +36,8 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   plague.js                  sickness between towns: rot and crowding, pestilence, sick caravans, closed gates
   places.js                  named places (battlefields, cairns, wyrm bones), pilgrimages, tales at the inns
   repute.js                  what travellers say of each town: haven, might, ill name; bynames
+  firelore.js                towns that burned remember: wells dug on the scars, slate roofs
+  lean.js                    towns that went hungry remember: more fields, an extra storehouse
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   omens.js                   signs and misfortunes; old sayings that grow from coincidence and colour the day
   tree.js                    the meeting tree: adopted beyond the walls, evening strolls, lost to fire or the walls
@@ -86,7 +88,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   buildings. Powers: Wildfire, Rainstorm, Drought, Blizzard; lightning and meteors ignite. Storyteller can start
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
-  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet.
+  Left over: (done later: storehouse stock loss; colonists flee the flames.)
 - [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
   partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
   family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
@@ -1743,6 +1745,25 @@ of its peak)); before, a husk of 5 drew a wanderer a day and never fell.
     says "named for Eir Keen-eye, their grandparent"; parents +4. About one per 60-day run.
   - Housekeeping: the Phase 2 note "storehouses lose some stock when burned down" is already done (removeBuilding);
     burning-unit panic is still open.
+- [x] **Fire lore and fleeing the flames** (not a numbered phase)
+  - **Fleeing the flames**: a colonist scorched by fire (`c.scorched`, set in fire.js) drops whatever they were
+    doing, even a breakdown, and runs (task `outfire`, "Escaping the flames!") to the nearest walkable tile with no
+    heat, preferring tiles with few burning neighbours and upwind (`coolGround` in colonist.js); −5 "Caught in the
+    flames" at most once a day. Closes the Phase 2 left-over "no burning-unit panic".
+  - **Fire lore** (`src/sim/firelore.js`): every non-wall building that burns down leaves a scar (`col.burns`, last
+    10, forgotten after 40 days) and +1 `col.fireLore` (cap 8, −0.1 a day). From lore 2: the town says so in the
+    chronicle, wants up to 2 extra wells (`extraWells`, lore/2) and places them near the newest scar (`wellWant` in
+    `placeInner`), and new cottages get slate roofs (`b.slate`, −6 stone, needs 30) which take 0.35× fuel; once a
+    town has raised one (`col.slateHabit`) it keeps doing so. Renderer: slate houses use the hall's grey roof
+    (`bodyVariant` 's').
+  - A/B 8 seeds × 30 days vs main: 909 vs 752 alive, 23 vs 20 towns, burn deaths 4 vs 10 (most of the pop gap is
+    chaotic divergence; no regression). Saves round-trip; browser loads with no errors.
+  - **Lean years** (`src/sim/lean.js`): each dawn with empty stores (+0.7) and each starvation death (+1) raise
+    `col.hungerLore` (cap 6, −0.05 a day while fed). From 2 the chronicle says the town will remember; farms wanted
+    × (1 + 0.06 lore) (`farmMul` in `planFarms`), and from 3 one extra storehouse (`extraStores`). With both
+    features: 867 vs 752 alive over the same 8 seeds × 30 days.
+  - **Gossip at the well** (social.js `atWell`): a chat within 3 tiles of a built well gets +1.2 opinion, so
+    wells (including those dug on fire scars) become places where friendships start.
 
 ## Known gaps / ideas backlog
 
