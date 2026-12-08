@@ -27,7 +27,7 @@ export function leaveBody(g, col, u, how) {
   const violent = !/old age|starv|illness|plague|sick|fever/.test(how || '');
   const bitten = /risen dead|the thing that was/.test(how || '');
   bodies.push({ id: g.nextId++, x: Math.round(u.x), y: Math.round(u.y), name: u.name, col: col.id, tick: bitten ? g.tick - Math.round(DAY_TICKS * 0.3) : g.tick, violent, carried: 0, bitten });
-  if (bodies.length > 160) bodies.shift();
+  if (bodies.length > 260) bodies.shift();
   addDread(col, violent ? 4 : 1.5);
 }
 // Phase 88: the risen are not ended by a blade or the dawn. Cut down, or fallen at sunrise, the thing lies down again as
@@ -37,7 +37,18 @@ export function reBody(g, e) {
   const bodies = g.bodies || (g.bodies = []);
   const name = (e.name || 'a stranger').replace(/^the thing that was /, '');
   bodies.push({ id: g.nextId++, x: Math.round(e.x), y: Math.round(e.y), name, col: col.id, tick: g.tick - Math.round(DAY_TICKS * 0.3), violent: true, carried: 0, risen: (e.risen || 0) + 1 });
-  if (bodies.length > 160) bodies.shift();
+  if (bodies.length > 260) bodies.shift();
+}
+// Phase 92: the enemy dead. Fighters cut down (levies always, raiders more often than not) are left where they fell, so
+// a battlefield is strewn with them. The town whose ground it is burns them where they lie (colonist.js bury), and
+// until it does they draw crows and carrion beasts and may rise like any other unburied dead (a little less readily).
+const FOE = new Set(['raider', 'archer', 'brute', 'firearcher', 'sapper', 'levy', 'levybow', 'chieftain', 'warlord']);
+export function foeBody(g, e) {
+  if (!FOE.has(e.type) || !(e.fromCol !== undefined || g.rng.chance(0.6))) return;
+  const col = g.colonies[e.goal] || g.colony; if (!col) return;
+  const bodies = g.bodies || (g.bodies = []);
+  bodies.push({ id: g.nextId++, x: Math.round(e.x), y: Math.round(e.y), name: e.name || `a ${e.def.name.toLowerCase()}`, col: col.id, tick: g.tick, violent: true, carried: 0, foe: true });
+  if (bodies.length > 260) bodies.shift();
 }
 export function bodyById(g, id) { return (g.bodies || []).find(b => b.id === id) || null; }
 export function removeBody(g, b) { const k = g.bodies.indexOf(b); if (k >= 0) g.bodies.splice(k, 1); }
@@ -160,7 +171,7 @@ export function updateDread(g) {
       const home0 = col.alive ? col : null;
       if (home0 && (home0.risenNight || 0) >= risenCap(g, home0) && home0.risenOn === g.day) continue; // the dead rise a few at a time (more where many lie unburied)
       let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
-      let p = 0.0012 * (b.bitten ? 4 : 1) * (b.risen ? 3 : 1) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      let p = 0.0012 * (b.foe ? 0.6 : 1) * (b.bitten ? 4 : 1) * (b.risen ? 3 : 1) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120);
       if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0)) {

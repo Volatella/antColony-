@@ -10,7 +10,7 @@ import { leisureSpot, atLeisure, ROOKERY_THOUGHT } from './districts.js';
 import { doomed, mortalDeath } from './mortality.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
-import { bodyById, graveSpot, bury } from './dread.js';
+import { bodyById, graveSpot, bury, removeBody } from './dread.js';
 import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
@@ -494,7 +494,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider(1.1 * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 0.7 : 1.1) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -891,7 +891,14 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r === 'arrived' && b.foe) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
+        return;
+      }
+      if (t.stage === 'pyre') {
+        t.work = (t.work || 0) + workSpeed(c);
+        if (g.tick % 30 === 0) g.addFx('burn', b.x, b.y, 20);
+        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); endTask(g, c); }
         return;
       }
       const W = g.world.W, gx = t.spot % W, gy = (t.spot / W) | 0;

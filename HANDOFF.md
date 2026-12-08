@@ -2164,6 +2164,20 @@ while the old walls go on rotting.
 - Scenario (rs91b.mjs: settlers from Haywick to the Cowden ruin, R23 and 197 buildings, on the day-151 save): the new
   ring (R11) stood two days after arrival; 182 old pieces forsaken, about 5 a day falling in.
 
+## Phase 92: battlefields strewn with the dead
+
+User ask (item 12): battlefields should leave more corpses. Only colonists left bodies before.
+
+- dread.js foeBody, called by killUnit for enemies: a fighter cut down (raider, archer, brute, fire archer, sapper,
+  chieftain, warlord, always a levy) leaves a body (b.foe; raiders 60% of the time) belonging to the town whose ground
+  it was.
+- The cap on bodies lying anywhere is 160 -> 260.
+- colonist.js: the town burns the enemy dead where they lie (bury task, 'pyre' stage, 45 work, no grave), at lower
+  priority than its own dead (0.7 vs 1.1).
+- Until then they draw crows and carrion beasts like any body, and may rise (at 0.6x the chance).
+- Scenario (foe92.mjs, the Nether Farm / Gold End war on the day-101 save, five days): 54 enemy bodies left;
+  most burnt within a day; 35 lying after the battle on day 106.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2204,7 +2218,7 @@ while the old walls go on rotting.
     10. (DONE, Phase 90) Monsters can sometimes roam outside town walls, killing travellers.
     11. (DONE, Phase 91) A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
-    12. Battlefields should leave more corpses.
+    12. (DONE, Phase 92) Battlefields should leave more corpses.
     13. (DONE, Phase 86) Be more visual in showing where wars and battles are happening.
     14. (DONE, Phase 86) Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
     15. Everything should decay unless maintained, but maintenance by civilians is quick.

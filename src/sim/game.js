@@ -38,7 +38,7 @@ import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
 import { noteLost } from './namesake.js';
 import { updateFlocks, pupFound } from './flock.js';
-import { updateDread, leaveBody, clearGraves, reBody } from './dread.js';
+import { updateDread, leaveBody, clearGraves, reBody, foeBody } from './dread.js';
 import { roamDaily, roamSlain } from './roam.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
@@ -532,6 +532,7 @@ export class Game {
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
       if (u.type === 'risen' && !/burn/.test(cause || '')) reBody(this, u); // Phase 88: it lies down again, and may rise again
       if (u.roam) roamSlain(this, u, src);
+      foeBody(this, u); // Phase 92: the enemy dead are left on the field
       if (u.type === 'wolf') pupFound(this, u, src);
       if (u.mounted || u.stolen) riderFell(this, u, src); // Phase 59
       if (u.wyrm) wyrmKilled(this, u, src);
