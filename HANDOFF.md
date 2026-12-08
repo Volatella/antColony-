@@ -2036,6 +2036,72 @@ and a fix found while answering "how are formations".
 - A/B at day 50 over 64 seeds, all of the above against main: alive 195.9 vs 186.7 (paired diff +9.2, SE 12.4).
 - Note: idRoll (namesake.js) returns a fraction in [0, 1), not an integer.
 
+## Phase 86: kingdoms make war in earnest
+
+User asks (items 13, 14, 16, 17, 18): wars shown plainly on the map; kingdom wars deadlier than raids; touching towns
+merge or one destroys the other; war on sight; armies that lay sieges, dig trenches, starve a town out, stay the
+course and are ruthless.
+
+- siege.js (new). A levy host that draws up within ringR+22 of a walled town (ringComplete > 0.5) begins a siege
+  (formation 'siege' state) instead of charging.
+  - beginSiege: a Siege Camp (defs 'siegecamp', 3x2, tents and banner) about 7 tiles behind the line; breakAt 0.33,
+    +5 days on maxDuration; goal.besieged = {by, raid, since, x, y}; a Besieged thought.
+  - siegeLead: the host closes to ringR+9 (rIn is warped, so it measures in ring terms); digs a trench (T.DITCH along
+    ringPoint at ringR+6, a gap every 4th tile); builds engines (a ram, then trebuchets) that wait in camp; foragers
+    trample crops and burn buildings outside the walls.
+  - Assault once the siege is 0.75 day old with engines (or 2 days without) and the town is weak (food < pop*1.5, or
+    fewer guards than besiegers), or after 1.5 days anyway, or always by 3.5 days. Assault: charge, breakAt 0.1.
+  - warTick (every 30 ticks): lifts a siege when its host is gone (camp removed); war on sight: people of two towns
+    at war who meet outside their own walls fight (soldiers 7 + combat*0.6). The first kill is told as "First blood".
+- formation.js: F.wait/lagOk so a host can't stall forever on lag; stepRoad aimed half a tile off (fixed); a host
+  stuck at a cliff sidesteps; levy march timeout 3 days, levy maxDuration 4 days, win() +3 days.
+- settlements.js: a besieged town sends no hosts or caravans; no war exhaustion in a total war; a new host is raised
+  while the first sits in its siege. Unfriendly towns whose walls touch either agree to fuse (relation >= 15, 25% a
+  day) or go to total war "for the ground where their walls meet". conquer() now sacks the town: 22% (total war) or
+  10% of civilians put to the sword in a bitter war, up to 4 prisoners taken home, homes burnt; in a total war over
+  touching walls the loser becomes a quarter of the winner.
+- renderer.js: dashed red lines between warring towns with a crossed-swords badge; a pulsing red ring and
+  "BESIEGED by X" round a besieged town; a ring and swords at a field battle; the same on the minimap.
+- Scenario (day-101 save, war declared by hand): siege begun, foragers, trebuchet and ram, the assault after a day,
+  the siege lifted. Not yet seen in a scenario: a sack, prisoners, a total war, first blood.
+
+## Phase 87: a pass through the powers
+
+User ask (item 6): make the powers in the Influence panel more interesting and useful. The powers had not kept up
+with the realm: gifts were sized for a hamlet, and none of them touched the newer systems (revolts, sieges, the
+restless dead, war hosts).
+
+- Scaled gifts: Supply Caravan gives x(1 + pop/80), up to x4; Migrants brings 3-6 plus one per 40 souls (up to +10).
+- Stoke a Border War: the stronger town now raises its host at once (raiseLevy) instead of waiting for the muster.
+- New powers (all aimed at a point):
+  - Stir the Commons (Mischief, 30, key !): the poorest 40% of the town's commons rise (revolt.js rise(g, col, true):
+    no grievance, wait or roll; people indoors come out).
+  - March to War (Realm, 28, key #): the town raises its host against its current enemy, or declares war on its
+    nearest neighbour that is not its lord or vassal. Near enough, the host lays siege (Phase 86).
+  - Lift the Siege (Grace, 24, key &): the host besieging the town nearest the touch breaks for home.
+  - Raise the Dead (Wrath, 26, key *): up to 12 unburied bodies within 22 tiles rise and walk on the nearest town
+    (dread.js raiseDead).
+- Keys: m, p, - and = were already taken by the UI (cinematic camera, plan overlay, speed).
+- Scenario on the day-101 save (pow87.mjs): every power fired; March to War led to a siege; Lift the Siege broke it
+  within 20 ticks; two forced risings both overthrew their rulers (at night the guards are slow to the keep).
+
+## Phase 87b: shrunken towns draw in their walls
+
+User ask (item 7): towns give up land they can no longer hold and condense, especially after losing much of their
+population.
+
+- planner.js condense (daily, after declineDaily): a town whose pop has stayed under (R-6)^2 * 0.3 * 0.55 for 4 days
+  (never below a ring of 11, and not mid-expansion) waits for a quiet day (alert < 2, not besieged or routed, ring
+  90%+ built), then draws in to a ring 6 smaller.
+  - The new wall is planned round only what stands inside it (ringSkip); homes left outside become a suburb.
+  - Every old ring piece is forsaken: b.forsaken, b.derelict, b.ring = -1. It is not mended, upgraded, counted by
+    computeRing's need or by fort.js noteBreach, and it crumbles 6.5% a day (decline.js) until it is removed.
+  - Hysteresis: the town would have to grow back past (R-6)^2 * 0.3 to expand again.
+- Scenario (late_d151 save, Hearthmoor cut to 34 people, cond87.mjs): it drew in on day 160 (R23 to R17, 192 old
+  pieces forsaken) and had the new ring standing in two days.
+- A/B, Phases 81-86 against main (ab80p), 32 seeds at day 50: alive 196.5 vs 195.9, paired diff -3.6 (SE 17.1).
+  Neutral.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2055,20 +2121,38 @@ and a fix found while answering "how are formations".
   - DONE (with Phase 80): a town only merges with another when their walls start to touch.
   - DONE (with Phase 80): stop the pop-ups (off by default; ⚙ "Pop-ups" brings them back).
   - DONE (with Phase 80): guards and soldiers slightly stronger outside towers.
+  - DONE (Phase 81, on branch): different kinds of structures and defences; inns between cities; cottages away from
+    cities; small rural farming hamlets; free-standing watchtowers that raise the alarm (countryside.js).
+  - DONE (Phase 82, on branch): kingdoms wall off nearby chokepoints when it helps their defence (chokes.js).
+  - BATCH MODE (user's request): implement the TODO items one after another on the branch, smoke + scenario each,
+    then one bulk 32-seed A/B and one merged PR for the lot.
+  - DONE (Phase 83, on branch): extremely rich towns build a castle with its own curtain wall, towers and gate
+    (castle.js).
+  - DONE (Phase 84, on branch): peasants sometimes rise against their rulers (revolt.js).
+  - PARTLY DONE (Phase 85, on branch): houses fill a town from its heart outward, crowd its busiest streets and
+    gather in rows (planner.js footAt/rowMates). Still to do: towns look sparse because a town of 140 has ~18 homes;
+    density (more, smaller dwellings; yards and gardens behind street-front rows) is the next step.
+  - DONE (Phase 86, on branch): the war overhaul, items 13, 14, 16, 17, 18 below (siege.js and the rest).
   - TODO, in order:
-    1. Different kinds of structures and defences; inns between cities; cottages away from cities; small rural
-       farming hamlets outside cities; free-standing watchtowers that raise the alarm.
-    2. Kingdoms build walls at nearby chokepoints if it helps their defence.
-    3. Extremely rich towns build large structures such as a castle with its own walls and defences.
-    4. Peasants sometimes (not often) rebel.
-    5. A city's growth should look like the organic growth of a real medieval city.
-    6. A pass through the powers (the Influence panel) to make them more interesting and useful.
-    7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
-    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom.
-    9. Forest fires scar the land too much (screenshot: large dark ash patches across the map).
+    6. (DONE, Phase 87) A pass through the powers (the Influence panel) to make them more interesting and useful.
+    7. (DONE, Phase 87b) Towns give up land they can no longer hold and condense, especially after losing much of their population.
+    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
+       unburied corpses fall back into corpses when killed, so the threat has not gone.
+    9. Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
     10. Monsters can sometimes roam outside town walls, killing travellers.
     11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
+    12. Battlefields should leave more corpses.
+    13. (DONE, Phase 86) Be more visual in showing where wars and battles are happening.
+    14. (DONE, Phase 86) Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
+    15. Everything should decay unless maintained, but maintenance by civilians is quick.
+    16. (DONE, Phase 86) If two cities touch they should either decide to merge or one should destroy the other.
+    17. (DONE, Phase 86) Towns at war fight on sight: their people attack each other wherever they meet.
+    18. (DONE, Phase 86) Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a
+        town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
+        and visible.
+    19. When a colony gets big enough, its walls grow thicker and guards patrol along them.
+    20. A more consistent, interesting and unique stylised art style.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

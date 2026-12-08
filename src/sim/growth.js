@@ -1,6 +1,7 @@
 import { tally, poss } from './byname.js';
 import { T, DAY_TICKS } from './defs.js';
 import { rIn, line8 } from './shape.js';
+import { cottages } from './countryside.js';
 
 // Phase 13: the colony as organism. Nothing here is drawn up in advance; each rule reacts to what the colony is
 // already doing (mostly to its footfall, w.foot), the way an ant nest grows chambers where traffic gathers:
@@ -34,6 +35,7 @@ export function growDaily(g, planner) {
   if (col.alert > 0) return;
   nameStreet(g, col);
   farmsteads(g, planner, col);
+  cottages(g, planner, col, hamlet); // Phase 81: lone cottages far out (countryside.js)
   halls(g, col);
   hovels(g, col);
   bridges(g, col);

@@ -48,6 +48,9 @@ import { updatePlaces, noteKill, battleSite, famousDeath } from './places.js';
 import { updatePlague } from './plague.js';
 import { updateMortality } from './mortality.js';
 import { minsterTick, onMinsterBuilt, onMinsterLost } from './minster.js';
+import { onCastleBuilt, onCastleLost } from './castle.js';
+import { revoltTick } from './revolt.js';
+import { warTick } from './siege.js';
 import { districtsDaily } from './districts.js';
 import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 import { updateFeuds } from './feud.js';
@@ -82,7 +85,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay rebel quell').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -349,6 +352,7 @@ export class Game {
     }
     if (b.type === 'monument' && !initial) { onMonumentBuilt(this, b); b.raisedDay = this.day; }
     if (b.type === 'minster' && !initial) onMinsterBuilt(this, b);
+    if (b.type === 'castle' && !initial) onCastleBuilt(this, b);
     if (!initial && (b.type === 'barracks' || b.type === 'infirmary' || b.type === 'smithy' || b.type === 'storehouse'))
       this.say(`${b.name ? b.name[0].toUpperCase() + b.name.slice(1) : (/^[aeiou]/i.test(b.def.name) ? 'An ' : 'A ') + b.def.name.toLowerCase()} has been completed.`, 'build', { x: b.x, y: b.y });
   }
@@ -364,6 +368,7 @@ export class Game {
     this.buildings.delete(b.id); this._bcDirty = true;
     if (b.type === 'monument' && b.built && !b.worn) onMonumentLost(this, b);
     if (b.type === 'minster') onMinsterLost(this, b);
+    if (b.type === 'castle') onCastleLost(this, b);
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
       const i = w.idx(xx, yy); if (w.bgrid[i] === b.id) { w.bgrid[i] = 0; w.refreshTile(i); }
@@ -605,6 +610,8 @@ export class Game {
     updatePlague(this);
     updateMortality(this);
     minsterTick(this);
+    revoltTick(this);
+    warTick(this);
     districtsDaily(this);
     updateSkin(this);
     updateFeuds(this);

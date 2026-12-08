@@ -417,6 +417,7 @@ export class Renderer {
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawWar(ctx, z, ox, oy);
     this.drawLabels(ctx, z, ox, oy);
     const flash = g.fx.find(f => f.type === 'lightning' && f.life > f.max - 4);
     if (flash) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, cv.width, cv.height); }
@@ -457,6 +458,13 @@ export class Renderer {
         if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.range, 0, 7); ctx.stroke(); }
         break;
       }
+      case 'watchtower': { // the beacon: a red glow in its basket, a roaring fire with smoke when lit
+        const lit = b.litUntil > g.tick, fl = Math.sin(g.tick * 0.4 + b.id) * 0.05;
+        if (lit) { ctx.fillStyle = 'rgba(90,80,70,0.35)'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + 0.5 + Math.sin(g.tick * 0.05 + k) * 0.2, y - 0.3 - k * 0.45 - ((g.tick * 0.02) % 0.45), 0.22 + k * 0.08, 0, 7); ctx.fill(); }
+          ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.45, 0.24 + fl, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd860'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.45, 0.12 + fl, 0, 7); ctx.fill(); }
+        else { ctx.fillStyle = '#8a3a1a'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.08, 0, 7); ctx.fill(); }
+        break;
+      }
       case 'bawdy': { const on = g.isNight ? g.isNight() : false; ctx.fillStyle = on ? '#ff4040' : '#a02828'; ctx.beginPath(); ctx.arc(x + 1.0, y + 1.85, 0.16, 0, 7); ctx.fill(); break; } // the red lantern
       case 'tavern': { ctx.fillStyle = '#4a3420'; ctx.fillRect(x + 1.9, y + 0.9, 0.35, 0.06); ctx.fillStyle = '#d8a040'; ctx.fillRect(x + 2.05, y + 0.96, 0.22, 0.26); break; } // the hanging sign
       case 'monument': { // a plinth and an obelisk with a gilded cap
@@ -470,6 +478,18 @@ export class Renderer {
       case 'longhall': { // a little banner over the door
         ctx.strokeStyle = '#4a3420'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 2.6, y + 2.2); ctx.lineTo(x + 2.6, y + 0.9); ctx.stroke();
         ctx.fillStyle = '#b03a2e'; const wv = Math.sin(g.tick * 0.1) * 0.05; ctx.beginPath(); ctx.moveTo(x + 2.6, y + 0.9); ctx.lineTo(x + 3.15, y + 1.0 + wv); ctx.lineTo(x + 2.6, y + 1.15); ctx.fill();
+        break;
+      }
+      case 'siegecamp': { // the attacker's banner and a cook-fire
+        const wave = Math.sin(g.tick * 0.12) * 0.08;
+        ctx.strokeStyle = '#4a3420'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 1.6); ctx.lineTo(x + 1.5, y - 0.7); ctx.stroke();
+        ctx.fillStyle = b.banner || '#b03a2e'; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 0.7); ctx.lineTo(x + 2.4, y - 0.5 + wave); ctx.lineTo(x + 1.5, y - 0.25); ctx.fill();
+        const fl = Math.sin(g.tick * 0.5 + b.id) * 0.04; ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.75, 0.16 + fl, 0, 7); ctx.fill();
+        break;
+      }
+      case 'castle': {
+        const wave = Math.sin(g.tick * 0.1) * 0.08; ctx.fillStyle = '#b03a2e'; ctx.beginPath(); ctx.moveTo(x + 2, y + 0.2); ctx.lineTo(x + 3.0, y + 0.38 + wave); ctx.lineTo(x + 2, y + 0.6); ctx.fill();
+        for (const [px, py] of [[0.45, 0.45], [3.55, 0.45]]) { ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + px, y + py); ctx.lineTo(x + px, y + py - 0.7); ctx.stroke(); ctx.fillStyle = '#b03a2e'; ctx.beginPath(); ctx.moveTo(x + px, y + py - 0.7); ctx.lineTo(x + px + 0.4, y + py - 0.6 + wave * 0.5); ctx.lineTo(x + px, y + py - 0.5); ctx.fill(); }
         break;
       }
       case 'keep': {
@@ -557,6 +577,31 @@ export class Renderer {
         ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 1.5); ctx.lineTo(x + 1.5, y - 0.6); ctx.stroke();
         break;
       }
+      case 'siegecamp': { // Phase 86 (siege.js): tents round a fire, a banner pole
+        ctx.fillStyle = 'rgba(90,70,40,0.5)'; ctx.fillRect(x + 0.05, y + 0.1, w - 0.1, h - 0.2);
+        for (const [px, py] of [[0.15, 0.2], [1.15, 0.1], [2.0, 0.3], [0.6, 1.0], [1.7, 1.05]]) {
+          ctx.fillStyle = '#d8ccae'; ctx.beginPath(); ctx.moveTo(x + px, y + py + 0.75); ctx.lineTo(x + px + 0.42, y + py); ctx.lineTo(x + px + 0.84, y + py + 0.75); ctx.fill();
+          ctx.fillStyle = '#a89878'; ctx.beginPath(); ctx.moveTo(x + px + 0.42, y + py); ctx.lineTo(x + px + 0.84, y + py + 0.75); ctx.lineTo(x + px + 0.5, y + py + 0.75); ctx.fill();
+          ctx.fillStyle = '#3a2c1c'; ctx.fillRect(x + px + 0.36, y + py + 0.45, 0.12, 0.3);
+        }
+        break;
+      }
+      case 'castle': { // Phase 83 (castle.js): a great square of stone, round towers at its corners, a donjon in the middle
+        ctx.fillStyle = 'rgba(10,14,6,0.35)'; ctx.fillRect(x + 0.3, y + 0.35, 4, 4);
+        ctx.fillStyle = '#5c5850'; ctx.fillRect(x + 0.1, y + 0.1, 3.8, 3.8);
+        ctx.fillStyle = '#8c877c'; ctx.fillRect(x + 0.4, y + 0.4, 3.2, 3.2);
+        ctx.fillStyle = '#5c5850'; for (let k = 0; k < 7; k++) { ctx.fillRect(x + 0.5 + k * 0.45, y + 0.1, 0.25, 0.22); ctx.fillRect(x + 0.5 + k * 0.45, y + 3.68, 0.25, 0.22); ctx.fillRect(x + 0.1, y + 0.5 + k * 0.45, 0.22, 0.25); ctx.fillRect(x + 3.68, y + 0.5 + k * 0.45, 0.22, 0.25); }
+        for (const [px, py] of [[0.45, 0.45], [3.55, 0.45], [0.45, 3.55], [3.55, 3.55]]) {
+          ctx.fillStyle = '#6c675e'; ctx.beginPath(); ctx.arc(x + px, y + py, 0.55, 0, 7); ctx.fill();
+          ctx.fillStyle = '#a19b8f'; ctx.beginPath(); ctx.arc(x + px, y + py, 0.36, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = '#6c675e'; ctx.fillRect(x + 1.2, y + 1.2, 1.6, 1.6);
+        ctx.fillStyle = '#b4aea2'; ctx.fillRect(x + 1.4, y + 1.4, 1.2, 1.2);
+        ctx.fillStyle = '#6c675e'; for (const [px, py] of [[1.2, 1.2], [2.55, 1.2], [1.2, 2.55], [2.55, 2.55], [1.88, 1.2], [1.2, 1.88], [2.55, 1.88], [1.88, 2.55]]) ctx.fillRect(x + px, y + py, 0.25, 0.25);
+        ctx.fillStyle = '#3a3028'; ctx.fillRect(x + 1.7, y + 3.6, 0.6, 0.3);
+        ctx.strokeStyle = '#eee'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + 2, y + 0.2); ctx.stroke();
+        break;
+      }
       case 'fold': { // a hurdle pen round trodden ground, a lean-to in one corner
         ctx.fillStyle = '#7d6a48'; ctx.fillRect(x + 0.08, y + 0.08, w - 0.16, h - 0.16);
         ctx.strokeStyle = '#a5844f'; ctx.lineWidth = lw * 2; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
@@ -638,6 +683,14 @@ export class Renderer {
       }
       case 'minster': drawMinster(ctx, x, y, true, lw); break;
       // Phase 80 (districts.js): what a well-grown town fills its walls with
+      case 'watchtower': { // Phase 81 (countryside.js): a tall square tower of stone, crenellated, a beacon basket on top
+        ctx.fillStyle = 'rgba(10,14,6,0.3)'; ctx.fillRect(x + 0.3, y + 0.35, 1.1, 1.0);
+        ctx.fillStyle = '#6f6a62'; ctx.fillRect(x - 0.05, y - 0.05, 1.1, 1.1);
+        ctx.fillStyle = '#9d978c'; ctx.fillRect(x + 0.08, y + 0.08, 0.84, 0.84);
+        ctx.fillStyle = '#6f6a62'; for (const [px, py] of [[0, 0], [0.75, 0], [0, 0.75], [0.75, 0.75], [0.37, 0], [0, 0.37], [0.75, 0.37], [0.37, 0.75]]) ctx.fillRect(x + px, y + py, 0.25, 0.25);
+        ctx.fillStyle = '#3a3028'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.18, 0, 7); ctx.fill();
+        break;
+      }
       case 'shrine': { // a little roofed niche with a saint inside and candles at its foot
         ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 0.2, y + 0.25, 0.6, 0.6);
         ctx.fillStyle = '#5a5248'; ctx.beginPath(); ctx.moveTo(x + 0.12, y + 0.35); ctx.lineTo(x + 0.5, y + 0.05); ctx.lineTo(x + 0.88, y + 0.35); ctx.fill();
@@ -823,6 +876,53 @@ export class Renderer {
   }
 
   // Each settlement's name over its keep, in its colours; wars in red.
+  // Phase 86: where the wars are. A dashed red line between every two towns at war (bolder the further out you are),
+  // crossed swords half-way; a pulsing red ring round a besieged town with who besieges it; crossed swords and a red
+  // ring where two hosts stand in the field.
+  drawWar(ctx, z, ox, oy) {
+    const g = this.g, wars = g.realm && g.realm.wars; if (!wars) return;
+    const S = (x, y) => [(x + 0.5) * z + ox, (y + 0.5) * z + oy], pulse = 0.5 + 0.5 * Math.sin(g.tick * 0.08);
+    const swords = (x, y, s, col) => {
+      ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+      ctx.fillStyle = 'rgba(110,18,12,0.88)'; ctx.beginPath(); ctx.arc(0, 0, s * 1.65, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#d8b060'; ctx.lineWidth = 2; ctx.stroke();
+      s *= 0.8;
+      for (const sg of [1, -1]) { ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = s * 0.34; ctx.beginPath(); ctx.moveTo(-s * sg, -s); ctx.lineTo(s * sg, s); ctx.stroke(); }
+      for (const sg of [1, -1]) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.2; ctx.beginPath(); ctx.moveTo(-s * sg, -s); ctx.lineTo(s * sg, s); ctx.stroke(); ctx.beginPath(); ctx.moveTo(s * sg * 0.45 - s * 0.3, s * 0.45 * sg * sg + s * 0.3 * sg); ctx.stroke(); }
+      ctx.restore();
+    };
+    const far = Math.max(0.25, Math.min(1, (14 - z) / 10));
+    ctx.save();
+    for (const war of wars) {
+      const a = g.colonies[war.a], b = g.colonies[war.b]; if (!a || !b || !a.alive || !b.alive) continue;
+      const [ax, ay] = S(a.cx, a.cy), [bx, by] = S(b.cx, b.cy);
+      ctx.setLineDash([z * 1.4 + 6, z * 0.9 + 6]); ctx.lineDashOffset = -g.tick * 0.5;
+      ctx.strokeStyle = `rgba(230,40,30,${0.45 * far + 0.25})`; ctx.lineWidth = Math.max(2.5, 4 * far);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.setLineDash([]);
+      swords((ax + bx) / 2, (ay + by) / 2, 9 + 3 * far, war.total ? '#ff5a3a' : '#e8d8b0');
+    }
+    for (const col of g.colonies) if (col.alive && col.besieged) {
+      const [cx, cy] = S(col.cx, col.cy), R = (col.ringR + 4) * z, by = g.colonies[col.besieged.by];
+      ctx.setLineDash([10, 8]); ctx.lineDashOffset = g.tick * 0.4;
+      ctx.strokeStyle = `rgba(230,40,30,${0.45 + pulse * 0.4})`; ctx.lineWidth = 3 + pulse * 2;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      const txt = `BESIEGED${by ? ' by ' + by.name : ''}`;
+      ctx.font = `bold ${Math.round(Math.max(11, Math.min(15, z * 1.1)))}px sans-serif`; ctx.textAlign = 'center';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(txt, cx, cy + R + 16); ctx.fillStyle = '#ff7060'; ctx.fillText(txt, cx, cy + R + 16);
+    }
+    for (const r of g.raids.values()) {
+      const F = r.form; if (r.done || !F || !F.field || r.fleeing) continue;
+      if (r.foeRaid && r.id > r.foeRaid) continue; // once per battle
+      const [fx, fy] = S(F.field.x, F.field.y);
+      ctx.strokeStyle = `rgba(255,70,40,${0.4 + pulse * 0.4})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(fx, fy, 9 * z * 0.5 + 14 + pulse * 6, 0, 7); ctx.stroke();
+      swords(fx, fy, 12, '#ffd070');
+    }
+    ctx.textAlign = 'start';
+    ctx.restore();
+  }
+
   drawLabels(ctx, z, ox, oy) {
     const g = this.g, cv = this.canvas;
     ctx.font = `bold ${Math.round(Math.max(11, Math.min(16, z * 1.2)))}px sans-serif`; ctx.textAlign = 'center';
@@ -1493,7 +1593,8 @@ export class Renderer {
       // ruins, emptied towns, and towns whose folk have scattered stand dark
       if (!own || !own.alive || own.givenUp !== undefined || own.scatter || !peopled.has(own.id)) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
-      if (b.type === 'keep') glow(cx, cy, 9, 0.9);
+      if (b.type === 'keep' || b.type === 'castle') glow(cx, cy, 9, 0.9);
+      else if (b.type === 'watchtower' && b.litUntil > g.tick) glow(cx, cy, 9, 1); // a beacon burning
       else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);
       else if (b.type === 'tavern' || b.type === 'bawdy' || b.type === 'playhouse' || b.type === 'arena') glow(cx, cy, 4.2, 0.85); // the night's revels (districts.js)
       else if (b.type === 'tower' || b.def.armed && b.type !== 'keep') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
@@ -1568,6 +1669,14 @@ export class Renderer {
     mc.fillStyle = '#eeeae0'; for (const h of g.flocks || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
     if (g.wyrm && g.wyrm.state !== 'raid') { mc.fillStyle = '#ff7a30'; mc.fillRect((g.wyrm.x | 0) - 2, (g.wyrm.y | 0) - 2, 5, 5); }
     mc.fillStyle = '#ff3030'; for (const e of g.enemies) if (!e.dead && !e.burrowed) mc.fillRect((e.x | 0) - 0.5, (e.y | 0) - 0.5, 2, 2);
+    // Phase 86: wars on the minimap: a red line between towns at war, a red ring round a besieged town, a red cross at a battle
+    if (g.realm && g.realm.wars.length) {
+      mc.strokeStyle = 'rgba(255,50,40,0.85)'; mc.lineWidth = 1.5; mc.setLineDash([4, 3]);
+      for (const war of g.realm.wars) { const a = g.colonies[war.a], b = g.colonies[war.b]; if (!a || !b || !a.alive || !b.alive) continue; mc.beginPath(); mc.moveTo(a.cx, a.cy); mc.lineTo(b.cx, b.cy); mc.stroke(); }
+      mc.setLineDash([]);
+    }
+    for (const col of g.colonies) if (col.alive && col.besieged) { mc.strokeStyle = '#ff3030'; mc.lineWidth = 3; mc.beginPath(); mc.arc(col.cx, col.cy, col.ringR + 6, 0, 7); mc.stroke(); }
+    for (const r of g.raids.values()) if (!r.done && r.form && r.form.field) { const f = r.form.field; mc.strokeStyle = '#ffd040'; mc.lineWidth = 2.5; mc.beginPath(); mc.moveTo(f.x - 5, f.y - 5); mc.lineTo(f.x + 5, f.y + 5); mc.moveTo(f.x + 5, f.y - 5); mc.lineTo(f.x - 5, f.y + 5); mc.stroke(); }
     m.imageSmoothingEnabled = false;
     m.clearRect(0, 0, mcanvas.width, mcanvas.height);
     m.drawImage(this.mini, 0, 0, mcanvas.width, mcanvas.height);

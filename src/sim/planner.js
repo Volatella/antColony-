@@ -29,6 +29,25 @@ function friendly(g, a, b) {
   return (R.rel[a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`] ?? 20) >= 45;
 }
 
+// Phase 85: medieval growth. Footfall on the street a plot fronts (3x3 mean of w.foot round its middle), and how many
+// homes stand one alley away (the ring two tiles out from the footprint): a town's houses gather along its busiest
+// streets and against each other, so rows form from the market outward.
+function footAt(w, x, y) {
+  const f = w.foot; if (!f) return 0; let s = 0; x = Math.round(x); y = Math.round(y);
+  for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (w.inb(xx, yy)) s += f[w.idx(xx, yy)];
+  return s / 9;
+}
+function rowMates(g, w, x, y, def) {
+  let n = 0, last = 0;
+  for (let yy = y - 2; yy <= y + def.h + 1; yy++) for (let xx = x - 2; xx <= x + def.w + 1; xx++) {
+    if (xx > x - 2 && xx < x + def.w + 1 && yy > y - 2 && yy < y + def.h + 1) continue;
+    if (!w.inb(xx, yy)) continue;
+    const id = w.bgrid[w.idx(xx, yy)]; if (!id || id === last) continue;
+    const b = g.buildings.get(id); if (b && b.def.home) { n++; last = id; }
+  }
+  return n;
+}
+
 export class Planner {
   constructor(g) {
     this.g = g;
@@ -97,8 +116,8 @@ export class Planner {
     // the town's own buildings in each direction: the wall must pass outside them
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
-      if (b.col !== col.id || b.crop || b.def.trap || b.decon) continue;
-      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost' || b.type === 'mill' || b.type === 'fold' || b.type === 'orchard') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
+      if (b.col !== col.id || b.crop || b.def.trap || b.decon || b.outwork || b.forsaken) continue;
+      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost' || b.type === 'watchtower' || b.type === 'castle' || b.type === 'siegecamp' || b.type === 'mill' || b.type === 'fold' || b.type === 'orchard') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
       if (this.ringSkip && this.ringSkip.has(b.id)) continue; // fuse: what stood beyond the old town's walls
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
       for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {
@@ -272,7 +291,7 @@ export class Planner {
       let n = 0;
       for (const b of g.owned()) {
         if (n >= 4) break;
-        if (b.type === 'palisade' && b.built && !b.upgradeTo && !b.decon) { b.upgradeTo = 'wall'; n++; }
+        if (b.type === 'palisade' && b.built && !b.upgradeTo && !b.decon && !b.forsaken) { b.upgradeTo = 'wall'; n++; }
       }
     }
   }
@@ -322,7 +341,7 @@ export class Planner {
       if (tight && def.blocks && front > 1) continue; // packed in: it must front a street
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
-      if (homely) sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
+      if (homely) sc += rel * 1.6 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.05 : 0); // Phase 85: the town fills from its heart outward
       else if (type === 'storehouse') sc += storeScore(g, col, mx, my, stores) + rel * 1.5;
       else if (type === 'manor') sc += Math.abs(rel - 0.35) * 5; // the manor stands near the heart of the town, a little apart
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'minster' || type === 'keep' || type === 'longhall') sc += rel * 6;
@@ -335,6 +354,10 @@ export class Planner {
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
       else sc += rel * 1.5;
       sc += (((x * 73856093) ^ (y * 19349663) ^ (g.tick * 83492791)) >>> 0) % 1000 / 700; // a little disorder
+      if (homely) { // Phase 85: houses crowd the busy streets and each other, in rows with an alley between
+        if (sc - 2.4 >= bs) continue;
+        sc -= Math.min(1.2, footAt(w, mx, my) / 50) + Math.min(1.2, rowMates(g, w, x, y, def) * 0.4);
+      }
       if (sc >= bs) continue;
       if (!this.fits(type, x, y, R, minR, tight)) continue;
       if (tight && !this.keepsAccess(type, x, y)) continue;
@@ -500,6 +523,35 @@ export class Planner {
     col.lastExpand = g.tick;
     this.grow(6);
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
+  }
+
+  // Phase 87b: a town that has lost most of the people its walls were raised for cannot man them. After four days that
+  // thin, it draws in behind a ring 6 tiles smaller (never below 11): the new wall is planned round only what stands
+  // inside it, the old one is forsaken (not mended, not counted, crumbling daily, see forsakenDaily), and houses left
+  // outside the new line become a suburb. Hysteresis: it would have to grow back past (R-6)^2*0.3 to expand again.
+  condense(pop) {
+    const g = this.g, col = g.colony, R = col.ringR, nr = R - 6;
+    const thin = nr >= 11 && pop < nr * nr * 0.3 * 0.55 && !col.oldRings.length;
+    if (!thin) { col.thinSince = undefined; return; }
+    if (col.thinSince === undefined) { col.thinSince = g.day; return; }
+    if (g.day - col.thinSince < 4 || col.alert >= 2 || col.besieged || col.rout || (col.ringComplete || 0) < 0.9) return; // waits for a quiet day
+    col.thinSince = undefined;
+    const skip = new Set();
+    for (const b of g.owned()) {
+      if (b.def.wall || b.crop) continue;
+      if (rIn(col, b.x + (b.def.w - 1) / 2, b.y + (b.def.h - 1) / 2) > nr - 1.5) { skip.add(b.id); if (b.def.home || b.def.beds) b.suburb = true; }
+    }
+    let old = 0;
+    for (const b of g.owned()) if (b.def.wall && !b.outwork && !b.inner && !b.forsaken && b.type !== 'castle') { b.forsaken = true; b.derelict = true; b.ring = -1; b.upgradeTo = null; if (!b.built) b.decon = true; old++; }
+    col.ringR = nr;
+    this.ringSkip = skip;
+    this.computeRing(nr);
+    this.ringSkip = null;
+    col.ringComplete = 0;
+    col.condensed = (col.condensed || 0) + 1;
+    g.world.version++;
+    for (const c of g.members()) if (!c.dead) g.addThought(c, 'We gave up the outer town', -4, DAY_TICKS * 2);
+    g.say(`${col.name} can no longer man the walls it raised in better days. Its ${pop} folk draw in behind a smaller ring, and the old wall${skip.size ? `, with ${skip.size} buildings beyond the new line,` : ''} is left to the weather.`, 'story', { x: col.cx, y: col.cy });
   }
 
   // a new, wider ring (expand, and settlements.js fuse: the outline bends out round everything the town owns); the old
@@ -737,6 +789,7 @@ export class Planner {
     spoilDaily(g);
     fortDaily(g, this);
     declineDaily(g);
+    this.condense(pop);
     waysDaily(g);
     dailySocial(g);
     this.raiseKeep(pop);
