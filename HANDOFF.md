@@ -2062,8 +2062,8 @@ and a fix found while answering "how are formations".
     then one bulk 32-seed A/B and one merged PR for the lot.
   - DONE (Phase 83, on branch): extremely rich towns build a castle with its own curtain wall, towers and gate
     (castle.js).
+  - DONE (Phase 84, on branch): peasants sometimes rise against their rulers (revolt.js).
   - TODO, in order:
-    4. Peasants sometimes (not often) rebel.
     5. A city's growth should look like the organic growth of a real medieval city.
     6. A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
@@ -2077,6 +2077,7 @@ and a fix found while answering "how are formations".
     13. Be more visual in showing where wars and battles are happening.
     14. Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
     15. Everything should decay unless maintained, but maintenance by civilians is quick.
+    16. If two cities touch they should either decide to merge or one should destroy the other.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

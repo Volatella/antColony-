@@ -335,6 +335,7 @@ function chooseTask(g, c) {
   if (c.hunger < 12 && col.res.food > 0) return setTask(g, c, { type: 'eat' }); // children too: a dazed child was never fed and starved
   if (c.breakUntil > g.tick) return setTask(g, c, { type: 'daze' });
   if (c.riot && c.riot.until > g.tick) return setTask(g, c, { type: 'riot', bid: c.riot.bid });
+  if (c.quell && c.quell.until > g.tick) return setTask(g, c, { type: 'quell', bid: c.quell.bid }); // Phase 84: hold the keep against a rising (revolt.js)
   if (isChild(c)) return chooseChild(g, c);
   const soldier = c.role === 'soldier' || c.militia;
   if (c.hunger < 30 && col.res.food > 0 && !(soldier && col.alert === 2 && c.hunger > 12)) return setTask(g, c, { type: 'eat' });
@@ -1091,7 +1092,7 @@ function runTask(g, c) {
       const b = g.buildings.get(t.bid);
       if (!b || !c.riot || c.riot.until < g.tick) { if (c.riot) { c.riot = null; g.addThought(c, 'Vented my fury', 8, DAY_TICKS); } return endTask(g, c); }
       if (t.stage === 'go') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'work'; else if (r === 'fail') { c.riot = null; endTask(g, c); } return; }
-      g.damageBuilding(b, 0.35, null);
+      g.damageBuilding(b, c.rebel ? 0.09 : 0.35, null); // Phase 84: a rising batters the keep for a day, a riot wrecks a shed
       if (g.tick % 15 === 0) g.addFx('hit', b.x + g.rng.next() * b.def.w, b.y + g.rng.next() * b.def.h, 10);
       if (g.tick % 120 === 0 && g.rng.chance(0.3)) g.fire.ignite(b.x, b.y, 100);
       return;
@@ -1102,6 +1103,12 @@ function runTask(g, c) {
       if (!L || L.cleared || t.t > 2200 || c.hunger < 15) return endTask(g, c);
       if (t.stage === 'go') { const r = goTo(g, c, rectAt(L.x, L.y, 2), 'rite' + L.id); if (r === 'arrived') { t.stage = 'kneel'; t.k = 0; } else if (r === 'fail') return endTask(g, c); return; }
       if (t.stage === 'kneel' && ++t.k > 120) { riteDone(g, c, L); endTask(g, c); }
+      return;
+    }
+    case 'quell': { // Phase 84 (revolt.js): a loyal soldier runs to hold the keep against the rising, and stands there
+      const b = g.buildings.get(t.bid);
+      if (!b || !c.quell || c.quell.until < g.tick) { c.quell = null; return endTask(g, c); }
+      if (t.stage !== 'hold') { const r = goTo(g, c, rectB(b), 'b' + b.id); if (r === 'arrived') t.stage = 'hold'; else if (r === 'fail') { c.quell = null; endTask(g, c); } }
       return;
     }
     case 'move': { // Phase 26: a family leaving town because of a feud (feud.js)

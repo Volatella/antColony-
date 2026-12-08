@@ -466,7 +466,7 @@ function loyalty(g, cols) {
   }
 }
 
-function secede(g, col, lord) {
+export function secede(g, col, lord) {
   col.lord = -1;
   addRelation(g, col, lord, -45);
   g.say(`${col.name} renounces its oath to ${lord.name} and declares itself free!`, 'bad', { x: col.cx, y: col.cy });
