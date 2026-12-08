@@ -2210,6 +2210,20 @@ User ask (item 19): when a colony gets big enough, its walls grow thicker and gu
 - Scenario (thick94.mjs, Hearthmoor, 340 people, R23, day-101 save): 170 stones of a second course planned and built
   within two days; up to 28 of the watch walking the walls at once.
 
+## Phase 95: one house style (ink, warm palette, paper)
+
+User ask (item 20): a more consistent, interesting and unique stylised art style.
+
+- renderer.js:
+  - The terrain palette is warmer and less saturated, in storybook greens, ochres and slate.
+  - Every standing building except flat pieces, walls, gates, towers, bridges, ditches, siege camps, minsters and
+    castles gets a thin sepia ink outline (INK #2a1c10, through a drawBody wrapper; see UNINKED).
+  - Colonists are outlined in the same ink.
+  - drawPaper lays a cached 256x256 paper-grain pattern over the screen with 'multiply', then a soft-light warm
+    wash, under the war marks and the labels.
+- Don't use ctx.filter (drop-shadow) on the building layer: it made a frame take minutes. Strokes are free.
+- The first frame takes about 200 ms; after that about 13 ms, the same as before.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2260,7 +2274,7 @@ User ask (item 19): when a colony gets big enough, its walls grow thicker and gu
         town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
         and visible.
     19. (DONE, Phase 94) When a colony gets big enough, its walls grow thicker and guards patrol along them.
-    20. A more consistent, interesting and unique stylised art style.
+    20. (DONE, Phase 95) A more consistent, interesting and unique stylised art style.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
