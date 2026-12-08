@@ -111,4 +111,4 @@ export function onMonumentLost(g, b) {
 }
 
 // mood a town's people draw from their monuments (and the age they live in)
-export function legacyMood(g, col) { return Math.min(8, (col.monuments || 0) * 2) + eraAdd(g, 'mood'); }
+export function legacyMood(g, col) { return Math.min(8, (col.monuments || 0) * 2) + (col.minster !== undefined ? 3 : 0) + eraAdd(g, 'mood'); }

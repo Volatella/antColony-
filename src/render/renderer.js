@@ -5,6 +5,7 @@ import { RNG } from '../sim/rng.js';
 import { STALLS } from '../sim/market.js';
 import { rides } from '../sim/horse.js';
 import { eclipseDark } from '../sim/eclipse.js';
+import { minsterDone } from '../sim/minster.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
 const TS = 16; // terrain cache pixels per tile
@@ -29,6 +30,38 @@ const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
+
+// Phase 79: the minster, seen from above: the tower (north), the nave, the transept and the rounded choir (south)
+function minsterPath(ctx, x, y) {
+  ctx.beginPath();
+  ctx.moveTo(x + 1.15, y + 0.1); ctx.lineTo(x + 2.85, y + 0.1); ctx.lineTo(x + 2.85, y + 1.6); ctx.lineTo(x + 3.05, y + 1.6);
+  ctx.lineTo(x + 3.05, y + 2.9); ctx.lineTo(x + 3.85, y + 2.9); ctx.lineTo(x + 3.85, y + 4.05); ctx.lineTo(x + 3.05, y + 4.05);
+  ctx.lineTo(x + 3.05, y + 5.0); ctx.arc(x + 2, y + 5.0, 1.05, 0, Math.PI); ctx.lineTo(x + 0.95, y + 4.05); ctx.lineTo(x + 0.15, y + 4.05);
+  ctx.lineTo(x + 0.15, y + 2.9); ctx.lineTo(x + 0.95, y + 2.9); ctx.lineTo(x + 0.95, y + 1.6); ctx.lineTo(x + 1.15, y + 1.6); ctx.closePath();
+}
+function drawMinster(ctx, x, y, roofed, lw) {
+  ctx.fillStyle = '#c2baa8'; minsterPath(ctx, x, y); ctx.fill();
+  ctx.fillStyle = '#857d6e'; // buttresses
+  for (let k = 0; k < 3; k++) { ctx.fillRect(x + 0.72, y + 1.85 + k * 0.42, 0.25, 0.16); ctx.fillRect(x + 3.03, y + 1.85 + k * 0.42, 0.25, 0.16); }
+  for (let k = 0; k < 2; k++) { ctx.fillRect(x + 0.72, y + 4.25 + k * 0.45, 0.25, 0.16); ctx.fillRect(x + 3.03, y + 4.25 + k * 0.45, 0.25, 0.16); }
+  if (!roofed) { // open walls: the floor inside
+    ctx.fillStyle = '#8a7e68'; ctx.fillRect(x + 1.15, y + 1.75, 1.7, 3.3); ctx.fillRect(x + 0.35, y + 3.08, 3.3, 0.8);
+    ctx.fillRect(x + 1.32, y + 0.28, 1.36, 1.2); return;
+  }
+  ctx.fillStyle = '#56606e'; ctx.fillRect(x + 1.12, y + 1.62, 1.76, 3.4); ctx.fillRect(x + 0.2, y + 2.95, 3.6, 1.05); // slate roofs
+  ctx.beginPath(); ctx.arc(x + 2, y + 5.0, 0.88, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(x + 1.12, y + 1.62, 0.88, 3.4); ctx.fillRect(x + 0.2, y + 2.95, 3.6, 0.5);
+  ctx.strokeStyle = '#3e4652'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x + 2, y + 1.62); ctx.lineTo(x + 2, y + 5.0); ctx.moveTo(x + 0.2, y + 3.47); ctx.lineTo(x + 3.8, y + 3.47); ctx.stroke();
+  // the tower and its spire
+  ctx.fillStyle = '#a49b8a'; ctx.fillRect(x + 1.15, y + 0.1, 1.7, 1.5);
+  ctx.fillStyle = '#4b5462'; ctx.beginPath(); ctx.moveTo(x + 1.3, y + 0.25); ctx.lineTo(x + 2.7, y + 0.25); ctx.lineTo(x + 2, y + 0.85); ctx.fill();
+  ctx.fillStyle = '#3c4450'; ctx.beginPath(); ctx.moveTo(x + 2.7, y + 0.25); ctx.lineTo(x + 2.7, y + 1.45); ctx.lineTo(x + 2, y + 0.85); ctx.fill();
+  ctx.fillStyle = '#5d6674'; ctx.beginPath(); ctx.moveTo(x + 1.3, y + 0.25); ctx.lineTo(x + 1.3, y + 1.45); ctx.lineTo(x + 2, y + 0.85); ctx.fill();
+  ctx.fillStyle = '#353c47'; ctx.beginPath(); ctx.moveTo(x + 1.3, y + 1.45); ctx.lineTo(x + 2.7, y + 1.45); ctx.lineTo(x + 2, y + 0.85); ctx.fill();
+  ctx.fillStyle = '#e2b45a'; ctx.beginPath(); ctx.arc(x + 2, y + 0.85, 0.09, 0, 7); ctx.fill();
+  ctx.fillStyle = '#c94f6d'; ctx.beginPath(); ctx.arc(x + 2, y + 3.47, 0.2, 0, 7); ctx.fill(); // the rose over the crossing
+  ctx.fillStyle = '#e8c547'; ctx.beginPath(); ctx.arc(x + 2, y + 3.47, 0.09, 0, 7); ctx.fill();
+}
 
 export class Renderer {
   constructor(canvas, game) {
@@ -391,6 +424,7 @@ export class Renderer {
 
   drawBuilding(ctx, b, z, ui) {
     const g = this.g, { x, y } = b, { w, h } = b.def, lw = 1 / z;
+    if (!b.built && b.def.stages) { this.drawMinsterWork(ctx, b, x, y, lw); return; }
     if (!b.built) {
       ctx.fillStyle = 'rgba(90,160,255,0.18)'; ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = 'rgba(140,200,255,0.7)'; ctx.lineWidth = lw; ctx.setLineDash([3 * lw, 2 * lw]);
@@ -600,6 +634,7 @@ export class Renderer {
         }
         break;
       }
+      case 'minster': drawMinster(ctx, x, y, true, lw); break;
       case 'manor': { // a stone house with a slate roof and a walled yard, the ruling house's banner over the door
         ctx.fillStyle = '#9a9488'; ctx.fillRect(x + 0.02, y + 1.9, w - 0.04, h - 1.92);
         ctx.fillStyle = '#6a7a4a'; ctx.fillRect(x + 0.2, y + 2.05, w - 0.4, h - 2.2);
@@ -969,6 +1004,26 @@ export class Renderer {
   // Phase 78: a ruin (its town fallen) or a derelict house shows its decay: the more it has crumbled (hp), the darker
   // it is, the more of its roof is open to the sky, the more moss and saplings, the more fallen stone round it, and
   // its walls break into gaps. Every mark sits where a hash of the building's id puts it, so nothing flickers.
+  // Phase 79: a minster going up, course by course from the choir end: foundations, walls to the line of the
+  // finished courses, scaffolding along the top, stone heaped by the footprint
+  drawMinsterWork(ctx, b, x, y, lw) {
+    const p = minsterDone(b), { w, h } = b.def;
+    ctx.fillStyle = 'rgba(122,106,82,0.85)'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+    ctx.strokeStyle = 'rgba(200,192,176,0.9)'; ctx.lineWidth = lw * 1.5; minsterPath(ctx, x, y); ctx.stroke();
+    const top = y + h * (1 - p);
+    if (p > 0.02) {
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 0.2, top, w + 0.4, h - (top - y) + 0.2); ctx.clip();
+      drawMinster(ctx, x, y, false, lw);
+      ctx.restore();
+      ctx.strokeStyle = '#8a6a3e'; ctx.lineWidth = lw * 1.2; ctx.beginPath();
+      for (let k = 0; k <= 8; k++) { const px = x + 0.1 + k * (w - 0.2) / 8; ctx.moveTo(px, top - 0.25); ctx.lineTo(px, top + 0.55); }
+      ctx.moveTo(x + 0.1, top - 0.15); ctx.lineTo(x + w - 0.1, top - 0.15); ctx.moveTo(x + 0.1, top + 0.3); ctx.lineTo(x + w - 0.1, top + 0.3); ctx.stroke();
+    }
+    ctx.fillStyle = '#a9a294'; for (const [sx, sy] of [[-0.35, 1.2], [-0.4, 4.6], [w + 0.05, 2.4]]) { ctx.fillRect(x + sx, y + sy, 0.3, 0.22); ctx.fillRect(x + sx + 0.05, y + sy - 0.15, 0.22, 0.16); }
+    if (b.restUntil > this.g.tick) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, top - 0.3, w, 0.3); }
+    ctx.fillStyle = 'rgba(140,200,255,0.55)'; ctx.fillRect(x, y + h - 0.12, w * p, 0.12);
+  }
+
   drawRuin(ctx, b, x, y, w, h, lw, z) {
     const d = Math.max(0.15, Math.min(1, 1 - b.hp / b.maxHp)), H = k => { let v = Math.imul(b.id * 31 + k * 977, 2654435761) >>> 0; v ^= v >>> 15; return (Math.imul(v, 2246822519) >>> 0) / 4294967296; };
     ctx.fillStyle = `rgba(28,24,20,${0.3 + 0.35 * d})`; ctx.fillRect(x, y, w, h);

@@ -1945,6 +1945,42 @@ User asks (with screenshots):
   - Every mark is placed by a hash of the building's id, so nothing flickers.
 - A/B at day 50 over 32 seeds: alive 177.8 vs 178.3 on main (paired diff -0.5, SE 13.0).
 
+## Phase 79: the Minster
+
+A content phase of my own: the request list was empty. A great town's greatest work, and a landmark of its rise and
+fall (src/sim/minster.js).
+
+- Who builds one (planner.js, wantsMinster):
+  - A town with 80+ souls, walls whole (ringComplete 0.95), no alarm, no Mortality.
+  - It needs stone 300, wood 120 and food for five days a head, and has no minster, standing or begun.
+  - A town whose minster was thrown down waits a year (24 days) before it tries again.
+  - It is placed near the heart of town, like the market and the keep.
+- The building (defs.js minster): 4x6, hp 3200, and it barely burns.
+  - It goes up in five courses (def.stages). Each course is paid for (stone 70, wood 25) and worked (420) by up to four
+    masons.
+  - Between courses the mortar sets for three days (b.restUntil, colonist.js skips it).
+  - colonist.js calls minsterCourse() when a course is done; only the fifth completes the building.
+  - A minster takes about two weeks, more than half a year of game time. A town that grows poor or is besieged
+    leaves it half-built.
+- Finished (onMinsterBuilt): "its bells are heard across the land". It gives a deed (a monument may carry it), +10 for
+  three days, and +3 mood while it stands (legacy.js legacyMood reads col.minster, refreshed daily by minsterTick).
+- Lost (onMinsterLost): thrown down, -10 for four days. In a fallen town the minster's shell decays at 2.5% a day
+  (beyond.js) against 7-11% for everything else, so it stands for a year or two over the grass, a landmark of what
+  once was.
+- Drawn (renderer drawMinster/drawMinsterWork): seen from above, a tower and spire at the north end, the nave, the
+  transept with a rose over the crossing, and a rounded choir. While building, foundations are drawn first, then walls
+  rising from the choir end to the line of finished courses, with scaffolding along the top and stone heaped by the
+  footprint.
+- Measured on the day-101 late save:
+  - Hearthmoor began a minster on day 101 and finished it on day 115.
+  - Silver End finished one on day 126.
+  - Nether Farm began one, then shrank (85 to 25 souls) and lost it half-built.
+  - Upper Aldothorpe began one on day 129.
+- A/B at day 50 over 32 seeds: alive 175.0 vs 177.8 on main (paired diff -2.8, SE 5.9). Few towns reach 80 souls
+  that early.
+- Note: legacy.js cannot import minster.js (minster imports legacy). The bundle (tools/build.mjs) breaks on import
+  cycles, so the mood bonus is inline in legacyMood.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -1955,6 +1991,7 @@ User asks (with screenshots):
     and derelict buildings.
   - DONE (Phase 78): ditches still round ruins; something better with 'old' cities (a merged town is taken inside the
     walls); more decay shown on ruined structures.
+  - (list empty: Phase 79, the Minster, was my own pick.)
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

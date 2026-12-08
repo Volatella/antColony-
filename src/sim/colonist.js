@@ -5,6 +5,7 @@ import { inEclipse } from './eclipse.js';
 import { socialTick, isChild, isElder } from './social.js';
 import { hasTech, hpMult, garrisonCap, addResearch } from './research.js';
 import { legacyMood, eraMul } from './legacy.js';
+import { minsterCourse, minsterDone } from './minster.js';
 import { doomed, mortalDeath } from './mortality.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
@@ -420,12 +421,13 @@ function findWork(g, c, defensiveOnly, insideOnly) {
     const ctr = bCenter(b);
     if (insideOnly && !insideRing(g, ctr.x, ctr.y, 0.5)) continue;
     const d = distTo(c, ctr.x, ctr.y);
-    const cap = b.def.w * b.def.h >= 4 ? 2 : 1;
+    const cap = b.def.stages ? 4 : b.def.w * b.def.h >= 4 ? 2 : 1;
     const claimed = (col.claims.get(key) || []).length;
     if (claimed >= cap) continue;
     if (!b.built) {
       if (defensiveOnly && !b.def.wall) continue;
       if (!b.paid && !canAfford(res, b.def.cost)) continue;
+      if (b.restUntil > g.tick) continue; // the minster's mortar is setting
       const urgent = b.def.wall ? 1 + Math.min(2, col.threatMemory * 0.3) : 1;
       consider(P.build * urgent * skillF(c.skills.build) / (1 + d / 14) * (b.prioBoost || 1), { type: 'build', bid: b.id, key, cap, tx: ctr.x, ty: ctr.y });
     } else if (b.upgradeTo && !b.decon) {
@@ -641,10 +643,11 @@ function runTask(g, c) {
           endTask(g, c);
         }
       } else if (t.type === 'build') {
-        b.progress += sp; b.hp = Math.max(b.hp, b.maxHp * (0.1 + 0.9 * b.progress / b.def.work));
+        if (b.restUntil > g.tick) return endTask(g, c);
+        b.progress += sp; b.hp = Math.max(b.hp, b.maxHp * (0.1 + 0.9 * (b.def.stages ? minsterDone(b) : b.progress / b.def.work)));
         c.skills.build = Math.min(20, c.skills.build + 0.002);
         if (g.tick % 12 === 0) g.addFx('dust', b.x + g.rng.next() * b.def.w - 0.5, b.y + g.rng.next() * b.def.h - 0.5, 14);
-        if (b.progress >= b.def.work) { plied(c, 'build', b.x, b.y, 2); g.completeBuilding(b); endTask(g, c); }
+        if (b.progress >= b.def.work) { plied(c, 'build', b.x, b.y, 2); if (!(b.def.stages && minsterCourse(g, b))) g.completeBuilding(b); endTask(g, c); }
       } else if (t.type === 'repair') {
         b.hp = Math.min(b.maxHp, b.hp + 2.5 * sp);
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
