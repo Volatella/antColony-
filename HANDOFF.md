@@ -1837,7 +1837,8 @@ The long runs grew realms of 1000-1500 souls with nothing that thins a great rea
   50%. A town it has left is spared for 3 years.
 - In a town: it burns for 16-26 days. Each day 2.5% x (1 + pop/300) x (1 + 2 x homeless share) of the healthy fall
   sick. Who dies is fated by a hash of id and the mortality's seed (doomed()): base 22% + pop/2000 (to +12%), +25%
-  over 55, +15% under 4, -8% with medicine, -10% in an infirmary bed. The doomed barely mend and lose hp 4x as
+  over 55, +15% under 4, -8% with medicine, -10% in an infirmary bed. The doomed do not mend at all (an infirmary bed lowers the odds, but infirmary care
+  alone cured them in a day when they mended at all) and lose hp 4x as
   fast; the rest are sick a little longer (colonist.js). Those who come through it have c.pestDay and cannot catch
   it again. Dread +2 a day; a -8 thought; a deed for the town if it lost 15%+; a +6 thought for all when it ends.
 - After: the empty beds let births (social.js, limited by room) refill the towns: the realm falls and rises.

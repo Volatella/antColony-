@@ -200,7 +200,7 @@ function updateNeeds(g, c) {
   if (c.sick > 0) {
     // Phase 75: in a town the Great Mortality is in, the doomed do not mend
     const mc = g.mortality && !c.pestDay ? g.colonies[c.col] : null, mort = !!(mc && mc.mortal), doom = mort && doomed(g, c, mc);
-    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (doom ? 0.25 : mort ? 0.8 : 1);
+    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (doom ? 0 : mort ? 0.8 : 1);
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
     if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
