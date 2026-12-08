@@ -4,6 +4,7 @@ import { namePlace } from './places.js';
 import { orchards, orchardDaily } from './orchard.js';
 import { idRoll } from './namesake.js';
 import { watchtowers, watchtowerTick, midway } from './countryside.js';
+import { chokepoints } from './chokes.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
 // what people already do calls for it, and the land itself slowly records what happened on it.
@@ -70,7 +71,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || watchtowers(g, planner, col, all) || chapel(g, planner, col, all) || orchards(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || watchtowers(g, planner, col, all) || chokepoints(g, planner, col, all) || chapel(g, planner, col, all) || orchards(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {

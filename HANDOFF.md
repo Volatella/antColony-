@@ -2055,20 +2055,26 @@ and a fix found while answering "how are formations".
   - DONE (with Phase 80): a town only merges with another when their walls start to touch.
   - DONE (with Phase 80): stop the pop-ups (off by default; ⚙ "Pop-ups" brings them back).
   - DONE (with Phase 80): guards and soldiers slightly stronger outside towers.
+  - DONE (Phase 81, on branch): different kinds of structures and defences; inns between cities; cottages away from
+    cities; small rural farming hamlets; free-standing watchtowers that raise the alarm (countryside.js).
+  - DONE (Phase 82, on branch): kingdoms wall off nearby chokepoints when it helps their defence (chokes.js).
+  - BATCH MODE (user's request): implement the TODO items one after another on the branch, smoke + scenario each,
+    then one bulk 32-seed A/B and one merged PR for the lot.
   - TODO, in order:
-    1. Different kinds of structures and defences; inns between cities; cottages away from cities; small rural
-       farming hamlets outside cities; free-standing watchtowers that raise the alarm.
-    2. Kingdoms build walls at nearby chokepoints if it helps their defence.
     3. Extremely rich towns build large structures such as a castle with its own walls and defences.
     4. Peasants sometimes (not often) rebel.
     5. A city's growth should look like the organic growth of a real medieval city.
     6. A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
-    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom.
-    9. Forest fires scar the land too much (screenshot: large dark ash patches across the map).
+    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
+       unburied corpses fall back into corpses when killed, so the threat has not gone.
+    9. Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
     10. Monsters can sometimes roam outside town walls, killing travellers.
     11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
+    12. Battlefields should leave more corpses.
+    13. Be more visual in showing where wars and battles are happening.
+    14. Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
