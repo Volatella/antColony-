@@ -14,7 +14,7 @@ import { hermitsDaily } from './hermit.js';
 import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
-import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer } from './settlements.js';
+import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer, musterTick } from './settlements.js';
 import { initScenario, scenarioSettlers, setupScenario, updateGoals } from './scenarios.js';
 import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentLost } from './legacy.js';
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
@@ -87,7 +87,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay rebel quell').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay rebel quell grabbed company').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -408,7 +408,14 @@ export class Game {
       const raid = SEAT.has(b.type) && b.id === (this.colonies[b.col] || {}).keepId ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
       if (raid) {
         const att = this.colonies[raid.fromCol];
-        if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
+        // Phase 103: a host that overwhelms the town (half again its soldiers), or one in a war to the death, gives no
+        // terms: the hall is thrown down and the host stays to burn and kill until nothing is left
+        const war = raid && this.realm.wars.find(w => w.id === raid.war);
+        const guards = this.colonists.filter(c => !c.dead && !c.gone && c.col === b.col && (c.role === 'soldier' || c.militia)).length;
+        const raze = raid && att && att.alive && !raid.won && ((war && war.total) || raid.alive > Math.max(6, guards * 1.5));
+        if (raze) {
+          if (!raid.razing) { raid.razing = true; raid.breakAt = 0; raid.maxDuration = this.tick - raid.start + DAY_TICKS * 4; this.say(`The host of ${att.name} throws down the ${b.def.name.toLowerCase()} of ${this.colony.name}. There will be no terms: they mean to leave nothing standing.`, 'bad', { x: b.x, y: b.y }); }
+        } else if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
       }
       if (b.def.wall && src && src.kind === 'enemy') noteBreach(this, this.colony, b, src); // Phase 69: the town remembers where
       this.removeBuilding(b, true);
@@ -593,6 +600,7 @@ export class Game {
       this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     }
     this.use(cap);
+    musterTick(this);
     this.updateRaids();
     updateEnvoys(this);
     updateCards(this);
@@ -718,7 +726,7 @@ export class Game {
       for (const [id, r] of this.raids) if (r.done && !live.has(id)) { if (r.doneSeen === undefined) r.doneSeen = this.tick; else if (this.tick - r.doneSeen >= DAY_TICKS * 3) this.raids.delete(id); }
     }
     for (const r of this.raids.values()) {
-      if (r.done) continue;
+      if (r.done || r.mustering) continue;
       const members = this.enemies.filter(e => e.raid === r.id && !e.dead && !e.gone);
       r.alive = members.length;
       const bossAlive = members.some(e => e.def.boss);

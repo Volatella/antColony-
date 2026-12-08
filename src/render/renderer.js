@@ -404,7 +404,7 @@ export class Renderer {
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     if (g.swarm) this.drawSwarm(ctx, g.swarm, z);
-    for (const C of g.companies || []) if (C.state !== 'done' && C.x >= v.x0 - 3 && C.x <= v.x1 + 3 && C.y >= v.y0 - 3 && C.y <= v.y1 + 3) this.drawCompany(ctx, C, z);
+    for (const C of g.companies || []) if (C.state !== 'done' && C.state !== 'home' && C.x >= v.x0 - 3 && C.x <= v.x1 + 3 && C.y >= v.y0 - 3 && C.y <= v.y1 + 3) this.drawCompany(ctx, C, z);
     const M = g.minstrel; if (M && M.x >= v.x0 - 1 && M.x <= v.x1 + 1 && M.y >= v.y0 - 1 && M.y <= v.y1 + 1) this.drawMinstrel(ctx, M, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     for (const f of g.crows || []) if (f.x >= v.x0 - 3 && f.x <= v.x1 + 3 && f.y >= v.y0 - 3 && f.y <= v.y1 + 3) this.drawCrows(ctx, f, z);
@@ -911,6 +911,7 @@ export class Renderer {
     if (c.cloak && this.g.seasonIdx >= 2) { ctx.strokeStyle = '#9a7a58'; ctx.lineWidth = r * 0.35; ctx.beginPath(); ctx.arc(x, y + r * 0.1, r * 0.85, 0.15, Math.PI - 0.15); ctx.stroke(); } // Phase 58: a wool cloak
     ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : INK; ctx.lineWidth = lw * 1.3; ctx.stroke();
     const col = this.g.colonies[c.col] || this.g.colony;
+    if (c.company && z > 9) { ctx.strokeStyle = col.color || '#b03a2e'; ctx.lineWidth = r * 0.3; ctx.beginPath(); ctx.moveTo(x - r * 0.7, y - r * 0.6); ctx.lineTo(x + r * 0.7, y + r * 0.6); ctx.stroke(); } // Phase 102: sworn to the town's company
     if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }
     if (c.byname && z > 12) { ctx.fillStyle = '#e2b45a'; ctx.beginPath(); ctx.arc(x + r * 0.75, y - r * 0.75, 0.07, 0, 7); ctx.fill(); } // a named one (byname.js)
     if (c.prophet) { ctx.strokeStyle = c.prophet === 'hope' ? 'rgba(255,240,150,0.8)' : 'rgba(170,90,220,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.12, 0, 7); ctx.stroke(); }
@@ -1099,7 +1100,7 @@ export class Renderer {
   // Phase 71: a free company: its folk in a knot behind a banner in their colours, the company's name over them (seen
   // from far out). Down in a lair only the banner stands planted at the mouth, with a torch's glow.
   drawCompany(ctx, C, z) {
-    const t = this.g.tick, A = C.members.filter(m => m.hp > 0), moving = C.state === 'road' || C.state === 'march', lw = 1 / z;
+    const t = this.g.tick, A = C.members.filter(m => m.c && m.hp > 0), moving = C.state === 'return' || C.state === 'march', lw = 1 / z;
     const bx = C.x, by = C.y;
     if (C.state !== 'delve') A.forEach((m, k) => {
       const a = k * 2.4 + C.id, r = 0.35 + (k % 3) * 0.25, x = bx + Math.cos(a) * r - 0.3, y = by + Math.sin(a) * r * 0.6 + 0.3;
@@ -1117,7 +1118,7 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = lw; ctx.stroke();
     if (C.state === 'delve') { ctx.fillStyle = `rgba(255,170,60,${0.25 + Math.sin(t * 0.3) * 0.08})`; ctx.beginPath(); ctx.arc(bx, by, 0.9, 0, 7); ctx.fill(); }
     if (z >= 3) {
-      const label = `Company of ${C.banner.replace(/^the /, 'the ')}${C.renown ? ' ' + '★'.repeat(Math.min(5, C.renown)) : ''}`;
+      const label = `${C.homeName} Company${C.renown ? ' ' + '★'.repeat(Math.min(5, C.renown)) : ''}`;
       ctx.font = `bold ${Math.max(0.55, 14 / z)}px serif`; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, bx + 0.4 + lw, by - 1.55 + lw);
       ctx.fillStyle = '#f4e2a8'; ctx.fillText(label, bx + 0.4, by - 1.55);
@@ -1836,7 +1837,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
-    for (const C of g.companies || []) if (C.state !== 'done') { mc.fillStyle = C.colour; mc.fillRect(C.x - 2, C.y - 2, 4, 4); mc.strokeStyle = '#f4e2a8'; mc.lineWidth = 1; mc.strokeRect(C.x - 2, C.y - 2, 4, 4); }
+    for (const C of g.companies || []) if (C.state !== 'done' && C.state !== 'home') { mc.fillStyle = C.colour; mc.fillRect(C.x - 2, C.y - 2, 4, 4); mc.strokeStyle = '#f4e2a8'; mc.lineWidth = 1; mc.strokeRect(C.x - 2, C.y - 2, 4, 4); }
     if (g.minstrel) { mc.fillStyle = '#d04a3a'; mc.fillRect(g.minstrel.x - 1.5, g.minstrel.y - 1.5, 3, 3); }
     if (g.swarm) { mc.fillStyle = 'rgba(110,90,40,0.6)'; mc.beginPath(); mc.arc(g.swarm.x, g.swarm.y, g.swarm.r, 0, 7); mc.fill(); }
     mc.fillStyle = '#6e4a2c'; for (const b of g.horseBands || []) mc.fillRect((b.x | 0) - 0.5, (b.y | 0) - 0.5, 2, 2);

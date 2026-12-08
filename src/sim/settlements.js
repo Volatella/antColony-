@@ -2,7 +2,7 @@ import { waysDrift } from './culture.js';
 import { T, DAY_TICKS, ENEMIES } from './defs.js';
 import { caravanSpeed } from './horse.js';
 import { townName } from './names.js';
-import { releaseClaims, leaveBuilding, wear } from './colonist.js';
+import { releaseClaims, leaveBuilding, wear, colonistDamage } from './colonist.js';
 import { isChild } from './social.js';
 import { addDeed, eraAdd } from './legacy.js';
 import { ringPoint, rIn } from './shape.js';
@@ -697,7 +697,11 @@ export function endWar(g, war, msg) {
   if (msg) g.say(msg, 'good');
 }
 
-// March soldiers out as invader units that remember who they are.
+// March soldiers out as invader units that remember who they are. Phase 103: the host is the town's own soldiers, and
+// it is seen to gather. Those called up leave their work and walk out of the gate to a muster ground outside the walls
+// on the side facing the foe (colonist.js 'muster'); when they are there (or after a while, with whoever came) each
+// becomes a fighter of the host where they stand (musterTick), and the host marches. Until then the raid waits
+// (r.mustering; updateRaids leaves it be). An alarm at home sends the called-up back to the walls instead.
 export function raiseLevy(g, att, def, war) {
   if (att.besieged) return false; // Phase 86: a town under siege keeps its soldiers on its walls
   const soldiers = alivePeople(g, att).filter(c => c.role === 'soldier' && !isChild(c) && c.hp > c.maxHp * 0.6);
@@ -709,29 +713,61 @@ export function raiseLevy(g, att, def, war) {
     const w = g.world, a = Math.atan2(def.cy - att.cy, def.cx - att.cx), p = ringPoint(att, a, att.ringR + 4);
     const i = w.nearest(Math.round(p.x), Math.round(p.y), j => w.tpass[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 10);
     if (i < 0) return false;
-    const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: 0, alive: 0, start: g.tick, breakAt: 0.15, maxDuration: DAY_TICKS * 4, fleeing: false, men: [] };
+    const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: host.length, alive: host.length, start: g.tick, breakAt: 0.15, maxDuration: DAY_TICKS * 4, fleeing: false, men: [], mustering: g.tick + 1500, called: host.map(c => c.id), at: i };
     g.raids.set(raid.id, raid);
+    const tx = i % w.W, ty = (i / w.W) | 0;
     for (const c of host) {
-      board(g, c, { riders: raid.men });
-      const j = w.nearest((i % w.W) + g.rng.int(-2, 2), ((i / w.W) | 0) + g.rng.int(-2, 2), k => w.tpass[k] && !w.bgrid[k], 6);
-      const e = g.spawnEnemy(c.weapon === 'bow' ? 'levybow' : 'levy', j % w.W, (j / w.W) | 0, raid.id);
-      const f = (0.6 + c.skills.combat / 20) * (c.gear ? 1.4 : 1) * (c.hero ? 2.5 : 1);
-      e.fromCol = att.id; e.man = c.id; e.name = c.name; e.banner = att.color;
-      e.maxHp = c.maxHp * (c.armor ? 1.4 : 1); e.hp = c.hp * (c.armor ? 1.4 : 1);
-      e.dmgMul = f;
+      if (c.inside) leaveBuilding(g, c);
+      g.within(att, () => releaseClaims(g, c));
+      c.task = { type: 'muster', raid: raid.id, tx, ty, key: 'muster' + raid.id, stage: 'go', t: 0 }; c.path = null;
     }
-    // the town's carpenters build battering rams for the host, if it has the timber
-    const rams = Math.min(3, Math.floor(host.length / 8), Math.floor((att.res.wood || 0) / 100));
-    for (let k = 0; k < rams; k++) {
-      att.res.wood -= 100;
-      const j = w.nearest((i % w.W) + g.rng.int(-3, 3), ((i / w.W) | 0) + g.rng.int(-3, 3), q => w.tpass[q] && !w.bgrid[q], 6);
-      const e = g.spawnEnemy('ram', j % w.W, (j / w.W) | 0, raid.id);
-      e.fromCol = att.id; e.banner = att.color; e.name = `a ram of ${att.name}`;
-    }
-    raid.size = raid.alive = host.length + rams;
-    g.say(`${att.name} marches ${host.length} soldiers${rams ? ` and ${rams} battering ram${rams > 1 ? 's' : ''}` : ''} on ${def.name}!`, 'bad', { x: att.cx, y: att.cy });
+    g.say(`The war horns sound in ${att.name}. ${host.length} of its soldiers leave their work and gather outside the walls to march on ${def.name}.`, 'warn', { x: tx, y: ty });
     return raid;
   });
+}
+
+// Phase 103: the called-up gather; once they are there (or the waiting is over) the host forms and marches
+export function musterTick(g) {
+  if (g.tick % 20 !== 7) return;
+  for (const raid of g.raids.values()) {
+    if (!raid.mustering || raid.done) continue;
+    const att = g.colonies[raid.fromCol], def = g.colonies[raid.col], w = g.world;
+    const tx = raid.at % w.W, ty = (raid.at / w.W) | 0;
+    const called = raid.called.map(id => g.colonistById(id)).filter(c => c && !c.dead && !c.gone && c.task && c.task.type === 'muster' && c.task.raid === raid.id);
+    const over = g.tick >= raid.mustering;
+    const there = called.filter(c => Math.hypot(c.x - tx, c.y - ty) < 4 || (over && rIn(att, c.x, c.y) > att.ringR + 1)); // at the end, whoever is out of the gate goes
+    if (raid.fleeing || !att || !att.alive || !def || !def.alive || att.besieged || (over && there.length < 4) || called.length < Math.min(4, raid.called.length)) { // the muster comes to nothing
+      for (const c of called) c.task = null;
+      raid.mustering = 0; raid.done = true; raid.fleeing = true; raid.reported = true; raid.alive = 0; raid.size = 0;
+      continue;
+    }
+    if (!over && there.length < called.length) continue;
+    raid.mustering = 0; raid.start = g.tick;
+    g.within(def, () => {
+      g.ensureFlow(def, true);
+      for (const c of there) {
+        c.task = null;
+        board(g, c, { riders: raid.men });
+        const j = w.nearest(Math.round(c.x), Math.round(c.y), k => w.tpass[k] && !w.bgrid[k], 6);
+        const e = g.spawnEnemy(c.weapon === 'bow' ? 'levybow' : 'levy', (j >= 0 ? j : raid.at) % w.W, ((j >= 0 ? j : raid.at) / w.W) | 0, raid.id);
+        const f = colonistDamage(c) / e.def.dmg; // Phase 103: a soldier hits as hard in the host as on its own walls
+        e.fromCol = att.id; e.man = c.id; e.name = c.name; e.banner = att.color;
+        e.maxHp = c.maxHp * (c.armor ? 1.4 : 1); e.hp = c.hp * (c.armor ? 1.4 : 1);
+        e.dmgMul = f;
+      }
+      for (const c of called) if (!there.includes(c)) c.task = null; // those who never came stay home
+      // the town's carpenters build battering rams for the host, if it has the timber
+      const rams = Math.min(3, Math.floor(there.length / 8), Math.floor((att.res.wood || 0) / 100));
+      for (let k = 0; k < rams; k++) {
+        att.res.wood -= 100;
+        const j = w.nearest(tx + g.rng.int(-3, 3), ty + g.rng.int(-3, 3), q => w.tpass[q] && !w.bgrid[q], 6);
+        const e = g.spawnEnemy('ram', j % w.W, (j / w.W) | 0, raid.id);
+        e.fromCol = att.id; e.banner = att.color; e.name = `a ram of ${att.name}`;
+      }
+      raid.size = raid.alive = there.length + rams;
+      g.say(`${att.name} marches ${there.length} soldiers${rams ? ` and ${rams} battering ram${rams > 1 ? 's' : ''}` : ''} on ${def.name}!`, 'bad', { x: tx, y: ty });
+    });
+  }
 }
 
 // Phase 77: the town marched on goes out to meet the host in the field, if it has soldiers enough to stand against
