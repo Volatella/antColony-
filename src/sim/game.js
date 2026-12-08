@@ -14,7 +14,7 @@ import { hermitsDaily } from './hermit.js';
 import { initCards, updateCards } from './cards.js';
 import { onDeath, ADULT_AGE } from './social.js';
 import { hpMult, garrisonCap, hasTech } from './research.js';
-import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer } from './settlements.js';
+import { initSettlements, updateSettlements, onLevyEnd, onLevyKilled, conquer, musterTick } from './settlements.js';
 import { initScenario, scenarioSettlers, setupScenario, updateGoals } from './scenarios.js';
 import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentLost } from './legacy.js';
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
@@ -38,7 +38,8 @@ import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
 import { noteLost } from './namesake.js';
 import { updateFlocks, pupFound } from './flock.js';
-import { updateDread, leaveBody, clearGraves } from './dread.js';
+import { updateDread, leaveBody, clearGraves, reBody, lordSlain, foeBody } from './dread.js';
+import { roamDaily, roamSlain } from './roam.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
 import { updateMarket, houseBirth, houseDeath } from './market.js';
@@ -52,6 +53,7 @@ import { onCastleBuilt, onCastleLost } from './castle.js';
 import { revoltTick } from './revolt.js';
 import { warTick } from './siege.js';
 import { districtsDaily } from './districts.js';
+import { tradesDaily } from './trades.js';
 import { updateSkin, bitten, beastKill, beastSlain } from './skin.js';
 import { updateFeuds } from './feud.js';
 import { updateOutlaws } from './outlaw.js';
@@ -85,7 +87,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay rebel quell').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt burnedOnce scorched aflame burnT searchCall growled warned pestDay funDay rebel quell grabbed company').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -338,6 +340,7 @@ export class Game {
     }
   }
   onBuilt(b, initial) {
+    b.builtAt = this.tick; // Phase 93: a new building is given a few days to come into use (decline.js upkeep)
     if (b.def.storage && this._stC) this._stC.delete(b.col); // a new storehouse is in use at once (storages())
     const col = this.colonies[b.col];
     if (SEAT.has(b.type) && col) {
@@ -405,7 +408,14 @@ export class Game {
       const raid = SEAT.has(b.type) && b.id === (this.colonies[b.col] || {}).keepId ? (src && src.fromCol !== undefined && src.goal === b.col ? this.raids.get(src.raid) : [...this.raids.values()].find(r => r.levy && r.col === b.col && !r.homeward)) : null;
       if (raid) {
         const att = this.colonies[raid.fromCol];
-        if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
+        // Phase 103: a host that overwhelms the town (half again its soldiers), or one in a war to the death, gives no
+        // terms: the hall is thrown down and the host stays to burn and kill until nothing is left
+        const war = raid && this.realm.wars.find(w => w.id === raid.war);
+        const guards = this.colonists.filter(c => !c.dead && !c.gone && c.col === b.col && (c.role === 'soldier' || c.militia)).length;
+        const raze = raid && att && att.alive && !raid.won && ((war && war.total) || raid.alive > Math.max(6, guards * 1.5));
+        if (raze) {
+          if (!raid.razing) { raid.razing = true; raid.breakAt = 0; raid.maxDuration = this.tick - raid.start + DAY_TICKS * 4; this.say(`The host of ${att.name} throws down the ${b.def.name.toLowerCase()} of ${this.colony.name}. There will be no terms: they mean to leave nothing standing.`, 'bad', { x: b.x, y: b.y }); }
+        } else if (raid && att && att.alive && !raid.won) { b.hp = b.maxHp * 0.3; conquer(this, att, this.colony, raid); raid.reported = true; onLevyEnd(this, raid); return; }
       }
       if (b.def.wall && src && src.kind === 'enemy') noteBreach(this, this.colony, b, src); // Phase 69: the town remembers where
       this.removeBuilding(b, true);
@@ -529,6 +539,10 @@ export class Game {
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
+      if (u.type === 'risen' && !/burn/.test(cause || '')) reBody(this, u); // Phase 88: it lies down again, and may rise again
+      if (u.roam) roamSlain(this, u, src);
+      if (u.def.dread) lordSlain(this, u, src); // Phase 98
+      foeBody(this, u); // Phase 92: the enemy dead are left on the field
       if (u.type === 'wolf') pupFound(this, u, src);
       if (u.mounted || u.stolen) riderFell(this, u, src); // Phase 59
       if (u.wyrm) wyrmKilled(this, u, src);
@@ -586,6 +600,7 @@ export class Game {
       this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     }
     this.use(cap);
+    musterTick(this);
     this.updateRaids();
     updateEnvoys(this);
     updateCards(this);
@@ -612,7 +627,8 @@ export class Game {
     minsterTick(this);
     revoltTick(this);
     warTick(this);
-    districtsDaily(this);
+    if (this.tick % DAY_TICKS === 977) roamDaily(this);
+    districtsDaily(this); if (this.tick % DAY_TICKS === 690) tradesDaily(this); // Phase 99
     updateSkin(this);
     updateFeuds(this);
     updateOutlaws(this);
@@ -710,7 +726,7 @@ export class Game {
       for (const [id, r] of this.raids) if (r.done && !live.has(id)) { if (r.doneSeen === undefined) r.doneSeen = this.tick; else if (this.tick - r.doneSeen >= DAY_TICKS * 3) this.raids.delete(id); }
     }
     for (const r of this.raids.values()) {
-      if (r.done) continue;
+      if (r.done || r.mustering) continue;
       const members = this.enemies.filter(e => e.raid === r.id && !e.dead && !e.gone);
       r.alive = members.length;
       const bossAlive = members.some(e => e.def.boss);
@@ -741,7 +757,7 @@ export class Game {
       }
     }
     // horrors burn at dawn
-    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; }
+    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.def.endure && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; if (e.type === 'risen') reBody(this, e); } // the risen only lie down
   }
 
   updateBuildings() {
@@ -841,7 +857,17 @@ export class Game {
         }
       }
     }
-    if (this.tick % 20 === 0) for (let k = 0; k < 60; k++) { const i = this.rng.int(0, w.N - 1); if (w.terrain[i] === T.ASH && !this.fire.heat[i] && this.rng.chance(0.6)) w.setTerrain(i, this.rng.chance(0.4) ? T.FERTILE : T.GRASS); }
+    // Phase 89: burnt ground heals in two or three days (it took fifty, and big fires left the land black). Every ash
+    // tile is known (rebuilt by a scan after a load); it greens to grass or rich earth, and the woods creep back over it
+    // from their edges (above).
+    if (this.tick % 60 === 7) {
+      if (!this.ashSet || this.tick % DAY_TICKS === 7) { this.ashSet = new Set(); for (let i = 0; i < w.N; i++) if (w.terrain[i] === T.ASH) this.ashSet.add(i); }
+      for (const i of [...this.ashSet].sort((a, b) => a - b)) {
+        if (w.terrain[i] !== T.ASH) { this.ashSet.delete(i); continue; }
+        if (this.fire.heat[i] || !this.rng.chance(0.022)) continue;
+        w.setTerrain(i, this.rng.chance(0.3) ? T.FERTILE : T.GRASS); this.ashSet.delete(i);
+      }
+    }
     if (this.tick % 40 === 0) for (let k = 0; k < 200; k++) { const i = this.rng.int(0, w.N - 1); if (w.blood[i]) w.blood[i] = Math.max(0, w.blood[i] - 8); }
     // rain washes the blood away (a storm faster), over a day or so
     if (this.tick % 20 === 0 && this.weather.def.wet) { const d = this.weather.def.lightning ? 6 : 4, b = w.blood; for (let i = 0; i < b.length; i++) if (b[i]) b[i] = b[i] > d ? b[i] - d : 0; }

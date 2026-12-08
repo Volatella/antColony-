@@ -48,6 +48,8 @@ function rowMates(g, w, x, y, def) {
   return n;
 }
 
+const GREAT_ON_RING = new Set(['keep', 'castle', 'minster', 'monument', 'longhall', 'market']);
+
 export class Planner {
   constructor(g) {
     this.g = g;
@@ -60,7 +62,7 @@ export class Planner {
   maxRing() {
     const g = this.g, col = g.colony, w = g.world; let m = Math.floor(Math.min(col.cx, col.cy, w.W - 1 - col.cx, w.H - 1 - col.cy) - 8);
     for (const o of g.colonies) {
-      if (o === col || !(o.alive || o.keepId)) continue;
+      if (o === col || !o.alive) continue; // Phase 98: the dead do not hold land; a growing town walls over their ruins
       // friendly neighbours may grow right up to each other (and then into one town: settlements.borders)
       const k = o.alive && friendly(g, col, o) ? 1 : 0.55, d = Math.hypot(o.cx - col.cx, o.cy - col.cy); // friends: wall to wall
       m = Math.min(m, Math.floor((d - o.ringR * (k > 0.6 ? 1 : 1.15)) * k));
@@ -189,6 +191,7 @@ export class Planner {
     }
     col.ringPlan = tiles;
     this.ringSet = new Set(tiles.map(t => w.idx(t.x, t.y)));
+    col.thickAt = undefined; // a fresh plan (a new ring, or a load): thickened again by planWalls if the town is great
     // a town moved (ruins resettled elsewhere): its old street plan no longer applies
     if (col.streetsAt !== cx + ',' + cy) { col.streets = new Set(); col.pave = new Set(); col.streetsAt = cx + ',' + cy; }
     // old streets that the new wall line crosses give way to it (except at the gates)
@@ -245,6 +248,7 @@ export class Planner {
   planWalls() {
     const g = this.g, w = g.world, col = g.colony;
     const res = col.res;
+    if (col.thickAt !== col.ringR && (col.ringComplete || 0) > 0.95 && !col.alert && !col.oldRings.length && g.popOf(col) >= 120) this.thicken();
     let missing = 0, total = 0;
     for (const t of col.ringPlan) {
       const i = w.idx(t.x, t.y);
@@ -253,7 +257,7 @@ export class Planner {
       total++;
       if (ter === T.FOREST) { col.chop.add(i); missing++; continue; }
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
-      if (b && b.col !== col.id) continue; // a neighbour's works: leave them be
+      if (b && b.col !== col.id) { if (g.colonies[b.col] && g.colonies[b.col].alive) continue; g.removeBuilding(b); missing++; continue; } // a neighbour's works: leave them be; a dead town's ruin on the line is cleared away
       if (b && b.farmstead) { if (!b.decon) b.decon = true; missing++; continue; } // the new wall runs through an old farm
       if (b) {
         if (b.def.wall) {
@@ -266,8 +270,9 @@ export class Planner {
           }
           continue;
         }
-        if (b.crop) { g.removeBuilding(b); }
-        else continue;
+        if (b.crop || !b.def.blocks) { g.removeBuilding(b); } // Phase 97: an orchard, a garden or a yard on the line is cleared, not left as a hole in the wall
+        else if (GREAT_ON_RING.has(b.type)) continue; // a keep, a castle, a minster stands in the wall as part of it
+        else { if (!b.decon) b.decon = true; missing++; continue; } // a hut on the line comes down for the wall
       }
       if (ter === T.ROAD) w.setTerrain(i, T.DIRT); // the wall runs across an old road
       if (!w.buildable(t.x, t.y)) continue;
@@ -327,7 +332,7 @@ export class Planner {
     // day, or as soon as its walls grow (a full sweep, per wanted building, per town, was a fifth of the game late on)
     const nr = this.noRoom || (this.noRoom = {}), nk = type + (outer ? '+' : '') + (tight ? '!' : '');
     if (nr[nk] && nr[nk].r === col.ringR && g.tick - nr[nk].t < DAY_TICKS / 3) return null;
-    const homely = type === 'house' || type === 'hovel' || type === 'rowhouse';
+    const homely = type === 'house' || type === 'hovel' || type === 'rowhouse' || type === 'townhouse';
     const want = homely ? homeWant(g, col) : type === 'well' ? wellWant(col) : null; // cottages lean towards where the ill-housed work
     const stores = type === 'storehouse' ? g.ownedBy(col.id).filter(b => b.def.storage) : null;
     let best = null, bs = 1e9;
@@ -472,7 +477,8 @@ export class Planner {
     const K = courseOf(col);
     // Phase 68: what kind of home: a hovel thrown up when timber is short and folk sleep in the open, row houses in a
     // big crowded town, else a cottage
-    const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : 'house';
+    // Phase 96: a town of 50 and more crowds its streets with narrow townhouses, wall to wall (most of its new homes)
+    const homeKind = () => col.res.wood < 30 && beds < pop - 2 ? 'hovel' : pop >= 90 && count('rowhouse') < Math.floor(pop / 45) && col.res.stone >= 60 ? 'rowhouse' : pop >= 50 && col.res.stone >= 10 && g.rng.chance(0.7) ? 'townhouse' : 'house';
     if (beds < pop + (K === 'grow' ? 7 : 3) && !pending('house')) wants.push([homeKind(), 1.6]);
     if (pop >= 60 && col.house && count('manor') < 1 && !pending('manor') && col.res.stone >= 200 && col.alert === 0) wants.push(['manor', 0.7]);
     if (pop >= 16 && count('storehouse') < 1 + Math.floor(pop / 40) + ((col.spoiled || 0) > 6 ? Math.min(3, 1 + Math.floor(col.res.food / 800)) : 0) + extraStores(col) && !pending('storehouse')) wants.push(['storehouse', 1.2]);
@@ -494,14 +500,14 @@ export class Planner {
       // their work (homeWant), and the next ring takes them in (pullOf leans the wall their way)
       const spill = type === 'house' && pop >= 30 && col.alert === 0 && g.rng.chance(0.2) ? (g.rng.chance(0.5) && hamletHome(g, this, col)) || this.placeInner('house', true) : null;
       if (spill) { spill.prioBoost = boost * 0.9; continue; }
-      const b = this.placeInner(type);
+      const b = (type === 'townhouse' && this.placeInner(type, false, true)) || this.placeInner(type);
       if (b && type === 'manor') g.say(`House ${col.house} begins a manor of stone in ${col.name}, fit for the stewards of a great town.`, 'build', { x: b.x, y: b.y });
       if (b && type === 'monument') { const d = col.deeds.shift(); b.inscription = d.text; b.deedYear = d.year; }
       if (b && type === 'minster') minsterBegun(g, col, b);
       if (b) { b.prioBoost = boost; continue; }
       if (col.ringR + 6 <= maxR) this.expand();
       // no room inside and the walls can't grow yet: homes spill out along the roads beyond the gates
-      if (type === 'house' && pop >= 24 && col.alert === 0 && g.tick - (col.lastExpand || -1e9) > 60) {
+      if ((type === 'house' || type === 'townhouse') && pop >= 24 && col.alert === 0 && g.tick - (col.lastExpand || -1e9) > 60) {
         const sb = this.placeInner('house', true);
         if (sb) { sb.prioBoost = boost * 0.8; if (!col.suburbs) { col.suburbs = 1; g.say(`Houses spill out beyond the walls of ${col.name}: a suburb grows along the road.`, 'story', { x: sb.x, y: sb.y }); } }
       }
@@ -523,6 +529,27 @@ export class Planner {
     col.lastExpand = g.tick;
     this.grow(6);
     g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
+  }
+
+  // Phase 94: a great town's walls grow thick. Once it holds 120 and its ring stands, a second course is laid just
+  // inside every stretch of wall and every tower (not within two tiles of a gate, so the gateways stay open), part of the
+  // same ring: built, mended, dismantled and forsaken with it. A new ring is thickened again once it stands.
+  thicken() {
+    const g = this.g, w = g.world, col = g.colony, { cx, cy } = col;
+    col.thickAt = col.ringR;
+    const gates = col.ringPlan.filter(t => t.type === 'gate'), add = [];
+    for (const t of col.ringPlan) {
+      if (t.type !== 'wall' && t.type !== 'tower') continue;
+      const d = Math.hypot(cx - t.x, cy - t.y); if (d < 3) continue;
+      const x = Math.round(t.x + (cx - t.x) / d), y = Math.round(t.y + (cy - t.y) / d);
+      if (!w.inb(x, y)) continue;
+      const i = w.idx(x, y);
+      if (this.ringSet.has(i) || gates.some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) <= 2)) continue;
+      if (col.streets && col.streets.has(i)) continue;
+      this.ringSet.add(i); add.push({ x, y, a: t.a, type: 'wall', thick: true });
+    }
+    col.ringPlan.push(...add);
+    if (add.length && col.thickSaid !== col.ringR) col.thickSaid = col.ringR, g.say(`The walls of ${col.name} are thickened: a second course of ${add.length} stones goes up behind the first, wide enough for the guard to walk.`, 'build', { x: cx, y: cy });
   }
 
   // Phase 87b: a town that has lost most of the people its walls were raised for cannot man them. After four days that
@@ -682,7 +709,7 @@ export class Planner {
     }
     // homes
     const cap = new Map();
-    for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
+    for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal && !b.forsaken) cap.set(b.id, b.def.beds); // nobody moves into a forsaken house
     const everyone = mine.filter(c => !c.dead && !c.gone);
     for (const c of everyone) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
     const byId = new Map(everyone.map(c => [c.id, c]));
@@ -795,7 +822,11 @@ export class Planner {
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
     const winterSoon = g.seasonIdx === 3 || (g.seasonIdx === 2 && (g.day - 1) % 6 >= 3);
-    if (mood > (courseOf(col) === 'grow' ? 40 : 45) - (waysOf(col) === 'wayfaring' ? 5 : 0) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(Math.min(0.95, 0.65 * migrantMul(col)))) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12) + (col.epithet && col.epithet.kind === 'haven' ? 1 : 0)), true);
+    // Phase 101: a grown town fills itself with its own children; strangers come seldom to a big town and not at all
+    // to one that is dying (a plague on it, besieged, or fallen far below what it was)
+    const spiral = col.mortal || col.besieged || col.rout || pop < (col.peakEver || 0) * 0.7;
+    const migTaper = spiral || pop >= 200 ? 0 : pop >= 60 ? Math.pow(60 / pop, 1.5) : 1;
+    if (migTaper > 0 && g.rng.chance(migTaper) && mood > (courseOf(col) === 'grow' ? 40 : 45) - (waysOf(col) === 'wayfaring' ? 5 : 0) && col.res.food > pop * (winterSoon ? 9 : 4) && g.rng.chance(Math.min(0.95, 0.65 * migrantMul(col)))) g.director.migrants(null, g.rng.int(1, 2 + Math.floor(pop / 12) + (col.epithet && col.epithet.kind === 'haven' ? 1 : 0)), true);
     // traders at the market: surplus timber buys what the colony lacks
     if (g.owned().some(b => b.built && b.def.market)) {
       const res = col.res, woodWant = 220 + pop * 4;

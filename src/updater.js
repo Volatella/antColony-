@@ -3,13 +3,17 @@
 // mid-game it offers a reload that autosaves first, so the world can be continued from the start screen. Local/offline builds ("dev") never check.
 import { saveString } from './sim/save.js';
 import { packSave } from './ui/store.js';
+import { PHASE, NEW } from './version.js';
 
 const CHECK_MS = 2 * 60 * 1000;
 
 export function startUpdater(app) {
   const build = document.querySelector('meta[name="build"]')?.content || 'dev';
   const tag = document.getElementById('buildTag');
-  if (tag) tag.textContent = build === 'dev' ? 'dev build' : `build ${build}`;
+  if (tag) {
+    tag.textContent = `${build === 'dev' ? 'dev build' : `build ${build}`} · Phase ${PHASE} (new: hover)`;
+    tag.title = `New in this build:\n- ${NEW.join('\n- ')}`;
+  }
   if (build === 'dev' || !/^https?:$/.test(location.protocol)) return;
 
   let offered = null;

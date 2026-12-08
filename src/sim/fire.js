@@ -63,11 +63,14 @@ export class Fire {
     const wind = wx.wind;
     const list = [...this.burning];
     const col = g.colony;
+    // Phase 99: bucket houses (trades.js): a fire within 14 tiles of one is fought hard
+    const buckets = []; if (g.tick % 40 === 0 || !this.bk) { for (const b of g.buildings.values()) if (b.type === 'buckethouse' && b.built && g.colonies[b.col]?.alive) buckets.push(b); this.bk = buckets; }
     for (const i of list) {
       let h = heat[i];
       const f = this.fuel(i);
       if (f <= 0.01) { this.douse(i, 255); continue; }
       h = Math.min(255, h + 12 * f - 3 - douse);
+      if (this.bk.length) { const x0 = i % w.W, y0 = (i / w.W) | 0; for (const b of this.bk) if (Math.abs(b.x - x0) < 14 && Math.abs(b.y - y0) < 14) { h -= 9; break; } }
       if (h <= 0) { heat[i] = 0; this.burning.delete(i); continue; }
       heat[i] = h;
       const x = i % w.W, y = (i / w.W) | 0;
@@ -77,12 +80,15 @@ export class Fire {
         if (b.crop) { if (h > 120 && g.rng.chance(0.2)) { b.crop.planted = false; b.crop.growth = 0; } }
         else { b.burning = g.tick; g.damageBuilding(b, 1 + h / 45, null); }
       } else if (w.terrain[i] === T.FOREST) {
-        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); treeBurned(g, i); } }
-      } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); }
+        // Phase 89: a stand of living trees often only scorches: the fire there dies down before it is all burnt, and
+        // the burns are patchy instead of a whole forest gone black
+        if (w.amount[i] > 4 && g.rng.chance(0.03)) { this.douse(i, 255); (this.spent || (this.spent = new Map())).set(i, g.tick + DAY_TICKS / 2); continue; }
+        if (g.rng.chance(0.45)) { w.amount[i] = Math.max(0, w.amount[i] - 1); if (w.amount[i] === 0) { w.setTerrain(i, T.ASH); if (g.ashSet) g.ashSet.add(i); treeBurned(g, i); } }
+      } else if (h > 150 && g.rng.chance(0.25)) { w.setTerrain(i, T.ASH); if (g.ashSet) g.ashSet.add(i); }
       // scorch anyone standing in it
       if (h > 90) {
         g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { c.scorched = g.tick; g.damageUnit(c, 1.5, null, 'burned alive'); this.catchFire(c, h); } });
-        g.near(g.ehash, x, y, 0.7, e => { g.damageUnit(e, 1.5, null); this.catchFire(e, h); });
+        g.near(g.ehash, x, y, 0.7, e => { g.damageUnit(e, 1.5, null, 'burned alive'); this.catchFire(e, h); });
       }
       // spread
       if (h > 70) {
@@ -91,9 +97,10 @@ export class Fire {
           if (!w.inb(nx, ny)) continue;
           const j = w.idx(nx, ny);
           if (heat[j] > 0) continue;
+          if (this.spent && this.spent.has(j)) { if (this.spent.get(j) > g.tick) continue; this.spent.delete(j); } // scorched trees: wet, bare of litter
           const fj = this.fuel(j); if (fj <= 0.01) continue;
           const windBias = 1 + 1.6 * Math.max(0, dx * wind.x + dy * wind.y) / Math.hypot(dx, dy);
-          const p = fj * 0.07 * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1);
+          const p = fj * (w.terrain[j] === T.FOREST && !w.bgrid[j] ? 0.04 : 0.06) * windBias * spreadMult * (h / 255) * (dx && dy ? 0.7 : 1); // Phase 97: living woods catch less readily
           if (g.rng.chance(p)) { heat[j] = 60; this.burning.add(j); }
         }
       }

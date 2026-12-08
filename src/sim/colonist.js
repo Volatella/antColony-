@@ -1,3 +1,4 @@
+import { tradeN } from './trades.js';
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
 import { coldFelt } from './wool.js';
@@ -10,7 +11,7 @@ import { leisureSpot, atLeisure, ROOKERY_THOUGHT } from './districts.js';
 import { doomed, mortalDeath } from './mortality.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
-import { bodyById, graveSpot, bury } from './dread.js';
+import { bodyById, graveSpot, bury, removeBody } from './dread.js';
 import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
@@ -143,6 +144,7 @@ function goTo(g, c, rect, key) {
   if (c.hero) sp *= 1.3;
   if (rides(g.colony, c)) sp *= 1.5; // Phase 57: on horseback
   if (c.hp < c.maxHp * 0.4) sp *= 0.7;
+  if (c.grabbed > g.tick) sp *= 0.35; // Phase 98: caught by the dead, dragging free
   if (c.carry) sp *= 0.9;
   if (d <= sp) {
     c.x = nx; c.y = ny; c.pathI++;
@@ -157,7 +159,7 @@ function goTo(g, c, rect, key) {
 export function wear(w, i, n) {
   const f = w.foot || (w.foot = new Uint16Array(w.N));
   const v = f[i] + n; f[i] = v > 65000 ? 65000 : v;
-  if (v >= 45 && v - n < 45 && !w.bgrid[i]) { const t = w.terrain[i]; if (t === T.GRASS || t === T.FERTILE) w.setTerrain(i, T.DIRT); }
+  if (v >= 70 && v - n < 70 && !w.bgrid[i]) { const t = w.terrain[i]; if (t === T.GRASS || t === T.FERTILE) w.setTerrain(i, T.DIRT); }
 }
 function distTo(c, x, y) { return Math.hypot(c.x - x, c.y - y); }
 function insideRing(g, x, y, pad = 1) { return rIn(g.colony, x, y) <= g.colony.ringR - pad; }
@@ -203,7 +205,7 @@ function updateNeeds(g, c) {
   if (c.sick > 0) {
     // Phase 75: in a town the Great Mortality is in, the doomed do not mend
     const mc = g.mortality && !c.pestDay ? g.colonies[c.col] : null, mort = !!(mc && mc.mortal), doom = mort && doomed(g, c, mc);
-    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (doom ? 0 : mort ? 0.8 : 1);
+    c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (tradeN(g.colonies[c.col], 'apothecary') ? 1.6 : 1) * (doom ? 0 : mort ? 0.8 : 1);
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
     if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
@@ -270,6 +272,7 @@ function interrupt(g, c) {
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
   if (c.riteCall) { const id = c.riteCall; c.riteCall = 0; if (c.hunger > 35 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'rite', lair: id }); } }
   if (tt === 'search' && !col.rout) return; // nothing calls them back but the lost one
+  if (tt === 'muster') { if (col.alert > 0 || col.rout) endTask(g, c); return; } // Phase 103: called to the host; only an alarm at home keeps them
   if (tt === 'quest' || tt === 'rite' || tt === 'exile') { if (col.rout && tt !== 'exile') endTask(g, c); return; } // adventurers keep to their venture (quests.js)
   // the town is routed: everyone but the soldiers runs (those safe inside a standing keep stay put)
   if (col.rout && c.role !== 'soldier' && tt !== 'escape' && tt !== 'lost' && !(c.inside && g.keep())) {
@@ -347,6 +350,8 @@ function chooseTask(g, c) {
   }
   if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
   if (c.rest < 15 || (night && c.rest < 80)) return setTask(g, c, { type: 'sleep' });
+  const lean = col.hungry || col.res.food < (col.popT || 0) * 2; // Phase 103: with the stores near empty there is no time for pleasures: everyone works
+  if (lean && c.role !== 'soldier') { const job = findWork(g, c, false, false); if (job) return setTask(g, c, job); }
   if (fairGoing(g, col) && !c.fairDay && g.rng.chance(c.role === 'soldier' ? 0.1 : 0.3)) { c.fairDay = g.day; return setTask(g, c, { type: 'fair' }); }
   if (c.fairDay && c.fairDay !== g.day) c.fairDay = 0;
   { const P = pilgrimage(g, col); if (P && c.pilDay !== g.day && c.age < 65 && c.hp > c.maxHp * 0.6 && g.rng.chance(c.role === 'soldier' ? 0.03 : 0.08)) { c.pilDay = g.day; return setTask(g, c, { type: 'pilgrim', place: P.id }); } }
@@ -358,6 +363,7 @@ function chooseTask(g, c) {
     // peacetime duties
     const r = g.rng.next();
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
+    if (col.thickAt && r >= 0.35 && r < 0.55) return setTask(g, c, { type: 'patrol', walk: true }); // Phase 94: the watch walks the walls of a great town
     const job = findWork(g, c, true, false);
     if (job) return setTask(g, c, job);
     const trn = g.ownedBy(col.id).filter(b => b.built && b.def.train && b.col === col.id), bar = trn.find(b => b.type === 'drillyard') || trn[0]; // the training ground first (districts.js)
@@ -442,7 +448,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
     } else if (b.crop) {
       if (defensiveOnly) continue;
       if (!b.crop.planted && !winter) consider(P.farm * (hungry ? 2.5 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'sow', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
-      else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
+      else if (b.crop.planted && b.crop.growth >= 1) consider(P.farm * 1.4 * (hungry ? 3 : 1) * skillF(c.skills.plants) / (1 + d / 14), { type: 'harvest', bid: b.id, key, cap: 1, tx: b.x, ty: b.y });
     } else if (b.hp < b.maxHp * 0.8 && !b.derelict && g.tick - (b.lastHit || -999) > 60) {
       consider(P.repair * (b.def.wall ? 1.3 : 1) * (1.2 - b.hp / b.maxHp) / (1 + d / 14), { type: 'repair', bid: b.id, key, cap: 1, tx: ctr.x, ty: ctr.y });
     } else if (b.def.research && !defensiveOnly && col.tech.done.length < 9) {
@@ -494,7 +500,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider(1.1 * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 0.4 : 1.1) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -575,7 +581,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
-  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
+  craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', muster: 'Mustering for war', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
   search: 'Searching the woods with a torch', burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', leisure: 'Out for the evening', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
@@ -636,7 +642,7 @@ function runTask(g, c) {
         if (r === 'arrived') { t.stage = 'work'; if (c.carry && c.carry.forBuild) c.carry = null; }
         return;
       }
-      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build) * guildMul(col, t.type === 'craft' ? 'craft' : 'build');
+      const sp = workSpeed(c) * skillF(t.type === 'craft' ? c.skills.craft : c.skills.build) * guildMul(col, t.type === 'craft' ? 'craft' : 'build') * (t.type !== 'craft' && tradeN(col, 'masons') ? 1.2 : 1);
       if (t.type === 'build' && b.upgradeTo) {
         b.upProgress = (b.upProgress || 0) + sp;
         if (g.tick % 12 === 0) g.addFx('dust', b.x, b.y, 14);
@@ -714,7 +720,7 @@ function runTask(g, c) {
         return;
       }
       const skill = t.type === 'chop' ? c.skills.plants * 0.5 + 5 : c.skills.mining;
-      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type) * (t.type === 'mine' ? guildMul(col, 'mining') : 1);
+      t.work = (t.work || 0) + workSpeed(c) * skillF(skill) * (t.type === 'mine' ? eraMul(g, 'mining') : 1) * specMul(col, t.type) * (t.type === 'mine' ? guildMul(col, 'mining') : 1) * (tradeN(col, t.type === 'chop' ? 'sawyard' : 'stoneyard') ? 1.25 : 1);
       if (g.tick % 15 === 0) g.addFx(t.type === 'chop' ? 'chip' : 'spark', t.tx, t.ty, 10);
       if (t.work >= 30) {
         t.work = 0;
@@ -801,6 +807,11 @@ function runTask(g, c) {
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = g.world.idx(x + dx, y + dy); if (g.world.inb(x + dx, y + dy) && col.stains.has(j)) { col.stains.delete(j); scrubbed(g, j); } }
         endTask(g, c);
       }
+      return;
+    }
+    case 'muster': { // Phase 103: a soldier called up for a war walks out to the muster ground and waits for the host to gather (settlements.musterTick)
+      const r = g.raids.get(t.raid); if (!r || !r.mustering) return endTask(g, c);
+      if (t.stage !== 'wait') { const q = goTo(g, c, rectAt(t.tx, t.ty, 2), t.key); if (q === 'fail') return endTask(g, c); if (q === 'arrived') t.stage = 'wait'; }
       return;
     }
     case 'pave': {
@@ -891,7 +902,14 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
+        if (r === 'arrived' && b.foe) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
+        return;
+      }
+      if (t.stage === 'pyre') {
+        t.work = (t.work || 0) + workSpeed(c);
+        if (g.tick % 30 === 0) g.addFx('burn', b.x, b.y, 20);
+        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); endTask(g, c); }
         return;
       }
       const W = g.world.W, gx = t.spot % W, gy = (t.spot / W) | 0;
@@ -1183,7 +1201,13 @@ function runTask(g, c) {
     case 'patrol': case 'wander': case 'daze': {
       if (t.stage === 'go') {
         let px, py;
-        if (t.type === 'patrol') {
+        if (t.type === 'patrol' && t.walk) {
+          // along the wall, a leg at a time, all one way round (7 legs, a short look-out at each)
+          if (t.a === undefined) { t.a = Math.atan2(c.y - col.cy, c.x - col.cx); t.dir = g.rng.chance(0.5) ? 1 : -1; t.leg = 0; }
+          else t.a += t.dir * 0.3;
+          const p = ringPoint(col, t.a, Math.max(2, col.ringR - (col.thickAt ? 2.6 : 1.8)));
+          px = Math.round(p.x); py = Math.round(p.y);
+        } else if (t.type === 'patrol') {
           const p = ringPoint(col, g.rng.range(0, Math.PI * 2), Math.max(2, col.ringR - 2));
           px = Math.round(p.x); py = Math.round(p.y);
         } else {
@@ -1202,6 +1226,7 @@ function runTask(g, c) {
         if (r !== 'moving') { t.stage = 'wait'; t.t = 0; if (t.tree && r === 'arrived') underTree(g, col, c); }
         return;
       }
+      if (t.walk && t.t > 15) { if (++t.leg >= 7) return endTask(g, c); t.stage = 'go'; t.t = 0; return; }
       if (t.t > (t.type === 'daze' ? 40 : t.tree ? 260 : 90)) endTask(g, c);
       return;
     }

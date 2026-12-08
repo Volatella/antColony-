@@ -8,10 +8,16 @@ import { eclipseDark } from '../sim/eclipse.js';
 import { minsterDone } from '../sim/minster.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
+function FLAT_TYPES() { return ['farm', 'trap', 'camp', 'orchard', 'garden', 'fountain', 'drillyard']; }
 const TS = 16; // terrain cache pixels per tile
+// Phase 95: one house style, "ink and wash". Every standing building is drawn with the same warm ink outline (baked
+// into the building layer and the close-up bodies, so it costs nothing per frame), people and beasts are inked in the
+// same colour, the land uses one warm, muted palette, and the whole view lies on a faint grain of paper.
+const INK = '#2a1c10';
+const UNINKED = new Set([...FLAT_TYPES(), 'wall', 'palisade', 'gate', 'tower', 'bridge', 'ditch', 'siegecamp', 'minster', 'castle']); // walls run on as one band; the great works draw their own lines
 const TERRAIN_COLORS = {
-  [T.GRASS]: [92, 138, 64], [T.FOREST]: [58, 104, 50], [T.ROCK]: [118, 114, 108], [T.WATER]: [48, 92, 146],
-  [T.SAND]: [200, 184, 130], [T.ORE]: [112, 100, 96], [T.FERTILE]: [78, 112, 48], [T.DIRT]: [128, 104, 72], [T.ASH]: [58, 54, 50], [T.DITCH]: [84, 66, 46], [T.ROAD]: [166, 146, 112], [T.BRIDGE]: [126, 94, 58],
+  [T.GRASS]: [104, 138, 70], [T.FOREST]: [62, 98, 56], [T.ROCK]: [128, 120, 110], [T.WATER]: [52, 98, 128],
+  [T.SAND]: [206, 186, 136], [T.ORE]: [118, 102, 92], [T.FERTILE]: [88, 114, 54], [T.DIRT]: [126, 120, 78], [T.ASH]: [98, 88, 76], [T.DITCH]: [88, 68, 48], [T.ROAD]: [176, 152, 114], [T.BRIDGE]: [130, 96, 60],
 };
 
 // What distinguishes one look of a finished building from another (crop growth, armed trap).
@@ -24,10 +30,10 @@ function vnoise(x, y) {
   const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
   return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2 - 1;
 }
-const FLAT = new Set(['farm', 'trap', 'camp', 'orchard', 'garden', 'fountain', 'drillyard']);
+const FLAT = new Set(FLAT_TYPES());
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
+const bodyVariant = b => b.type === 'townhouse' ? b.id % 4 : b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
 
@@ -163,7 +169,7 @@ export class Renderer {
     } else if (t === T.WATER) {
       c.fillStyle = 'rgba(160,200,255,0.18)'; c.fillRect(px + r.int(0, 10), py + r.int(2, 14), r.int(3, 6), 1);
     } else if (t === T.ASH) {
-      c.fillStyle = 'rgba(20,18,16,0.5)'; for (let k = 0; k < 4; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
+      c.fillStyle = 'rgba(30,26,22,0.4)'; for (let k = 0; k < 3; k++) c.fillRect(px + r.int(0, 12), py + r.int(0, 12), r.int(1, 4), r.int(1, 3));
       if (r.chance(0.4)) { c.fillStyle = 'rgba(30,24,18,0.9)'; c.fillRect(px + r.int(3, 10), py + r.int(3, 10), 3, 1); }
     } else if (t === T.DITCH) {
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 2, py + 2, TS - 4, TS - 4);
@@ -398,7 +404,7 @@ export class Renderer {
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     if (g.swarm) this.drawSwarm(ctx, g.swarm, z);
-    for (const C of g.companies || []) if (C.state !== 'done' && C.x >= v.x0 - 3 && C.x <= v.x1 + 3 && C.y >= v.y0 - 3 && C.y <= v.y1 + 3) this.drawCompany(ctx, C, z);
+    for (const C of g.companies || []) if (C.state !== 'done' && C.state !== 'home' && C.x >= v.x0 - 3 && C.x <= v.x1 + 3 && C.y >= v.y0 - 3 && C.y <= v.y1 + 3) this.drawCompany(ctx, C, z);
     const M = g.minstrel; if (M && M.x >= v.x0 - 1 && M.x <= v.x1 + 1 && M.y >= v.y0 - 1 && M.y <= v.y1 + 1) this.drawMinstrel(ctx, M, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     for (const f of g.crows || []) if (f.x >= v.x0 - 3 && f.x <= v.x1 + 3 && f.y >= v.y0 - 3 && f.y <= v.y1 + 3) this.drawCrows(ctx, f, z);
@@ -417,6 +423,7 @@ export class Renderer {
     ctx.setTransform(z, 0, 0, z, ox, oy);
     this.drawOverlay(ctx, z, ui);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawPaper(ctx, cv);
     this.drawWar(ctx, z, ox, oy);
     this.drawLabels(ctx, z, ox, oy);
     const flash = g.fx.find(f => f.type === 'lightning' && f.life > f.max - 4);
@@ -517,6 +524,10 @@ export class Renderer {
 
   // The unchanging look of a finished building, drawn at local (0,0) into a sprite.
   drawBody(ctx, type, w, h, va, lw) {
+    this.drawBody0(ctx, type, w, h, va, lw);
+    if (!UNINKED.has(type)) { ctx.strokeStyle = INK; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(lw * 1.3, 0.06); ctx.strokeRect(0.06, 0.06, w - 0.12, h - 0.12); ctx.globalAlpha = 1; } // the house style's ink line
+  }
+  drawBody0(ctx, type, w, h, va, lw) {
     const x = 0, y = 0;
     if (!FLAT.has(type)) { ctx.fillStyle = 'rgba(10,14,6,0.26)'; ctx.fillRect(x + 0.14, y + 0.2, w, h); } // a soft drop shadow so buildings stand up off the ground
     switch (type) {
@@ -668,6 +679,99 @@ export class Renderer {
         ctx.fillStyle = '#241a10'; ctx.fillRect(x + 0.85, y + h - 0.55, 0.3, 0.4);
         break;
       }
+      // Phase 99: the trades (trades.js)
+      case 'bakehouse': { // a plastered bakehouse under red tile, the round brick oven built out at the side, glowing
+        ctx.fillStyle = '#d6bf94'; ctx.fillRect(x + 0.05, y + 0.3, 1.4, h - 0.4);
+        ctx.fillStyle = '#9a4630'; ctx.beginPath(); ctx.moveTo(x, y + 1.0); ctx.lineTo(x + 0.25, y + 0.1); ctx.lineTo(x + 1.25, y + 0.1); ctx.lineTo(x + 1.5, y + 1.0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#a0583a'; ctx.beginPath(); ctx.arc(x + 1.55, y + 1.35, 0.42, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw * 1.2; ctx.stroke();
+        ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(x + 1.55, y + 1.48, 0.16, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#5a4a3e'; ctx.fillRect(x + 1.0, y + 0.0, 0.2, 0.35);
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.55, y + 1.35, 0.3, 0.55);
+        ctx.fillStyle = '#c89048'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(x + 0.25 + k * 0.08, y + 1.55 - k * 0.12, 0.12, 0.07, 0, 0, 7); ctx.fill(); }
+        break;
+      }
+      case 'granary': { // a planked store on stone legs, under thatch
+        ctx.fillStyle = '#8a857a'; for (const [px, py] of [[0.3, 1.7], [1.5, 1.7], [2.7, 1.7], [0.3, 0.4], [2.7, 0.4]]) { ctx.beginPath(); ctx.arc(x + px, y + py, 0.14, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#7a5a36'; ctx.fillRect(x + 0.15, y + 0.35, w - 0.3, h - 0.65);
+        ctx.strokeStyle = 'rgba(40,24,10,0.5)'; ctx.lineWidth = lw; for (let k = 1; k < 8; k++) { ctx.beginPath(); ctx.moveTo(x + 0.15 + k * 0.34, y + 0.35); ctx.lineTo(x + 0.15 + k * 0.34, y + h - 0.3); ctx.stroke(); }
+        ctx.fillStyle = '#b8964a'; ctx.beginPath(); ctx.moveTo(x, y + 1.05); ctx.lineTo(x + 0.3, y + 0.05); ctx.lineTo(x + w - 0.3, y + 0.05); ctx.lineTo(x + w, y + 1.05); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(90,60,20,0.5)'; for (let k = 1; k < 9; k++) { ctx.beginPath(); ctx.moveTo(x + 0.15 + k * 0.32, y + 0.1); ctx.lineTo(x + 0.1 + k * 0.32, y + 1.0); ctx.stroke(); }
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.3, y + 1.2, 0.4, 0.5);
+        break;
+      }
+      case 'apothecary': { // a narrow shop with a bow window of coloured jars and a green sign
+        ctx.fillStyle = '#cfc0a0'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
+        ctx.fillStyle = '#4a6a52'; ctx.beginPath(); ctx.moveTo(x + 0.02, y + 0.95); ctx.lineTo(x + 0.35, y + 0.06); ctx.lineTo(x + w - 0.35, y + 0.06); ctx.lineTo(x + w - 0.02, y + 0.95); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#2a2018'; ctx.fillRect(x + 0.2, y + 1.15, 0.95, 0.6);
+        for (const [k, c] of [[0, '#5ad070'], [1, '#d05a5a'], [2, '#5a8ad0'], [3, '#d0b05a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 0.35 + k * 0.22, y + 1.5, 0.08, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.35, y + 1.2, 0.35, 0.7);
+        ctx.fillStyle = '#3a8a4a'; ctx.fillRect(x + 1.55, y + 0.95, 0.4, 0.22); ctx.fillStyle = '#e8e0c8'; ctx.fillRect(x + 1.71, y + 0.99, 0.08, 0.14); ctx.fillRect(x + 1.68, y + 1.02, 0.14, 0.08);
+        break;
+      }
+      case 'buckethouse': { // a red-painted shed, ladders racked on its wall, leather buckets hung in a row
+        ctx.fillStyle = '#a8402e'; ctx.fillRect(x + 0.06, y + 0.35, w - 0.12, h - 0.45);
+        ctx.fillStyle = '#5d6570'; ctx.fillRect(x + 0.02, y + 0.06, w - 0.04, 0.55);
+        ctx.strokeStyle = '#d8b878'; ctx.lineWidth = lw * 1.4; for (const ox of [0.2, 0.55]) { ctx.beginPath(); ctx.moveTo(x + ox, y + 0.75); ctx.lineTo(x + ox, y + 1.85); ctx.moveTo(x + ox + 0.22, y + 0.75); ctx.lineTo(x + ox + 0.22, y + 1.85); ctx.stroke(); for (let r = 0.85; r < 1.85; r += 0.2) { ctx.beginPath(); ctx.moveTo(x + ox, y + r); ctx.lineTo(x + ox + 0.22, y + r); ctx.stroke(); } }
+        ctx.fillStyle = '#4a2a18'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 1.05 + k * 0.22, y + 0.85); ctx.lineTo(x + 1.21 + k * 0.22, y + 0.85); ctx.lineTo(x + 1.18 + k * 0.22, y + 1.1); ctx.lineTo(x + 1.08 + k * 0.22, y + 1.1); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(x + w / 2, y + 0.3, 0.13, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke();
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 1.25, y + 1.35, 0.5, 0.55);
+        break;
+      }
+      case 'masons': { // a stone lodge with dressed blocks stacked before it and a timber lifting frame
+        ctx.fillStyle = '#9c968a'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, 1.25);
+        ctx.fillStyle = '#6a6a72'; ctx.fillRect(x + 0.02, y + 0.02, w - 0.04, 0.5);
+        ctx.strokeStyle = 'rgba(42,28,16,0.4)'; ctx.lineWidth = lw; for (let r = 0.65; r < 1.3; r += 0.22) { ctx.beginPath(); ctx.moveTo(x + 0.06, y + r); ctx.lineTo(x + w - 0.06, y + r); ctx.stroke(); }
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.8, y + 0.8, 0.4, 0.5);
+        ctx.fillStyle = '#c8c2b4'; for (const [px, py] of [[0.15, 1.5], [0.5, 1.5], [0.32, 1.3], [1.35, 1.55]]) { ctx.beginPath(); ctx.rect(x + px, y + py, 0.32, 0.22); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(x + 1.3, y + 1.95); ctx.lineTo(x + 1.6, y + 1.2); ctx.lineTo(x + 1.9, y + 1.95); ctx.moveTo(x + 1.6, y + 1.2); ctx.lineTo(x + 1.6, y + 1.5); ctx.stroke();
+        break;
+      }
+      case 'sawyard': { // an open shed over a sawpit, logs stacked and planks drying
+        ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x + 0.1, y + 0.1, 1.4, 1.5);
+        ctx.fillStyle = '#6e4f30'; ctx.fillRect(x + 0.05, y + 0.05, 1.5, 0.6);
+        ctx.fillStyle = '#2a1a10'; ctx.fillRect(x + 0.35, y + 0.85, 0.9, 0.45);
+        ctx.fillStyle = '#c8a070'; ctx.fillRect(x + 0.25, y + 1.0, 1.1, 0.12);
+        ctx.fillStyle = '#8a6440'; for (let k = 0; k < 3; k++) for (let j = 0; j < 3 - k; j++) { ctx.beginPath(); ctx.arc(x + 1.85 + j * 0.3 + k * 0.15, y + 1.55 - k * 0.26, 0.15, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); ctx.fillStyle = '#d8b888'; ctx.beginPath(); ctx.arc(x + 1.85 + j * 0.3 + k * 0.15, y + 1.55 - k * 0.26, 0.07, 0, 7); ctx.fill(); ctx.fillStyle = '#8a6440'; }
+        ctx.fillStyle = '#d8b888'; for (let k = 0; k < 4; k++) ctx.fillRect(x + 1.75, y + 0.2 + k * 0.16, 1.1, 0.1);
+        break;
+      }
+      case 'stoneyard': { // dressed blocks in rows and a lifting tripod
+        ctx.fillStyle = '#8a8274'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+        ctx.fillStyle = '#c4bdae'; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { if ((r + k) % 3 === 2) continue; ctx.beginPath(); ctx.rect(x + 0.2 + k * 0.42, y + 0.25 + r * 0.5, 0.36, 0.34); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(x + 2.1, y + 1.8); ctx.lineTo(x + 2.45, y + 0.3); ctx.lineTo(x + 2.85, y + 1.8); ctx.moveTo(x + 2.45, y + 0.3); ctx.lineTo(x + 2.45, y + 1.1); ctx.stroke();
+        ctx.fillStyle = '#c4bdae'; ctx.fillRect(x + 2.3, y + 1.1, 0.3, 0.25);
+        break;
+      }
+      case 'brewhouse': { // a tall malt house with a louvred kiln roof and barrels in the yard
+        ctx.fillStyle = '#c8b48c'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, 1.3);
+        ctx.fillStyle = '#7a5236'; ctx.beginPath(); ctx.moveTo(x, y + 0.95); ctx.lineTo(x + 0.4, y + 0.05); ctx.lineTo(x + w - 0.4, y + 0.05); ctx.lineTo(x + w, y + 0.95); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.moveTo(x + 0.75, y + 0.35); ctx.lineTo(x + 1.0, y - 0.1); ctx.lineTo(x + 1.25, y + 0.35); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke();
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.2, y + 0.95, 0.35, 0.45);
+        for (const [px, py] of [[0.8, 1.65], [1.2, 1.65], [1.6, 1.65], [1.0, 1.4]]) { ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.ellipse(x + px, y + py, 0.18, 0.15, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.3; ctx.beginPath(); ctx.moveTo(x + px - 0.18, y + py); ctx.lineTo(x + px + 0.18, y + py); ctx.stroke(); }
+        break;
+      }
+      case 'moothall': { // a half-timbered hall raised on stone arches, a bell turret on the ridge
+        ctx.fillStyle = '#e2d4b4'; ctx.fillRect(x + 0.06, y + 0.3, w - 0.12, h - 0.4);
+        ctx.strokeStyle = '#4a3020'; ctx.lineWidth = lw * 1.4; for (let k = 0; k <= 6; k++) { ctx.beginPath(); ctx.moveTo(x + 0.06 + k * 0.48, y + 0.3); ctx.lineTo(x + 0.06 + k * 0.48, y + 1.1); ctx.stroke(); } for (let k = 0; k < 6; k += 2) { ctx.beginPath(); ctx.moveTo(x + 0.06 + k * 0.48, y + 0.3); ctx.lineTo(x + 0.54 + k * 0.48, y + 1.1); ctx.stroke(); }
+        ctx.fillStyle = '#5d6570'; ctx.fillRect(x + 0.02, y + 0.02, w - 0.04, 0.42);
+        ctx.fillStyle = '#9c968a'; ctx.fillRect(x + 0.06, y + 1.1, w - 0.12, 0.8);
+        ctx.fillStyle = '#2a2018'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 0.25 + k * 0.68, y + 1.9); ctx.lineTo(x + 0.25 + k * 0.68, y + 1.45); ctx.arc(x + 0.5 + k * 0.68, y + 1.45, 0.25, Math.PI, 0); ctx.lineTo(x + 0.75 + k * 0.68, y + 1.9); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = '#7a5236'; ctx.fillRect(x + 1.3, y - 0.3, 0.4, 0.45); ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(x + 1.5, y - 0.05, 0.1, 0, 7); ctx.fill();
+        ctx.fillStyle = '#5d6570'; ctx.beginPath(); ctx.moveTo(x + 1.25, y - 0.3); ctx.lineTo(x + 1.5, y - 0.6); ctx.lineTo(x + 1.75, y - 0.3); ctx.closePath(); ctx.fill();
+        break;
+      }
+      case 'townhouse': { // Phase 96: a narrow gabled house end-on to the street, jettied upper floor, a chimney
+        const k = +va || 0, roof = ['#8e3b2e', '#5d6570', '#7a5236', '#9a4a32'][k], wall = ['#d2b98e', '#c9b48a', '#d8c6a0', '#bfa27a'][k];
+        ctx.fillStyle = wall; ctx.fillRect(x + 0.05, y + 0.05, 0.9, h - 0.1);
+        ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x + 0.03, y + 1.35); ctx.lineTo(x + 0.03, y + 0.3); ctx.lineTo(x + 0.5, y + 0.04); ctx.lineTo(x + 0.97, y + 0.3); ctx.lineTo(x + 0.97, y + 1.35); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(30,15,8,0.45)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + 0.5, y + 0.06); ctx.lineTo(x + 0.5, y + 1.33); ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + 0.05, y + 1.35, 0.9, 0.08);
+        ctx.strokeStyle = '#5a3e26'; ctx.lineWidth = lw * 1.2; ctx.strokeRect(x + 0.1, y + 1.45, 0.8, 0.5);
+        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 0.55, y + 1.55, 0.22, 0.4);
+        ctx.fillStyle = '#e8c547'; ctx.fillRect(x + 0.2, y + 1.58, 0.2, 0.16);
+        ctx.fillStyle = '#5a4a3e'; ctx.fillRect(x + (k & 1 ? 0.18 : 0.64), y + 0.35, 0.18, 0.3);
+        break;
+      }
       case 'rowhouse': { // three narrow houses under one long roof, a chimney each
         ctx.fillStyle = '#b8a07a'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = '#7e3a30'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h * 0.55);
@@ -766,7 +870,7 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048', tavern: '#7a4a2a', bawdy: '#8a3048', bathhouse: '#6a8aa0' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
+        const roof = { townhouse: '#8e3b2e', house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048', tavern: '#7a4a2a', bawdy: '#8a3048', bathhouse: '#6a8aa0' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
@@ -805,8 +909,9 @@ export class Renderer {
     if (c.task && (c.task.type === 'rite' || c.task.type === 'exile')) ctx.fillStyle = '#4a3a5c'; // a hooded figure
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     if (c.cloak && this.g.seasonIdx >= 2) { ctx.strokeStyle = '#9a7a58'; ctx.lineWidth = r * 0.35; ctx.beginPath(); ctx.arc(x, y + r * 0.1, r * 0.85, 0.15, Math.PI - 0.15); ctx.stroke(); } // Phase 58: a wool cloak
-    ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : 'rgba(0,0,0,0.6)'; ctx.lineWidth = lw; ctx.stroke();
+    ctx.strokeStyle = c.age >= 60 ? 'rgba(230,230,230,0.9)' : INK; ctx.lineWidth = lw * 1.3; ctx.stroke();
     const col = this.g.colonies[c.col] || this.g.colony;
+    if (c.company && z > 9) { ctx.strokeStyle = col.color || '#b03a2e'; ctx.lineWidth = r * 0.3; ctx.beginPath(); ctx.moveTo(x - r * 0.7, y - r * 0.6); ctx.lineTo(x + r * 0.7, y + r * 0.6); ctx.stroke(); } // Phase 102: sworn to the town's company
     if (z > 10 && (c.id === col.stewardId || c.id === col.captainId)) { ctx.fillStyle = c.id === col.stewardId ? '#e2b45a' : '#9fc6ff'; ctx.beginPath(); ctx.moveTo(x - 0.15, y - r - 0.05); ctx.lineTo(x, y - r - 0.3); ctx.lineTo(x + 0.15, y - r - 0.05); ctx.fill(); }
     if (c.byname && z > 12) { ctx.fillStyle = '#e2b45a'; ctx.beginPath(); ctx.arc(x + r * 0.75, y - r * 0.75, 0.07, 0, 7); ctx.fill(); } // a named one (byname.js)
     if (c.prophet) { ctx.strokeStyle = c.prophet === 'hope' ? 'rgba(255,240,150,0.8)' : 'rgba(170,90,220,0.8)'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.arc(x, y, r + 0.12, 0, 7); ctx.stroke(); }
@@ -995,7 +1100,7 @@ export class Renderer {
   // Phase 71: a free company: its folk in a knot behind a banner in their colours, the company's name over them (seen
   // from far out). Down in a lair only the banner stands planted at the mouth, with a torch's glow.
   drawCompany(ctx, C, z) {
-    const t = this.g.tick, A = C.members.filter(m => m.hp > 0), moving = C.state === 'road' || C.state === 'march', lw = 1 / z;
+    const t = this.g.tick, A = C.members.filter(m => m.c && m.hp > 0), moving = C.state === 'return' || C.state === 'march', lw = 1 / z;
     const bx = C.x, by = C.y;
     if (C.state !== 'delve') A.forEach((m, k) => {
       const a = k * 2.4 + C.id, r = 0.35 + (k % 3) * 0.25, x = bx + Math.cos(a) * r - 0.3, y = by + Math.sin(a) * r * 0.6 + 0.3;
@@ -1013,7 +1118,7 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = lw; ctx.stroke();
     if (C.state === 'delve') { ctx.fillStyle = `rgba(255,170,60,${0.25 + Math.sin(t * 0.3) * 0.08})`; ctx.beginPath(); ctx.arc(bx, by, 0.9, 0, 7); ctx.fill(); }
     if (z >= 3) {
-      const label = `Company of ${C.banner.replace(/^the /, 'the ')}${C.renown ? ' ' + '★'.repeat(Math.min(5, C.renown)) : ''}`;
+      const label = `${C.homeName} Company${C.renown ? ' ' + '★'.repeat(Math.min(5, C.renown)) : ''}`;
       ctx.font = `bold ${Math.max(0.55, 14 / z)}px serif`; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, bx + 0.4 + lw, by - 1.55 + lw);
       ctx.fillStyle = '#f4e2a8'; ctx.fillText(label, bx + 0.4, by - 1.55);
@@ -1253,33 +1358,70 @@ export class Renderer {
     }
   }
 
-  drawLair(ctx, L, z) { // Phase 19: a cave mouth, a barrow mound, a den, a haunted ruin
-    const x = L.x + 0.5, y = L.y + 0.5, lw = 1 / z, live = !L.cleared;
-    if (z < 6) { ctx.fillStyle = live ? '#8a3a9a' : '#6a6a6a'; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); return; }
-    if (L.kind === 'barrow') {
-      ctx.fillStyle = '#5d6b48'; ctx.beginPath(); ctx.ellipse(x, y, 1.6, 0.9, 0, Math.PI, 0); ctx.lineTo(x + 1.6, y + 0.2); ctx.lineTo(x - 1.6, y + 0.2); ctx.fill();
-      ctx.fillStyle = '#7a7a70'; ctx.fillRect(x - 0.4, y - 0.55, 0.8, 0.75);
-      ctx.fillStyle = live ? '#0c0c10' : '#3a3a3a'; ctx.fillRect(x - 0.25, y - 0.4, 0.5, 0.6);
-    } else if (L.kind === 'cave') {
-      ctx.fillStyle = '#5a5a60'; ctx.beginPath(); ctx.ellipse(x, y + 0.1, 1.4, 0.9, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = live ? '#08080c' : '#2a2a2e'; ctx.beginPath(); ctx.ellipse(x, y + 0.25, 0.7, 0.5, 0, Math.PI, 0); ctx.lineTo(x + 0.7, y + 0.5); ctx.lineTo(x - 0.7, y + 0.5); ctx.fill();
-    } else if (L.kind === 'den') {
-      ctx.fillStyle = '#4a3a2a'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 1, 0.6, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#d8cdb8'; for (let j = 0; j < 4; j++) ctx.fillRect(x - 0.8 + j * 0.45, y + 0.6 + (j % 2) * 0.15, 0.3, 0.07);
-      ctx.fillStyle = live ? '#0c0a08' : '#3a3028'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 0.45, 0.3, 0, 0, 7); ctx.fill();
-    } else if (L.kind === 'camp') { // Phase 27: lean-tos round a fire
-      ctx.fillStyle = '#5a4a32'; for (const [dx, dy] of [[-0.9, -0.3], [0.7, -0.5], [0.1, 0.6]]) { ctx.beginPath(); ctx.moveTo(x + dx - 0.45, y + dy + 0.35); ctx.lineTo(x + dx, y + dy - 0.4); ctx.lineTo(x + dx + 0.45, y + dy + 0.35); ctx.fill(); }
-      if (live && (L.outlaws || []).length) { ctx.fillStyle = `rgba(255,${140 + 50 * Math.sin(this.g.tick * 0.3) | 0},40,0.9)`; ctx.beginPath(); ctx.arc(x - 0.1, y + 0.05, 0.18, 0, 7); ctx.fill(); }
-    } else {
-      ctx.fillStyle = '#7a6e60'; for (const [dx, dy, w, h] of [[-1.3, -0.6, 0.35, 1.2], [0.9, -0.3, 0.35, 0.9], [-1.3, 0.5, 2.5, 0.3], [-0.2, -0.9, 0.35, 0.6]]) ctx.fillRect(x + dx, y + dy, w, h);
-      ctx.fillStyle = live ? '#0c0c10' : '#3a3a3a'; ctx.fillRect(x - 0.3, y - 0.1, 0.5, 0.5);
+  drawLair(ctx, L, z) { // Phase 19, redrawn Phase 97 in the house style: a cave, a barrow, a den, a camp, a haunted ruin
+    const x = L.x + 0.5, y = L.y + 0.5, lw = 1 / z, live = !L.cleared, t = this.g.tick;
+    let sd = (L.id * 2654435761) >>> 0; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    const ink = (wd = 1.4) => { ctx.strokeStyle = INK; ctx.lineWidth = lw * wd; ctx.lineJoin = 'round'; ctx.stroke(); };
+    const poly = pts => { ctx.beginPath(); ctx.moveTo(x + pts[0][0], y + pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(x + pts[k][0], y + pts[k][1]); ctx.closePath(); };
+    const blob = (cx, cy, rx, ry, n, jag) => { const pts = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, r = 1 - jag * rnd(); pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]); } return pts; };
+    const dark = live ? '#0a080c' : '#3a342e';
+    if (z < 6) { // far out: a small inked token
+      ctx.fillStyle = live ? '#5a2a66' : '#6a6460'; ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.lineTo(x + 0.9, y + 0.7); ctx.lineTo(x - 0.9, y + 0.7); ctx.closePath(); ctx.fill(); ink(1.6);
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(x, y + 0.35, 0.3, Math.PI, 0); ctx.fill(); return;
     }
-    if (live && L.danger >= 70) { ctx.fillStyle = `rgba(150,40,190,${0.15 + 0.1 * Math.sin(this.g.tick * 0.05 + L.id)})`; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); }
+    // ground shadow and trodden earth round every lair
+    ctx.fillStyle = 'rgba(40,30,20,0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 0.5, 2.3, 1.2, 0, 0, 7); ctx.fill();
+    const bones = (n, cx, cy, sp) => { ctx.strokeStyle = '#e4dccb'; ctx.lineWidth = lw * 2; ctx.lineCap = 'round'; for (let k = 0; k < n; k++) { const bx = x + cx + (rnd() - 0.5) * sp, by = y + cy + (rnd() - 0.5) * sp * 0.5, a = rnd() * 3; ctx.beginPath(); ctx.moveTo(bx - Math.cos(a) * 0.18, by - Math.sin(a) * 0.18); ctx.lineTo(bx + Math.cos(a) * 0.18, by + Math.sin(a) * 0.18); ctx.stroke(); } ctx.lineCap = 'butt';
+      if (n > 2) { ctx.fillStyle = '#e8e0cf'; const sx = x + cx + 0.4, sy = y + cy + 0.1; ctx.beginPath(); ctx.arc(sx, sy, 0.13, 0, 7); ctx.fill(); ctx.fillStyle = '#2a2420'; ctx.fillRect(sx - 0.07, sy - 0.03, 0.04, 0.04); ctx.fillRect(sx + 0.03, sy - 0.03, 0.04, 0.04); } };
+    if (L.kind === 'cave') { // a jagged outcrop of rock, its mouth black and deep
+      const rock = blob(0, -0.2, 2.0, 1.35, 11, 0.35);
+      ctx.fillStyle = '#6e6862'; poly(rock); ctx.fill(); ink(1.6);
+      ctx.fillStyle = '#8c857c'; poly(blob(-0.5, -0.75, 1.0, 0.5, 7, 0.3)); ctx.fill();
+      ctx.fillStyle = '#58524c'; poly(blob(1.0, 0.1, 0.7, 0.55, 7, 0.3)); ctx.fill(); ink(1);
+      ctx.strokeStyle = 'rgba(42,28,16,0.5)'; ctx.lineWidth = lw; for (let k = 0; k < 5; k++) { const cx = (rnd() - 0.5) * 2.6, cy = -0.4 - rnd() * 0.7; ctx.beginPath(); ctx.moveTo(x + cx, y + cy); ctx.lineTo(x + cx + 0.25, y + cy + 0.2); ctx.lineTo(x + cx + 0.15, y + cy + 0.45); ctx.stroke(); }
+      const g2 = ctx.createRadialGradient(x, y + 0.45, 0.05, x, y + 0.45, 0.85); g2.addColorStop(0, live ? '#000' : '#2a2622'); g2.addColorStop(1, live ? '#2a2430' : '#4a443e');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(x - 0.85, y + 0.75); ctx.quadraticCurveTo(x - 0.8, y - 0.25, x, y - 0.3); ctx.quadraticCurveTo(x + 0.8, y - 0.25, x + 0.85, y + 0.75); ctx.closePath(); ctx.fill(); ink(1.6);
+      ctx.fillStyle = '#7a746c'; for (const [dx, h] of [[-0.55, 0.3], [-0.2, 0.22], [0.2, 0.26], [0.5, 0.18]]) { ctx.beginPath(); ctx.moveTo(x + dx - 0.08, y - 0.2); ctx.lineTo(x + dx + 0.08, y - 0.2); ctx.lineTo(x + dx, y - 0.2 + h); ctx.closePath(); ctx.fill(); }
+      if (live) { const blink = Math.sin(t * 0.03 + L.id) > -0.85; if (blink) { ctx.fillStyle = L.danger >= 50 ? '#ff5a2a' : '#e8c040'; ctx.fillRect(x - 0.18, y + 0.25, 0.09, 0.06); ctx.fillRect(x + 0.08, y + 0.25, 0.09, 0.06); } }
+      bones(live ? 5 : 2, 0, 1.1, 1.8);
+    } else if (L.kind === 'barrow') { // a long green mound in a ring of grey stones; a stone door into the hill
+      ctx.fillStyle = '#4e6a34'; ctx.beginPath(); ctx.ellipse(x, y + 0.1, 2.0, 1.15, 0, 0, 7); ctx.fill(); ink(1.6);
+      ctx.fillStyle = '#7f9c58'; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.25, 1.4, 0.6, -0.1, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(42,28,16,0.35)'; ctx.lineWidth = lw; for (let k = 0; k < 7; k++) { const gx = x + (rnd() - 0.5) * 3, gy = y + (rnd() - 0.5) * 1.4; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 0.05, gy - 0.18); ctx.moveTo(gx + 0.1, gy); ctx.lineTo(gx + 0.12, gy - 0.14); ctx.stroke(); }
+      for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + 0.3; if (Math.abs(a - Math.PI / 2) < 0.4) continue; const sx = x + Math.cos(a) * 2.45, sy = y + 0.1 + Math.sin(a) * 1.5, lean = rnd() < 0.3;
+        ctx.fillStyle = '#9a958a'; ctx.beginPath(); ctx.rect(sx - 0.12, sy - (lean ? 0.2 : 0.4), 0.24, lean ? 0.3 : 0.5); ctx.fill(); ink(1.2); }
+      ctx.fillStyle = '#8a8478'; ctx.fillRect(x - 0.55, y + 0.15, 0.22, 0.75); ctx.fillRect(x + 0.33, y + 0.15, 0.22, 0.75); ctx.fillRect(x - 0.65, y + 0.02, 1.3, 0.2);
+      ctx.beginPath(); ctx.rect(x - 0.65, y + 0.02, 1.3, 0.88); ink(1.4);
+      ctx.fillStyle = dark; ctx.fillRect(x - 0.33, y + 0.22, 0.66, 0.68);
+      if (live) { ctx.fillStyle = `rgba(150,220,170,${0.18 + 0.12 * Math.sin(t * 0.04 + L.id)})`; ctx.beginPath(); ctx.ellipse(x, y + 0.6, 0.5, 0.25, 0, 0, 7); ctx.fill(); }
+    } else if (L.kind === 'den') { // a bank of torn earth and thorn round a burrow, gnawed bones before it
+      ctx.fillStyle = '#6a5038'; poly(blob(0, 0.15, 1.6, 1.0, 10, 0.25)); ctx.fill(); ink(1.5);
+      ctx.fillStyle = '#4a5a32'; for (let k = 0; k < 6; k++) { const a = rnd() * Math.PI - Math.PI, bx = x + Math.cos(a) * 1.4, by = y + 0.1 + Math.sin(a) * 0.9; ctx.beginPath(); ctx.arc(bx, by, 0.3 + rnd() * 0.15, 0, 7); ctx.fill(); ink(1); }
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; for (let k = 0; k < 3; k++) { const cx = x - 0.9 + k * 0.12; ctx.beginPath(); ctx.moveTo(cx, y - 0.1); ctx.lineTo(cx + 0.3, y + 0.25); ctx.stroke(); }
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(x + 0.1, y + 0.3, 0.55, 0.38, 0, 0, 7); ctx.fill(); ink(1.4);
+      bones(live ? 6 : 2, 0.1, 1.0, 2.0);
+    } else if (L.kind === 'camp') { // Phase 27: lean-tos of hide round a fire, a stockade of stakes
+      ctx.fillStyle = '#7a6240'; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, sx = x + Math.cos(a) * 1.9, sy = y + Math.sin(a) * 1.3; ctx.beginPath(); ctx.moveTo(sx - 0.07, sy + 0.1); ctx.lineTo(sx, sy - 0.25); ctx.lineTo(sx + 0.07, sy + 0.1); ctx.closePath(); ctx.fill(); ink(0.8); }
+      for (const [dx, dy, c] of [[-0.9, -0.3, '#6a5034'], [0.75, -0.45, '#5a4a3a'], [0.1, 0.65, '#7a5a3a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x + dx - 0.5, y + dy + 0.38); ctx.lineTo(x + dx, y + dy - 0.42); ctx.lineTo(x + dx + 0.5, y + dy + 0.38); ctx.closePath(); ctx.fill(); ink(1.2); ctx.fillStyle = '#1e1610'; ctx.fillRect(x + dx - 0.1, y + dy + 0.08, 0.2, 0.3); }
+      ctx.fillStyle = '#4a4440'; ctx.beginPath(); ctx.arc(x - 0.1, y + 0.05, 0.26, 0, 7); ctx.fill(); ink(1);
+      if (live && (L.outlaws || []).length) { ctx.fillStyle = `rgba(255,${140 + 50 * Math.sin(t * 0.3) | 0},40,0.95)`; ctx.beginPath(); ctx.moveTo(x - 0.25, y + 0.1); ctx.quadraticCurveTo(x - 0.1, y - 0.45 - 0.08 * Math.sin(t * 0.5), x + 0.05, y + 0.1); ctx.closePath(); ctx.fill(); }
+    } else { // a ruin: broken walls of dressed stone, rubble, a dark stair going down
+      ctx.fillStyle = '#8a7e6e'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 1.9, 1.1, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#9d9484';
+      for (const [dx, dy, w, h] of [[-1.5, -0.9, 0.32, 1.4], [-1.5, -0.9, 1.3, 0.3], [0.6, -0.9, 0.9, 0.3], [1.2, -0.9, 0.3, 0.9], [-1.5, 0.7, 0.9, 0.28], [0.9, 0.75, 0.6, 0.25]]) { ctx.beginPath(); ctx.rect(x + dx, y + dy, w, h); ctx.fill(); ink(1.3);
+        ctx.strokeStyle = 'rgba(42,28,16,0.35)'; ctx.lineWidth = lw * 0.8; for (let k = 0.3; k < Math.max(w, h); k += 0.3) { ctx.beginPath(); if (w > h) { ctx.moveTo(x + dx + k, y + dy); ctx.lineTo(x + dx + k, y + dy + h); } else { ctx.moveTo(x + dx, y + dy + k); ctx.lineTo(x + dx + w, y + dy + k); } ctx.stroke(); } }
+      ctx.fillStyle = '#a59c8c'; for (let k = 0; k < 7; k++) { ctx.beginPath(); ctx.rect(x + (rnd() - 0.5) * 2.8, y + (rnd() - 0.3) * 1.6, 0.18, 0.14); ctx.fill(); ink(0.7); }
+      ctx.fillStyle = '#4a4238'; ctx.fillRect(x - 0.45, y - 0.3, 0.9, 0.8); ctx.beginPath(); ctx.rect(x - 0.45, y - 0.3, 0.9, 0.8); ink(1.4);
+      for (let k = 0; k < 4; k++) { ctx.fillStyle = k === 3 ? dark : ['#6a6052', '#564e42', '#3e372e'][k]; ctx.fillRect(x - 0.4, y - 0.25 + k * 0.19, 0.8, 0.19); }
+      if (live) { ctx.fillStyle = `rgba(120,200,140,${0.12 + 0.1 * Math.sin(t * 0.05 + L.id)})`; ctx.beginPath(); ctx.ellipse(x, y + 0.3, 0.6, 0.3, 0, 0, 7); ctx.fill(); }
+    }
+    if (live && L.danger >= 70) { const pu = 0.5 + 0.5 * Math.sin(t * 0.05 + L.id); ctx.fillStyle = `rgba(110,40,150,${0.05 + 0.04 * pu})`; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 2.9, 1.9, 0, 0, 7); ctx.fill();
+      ctx.setLineDash([0.25, 0.2]); ctx.strokeStyle = `rgba(170,80,210,${0.45 + 0.35 * pu})`; ctx.lineWidth = lw * 2; ctx.stroke(); ctx.setLineDash([]); }
     if (z >= 5) {
       ctx.font = `italic ${Math.max(0.55, 11 / z)}px serif`; ctx.textAlign = 'center';
       const label = L.wyrm && this.g.wyrm ? `${L.name}, lair of ${this.g.wyrm.name}` : L.name;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, x + lw, y + 1.7 + lw);
-      ctx.fillStyle = L.wyrm ? '#ff9a6a' : live ? '#d8b8e8' : '#bbb'; ctx.fillText(label, x, y + 1.7); ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, x + lw, y + 2.1 + lw);
+      ctx.fillStyle = L.wyrm ? '#ff9a6a' : live ? '#e8d0f0' : '#ccc'; ctx.fillText(label, x, y + 2.1); ctx.textAlign = 'left';
     }
   }
 
@@ -1355,6 +1497,24 @@ export class Renderer {
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 0.45, y - 0.9 + k * 0.32, 0.9, 0.05);
       ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) { ctx.beginPath(); ctx.arc(x + ox, y + 0.4, 0.13, 0, 7); ctx.fill(); }
       if (!e.unloaded) { ctx.fillStyle = e.banner || '#c0392b'; ctx.fillRect(x - 0.3, y - 1.25, 0.6, 0.18); }
+    } else if (e.type === 'deathknight') { // Phase 98: black plate, a horned helm, a greatsword, eyes of cold fire
+      ctx.fillStyle = 'rgba(90,140,255,0.18)'; ctx.beginPath(); ctx.arc(x, y, 0.85, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1e1e28'; ctx.beginPath(); ctx.moveTo(x - 0.5, y + 0.45); ctx.lineTo(x - 0.42, y - 0.2); ctx.lineTo(x + 0.42, y - 0.2); ctx.lineTo(x + 0.5, y + 0.45); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#8890a8'; ctx.lineWidth = lw * 1.5; ctx.stroke();
+      ctx.fillStyle = '#2e2e3c'; ctx.beginPath(); ctx.arc(x, y - 0.38, 0.27, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#d8d0c0'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x - 0.22, y - 0.5); ctx.lineTo(x - 0.4, y - 0.78); ctx.moveTo(x + 0.22, y - 0.5); ctx.lineTo(x + 0.4, y - 0.78); ctx.stroke();
+      ctx.fillStyle = '#7ad0ff'; ctx.fillRect(x - 0.15, y - 0.42, 0.1, 0.06); ctx.fillRect(x + 0.05, y - 0.42, 0.1, 0.06);
+      ctx.strokeStyle = '#a8b0c8'; ctx.lineWidth = lw * 2.5; ctx.beginPath(); ctx.moveTo(x + 0.45, y + 0.4); ctx.lineTo(x + 0.75, y - 0.7); ctx.stroke();
+      ctx.strokeStyle = '#5a4a3a'; ctx.beginPath(); ctx.moveTo(x + 0.38, y + 0.12); ctx.lineTo(x + 0.66, y + 0.2); ctx.stroke();
+    } else if (e.type === 'lich') { // Phase 98: a robed, hooded thing with a staff and a violet glow
+      const pu = 0.5 + 0.5 * Math.sin((this.g.tick + e.id * 13) * 0.08);
+      ctx.fillStyle = `rgba(170,90,230,${0.15 + 0.15 * pu})`; ctx.beginPath(); ctx.arc(x, y, 0.9, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a2e52'; ctx.beginPath(); ctx.moveTo(x - 0.45, y + 0.5); ctx.quadraticCurveTo(x - 0.3, y - 0.3, x, y - 0.65); ctx.quadraticCurveTo(x + 0.3, y - 0.3, x + 0.45, y + 0.5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#b090e0'; ctx.lineWidth = lw * 1.5; ctx.stroke();
+      ctx.fillStyle = '#0c0814'; ctx.beginPath(); ctx.ellipse(x, y - 0.3, 0.15, 0.13, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d0a0ff'; ctx.fillRect(x - 0.1, y - 0.33, 0.06, 0.05); ctx.fillRect(x + 0.04, y - 0.33, 0.06, 0.05);
+      ctx.strokeStyle = '#6a5a40'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x - 0.55, y + 0.5); ctx.lineTo(x - 0.55, y - 0.75); ctx.stroke();
+      ctx.fillStyle = `rgba(210,150,255,${0.6 + 0.4 * pu})`; ctx.beginPath(); ctx.arc(x - 0.55, y - 0.82, 0.12, 0, 7); ctx.fill();
     } else if (d.siege) {
       ctx.fillStyle = d.color; ctx.fillRect(x - 0.55, y - 0.35, 1.1, 0.7);
       ctx.fillStyle = '#3e2a1e'; ctx.fillRect(x - 0.7, y - 0.08, 1.4, 0.16);
@@ -1607,6 +1767,21 @@ export class Renderer {
     l.globalAlpha = 1;
   }
 
+  // the paper the realm is painted on: a fixed grain (multiply) and a faint warm wash (soft light)
+  drawPaper(ctx, cv) {
+    if (!this.paper) {
+      const P = document.createElement('canvas'); P.width = P.height = 256; const pc = P.getContext('2d'), r = new RNG(1789);
+      pc.fillStyle = '#fff'; pc.fillRect(0, 0, 256, 256);
+      for (let k = 0; k < 2600; k++) { const a = r.range(0.03, 0.09); pc.fillStyle = `rgba(80,60,30,${a})`; pc.fillRect(r.int(0, 255), r.int(0, 255), r.int(1, 3), 1); }
+      for (let k = 0; k < 90; k++) { pc.strokeStyle = 'rgba(90,70,40,0.05)'; pc.lineWidth = 1; pc.beginPath(); const x = r.int(0, 255), y = r.int(0, 255); pc.moveTo(x, y); pc.lineTo(x + r.int(-30, 30), y + r.int(-6, 6)); pc.stroke(); }
+      this.paper = ctx.createPattern(P, 'repeat');
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = this.paper; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(255,214,150,0.22)'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.restore();
+  }
+
   drawOverlay(ctx, z, ui) {
     if (!ui) return;
     const h = this.hover; if (!h) return;
@@ -1662,7 +1837,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
-    for (const C of g.companies || []) if (C.state !== 'done') { mc.fillStyle = C.colour; mc.fillRect(C.x - 2, C.y - 2, 4, 4); mc.strokeStyle = '#f4e2a8'; mc.lineWidth = 1; mc.strokeRect(C.x - 2, C.y - 2, 4, 4); }
+    for (const C of g.companies || []) if (C.state !== 'done' && C.state !== 'home') { mc.fillStyle = C.colour; mc.fillRect(C.x - 2, C.y - 2, 4, 4); mc.strokeStyle = '#f4e2a8'; mc.lineWidth = 1; mc.strokeRect(C.x - 2, C.y - 2, 4, 4); }
     if (g.minstrel) { mc.fillStyle = '#d04a3a'; mc.fillRect(g.minstrel.x - 1.5, g.minstrel.y - 1.5, 3, 3); }
     if (g.swarm) { mc.fillStyle = 'rgba(110,90,40,0.6)'; mc.beginPath(); mc.arc(g.swarm.x, g.swarm.y, g.swarm.r, 0, 7); mc.fill(); }
     mc.fillStyle = '#6e4a2c'; for (const b of g.horseBands || []) mc.fillRect((b.x | 0) - 0.5, (b.y | 0) - 0.5, 2, 2);

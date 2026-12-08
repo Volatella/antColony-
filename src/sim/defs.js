@@ -32,10 +32,12 @@ export const BUILDINGS = {
   gate:      { name: 'Gate', w: 1, h: 1, hp: 600, cost: { wood: 6, stone: 2 }, work: 60, blocks: false, eblock: true, wall: true , flammable: 0.5 },
   tower:     { name: 'Watchtower', w: 1, h: 1, hp: 460, cost: { wood: 10, stone: 8 }, work: 90, blocks: true, eblock: true, wall: true, garrison: 2, range: 10 , flammable: 0.3 },
   house:     { name: 'House', w: 2, h: 2, hp: 300, cost: { wood: 18 }, work: 90, blocks: true, eblock: true, beds: 4, inside: true , flammable: 0.7, home: true },
-  hall:      { name: 'Stone Hall', w: 2, h: 2, hp: 700, cost: { wood: 20, stone: 40 }, work: 160, blocks: true, eblock: true, beds: 8, inside: true, flammable: 0.3, home: true },
+  hall:      { name: 'Stone Hall', w: 2, h: 2, hp: 700, cost: { wood: 20, stone: 40 }, work: 160, blocks: true, eblock: true, beds: 5, inside: true, flammable: 0.3, home: true },
   // Phase 68: homes of other kinds
   hovel:     { name: 'Hovel', w: 2, h: 2, hp: 150, cost: { wood: 8 }, work: 40, blocks: true, eblock: true, beds: 3, inside: true, flammable: 0.9, home: true },
-  rowhouse:  { name: 'Row Houses', w: 3, h: 2, hp: 600, cost: { wood: 36, stone: 24 }, work: 200, blocks: true, eblock: true, beds: 10, inside: true, flammable: 0.5, home: true },
+  rowhouse:  { name: 'Row Houses', w: 3, h: 2, hp: 600, cost: { wood: 36, stone: 24 }, work: 200, blocks: true, eblock: true, beds: 8, inside: true, flammable: 0.5, home: true },
+  // Phase 96: a narrow townhouse, one tile of frontage and two deep, built wall to wall along a crowded street
+  townhouse: { name: 'Townhouse', w: 1, h: 2, hp: 260, cost: { wood: 10, stone: 3 }, work: 60, blocks: true, eblock: true, beds: 3, inside: true, flammable: 0.6, home: true },
   manor:     { name: 'Manor', w: 3, h: 3, hp: 1100, cost: { wood: 60, stone: 70 }, work: 320, blocks: true, eblock: true, beds: 8, inside: true, flammable: 0.3, home: true },
   storehouse:{ name: 'Storehouse', w: 2, h: 2, hp: 350, cost: { wood: 24 }, work: 100, blocks: true, eblock: true, storage: true, inside: true , flammable: 0.8 },
   barracks:  { name: 'Barracks', w: 3, h: 2, hp: 600, cost: { wood: 30, stone: 25 }, work: 160, blocks: true, eblock: true, beds: 6, inside: true, train: true , flammable: 0.4 },
@@ -71,6 +73,16 @@ export const BUILDINGS = {
   rookery:   { name: 'Rookery', w: 3, h: 2, hp: 240, cost: { wood: 14 }, work: 60, blocks: true, eblock: true, beds: 9, inside: true, flammable: 0.95, home: true },
   chapel:    { name: 'Chapel', w: 2, h: 2, hp: 520, cost: { stone: 40, wood: 20 }, work: 180, blocks: true, eblock: true, inside: true },
   orchard:   { name: 'Orchard', w: 3, h: 3, hp: 280, cost: { wood: 20 }, work: 70, blocks: true, eblock: false, flammable: 0.18 },
+  // Phase 99 (trades.js): the trades of a grown town, each with one use
+  bakehouse: { name: 'Bakehouse', w: 2, h: 2, hp: 380, cost: { wood: 40 }, work: 120, blocks: true, eblock: true, flammable: 0.6 },
+  granary:   { name: 'Granary', w: 3, h: 2, hp: 420, cost: { wood: 60, stone: 30 }, work: 160, blocks: true, eblock: true, flammable: 0.5 },
+  apothecary:{ name: 'Apothecary', w: 2, h: 2, hp: 360, cost: { wood: 20, stone: 20 }, work: 120, blocks: true, eblock: true, flammable: 0.5 },
+  buckethouse:{ name: 'Bucket House', w: 2, h: 2, hp: 400, cost: { wood: 30 }, work: 100, blocks: true, eblock: true, flammable: 0.3 },
+  masons:    { name: "Masons' Lodge", w: 2, h: 2, hp: 600, cost: { wood: 20, stone: 60 }, work: 160, blocks: true, eblock: true, flammable: 0.2 },
+  sawyard:   { name: 'Sawyard', w: 3, h: 2, hp: 300, cost: { wood: 30 }, work: 100, blocks: true, eblock: true, flammable: 0.8 },
+  stoneyard: { name: 'Stoneyard', w: 3, h: 2, hp: 500, cost: { wood: 20, stone: 30 }, work: 120, blocks: true, eblock: true, flammable: 0.1 },
+  brewhouse: { name: 'Brewhouse', w: 2, h: 2, hp: 380, cost: { wood: 30, stone: 10 }, work: 130, blocks: true, eblock: true, flammable: 0.6 },
+  moothall:  { name: 'Moot Hall', w: 3, h: 2, hp: 700, cost: { wood: 30, stone: 60 }, work: 220, blocks: true, eblock: true, flammable: 0.3 },
   farm:      { name: 'Field', w: 1, h: 1, hp: 40, cost: {}, work: 8, blocks: false, eblock: false, crop: true },
 };
 
@@ -82,7 +94,11 @@ export const ENEMIES = {
   firearcher: { name: 'Fire Archer', hp: 50, speed: 0.055, dmg: 6, cd: 50, range: 7, bdmg: 2, cost: 16, color: '#ff8c2a', r: 0.3, ranged: true, fire: true },
   wolf:    { name: 'Dire Wolf', hp: 45, speed: 0.09, dmg: 7, cd: 18, range: 1.1, bdmg: 1, cost: 6, color: '#7f8c8d', r: 0.3, beast: true, bite: 0.08 },
   bear:    { name: 'Cave Bear', hp: 220, speed: 0.06, dmg: 20, cd: 30, range: 1.2, bdmg: 8, cost: 25, color: '#4e342e', r: 0.46, beast: true },
-  risen:   { name: 'Risen Dead', hp: 60, speed: 0.045, dmg: 7, cd: 30, range: 1.1, bdmg: 4, cost: 12, color: '#8a9a78', r: 0.32, undead: true },
+  risen:   { name: 'Risen Dead', hp: 75, speed: 0.05, dmg: 9, cd: 28, range: 1.1, bdmg: 5, cost: 12, color: '#8a9a78', r: 0.32, undead: true },
+  // Phase 98: what a body left lying a week becomes (dread.js graveLords): they do not fear the sun
+  deathknight: { name: 'Death Knight', hp: 1100, speed: 0.052, dmg: 34, cd: 30, range: 1.3, bdmg: 45, cost: 0, color: '#2a2a38', r: 0.5, undead: true, endure: true, dread: true },
+  lich:    { name: 'Lich', hp: 400, speed: 0.04, dmg: 16, cd: 48, range: 6.5, bdmg: 4, cost: 0, color: '#4a3a6a', r: 0.42, undead: true, endure: true, ranged: true, dread: true },
+  ghoul:   { name: 'Ghoul', hp: 170, speed: 0.062, dmg: 15, cd: 24, range: 1.2, bdmg: 4, cost: 20, color: '#7a8a6e', r: 0.4, beast: true },
   horror:  { name: 'Night Horror', hp: 90, speed: 0.07, dmg: 12, cd: 22, range: 1.2, bdmg: 10, cost: 16, color: '#6c3483', r: 0.36, undead: true },
   sapper:  { name: 'Sapper', hp: 55, speed: 0.05, dmg: 5, cd: 30, range: 1.1, bdmg: 14, cost: 14, color: '#a0784a', r: 0.28, sapper: true },
   trebuchet: { name: 'Trebuchet', hp: 450, speed: 0.022, dmg: 0, cd: 230, range: 15, bdmg: 170, cost: 70, color: '#6d4c2f', r: 0.6, siege: true, artillery: true },

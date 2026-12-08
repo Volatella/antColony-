@@ -2,7 +2,7 @@ import { waysDrift } from './culture.js';
 import { T, DAY_TICKS, ENEMIES } from './defs.js';
 import { caravanSpeed } from './horse.js';
 import { townName } from './names.js';
-import { releaseClaims, leaveBuilding, wear } from './colonist.js';
+import { releaseClaims, leaveBuilding, wear, colonistDamage } from './colonist.js';
 import { isChild } from './social.js';
 import { addDeed, eraAdd } from './legacy.js';
 import { ringPoint, rIn } from './shape.js';
@@ -130,11 +130,28 @@ function daily(g) {
   const cols = g.liveColonies().filter(c => c.keepWasBuilt);
   if (!cols.length) return;
   foundDaughters(g, cols);
+  loot(g, cols);
   hamletTown(g, cols);
   trade(g, cols);
   loyalty(g, cols);
   diplomacy(g, cols);
   borders(g, g.liveColonies().filter(c => c.keepWasBuilt));
+}
+
+// ---------------------------------------------------------------- Phase 98: looting the dead
+// A dead town stays dead (nobody reclaims it), but what is left in its stores is fair game: the nearest living town
+// within a few days' walk carts off a share of it every day (a fifth, at most 120 of each) until nothing is left.
+function loot(g, cols) {
+  for (const r of g.colonies) {
+    if (r.alive || !r.keepWasBuilt || !r.res) continue;
+    let left = 0; for (const k in r.res) left += r.res[k] || 0;
+    if (left < 5) continue;
+    let to = null, bd = 160; for (const c of cols) { const d = Math.hypot(c.cx - r.cx, c.cy - r.cy); if (d < bd) { bd = d; to = c; } }
+    if (!to) continue;
+    let got = 0;
+    for (const k in r.res) { const n = Math.min(120, Math.ceil((r.res[k] || 0) * 0.2)); if (n <= 0) continue; r.res[k] -= n; to.res[k] = (to.res[k] || 0) + n; got += n; }
+    if (got && r.lootedBy !== to.id) { r.lootedBy = to.id; g.say(`Carts from ${to.name} pick over the empty stores of dead ${r.name}: grain, timber, stone and iron, whatever the rats and the rain have left.`, 'info', { x: r.cx, y: r.cy }); }
+  }
 }
 
 // ---------------------------------------------------------------- founding
@@ -147,11 +164,7 @@ function foundDaughters(g, cols) {
     const crowded = pop > col.ringR * col.ringR * 0.15 || col.ringR + 6 > col.planner.maxRing();
     if (pop < 36 || !crowded || col.alert || col.res.food < pop * 3 || col.res.wood < 150) continue;
     if (!g.rng.chance(0.6)) continue;
-    // the ruins of a fallen town call to settlers: walls half-standing, fields gone to seed
-    const ruin = g.colonies.filter(r => !r.alive && r.keepWasBuilt && r.resettled === undefined && !r.abandoned && !r.swallowed && r.id !== col.id)
-      .filter(r => { const d = Math.hypot(r.cx - col.cx, r.cy - col.cy); return d > 40 && d < 150 && !g.colonies.some(o => o.alive && o !== col && Math.hypot(o.cx - r.cx, o.cy - r.cy) < 40); })
-      .sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
-    const site = ruin && g.rng.chance(0.75) ? { x: ruin.cx, y: ruin.cy, ruin } : findSite(g, col);
+    const site = findSite(g, col); // Phase 98: a dead town stays dead; settlers who build on its ground start afresh
     if (site && launchSettlers(g, col, site)) { R.nextFound = g.tick + DAY_TICKS * g.rng.range(6, 10); return; }
   }
 }
@@ -167,7 +180,7 @@ export function findSite(g, from, near = null) {
     const dFrom = Math.hypot(x - from.cx, y - from.cy);
     if (!near && (dFrom < 58 || dFrom > 110)) continue;
     let ok = true;
-    for (const o of g.colonies) if ((o.alive || o.keepWasBuilt) && Math.hypot(o.cx - x, o.cy - y) < (near ? 40 : 56) + o.ringR * 0.3) { ok = false; break; }
+    for (const o of g.colonies) if ((o.alive || o.keepWasBuilt) && Math.hypot(o.cx - x, o.cy - y) < (o.alive ? (near ? 40 : 56) + o.ringR * 0.3 : 14)) { ok = false; break; } // the ground of a dead town is open to new settlers (not its very heart while the keep stands)
     if (!ok) continue;
     let open = 0, n = 0, wood = 0, stone = 0, water = 0, trod = 0;
     for (let yy = y - 9; yy <= y + 9; yy++) for (let xx = x - 9; xx <= x + 9; xx++) {
@@ -349,17 +362,29 @@ function settle(g, v, col, from) {
 }
 
 // The new town takes over what still stands of the old: walls, houses, monuments, the ring plan and salvage.
+// Phase 91: but not its old borders. The settlers are few: they raise a small ring of their own round the old heart
+// (radius 11, the old town's lumpy outline kept). The old walls, and whatever stood out beyond the new line, are
+// theirs but forsaken: never mended, crumbling a little every day (decline.js) until they are gone. Monuments, a
+// minster or a castle out there are kept, not forsaken, but do not drag the new wall out to them.
 function reclaim(g, col, ruin) {
+  const NR = 11, skip = new Set();
   for (const b of [...g.buildings.values()]) {
     if (b.col !== ruin.id) continue;
     if (!b.built) { g.removeBuilding(b); continue; }
+    const far = rIn(ruin, b.x + (b.def.w - 1) / 2, b.y + (b.def.h - 1) / 2) > NR - 2;
+    if (b.def.wall && !b.outwork || far && !b.crop) {
+      skip.add(b.id);
+      if (b.type !== 'monument' && b.type !== 'minster' && b.type !== 'castle' && !b.outwork) { b.forsaken = true; b.derelict = true; b.ring = -1; b.upgradeTo = null; }
+    }
     b.col = col.id; g.bIdxDirty();
     if (b.type === 'keep' || (b.type === 'longhall' && !col.keepId)) col.keepId = b.id;
     if (b.type === 'monument') { ruin.monuments = Math.max(0, (ruin.monuments || 1) - 1); col.monuments = (col.monuments || 0) + 1; }
   }
   if (col.keepId) col.keepWasBuilt = true;
-  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = ruin.ringR; col.oldRings = ruin.oldRings.slice(); if (ruin.edgeNoise) col.edgeNoise = ruin.edgeNoise.map(x => x.slice());
-  col.planner.computeRing(col.ringR);
+  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = Math.min(NR, ruin.ringR); col.oldRings = []; if (ruin.edgeNoise) col.edgeNoise = ruin.edgeNoise.map(x => x.slice());
+  col.planner.ringSkip = skip;
+  g.within(col, () => col.planner.computeRing(col.ringR));
+  col.planner.ringSkip = null;
   for (const k in ruin.res) { col.res[k] = (col.res[k] || 0) + Math.floor((ruin.res[k] || 0) * 0.5); ruin.res[k] = 0; }
   for (const t of ruin.tech.done) if (!col.tech.done.includes(t)) col.tech.done.push(t);
   col.deeds = (ruin.deeds || []).slice(); col.past = { house: ruin.house, rulers: (ruin.rulers || []).length, fell: ruin.fellOn || 0 };
@@ -672,7 +697,11 @@ export function endWar(g, war, msg) {
   if (msg) g.say(msg, 'good');
 }
 
-// March soldiers out as invader units that remember who they are.
+// March soldiers out as invader units that remember who they are. Phase 103: the host is the town's own soldiers, and
+// it is seen to gather. Those called up leave their work and walk out of the gate to a muster ground outside the walls
+// on the side facing the foe (colonist.js 'muster'); when they are there (or after a while, with whoever came) each
+// becomes a fighter of the host where they stand (musterTick), and the host marches. Until then the raid waits
+// (r.mustering; updateRaids leaves it be). An alarm at home sends the called-up back to the walls instead.
 export function raiseLevy(g, att, def, war) {
   if (att.besieged) return false; // Phase 86: a town under siege keeps its soldiers on its walls
   const soldiers = alivePeople(g, att).filter(c => c.role === 'soldier' && !isChild(c) && c.hp > c.maxHp * 0.6);
@@ -684,29 +713,61 @@ export function raiseLevy(g, att, def, war) {
     const w = g.world, a = Math.atan2(def.cy - att.cy, def.cx - att.cx), p = ringPoint(att, a, att.ringR + 4);
     const i = w.nearest(Math.round(p.x), Math.round(p.y), j => w.tpass[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 10);
     if (i < 0) return false;
-    const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: 0, alive: 0, start: g.tick, breakAt: 0.15, maxDuration: DAY_TICKS * 4, fleeing: false, men: [] };
+    const raid = { id: g.nextId++, col: def.id, levy: true, fromCol: att.id, war: war.id, name: `The host of ${att.name}`, kind: 'levy', size: host.length, alive: host.length, start: g.tick, breakAt: 0.15, maxDuration: DAY_TICKS * 4, fleeing: false, men: [], mustering: g.tick + 1500, called: host.map(c => c.id), at: i };
     g.raids.set(raid.id, raid);
+    const tx = i % w.W, ty = (i / w.W) | 0;
     for (const c of host) {
-      board(g, c, { riders: raid.men });
-      const j = w.nearest((i % w.W) + g.rng.int(-2, 2), ((i / w.W) | 0) + g.rng.int(-2, 2), k => w.tpass[k] && !w.bgrid[k], 6);
-      const e = g.spawnEnemy(c.weapon === 'bow' ? 'levybow' : 'levy', j % w.W, (j / w.W) | 0, raid.id);
-      const f = (0.6 + c.skills.combat / 20) * (c.gear ? 1.4 : 1) * (c.hero ? 2.5 : 1);
-      e.fromCol = att.id; e.man = c.id; e.name = c.name; e.banner = att.color;
-      e.maxHp = c.maxHp * (c.armor ? 1.4 : 1); e.hp = c.hp * (c.armor ? 1.4 : 1);
-      e.dmgMul = f;
+      if (c.inside) leaveBuilding(g, c);
+      g.within(att, () => releaseClaims(g, c));
+      c.task = { type: 'muster', raid: raid.id, tx, ty, key: 'muster' + raid.id, stage: 'go', t: 0 }; c.path = null;
     }
-    // the town's carpenters build battering rams for the host, if it has the timber
-    const rams = Math.min(3, Math.floor(host.length / 8), Math.floor((att.res.wood || 0) / 100));
-    for (let k = 0; k < rams; k++) {
-      att.res.wood -= 100;
-      const j = w.nearest((i % w.W) + g.rng.int(-3, 3), ((i / w.W) | 0) + g.rng.int(-3, 3), q => w.tpass[q] && !w.bgrid[q], 6);
-      const e = g.spawnEnemy('ram', j % w.W, (j / w.W) | 0, raid.id);
-      e.fromCol = att.id; e.banner = att.color; e.name = `a ram of ${att.name}`;
-    }
-    raid.size = raid.alive = host.length + rams;
-    g.say(`${att.name} marches ${host.length} soldiers${rams ? ` and ${rams} battering ram${rams > 1 ? 's' : ''}` : ''} on ${def.name}!`, 'bad', { x: att.cx, y: att.cy });
+    g.say(`The war horns sound in ${att.name}. ${host.length} of its soldiers leave their work and gather outside the walls to march on ${def.name}.`, 'warn', { x: tx, y: ty });
     return raid;
   });
+}
+
+// Phase 103: the called-up gather; once they are there (or the waiting is over) the host forms and marches
+export function musterTick(g) {
+  if (g.tick % 20 !== 7) return;
+  for (const raid of g.raids.values()) {
+    if (!raid.mustering || raid.done) continue;
+    const att = g.colonies[raid.fromCol], def = g.colonies[raid.col], w = g.world;
+    const tx = raid.at % w.W, ty = (raid.at / w.W) | 0;
+    const called = raid.called.map(id => g.colonistById(id)).filter(c => c && !c.dead && !c.gone && c.task && c.task.type === 'muster' && c.task.raid === raid.id);
+    const over = g.tick >= raid.mustering;
+    const there = called.filter(c => Math.hypot(c.x - tx, c.y - ty) < 4 || (over && rIn(att, c.x, c.y) > att.ringR + 1)); // at the end, whoever is out of the gate goes
+    if (raid.fleeing || !att || !att.alive || !def || !def.alive || att.besieged || (over && there.length < 4) || called.length < Math.min(4, raid.called.length)) { // the muster comes to nothing
+      for (const c of called) c.task = null;
+      raid.mustering = 0; raid.done = true; raid.fleeing = true; raid.reported = true; raid.alive = 0; raid.size = 0;
+      continue;
+    }
+    if (!over && there.length < called.length) continue;
+    raid.mustering = 0; raid.start = g.tick;
+    g.within(def, () => {
+      g.ensureFlow(def, true);
+      for (const c of there) {
+        c.task = null;
+        board(g, c, { riders: raid.men });
+        const j = w.nearest(Math.round(c.x), Math.round(c.y), k => w.tpass[k] && !w.bgrid[k], 6);
+        const e = g.spawnEnemy(c.weapon === 'bow' ? 'levybow' : 'levy', (j >= 0 ? j : raid.at) % w.W, ((j >= 0 ? j : raid.at) / w.W) | 0, raid.id);
+        const f = colonistDamage(c) / e.def.dmg; // Phase 103: a soldier hits as hard in the host as on its own walls
+        e.fromCol = att.id; e.man = c.id; e.name = c.name; e.banner = att.color;
+        e.maxHp = c.maxHp * (c.armor ? 1.4 : 1); e.hp = c.hp * (c.armor ? 1.4 : 1);
+        e.dmgMul = f;
+      }
+      for (const c of called) if (!there.includes(c)) c.task = null; // those who never came stay home
+      // the town's carpenters build battering rams for the host, if it has the timber
+      const rams = Math.min(3, Math.floor(there.length / 8), Math.floor((att.res.wood || 0) / 100));
+      for (let k = 0; k < rams; k++) {
+        att.res.wood -= 100;
+        const j = w.nearest(tx + g.rng.int(-3, 3), ty + g.rng.int(-3, 3), q => w.tpass[q] && !w.bgrid[q], 6);
+        const e = g.spawnEnemy('ram', j % w.W, (j / w.W) | 0, raid.id);
+        e.fromCol = att.id; e.banner = att.color; e.name = `a ram of ${att.name}`;
+      }
+      raid.size = raid.alive = there.length + rams;
+      g.say(`${att.name} marches ${there.length} soldiers${rams ? ` and ${rams} battering ram${rams > 1 ? 's' : ''}` : ''} on ${def.name}!`, 'bad', { x: tx, y: ty });
+    });
+  }
 }
 
 // Phase 77: the town marched on goes out to meet the host in the field, if it has soldiers enough to stand against

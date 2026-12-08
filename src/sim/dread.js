@@ -25,9 +25,30 @@ export function addDread(col, n) { const d = col.dread || 0; if (n > 0) n *= 1 -
 export function leaveBody(g, col, u, how) {
   const bodies = g.bodies || (g.bodies = []);
   const violent = !/old age|starv|illness|plague|sick|fever/.test(how || '');
-  bodies.push({ id: g.nextId++, x: Math.round(u.x), y: Math.round(u.y), name: u.name, col: col.id, tick: g.tick, violent, carried: 0 });
-  if (bodies.length > 160) bodies.shift();
+  const bitten = /risen dead|the thing that was/.test(how || '');
+  bodies.push({ id: g.nextId++, x: Math.round(u.x), y: Math.round(u.y), name: u.name, col: col.id, tick: bitten ? g.tick - Math.round(DAY_TICKS * 0.3) : g.tick, violent, carried: 0, bitten });
+  if (bodies.length > 260) bodies.shift();
   addDread(col, violent ? 4 : 1.5);
+}
+// Phase 88: the risen are not ended by a blade or the dawn. Cut down, or fallen at sunrise, the thing lies down again as
+// a body where it stood, and can rise the next night: only burial (or fire) ends it. Called by Game.killUnit and at dawn.
+export function reBody(g, e) {
+  const col = g.colonies[e.goal] || g.colony; if (!col) return;
+  const bodies = g.bodies || (g.bodies = []);
+  const name = (e.name || 'a stranger').replace(/^the thing that was /, '');
+  bodies.push({ id: g.nextId++, x: Math.round(e.x), y: Math.round(e.y), name, col: col.id, tick: g.tick - Math.round(DAY_TICKS * 0.3), violent: true, carried: 0, risen: (e.risen || 0) + 1 });
+  if (bodies.length > 260) bodies.shift();
+}
+// Phase 92: the enemy dead. Fighters cut down (levies always, raiders more often than not) are left where they fell, so
+// a battlefield is strewn with them. The town whose ground it is burns them where they lie (colonist.js bury), and
+// until it does they draw crows and carrion beasts and may rise like any other unburied dead (a little less readily).
+const FOE = new Set(['raider', 'archer', 'brute', 'firearcher', 'sapper', 'levy', 'levybow', 'chieftain', 'warlord']);
+export function foeBody(g, e) {
+  if (!FOE.has(e.type) || !(e.fromCol !== undefined || g.rng.chance(0.6))) return;
+  const col = g.colonies[e.goal] || g.colony; if (!col) return;
+  const bodies = g.bodies || (g.bodies = []);
+  bodies.push({ id: g.nextId++, x: Math.round(e.x), y: Math.round(e.y), name: e.name || `a ${e.def.name.toLowerCase()}`, col: col.id, tick: g.tick, violent: true, carried: 0, foe: true });
+  if (bodies.length > 260) bodies.shift();
 }
 export function bodyById(g, id) { return (g.bodies || []).find(b => b.id === id) || null; }
 export function removeBody(g, b) { const k = g.bodies.indexOf(b); if (k >= 0) g.bodies.splice(k, 1); }
@@ -86,7 +107,7 @@ export function clearGraves(g, b) {
 }
 
 // ---------------------------------------------------------------- the night
-function rise(g, col, x, y, name, why) {
+function rise(g, col, x, y, name, why, again = 0) {
   if (!col || !col.alive || !col.keepWasBuilt) return false;
   return g.within(col, () => {
     const w = g.world;
@@ -99,7 +120,7 @@ function rise(g, col, x, y, name, why) {
       g.raids.set(raid.id, raid); col.risenRaid = raid.id;
     }
     const e = g.spawnEnemy('risen', (i % w.W) + 0.5, ((i / w.W) | 0) + 0.5, raid.id);
-    e.name = `the thing that was ${name}`;
+    e.name = `the thing that was ${name}`; e.risen = again;
     raid.size++; raid.alive++;
     g.addFx('burn', e.x, e.y, 40);
     if (why) g.say(why, 'bad', { x: Math.round(e.x), y: Math.round(e.y) });
@@ -119,9 +140,15 @@ export function raiseDead(g, x, y, r, max) {
   let n = 0;
   for (const b of near) {
     const home = g.colonies.filter(o => o.alive && o.keepWasBuilt).sort((p, q) => Math.hypot(p.cx - b.x, p.cy - b.y) - Math.hypot(q.cx - b.x, q.cy - b.y))[0];
-    if (home && Math.hypot(home.cx - b.x, home.cy - b.y) < 160 && rise(g, home, b.x, b.y, b.name, null)) { removeBody(g, b); n++; }
+    if (home && Math.hypot(home.cx - b.x, home.cy - b.y) < 160 && rise(g, home, b.x, b.y, b.name, null, b.risen || 0)) { removeBody(g, b); n++; }
   }
   return n;
+}
+
+// how many may rise in a night against one town: three, and one more for every five of its dead left lying (up to 12)
+function risenCap(g, col) {
+  if (col.risenCapDay !== g.day) { let n = 0; for (const b of g.bodies || []) if (b.col === col.id && !b.carried) n++; col.risenCap = Math.min(12, 3 + Math.floor(n / 5)); col.risenCapDay = g.day; }
+  return col.risenCap;
 }
 
 export function updateDread(g) {
@@ -142,27 +169,82 @@ export function updateDread(g) {
       const col = g.colonies[b.col]; if (!col) continue;
       const far = col.alive ? rIn(col, b.x, b.y) > col.ringR + 25 : true;
       const home0 = col.alive ? col : null;
-      if (home0 && (home0.risenNight || 0) >= 3 && home0.risenOn === g.day) continue; // the dead rise a few at a time
+      if (home0 && (home0.risenNight || 0) >= risenCap(g, home0) && home0.risenOn === g.day) continue; // the dead rise a few at a time (more where many lie unburied)
       let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
-      let p = 0.0012 * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      let p = 0.0012 * (b.foe ? 0.2 : 1) * (b.bitten ? 4 : 1) * (b.risen ? 3 : 1) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120);
-      if (rise(g, home, b.x, b.y, b.name, `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`)) {
+      if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0)) {
         removeBody(g, b);
         if (home.risenOn !== g.day) { home.risenOn = g.day; home.risenNight = 0; } home.risenNight++;
       }
     }
   }
   const f = g.tick % DAY_TICKS;
+  if (f === Math.floor(DAY_TICKS * 0.86)) graveLords(g);
+  if (night && g.tick % 200 === 77) lichCast(g);
   if (f === Math.floor(DAY_TICKS * 0.82)) midnight(g);
   if (f === 70) dawn(g);
+}
+
+// Phase 98: the long-unburied. One of a town's own dead left lying six days and more is no shambling corpse when it
+// gets up: deep in the night it may rise as a Death Knight (one who died by violence, or has risen before: a great
+// armoured thing that breaks walls) or a Lich (one who died in their bed: it hangs back and calls the other dead up
+// out of the ground round it). Neither fears the sun. Each stays until it is cut down, and while it walks the town
+// knows terror. At most one a night against a town; the chance grows with every body left lying past its week.
+function graveLords(g) {
+  const bodies = g.bodies || [];
+  for (const col of g.colonies) {
+    if (!col.alive || !col.keepWasBuilt) continue;
+    // Phase 103: only a town grown enough to stand against one draws a lord (a hamlet of 25 was simply eaten), and only
+    // from its dead left lying within reach of its gravediggers (neglect, not a body lost far out on the roads)
+    let pop = 0, guards = 0; for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id) { pop++; if (c.role === 'soldier') guards++; }
+    if (pop < 50 || guards < 5) continue;
+    const old = bodies.filter(b => b.col === col.id && !b.foe && !b.carried && g.tick - b.tick > DAY_TICKS * 6 && Math.hypot(b.x - col.cx, b.y - col.cy) <= col.ringR + 40);
+    if (!old.length || g.enemies.some(e => !e.dead && e.def.dread && e.goal === col.id && g.raids.get(e.raid)?.col === col.id)) continue;
+    if (!g.rng.chance(Math.min(0.45, 0.15 + old.length * 0.05))) continue;
+    old.sort((a, b) => a.tick - b.tick);
+    const b = old[0], knight = b.violent || b.risen;
+    g.within(col, () => {
+      const w = g.world; g.ensureFlow(col, true);
+      const i = w.nearest(b.x, b.y, q => w.tpass[q] && !w.cblock[q] && g.pf.dist[q] < 1e8, 8); if (i < 0) return;
+      const raid = { id: g.nextId++, col: col.id, name: knight ? 'A Death Knight' : 'A Lich', kind: 'horrors', size: 1, alive: 1, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS * 8, fleeing: false, list: [knight ? 'deathknight' : 'lich'] };
+      g.raids.set(raid.id, raid);
+      const e = g.spawnEnemy(knight ? 'deathknight' : 'lich', (i % w.W) + 0.5, ((i / w.W) | 0) + 0.5, raid.id);
+      e.name = knight ? `${b.name}, the Death Knight` : `${b.name}, the Lich`;
+      removeBody(g, b);
+      g.addFx('burn', e.x, e.y, 80); addDread(col, 25);
+      g.say(knight ? `${b.name} lay unburied outside ${col.name} for ${Math.floor((g.tick - b.tick) / DAY_TICKS)} days. Tonight what is left of them stands up in black iron and comes for the town. A Death Knight walks, and it does not fear the morning.`
+        : `${b.name} lay unburied outside ${col.name} for ${Math.floor((g.tick - b.tick) / DAY_TICKS)} days. Tonight cold lights burn in its eyes. A Lich has risen, and where it walks the dead get up with it.`, 'bad', { x: Math.round(e.x), y: Math.round(e.y) });
+      for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, knight ? 'A Death Knight walks' : 'A Lich walks', -12, DAY_TICKS * 3);
+    });
+  }
+}
+// a Lich calls up the unburied round it, two at a time
+function lichCast(g) {
+  for (const e of g.enemies) {
+    if (e.dead || e.type !== 'lich') continue;
+    const col = g.colonies[g.raids.get(e.raid)?.col]; if (!col || !col.alive) continue;
+    const near = (g.bodies || []).filter(b => !b.carried && Math.hypot(b.x - e.x, b.y - e.y) < 10).slice(0, 2);
+    let up = 0;
+    for (const b of near) if (rise(g, col, b.x, b.y, b.name, up ? '' : `${e.name} lifts a withered hand, and the dead round it get up.`, b.risen || 0)) { removeBody(g, b); up++; }
+    if (up) g.addFx('burn', e.x, e.y, 30);
+  }
+}
+export function lordSlain(g, e, src) {
+  const col = g.colonies[g.raids.get(e.raid)?.col]; if (!col) return;
+  g.addFx('burn', e.x, e.y, 80);
+  addDread(col, -20);
+  const who = src && src.kind === 'colonist' ? src.name : null;
+  g.say(`${e.name} is destroyed${who ? ` by ${who}` : ''}. What is left of it is burnt to ash before the gates of ${col.name}, and this time it stays down.`, 'good', { x: Math.round(e.x), y: Math.round(e.y) });
+  for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'The dread thing is destroyed', 6, DAY_TICKS * 2);
 }
 
 // Heaps of the unburied: bodies lying within a few paces of each other (a battlefield nobody cleared, a gate where
 // the defenders fell). A heap is far worse than a body: it rots, it draws the carrion beasts, and the dead in it
 // get up together.
 export function piles(g, minN = 3) {
-  const bodies = (g.bodies || []).filter(b => !b.carried && g.tick - b.tick > DAY_TICKS * 0.3), used = new Set(), out = [];
+  const bodies = (g.bodies || []).filter(b => !b.carried && !b.foe && g.tick - b.tick > DAY_TICKS * 0.3), used = new Set(), out = [];
   for (const b of bodies) {
     if (used.has(b)) continue;
     const near = bodies.filter(o => !used.has(o) && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4);
@@ -179,10 +261,12 @@ function heaps(g) {
     const n = P.bodies.length, col = townNear(g, P.x, P.y, 140); if (!col) continue;
     const D = col.dread || 0;
     // the heap gets up
-    if (g.rng.chance(Math.min(0.85, 0.07 * n * (1 + D / 60) * (omens(g) ? 1.8 : 1)))) {
-      const k = Math.min(n, 3 + Math.floor(n / 2));
+    const left = risenCap(g, col) - (col.risenOn === g.day ? (col.risenNight || 0) : 0); // a heap's dead count against the night's risen too
+    if (left > 0 && g.rng.chance(Math.min(0.85, 0.07 * n * (1 + D / 60) * (omens(g) ? 1.8 : 1)))) {
+      const k = Math.min(n, left, 2 + Math.floor(n / 3));
       let up = 0;
       for (const b of P.bodies.slice(0, k)) if (rise(g, col, b.x, b.y, b.name, up ? '' : `The heap of dead by ${col.name} stirs in the dark. ${k} of them get up together and come for the lights.`)) { removeBody(g, b); up++; }
+      if (up) { if (col.risenOn !== g.day) { col.risenOn = g.day; col.risenNight = 0; } col.risenNight += up; }
       continue;
     }
     // or the carrion beasts come to it, and, gorged and bold, go on to the town
@@ -354,7 +438,10 @@ function crypts(g) {
 function dawn(g) {
   gravesAge(g);
   crypts(g);
-  const bodies = g.bodies || [];
+  // Phase 92: the enemy dead strew a battlefield for a few days and then are gone (crows, foxes, the earth); the town
+  // does not mourn them, and they are not the stuff of heaps and terror the town's own unburied are
+  if (g.bodies) for (const b of g.bodies.slice()) if (b.foe && !b.carried && g.tick - b.tick > DAY_TICKS * 3) removeBody(g, b);
+  const bodies = (g.bodies || []).filter(b => !b.foe);
   for (const col of g.colonies) {
     if (!col.alive) continue;
     const lying = bodies.filter(b => !b.carried && rIn(col, b.x, b.y) < col.ringR + 30).length;

@@ -1,3 +1,4 @@
+import { tradeN } from './trades.js';
 import { DAY_TICKS } from './defs.js';
 import { setSteward, addDeed } from './legacy.js';
 import { secede } from './settlements.js';
@@ -44,7 +45,7 @@ export function rise(g, col, forced = false) {
   if (!misery && !yoke && !hunger && !forced) return false;
   const keep = g.buildings.get(col.keepId); if (!KEEP(keep) || !keep.built) return false;
   const commons = all.filter(c => c.age >= 16 && c.role !== 'soldier' && !c.militia && !c.hero && (forced || !c.inside) && c.hp > c.maxHp * 0.5);
-  let angry = commons.filter(c => c.mood < 50 && c.id !== col.stewardId).sort((a, b) => a.mood - b.mood);
+  let angry = commons.filter(c => c.mood < (tradeN(col, 'moothall') ? 40 : 50) && c.id !== col.stewardId).sort((a, b) => a.mood - b.mood);
   if (forced) angry = commons.filter(c => c.id !== col.stewardId).sort((a, b) => a.mood - b.mood).slice(0, Math.max(4, Math.round(commons.length * 0.4)));
   if (angry.length < (forced ? 4 : Math.max(5, commons.length * 0.2))) return false;
   if (!forced && !g.rng.chance(0.15)) return false;

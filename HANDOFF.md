@@ -2102,6 +2102,265 @@ population.
 - A/B, Phases 81-86 against main (ab80p), 32 seeds at day 50: alive 196.5 vs 195.9, paired diff -3.6 (SE 17.1).
   Neutral.
 
+## Phase 88: the dead will not stay down
+
+User ask (item 8): long-unburied corpses should be enough of a threat to bring down the rest of the kingdom;
+zombies risen from unburied corpses fall back into corpses when killed, so the threat has not gone.
+
+- dread.js reBody: a risen cut down (any cause but fire) or fallen at dawn lies down again as a body where it stood.
+  The body is aged so it can rise the next night, at 3x the chance (b.risen counts how often). Only burial or fire
+  ends it. game.js killUnit and the dawn burn call it; fire.js now names fire as the cause for enemies too.
+- The victims of the risen (b.bitten) rise at 4x the chance and sooner.
+- risenCap: a town faces 3 risings a night, plus one for every five of its dead left lying (up to 12).
+- Scenario (dead88.mjs, Upper Aldothorpe, pop 25): with 25 bodies left outside it buried them in four days and lost
+  nobody; with 80 (a battlefield) the dead outran the gravediggers and the town fell from 25 to 1 in six days. A dead
+  town's bodies walk on the nearest living town (within 120), so the trouble spreads.
+
+## Phase 89: fires scar the land less
+
+User ask (item 9): forest fires scar the land too much (large dark patches). They were ash: it healed only through a
+random sampler over the whole map (about 2% a tile a day), so a big burn stayed black for some fifty days.
+
+- game.js: every ash tile is tracked (g.ashSet, rebuilt by a scan after a load and once a day). Each has a 2.2% chance
+  per 60 ticks to green (30% rich earth, else grass), so half is gone in a little over a day. The woods creep back
+  from their edges as before.
+- fire.js: a burning stand of trees with more than 6 wood has a 1.2% chance per fire step to die down on its own, and
+  is then proof against catching again for a quarter day (fire.spent, not saved). Spread 0.07 -> 0.06.
+- renderer.js: ash is a lighter grey-brown with fewer dark flecks.
+- Scenario (ash89.mjs, wildfire in the densest forest of the day-101 save, 81x81 window), old vs new: forest
+  2172 -> 271 vs 2172 -> 925 (patchy); ash peaked 1835 (still 1675 four days on) vs 794 (150 four days on).
+
+## Phase 90: things that roam
+
+User ask (item 10): monsters can sometimes roam outside town walls, killing travellers.
+
+- roam.js (new). From day 10, once a day (game.js, tick 977 of the day) with a 22% chance, while fewer than
+  min(4, 1 + live towns/4) are out, something leaves an uncleared lair (danger 20+, 30-140 tiles from a town): a bear
+  from a cave, den or camp, or a Ghoul (new enemy: 170 hp, 15 dmg, beast) from a barrow or ruin.
+- It is an enemy with no raid (e.raid 0) and e.unseen, so it raises no alarm and is noticed only up close.
+  updateEnemy hands it to roamStep.
+- It wanders the country round the two towns nearest its lair (waypoints 8-26 past their walls, or near the lair),
+  using wild.js walk with avoid 2 so it keeps off the walls. A waypoint it hasn't got nearer to in 200 ticks is
+  dropped.
+- It falls on any colonist within 8 who is outside their own walls (and not indoors), or on a caravan within 6.
+- After 4-6 days it goes home and vanishes (or simply vanishes 1.5 days later if it can't get there).
+- Killed: roamSlain tells it ("... that killed N on the roads, is dead, killed by X of Y. The roads are safe again.")
+  and cheers the killer's town. Each victim's town gets "Something hunts the roads" (-4).
+- Scenario (roam90.mjs, four roamers on the day-101 save, five days): 4 travellers killed; two roamers killed by
+  townsfolk; the rest went home.
+
+## Phase 91: a resettled ruin makes new borders
+
+User ask (item 11): a dead city that is resettled should not come back at its original borders: it makes a new border
+while the old walls go on rotting.
+
+- settlements.js reclaim: the settlers raise a ring of radius 11 (the old town's lumpy outline, edgeNoise, kept) round
+  the old heart, with no old rings to take down.
+  - Every old wall piece, and every building out beyond the new line, passes to the new town but is forsaken (as in
+    Phase 87b): not mended and crumbling daily.
+  - Monuments, a minster or a castle out there are kept, not forsaken. Everything outside is in ringSkip, so none of it
+    drags the new wall out.
+- planner.js: nobody is housed in a forsaken building.
+- Scenario (rs91b.mjs: settlers from Haywick to the Cowden ruin, R23 and 197 buildings, on the day-151 save): the new
+  ring (R11) stood two days after arrival; 182 old pieces forsaken, about 5 a day falling in.
+
+## Phase 92: battlefields strewn with the dead
+
+User ask (item 12): battlefields should leave more corpses. Only colonists left bodies before.
+
+- dread.js foeBody, called by killUnit for enemies: a fighter cut down (raider, archer, brute, fire archer, sapper,
+  chieftain, warlord, always a levy) leaves a body (b.foe; raiders 60% of the time) belonging to the town whose ground
+  it was.
+- The cap on bodies lying anywhere is 160 -> 260.
+- colonist.js: the town burns the enemy dead where they lie (bury task, 'pyre' stage, 45 work, no grave), at lower
+  priority than its own dead (0.7 vs 1.1).
+- Until then they draw crows and carrion beasts like any body, and may rise (at 0.6x the chance).
+- Scenario (foe92.mjs, the Nether Farm / Gold End war on the day-101 save, five days): 54 enemy bodies left;
+  most burnt within a day; 35 lying after the battle on day 106.
+
+## Phase 93: everything wears; people keep it up
+
+User ask (item 15): everything should decay unless maintained, but maintenance by civilians is quick.
+
+- decline.js upkeep (daily per living town, from declineDaily):
+  - Wear: every standing building (not crops, traps, forsaken, derelict or ones being taken down) wears 2.5% of
+    max hp a day if flammable >= 0.5, else 1.2%, or 0.4% for a keep, castle, minster or monument. Winter is 1.5x.
+  - Upkeep: every soul aged 14+ gives 45 hp of upkeep a day. It goes to the most worn buildings first, at most 10%
+    of a building's max hp a day. Anything hit in a fight in the last day is left to the repair gangs.
+- A thriving town keeps everything sound. A shrunken one cannot: its works wear below 80% and the ordinary repair
+  task takes over (colonist.js). What nobody gets to falls in below 10% ("... fallen in for want of upkeep"), though
+  never a keep, castle, minster, monument or longhall. Untended, wood falls in after about 36 days, stone about 75.
+- Scenario (up93.mjs, day-151 save, 8 days): towns with people for their buildings stayed at 0-2 below 80%.
+  Nether Hearthmoor (15-22 people, 280 buildings) wore to 92-114 below 80%. No falls in 8 days (as expected from the
+  rates).
+
+## Phase 94: great towns' walls grow thick; the watch walks them
+
+User ask (item 19): when a colony gets big enough, its walls grow thicker and guards patrol along them.
+
+- planner.js thicken (from planWalls): a town of 120+ whose ring is 95% built, quiet and not mid-expansion lays a
+  second course just inside every wall and tower tile.
+  - Not within 2 tiles of a gate, and not on a street.
+  - It is part of the same ring plan (col.ringPlan entries with thick: true; col.thickAt = ringR), so it is built,
+    mended, dismantled on expansion and forsaken on condense with the ring.
+  - computeRing clears col.thickAt, so a new ring, or the plan rebuilt on load, is thickened again (stones already
+    standing count as built). Told once per ring (col.thickSaid).
+- colonist.js: in such a town a soldier at peace takes a walking patrol 20% of the time: 7 legs of 0.3 rad round the
+  ring, all one way, at ringR - 2.6, with a short look-out at each.
+- Scenario (thick94.mjs, Hearthmoor, 340 people, R23, day-101 save): 170 stones of a second course planned and built
+  within two days; up to 28 of the watch walking the walls at once.
+
+## Phase 95: one house style (ink, warm palette, paper)
+
+User ask (item 20): a more consistent, interesting and unique stylised art style.
+
+- renderer.js:
+  - The terrain palette is warmer and less saturated, in storybook greens, ochres and slate.
+  - Every standing building except flat pieces, walls, gates, towers, bridges, ditches, siege camps, minsters and
+    castles gets a thin sepia ink outline (INK #2a1c10, through a drawBody wrapper; see UNINKED).
+  - Colonists are outlined in the same ink.
+  - drawPaper lays a cached 256x256 paper-grain pattern over the screen with 'multiply', then a soft-light warm
+    wash, under the war marks and the labels.
+- Don't use ctx.filter (drop-shadow) on the building layer: it made a frame take minutes. Strokes are free.
+- The first frame takes about 200 ms; after that about 13 ms, the same as before.
+
+## Phase 96: crowded towns, more and smaller homes
+
+User ask (item 5, the rest of it): towns look sparse. A town of 340 had 41 homes, most of them 8-bed stone halls
+and 10-bed row houses, with 29% of the ground inside its walls built on.
+
+- defs.js:
+  - New `townhouse` (1x2, 3 beds, 10 wood and 3 stone, flammable 0.6).
+  - Fewer beds in the big homes: a hall holds 5 (was 8) and row houses 8 (was 10), so a town needs more homes.
+- planner.js homeKind: a town of 50 or more with stone builds a townhouse for 70% of its new homes. It tries a
+  `tight` placement first (wall to wall, fronting a street, keepsAccess) so they form terraces; if no tight spot
+  is found it falls back to a normal placement. A townhouse that won't fit spills out as a suburb, like a cottage.
+- growth.js divide (daily): in a town of 60 or more, one plot at a time, the cottage on the busiest street
+  (heat > 10) is pulled down and two townhouses go up on its plot, if each half has an open tile beside it.
+- garden.js: a townhouse can keep a garden beside it, the yard behind the row.
+- renderer: a narrow gable end-on, 4 roof and plaster variants, a jettied lower storey, a door, a lit window and a
+  chimney.
+- Scenario (dense96.mjs, day-101 save, 6 days): Hearthmoor 34 -> 47 homes (11 townhouses); Cowden 12 -> 20.
+
+## Batch fix after Phase 96: upkeep wears only what nobody uses; enemy dead rot; woods burn less
+
+The batch A/B (Phases 91-96 against ab80p) came out about -60 alive at day 50. Changes:
+- decline.js upkeep, reworked to the user's intent (maintenance should clear out what a town no longer uses):
+  - A building nobody uses goes derelict. "Unused" means trodden() finds no footfall >= 3 round it, and serves()
+    is false (a chapel or trade is always in use; a fold with a flock; a mill with fields within 9).
+  - After 3 idle days it goes derelict: nobody mends it, it loses 6% a day, and it is removed at 10%.
+  - Exempt: walls, garrisoned or armed buildings, the SLOW kinds (keep, castle, minster, monument, longhall),
+    homes, crops and traps. A building is safe for 3 days after it is finished (b.builtAt, game.js onBuilt).
+- dread.js: enemy bodies rot away after 3 days (in dawn) and never count toward heaps or dread; they rise at 0.2x.
+- colonist.js: enemy dead are burnt at priority 0.4 (own dead 1.1).
+- fire.js: woods spread fire at 0.04 (other fuel 0.06); a burning tile may be doused at 0.03 when amount > 4, and
+  is spent for half a day. A deliberate wildfire now burns ~140 forest tiles (was ~670).
+
+## Phase 97: lairs redrawn (renderer drawLair)
+
+User ask: "dungeons look like ass". Cave (rock outcrop round a dark mouth), barrow (mound in a stone ring), den
+(thorny hollow), camp (stockade), ruin (broken walls over a stair). Each is seeded by L.id (rnd), inked in the
+house style, has a token at far zoom, and a dashed purple danger ring instead of the old glow.
+
+Walls (planWalls): a non-blocking building of the town's own on the ring line is cleared, and anything else there is
+taken down and the stretch counted missing; only GREAT_ON_RING (keep, castle, minster, monument, longhall, market)
+stays. This fixed orchards and yards leaving permanent holes in the wall.
+
+## Phase 98: the long-unburied rise as lords; the dead grab; dead towns stay dead; less dirt
+
+- defs: `deathknight` (hp 1100, dmg 34, bdmg 45) and `lich` (hp 400, ranged 6.5), both `endure` (the sun does not
+  end them) and `dread`.
+- dread.js graveLords (at 0.86 of the day): the oldest of a town's own dead left lying 6+ days may rise as a Death
+  Knight (died by violence or has risen before) or a Lich (died in bed). One per town at a time, chance
+  min(0.6, 0.25 + 0.05 per old body), in its own raid (8 days). lichCast (every 200 ticks at night) raises 2 bodies
+  within 10. lordSlain (from killUnit when def.dread) takes 20 off dread.
+- enemy.js: an undead hit grabs (c.grabbed; colonist speed x0.35 while held).
+- Dead towns: foundDaughters always uses findSite, in which a dead town blocks only within 14. loot(): the nearest
+  living town within 160 carts off 20% (at most 120) of each of a dead town's stores daily. maxRing ignores dead
+  towns; planWalls clears a dead town's building from the new ring line.
+- Dirt: footpaths need foot 70 (was 45); dirt grasses over where foot < 25 (0.3 a day if foot < 3, else 0.15).
+
+## Phase 99: the trades of a grown town (trades.js)
+
+User ask: a lot more kinds of buildings in a city, each useful in some way.
+
+- Nine trades. A town of 45 or more raises them one at a time (two at a time at 120+), choosing by need. When its
+  walls are full, it puts them just outside the gate. They count as in use while the town has people.
+  - Bakehouse: food spoils 20% slower (two at most).
+  - Granary: 500 more food kept dry.
+  - Apothecary: the sick mend 60% faster.
+  - Bucket house: a fire within 14 tiles loses 9 heat a step.
+  - Masons' lodge: building work 20% faster.
+  - Sawyard: felling 25% faster.
+  - Stoneyard: mining 25% faster.
+  - Brewhouse: an evening at the alehouse gives +3 mood.
+  - Moot hall: a revolt needs mood below 40 (not 50).
+- Each has its own drawing in the house style.
+
+## Phase 100: sieges to the death (siege.js)
+
+User ask: sieges give up too easily; they must be aggressive and deadly, burning down as much as they can.
+- beginSiege: breakAt 0.15, holds 8 days. The assault is ready after half a day (with engines; 1.2 days without),
+  storms when the town is weak or after a day, and always by 2.5 days.
+- The assault never breaks (breakAt 0) when it outnumbers the guards 1.5x (else 0.05); 6 more days.
+- Foragers go out every 120 ticks, twice, at anything outside the walls within 60.
+- torches(): a levy inside the target's ring fires the nearest flammable building within 2 (0.12 a check during the
+  assault, else 0.05).
+
+## Phase 101: grown towns grow by births
+
+User ask: past a certain size towns grow by births, not migrants; migrants slow or stop under many conditions.
+- planner.js daily migrants: none in a spiral (mortal, besieged, routed, or under 70% of its peak) or at 200+;
+  tapered by (60/pop)^1.5 from 60.
+- social.js: at 40+, children grow up 2.5x faster, births every 2 days, and the birth chance is
+  x(1.8 + min(1, pop/200)).
+- Seed 5 to day 40: 56 born (was 25).
+
+## Phase 102: paved roads decay; companies belong to towns
+
+- beyond.js: paving breaks up at 0.15 a day where foot < 4 (0.05 on a living town's quiet streets), 0.03 where
+  foot < 12, and 0.008 anywhere from wear. A dead town's streets are no longer protected. A living town re-paves its
+  streets while it has the stone (wearPaths), so a used street is kept up.
+- company.js, reworked (user ask: companies did not feel part of the game). A company is raised by a town of 35+
+  with a lair it knows of: 3-5 of its own brave or skilled adults (recruits) swear in at the alehouse, under a
+  banner in the town's colour ("the Hearthmoor Company"). Members stay townsfolk (c.company) and live at home. When
+  there is a job they can face (jobFor, within 150 of home), those fit to go muster: they leave the map (c.gone), the
+  banner marches, delves round by round, and comes home. A clear puts 80% of the lair's loot in the town's stores,
+  takes 8 off dread, and is a deed if big. Those who fall die as the town's dead (killUnit; no body; their kin
+  grieve). The company refills from the town and is laid down after 120 days or with too few. Members wear a sash
+  in the town's colour (renderer).
+
+## Phase 103: war hosts muster from the town; no terms for a host that overwhelms; the undead tuned
+
+- settlements.js raiseLevy: the called-up soldiers leave their work and walk out to a muster ground beyond the
+  walls (colonist task 'muster'). musterTick turns those who arrived (or, after 1500 ticks, whoever is out of the
+  gate) into the host where they stand, and the host marches. updateRaids skips a mustering raid; an alarm at home
+  calls the soldiers back, and a muster of fewer than 4 comes to nothing.
+- A levy hits as hard as the soldier did at home (dmgMul = colonistDamage / def.dmg).
+- game.js damageBuilding: when a host breaks a town's hall and it overwhelms the town (1.5x its soldiers and
+  militia) or the war is total, there are no terms: the hall is thrown down, the host stays (breakAt 0, 4 more
+  days) and burns and kills until the town is empty. Otherwise the town submits as before. (User: "sieging armies
+  stop right before killing the enemy long house".)
+- The undead spiral: in the batch A/B most of the loss was towns eaten by their own dead (a dire-wolf raid killed 8
+  and their bodies rose within hours; each Phase 98 risen killed two or three). Now risen have hp 75, dmg 9, cd 28
+  (they were 140/16/24), but they lunge: anyone within reach is caught (grabbed 45 ticks), so a lone zombie
+  still kills a lone civilian (5 of 8 at night in zomb.mjs). A heap's risen count against the night's risenCap.
+
+## Batch A/B and the last fixes (Phases 91-103)
+
+- First 32-seed A/B of the batch at day 50: -55 alive vs ab80p, with 3-5 realms wiped out (the baselines had none).
+  Causes found by tracing the wipeouts (scratchpad early.mjs, bodies.mjs, food.mjs, tasks.mjs):
+  - undead chain reactions (fixed in Phase 103, above);
+  - Death Knights in hamlets: graveLords now needs a town of 50+ with 5+ soldiers, takes only bodies within
+    ringR + 40 of the town, and the chance is min(0.45, 0.15 + 0.05 per old body);
+  - starvation with ripe fields: a hungry town (col.hungry) harvests at 3x, and when food is under 2 per head
+    (col.popT) everyone but the soldiers looks for work before fairs, outings or leisure (colonist.js choose).
+- Final A/B (abl_fix2, 32 seeds, day 50): alive 187.0, peak 192.8; -13.1 (se 16.4) vs ab80p, -11.4 (se 22.7) vs
+  ab90, +41.8 (se 17.9) vs the batch before the fixes. No wipeouts. Rise counts are still about 12 (3.8 in ab80p):
+  the dead are a bigger part of the game now, by request.
+- src/version.js (PHASE, NEW): the start screen's build tag shows the phase, and hovering it lists what is new.
+  Bump both with each merged batch.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2129,31 +2388,43 @@ population.
   - DONE (Phase 83, on branch): extremely rich towns build a castle with its own curtain wall, towers and gate
     (castle.js).
   - DONE (Phase 84, on branch): peasants sometimes rise against their rulers (revolt.js).
-  - PARTLY DONE (Phase 85, on branch): houses fill a town from its heart outward, crowd its busiest streets and
+  - DONE (Phase 85 + Phase 96): houses fill a town from its heart outward, crowd its busiest streets and
     gather in rows (planner.js footAt/rowMates). Still to do: towns look sparse because a town of 140 has ~18 homes;
     density (more, smaller dwellings; yards and gardens behind street-front rows) is the next step.
   - DONE (Phase 86, on branch): the war overhaul, items 13, 14, 16, 17, 18 below (siege.js and the rest).
   - TODO, in order:
     6. (DONE, Phase 87) A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. (DONE, Phase 87b) Towns give up land they can no longer hold and condense, especially after losing much of their population.
-    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
+    8. (DONE, Phase 88) Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
        unburied corpses fall back into corpses when killed, so the threat has not gone.
-    9. Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
-    10. Monsters can sometimes roam outside town walls, killing travellers.
-    11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
+    9. (DONE, Phase 89) Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
+    10. (DONE, Phase 90) Monsters can sometimes roam outside town walls, killing travellers.
+    11. (DONE, Phase 91) A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
-    12. Battlefields should leave more corpses.
+    12. (DONE, Phase 92) Battlefields should leave more corpses.
     13. (DONE, Phase 86) Be more visual in showing where wars and battles are happening.
     14. (DONE, Phase 86) Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
-    15. Everything should decay unless maintained, but maintenance by civilians is quick.
+    15. (DONE, Phase 93) Everything should decay unless maintained, but maintenance by civilians is quick.
     16. (DONE, Phase 86) If two cities touch they should either decide to merge or one should destroy the other.
     17. (DONE, Phase 86) Towns at war fight on sight: their people attack each other wherever they meet.
     18. (DONE, Phase 86) Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a
         town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
         and visible.
-    19. When a colony gets big enough, its walls grow thicker and guards patrol along them.
-    20. A more consistent, interesting and unique stylised art style.
-  Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
+    19. (DONE, Phase 94) When a colony gets big enough, its walls grow thicker and guards patrol along them.
+    21. (DONE, Phase 97) Dungeons look bad: lairs redrawn. Fires still too devastating: woods catch less, scorch more.
+    22. (DONE, Phase 98) A corpse ignored a long time becomes something powerful (Death Knight / Lich); zombies must be
+        able to kill a civilian; fewer dirt patches; dead colonies stay dead, are looted, and a new town there starts fresh.
+    23. (DONE, Phase 99) Many more kinds of building in a city, each useful.
+    24. (DONE, Phases 100 + 103) Sieges give up too easily: they must be aggressive and deadly, burning down as many
+        buildings as they can. A large uncontested army should usually succeed in destroying a city.
+    25. (DONE, Phase 101) Past a certain size a city grows by births instead of migrants; migrants slow or stop under
+        many conditions (size, a town already in a death spiral).
+    26. (DONE, Phase 102) Paved roads should decay.
+    27. (DONE, Phase 102) Companies must feel part of the game: every element attached to the towns.
+    28. (DONE, Phase 103) Battles between cities are fought by their own people, not spawned in.
+    29. (DONE, Phase 103) Sieging armies stop just before destroying the enemy longhall.
+    20. (DONE, Phase 95) A more consistent, interesting and unique stylised art style.
+  Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js; town companies since Phase 102),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
   turns; run A/Bs in the foreground (scratchpad resume.sh skips seeds already in the log).

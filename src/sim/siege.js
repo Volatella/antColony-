@@ -28,7 +28,7 @@ export function beginSiege(g, r, F, goal) {
   if (!att) return false;
   const bx = F.x - F.fx * CAMP_OUT, by = F.y - F.fy * CAMP_OUT;
   r.siege = { since: g.tick, camp: { x: Math.round(bx), y: Math.round(by) }, campId: 0, dug: 0, engines: 0, n0: F.alive || r.alive, forage: g.tick + 200, assault: false };
-  r.breakAt = 0.33; r.maxDuration = g.tick - r.start + DAY_TICKS * 5;
+  r.breakAt = 0.15; r.maxDuration = g.tick - r.start + DAY_TICKS * 8; // Phase 100: a host that sits down before a town means to have it
   goal.besieged = { by: att.id, raid: r.id, since: g.tick, x: Math.round(F.x), y: Math.round(F.y) };
   for (const e of g.enemies) if (e.raid === r.id && !e.dead && e.def.siege) { e.muster = g.tick + DAY_TICKS * 10; r.siege.engines++; } // the rams it brought wait in camp
   // the camp
@@ -50,18 +50,20 @@ export function siegeLead(g, r, F, goal) {
   if (!att || !att.alive) { F.st = 'charge'; return; }
   if (F.t % 60 === 7) dig(g, r, F, goal, S);
   if (F.t % 100 === 13) engines(g, r, F, goal, S, att, age);
-  if (g.tick >= S.forage) { S.forage = g.tick + 260; forage(g, r, F, goal, S, att); }
+  if (g.tick >= S.forage) { S.forage = g.tick + 120; forage(g, r, F, goal, S, att); forage(g, r, F, goal, S, att); }
   if (F.t % 100 !== 50) return;
   const pop = g.colonists.filter(c => !c.dead && !c.gone && c.col === goal.id).length;
   const guards = g.colonists.filter(c => !c.dead && !c.gone && c.col === goal.id && (c.role === 'soldier' || c.militia)).length;
   const weak = (goal.res.food || 0) < pop * 1.5 || guards < (F.alive || 0) * 0.8;
-  const ready = age > DAY_TICKS * 0.75 && (S.engines > 0 || age > DAY_TICKS * 2); // a siege is a siege: no storming before the camp is dug in
-  if ((ready && (weak || age > DAY_TICKS * 1.5)) || age > DAY_TICKS * 3.5) assault(g, r, F, goal, S, att, weak, guards);
+  const ready = age > DAY_TICKS * 0.5 && (S.engines > 0 || age > DAY_TICKS * 1.2); // a siege is a siege: no storming before the camp is dug in
+  if (!S.assault && ((ready && (weak || age > DAY_TICKS)) || age > DAY_TICKS * 2.5)) assault(g, r, F, goal, S, att, weak, guards);
 }
 
 function assault(g, r, F, goal, S, att, weak, guards) {
   S.assault = true; F.st = 'charge';
-  r.breakAt = 0.1; r.maxDuration = g.tick - r.start + DAY_TICKS * 2.5;
+  // Phase 100: an assault is to the death. A host that outnumbers the town's fighters does not break at all; the
+  // rest hold until a twentieth is left
+  r.breakAt = (F.alive || r.alive) > guards * 1.5 ? 0 : 0.05; r.maxDuration = g.tick - r.start + DAY_TICKS * 6;
   for (const e of g.enemies) if (e.raid === r.id && !e.dead) e.muster = 0;
   const why = (goal.res.food || 0) < 20 ? 'its granaries empty' : weak && guards < (F.alive || 0) * 0.8 ? 'its walls thinly manned' : 'the siege dragging on';
   g.say(`With ${goal.name} ${why}, the host of ${att.name} storms the walls${S.engines ? ', its engines rolling ahead of it' : ''}!`, 'bad', { x: goal.cx, y: goal.cy });
@@ -106,9 +108,9 @@ function engines(g, r, F, goal, S, att, age) {
 // foragers strip and burn what stands outside the walls
 function forage(g, r, F, goal, S, att) {
   const w = g.world;
-  const out = g.ownedBy(goal.id).filter(b => rIn(goal, b.x, b.y) > goal.ringR + 1 && Math.hypot(b.x - S.camp.x, b.y - S.camp.y) < 45);
+  const out = g.ownedBy(goal.id).filter(b => !b.def.wall && rIn(goal, b.x, b.y) > goal.ringR + 1 && Math.hypot(b.x - S.camp.x, b.y - S.camp.y) < 60);
   if (!out.length) return;
-  const b = out[(g.tick / 260 | 0) % out.length];
+  const b = g.rng.pick(out);
   let n = 0;
   for (const o of out) if (o.crop && o.crop.planted && Math.hypot(o.x - b.x, o.y - b.y) < 5) { o.crop.planted = false; o.crop.growth = 0; n++; }
   if (!b.crop && b.def.flammable && g.fire) g.fire.ignite(b.x, b.y, 140);
@@ -116,9 +118,31 @@ function forage(g, r, F, goal, S, att) {
   if (S.said !== g.day) { S.said = g.day; g.say(`Foragers from the siege camp of ${att.name} ${b.crop ? 'trample the fields' : 'burn the ' + (b.name || b.def.name.toLowerCase())} outside ${goal.name}.`, 'bad', { x: b.x, y: b.y }); }
 }
 
+// Phase 100: fire and sword. Once a host has stormed in (or any levy fights inside a town's walls), its men put a
+// torch to every roof they pass: each, every 30 ticks, may fire the nearest thing that will burn within reach.
+function torches(g) {
+  for (const r of g.raids.values()) {
+    if (!r.levy || r.done || r.alive <= 0) continue;
+    for (const e of g.enemies) {
+      const goal = g.colonies[e.goal]; if (!goal || !goal.alive) continue;
+      if (e.dead || e.raid !== r.id || e.def.siege || !g.rng.chance(r.siege && r.siege.assault ? 0.12 : 0.05)) continue;
+      if (rIn(goal, e.x, e.y) > goal.ringR + 0.5) continue;
+      let best = null, bd = 3;
+      for (let yy = Math.floor(e.y) - 2; yy <= Math.floor(e.y) + 2; yy++) for (let xx = Math.floor(e.x) - 2; xx <= Math.floor(e.x) + 2; xx++) {
+        const b = g.buildingAt(xx, yy); if (!b || b.col !== goal.id || !b.built || b.crop || !(b.def.flammable > 0.15) || b.burning > g.tick - 200) continue;
+        const d = Math.hypot(xx - e.x, yy - e.y); if (d < bd) { bd = d; best = { b, xx, yy }; }
+      }
+      if (!best) continue;
+      g.fire.ignite(best.xx, best.yy, 170); best.b.burning = g.tick;
+      if (!r.torchSaid) { r.torchSaid = true; g.say(`The host of ${(g.colonies[r.fromCol] || {}).name || 'the enemy'} is inside ${goal.name}, and it has brought torches. Roof after roof goes up.`, 'bad', { x: best.xx, y: best.yy }); }
+    }
+  }
+}
+
 // game.js: every 30 ticks. Folk of warring towns fight where they meet, and sieges end when their host is gone.
 export function warTick(g) {
   if (g.tick % 30 !== 19) return;
+  if (g.fire) torches(g);
   for (const col of g.colonies) if (col.besieged) {
     const r = g.raids.get(col.besieged.raid);
     if (!col.alive || !r || r.done || r.fleeing || r.alive === 0) {

@@ -161,7 +161,7 @@ export function dailySocial(g) {
   const mood = alive.reduce((s, c) => s + c.mood, 0) / pop;
   for (const c of alive) {
     const before = c.age;
-    c.age += 1 / AGE_DAYS;
+    c.age += (c.age < ADULT_AGE && pop >= 40 ? 2.5 : 1) / AGE_DAYS; // Phase 101: in a grown town the young are soon grown
     if (before < ADULT_AGE && c.age >= ADULT_AGE) {
       c.maxHp = c.traits.includes('tough') ? 130 : 100; c.hp = Math.max(c.hp, c.maxHp * 0.8);
       g.say(`${c.name} has come of age and joins the work of the colony.`, 'good', { x: c.x, y: c.y });
@@ -188,11 +188,11 @@ export function dailySocial(g) {
   let room = beds - pop;
   for (const c of alive) {
     if (room <= 0) break;
-    if (c.sex !== 'f' || !c.partner || c.age < 18 || c.age > 46 || isChild(c) || g.day - (c.lastBirth || -99) < 4) continue;
+    if (c.sex !== 'f' || !c.partner || c.age < 18 || c.age > 46 || isChild(c) || g.day - (c.lastBirth || -99) < (pop >= 40 ? 2 : 4)) continue;
     const p = alive.find(o => o.id === c.partner);
     if (!p || p.sex !== 'm') continue;
     if (col.res.food < pop * 2.5 || mood < 38) continue;
-    if (g.rng.chance(0.12 * fert * eraMul(g, 'births'))) {
+    if (g.rng.chance(0.12 * fert * eraMul(g, 'births') * (pop >= 40 ? 1.8 + Math.min(1, pop / 200) : 1))) { // Phase 101: a grown town grows from within
       const fam = g.rng.chance(0.5) ? surname(p) : surname(c);
       const baby = g.spawnColonist(c.x, c.y, { surname: fam, age: 0, parents: [c.id, p.id] });
       baby.home = c.home; g.unstick(baby); c.lastBirth = g.day;
