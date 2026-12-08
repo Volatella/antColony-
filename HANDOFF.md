@@ -1524,8 +1524,8 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   (a bounty, paid on success: 8% of its food up to 60 and up to 15 iron) or the richest one within 150 that they
   think they can face (strength <= 0.9 x power x (1 + renown/10)), march out and delve round by round (like
   quests.js, with harder blows); a lair that beats them is left alone 20 days. A big lair (45+) cleared for a
-  bounty is a deed of the paying town (minstrels sing it, it can become a monument). Young brave townsfolk sign on
-  (and leave for good). After 90 days, or with fewer than 2 left, the company disbands and its survivors settle in
+  bounty is a deed of the paying town (minstrels sing it, it can become a monument). Young brave townsfolk of towns of 30+ sign on
+  (15% a stay; they leave for good). After 90 days, or with fewer than 2 left, the company disbands and its survivors settle in
   its favourite town as colonists (named, skilled). Drawn with figures, a banner in its colours and its name with
   renown stars over it (from zoom 3), a square on the minimap, and an "Adventurers" row in the town panel. Own
   dice (mulberry32 on `C.s`). Seed 21: 4-5 companies by day 80, about 8 lairs cleared, several beaten.

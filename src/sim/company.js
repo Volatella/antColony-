@@ -126,7 +126,7 @@ function stay(g, C, col) {
   if (col.res.food > n * 3) col.res.food -= n;
   for (const c of people(g, col)) if (roll(C) < 0.5) g.addThought(c, C.renown >= 3 ? `${cap(companyName(C))} stayed with us` : 'Adventurers at the inn', C.renown >= 3 ? 4 : 2, DAY_TICKS);
   // a hothead of the town signs on
-  if (n < 6 && roll(C) < 0.3) {
+  if (n < 6 && roll(C) < 0.15 && people(g, col).length >= 30) {
     const pp = people(g, col).filter(c => c.age >= 18 && c.age < 32 && !c.partner && c.id !== col.stewardId && c.id !== col.captainId && (c.traits.includes('brave') || c.skills.combat >= 6) && !(c.task && /quest|fight|garrison|post|escape/.test(c.task.type)));
     if (pp.length) {
       const c = pp[Math.floor(roll(C) * pp.length)];
