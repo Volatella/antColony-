@@ -1,0 +1,48 @@
+import { DAY_TICKS } from './defs.js';
+
+// Death spirals. A town that is losing its people loses heart, and losing heart loses it more people. Each day the
+// town weighs its decline (col.decline, 0..1): the share of its people who died in the last week, and how far it
+// has fallen from its best (col.peakPop, which itself fades slowly). Past 0.4:
+// - everyone feels it ("Our town is dying", worse the deeper the fall), which feeds breakdowns and desertion;
+// - word gets round: wanderers stop coming (director.js), and the raiders hear it too (a dying town draws more of
+//   the storyteller's attacks);
+// - families with no heart left pack up and go to a town at peace with this one (whole households, a few a day; from 0.45).
+// A town can still climb out: the decline fades as soon as the dying stops. Nothing is rolled.
+// State: col.decline, col.peakPop, col.declineSaid.
+
+const surname = c => c.name.split(' ').slice(1).join(' ');
+
+export function declineDaily(g) {
+  const col = g.colony;
+  const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
+  const pop = ppl.length;
+  col.peakPop = Math.max(pop, (col.peakPop || pop) * 0.99);
+  const peak = Math.max(10, col.peakPop);
+  const dead = (g.lost || []).filter(d => d.col === col.id && d.day >= g.day - 6 && !/old age/.test(d.how || '')).length;
+  const d = Math.max(0, Math.min(1, dead / peak * 2 + Math.max(0, (peak - pop) / peak)));
+  col.decline = d;
+  if (d < 0.4 || pop < 6) return;
+  const hurt = Math.round(3 + (d - 0.4) * 12);
+  for (const c of ppl) g.addThought(c, 'Our town is dying', -hurt, DAY_TICKS);
+  if (g.day - (col.declineSaid || -99) >= 10) {
+    col.declineSaid = g.day;
+    g.say(`${col.name} is dying. ${dead ? `${dead} of its people have died this week, ` : ''}${pop} are left of the ${Math.round(peak)} it had, and in the evenings the living talk of leaving.`, 'bad', { x: col.cx, y: col.cy });
+  }
+  if (d < 0.45) return;
+  // flight: the most disheartened households leave for a town at peace with this one
+  const R = g.realm;
+  const to = g.colonies.filter(o => o !== col && o.alive && o.keepWasBuilt && !o.rout && !(o.alert >= 2) && !(R && R.wars.some(w => (w.a === o.id && w.b === col.id) || (w.a === col.id && w.b === o.id))))
+    .sort((x, y) => Math.hypot(x.cx - col.cx, x.cy - col.cy) - Math.hypot(y.cx - col.cx, y.cy - col.cy))[0];
+  if (!to || Math.hypot(to.cx - col.cx, to.cy - col.cy) > 220) return;
+  const fams = new Map();
+  for (const c of ppl) if (c.id !== col.stewardId && !c.moveTo && !c.delving && !(c.task && /quest|escape|lost|exile|desert/.test(c.task.type))) { const s = surname(c); if (!fams.has(s)) fams.set(s, []); fams.get(s).push(c); }
+  const glum = [...fams.entries()].map(([s, f]) => ({ s, f, m: f.reduce((a, c) => a + c.mood, 0) / f.length })).filter(x => x.m < 40).sort((a, b) => a.m - b.m);
+  let left = 0, names = [];
+  const cap = Math.max(1, Math.round(pop * 0.08));
+  for (const x of glum) {
+    if (left >= cap) break;
+    for (const c of x.f) c.moveTo = to.id;
+    left += x.f.length; names.push(x.s);
+  }
+  if (names.length) g.say(`${names.length > 1 ? `The ${names.slice(0, -1).join(', ')} and ${names.slice(-1)[0]} families pack` : `The ${names[0]} family packs`} up and leave${names.length > 1 ? '' : 's'} ${col.name} for ${to.name}.`, 'warn', { x: col.cx, y: col.cy });
+}

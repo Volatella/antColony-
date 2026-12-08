@@ -1504,6 +1504,11 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   40+ with `beaten >= 3` raises an inner wall (`col.inner`, radius 40% of the ring, 4-8) round the hall,
   palisade or stone on free tiles and gates on the streets (`b.inner`, `b.ring = -1`). Seed 21: towers on broken
   sides of two towns and an inner wall in Hearthmoor by day 60.
+- `decline.js` `declineDaily` (planner daily): `col.decline` = 2 x (non-old-age deaths in the last 7 days /
+  max(10, peak)) + the fall from `col.peakPop` (which fades 1% a day). From 0.4: "Our town is dying" (-3 and
+  worse), a chronicle line every 10 days, the migrants weight drops to 1.5, and the storyteller's target weight is
+  x(1 + 1.5 decline) (a dying town draws the raiders); from 0.45 the most disheartened households (whole
+  families, mood < 40, up to 8% of the town a day) leave for the nearest town at peace within 220. Nothing rolled.
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
   storyteller's attack weights fall (to a third of the wild's strength by day 200; attack weights to 0.4 + 0.6 of
   that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
@@ -1520,7 +1525,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
      that weights moot courses, what it builds, how many soldiers it keeps, faith, trade.
   3. Adventurers more obvious and present (a distinct look, names over them, chronicle), and they go into and
      clear dungeons/lairs.
-  4. (in progress at the time of writing, see the phases below) food spoilage, siege militia, and the rebalance:
+  4. Everything fades in time: the game is about cycles of rise and fall, those who stand the test of time and
+     those who do not. Audit what never fades (named places, monuments, deeds, customs, ruling houses, crypts,
+     lairs and clans, legends, roads) and give each a natural fading; what endures should be rare and earned.
+  5. (in progress at the time of writing, see the phases below) food spoilage, siege militia, and the rebalance:
      raiders ebb over time while rival towns become the main danger, so a map is rarely wiped out and one last
      kingdom is left to resettle it. Measure with long runs (tools: scratchpad long.mjs; raid vs war kills by third
      of the run, wipe-outs, towns alive over time).

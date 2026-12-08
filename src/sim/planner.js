@@ -9,6 +9,7 @@ import { courseOf } from './moot.js';
 import { spoilDaily } from './spoil.js';
 import { siegeWatch } from './militia.js';
 import { fortDaily, fortWatch } from './fort.js';
+import { declineDaily } from './decline.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -679,6 +680,7 @@ export class Planner {
     col.threatMemory *= 0.93;
     spoilDaily(g);
     fortDaily(g, this);
+    declineDaily(g);
     dailySocial(g);
     this.raiseKeep(pop);
     // word of a safe haven spreads: migrants scale with the colony's renown
