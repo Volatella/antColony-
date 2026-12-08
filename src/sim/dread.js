@@ -33,7 +33,7 @@ export function bodyById(g, id) { return (g.bodies || []).find(b => b.id === id)
 export function removeBody(g, b) { const k = g.bodies.indexOf(b); if (k >= 0) g.bodies.splice(k, 1); }
 
 // ---------------------------------------------------------------- graves
-// A plot just beyond the walls, on open ground away from the streets; graves in rows (every other tile).
+// A plot just beyond the walls, on open ground away from the streets; graves side by side in rows, with a path between the rows.
 function plot(g, col) {
   const w = g.world, R = col.ringR;
   let best = null, bs = -1;
@@ -58,8 +58,8 @@ export function graveSpot(g, col) {
     const G = col.graveyard;
     const i = w.nearest(G.x, G.y, j => {
       const x = j % w.W, y = (j / w.W) | 0;
-      return (x + y) % 2 === 0 && y % 2 === 0 && w.buildable(x, y) && !(col.streets && col.streets.has(j)) && rIn(col, x, y) > col.ringR + 1.5;
-    }, 5);
+      return y % 2 === 0 && w.buildable(x, y) && !(col.streets && col.streets.has(j)) && rIn(col, x, y) > col.ringR + 1.5;
+    }, 4);
     if (i >= 0) return i;
     // full: remember it, or plot() would lay the same one out again on every burial (and say so each time)
     const F = col.fullPlots || (col.fullPlots = []); F.push({ x: G.x, y: G.y }); if (F.length > 40) F.shift();
