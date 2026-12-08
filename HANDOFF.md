@@ -1432,7 +1432,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   (regard 40+) is among the town's dead of the last year (`g.lost`).
 - One chronicle line for the realm: which towns lit fires, and the names spoken in the one that lost most.
 - Nothing is rolled. Town panel row "Long night" (`col.vigils`).
-- Seed 21: vigils on days 21, 45, 69; towns under attack skip it.
+- Seed 21: vigils on days 21, 45, 69; towns under attack skip it. A/B at day 50 over 32 seeds: alive 198.6 vs 207.3.
 
 ## Known gaps / ideas backlog
 
