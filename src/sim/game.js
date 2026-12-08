@@ -56,6 +56,7 @@ import { updateOmens, omenDeath, omenVictory } from './omens.js';
 import { updateGardens } from './garden.js';
 import { updateRepute, onRepelled } from './repute.js';
 import { updateTrees } from './tree.js';
+import { updateBynames, bynameDeath, wounded, fullCalled, passHeirloom } from './byname.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -73,7 +74,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay byname done heirloom scarAt').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -472,7 +473,10 @@ export class Game {
     u.hp -= dmg; u.lastHit = this.tick;
     if (dmg > 3) { const w = this.world; const i = w.idx(Math.round(u.x), Math.round(u.y)); if (w.inb(Math.round(u.x), Math.round(u.y))) w.blood[i] = Math.min(255, w.blood[i] + 40); }
     if (u.hp <= 0) this.killUnit(u, src, cause);
-    else if (u.kind === 'colonist' && src && src.def && src.def.bite) bitten(this, u, src);
+    else if (u.kind === 'colonist') {
+      if (u.hp < u.maxHp * 0.2) wounded(this, u);
+      if (src && src.def && src.def.bite) bitten(this, u, src);
+    }
   }
   killUnit(u, src, cause) {
     if (u.dead) return;
@@ -487,10 +491,12 @@ export class Game {
       const how = cause || (src && src.kind === 'enemy' && src.name ? `slain by ${src.name}` : src && src.def ? `slain by a ${src.def.name.toLowerCase()}` : 'killed');
       famousDeath(this, u, how);
       noteLost(this, u, how); // Phase 64: a name to give a child later
-      this.say(`${u.name}${u.hero ? ', the Champion,' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      bynameDeath(this, u);
+      this.say(`${fullCalled(u)}${u.hero ? ', the Champion,' : u.byname ? ',' : ''}${this.colonies.length > 1 ? ' of ' + this.colony.name : ''} has died (${how}).`, 'death', { x: u.x, y: u.y });
+      passHeirloom(this, u);
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
-      this.stats.memorial.push({ col: this.colony.name, name: u.name, kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
+      this.stats.memorial.push({ col: this.colony.name, name: fullCalled(u), kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       remember(this, this.colony, u, how);
@@ -594,6 +600,7 @@ export class Game {
     updateGardens(this);
     updateRepute(this);
     updateTrees(this);
+    updateBynames(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
     if (this.tick % DAY_TICKS === 44) hermitsDaily(this);
