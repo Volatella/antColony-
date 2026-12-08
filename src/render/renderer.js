@@ -14,6 +14,7 @@ const TS = 16; // terrain cache pixels per tile
 // into the building layer and the close-up bodies, so it costs nothing per frame), people and beasts are inked in the
 // same colour, the land uses one warm, muted palette, and the whole view lies on a faint grain of paper.
 const INK = '#2a1c10';
+const LINKED = new Set(['palisade', 'wall', 'gate', 'tower']); // pieces of a ring joined into one line (wallLinks)
 const TERRAIN_COLORS = {
   [T.GRASS]: [104, 138, 70], [T.FOREST]: [62, 98, 56], [T.ROCK]: [128, 120, 110], [T.WATER]: [52, 98, 128],
   [T.SAND]: [206, 186, 136], [T.ORE]: [118, 102, 92], [T.FERTILE]: [88, 114, 54], [T.DIRT]: [126, 120, 78], [T.ASH]: [98, 88, 76], [T.DITCH]: [88, 68, 48], [T.ROAD]: [176, 152, 114], [T.BRIDGE]: [130, 96, 60],
@@ -241,6 +242,8 @@ export class Renderer {
       L.setTransform(S, 0, 0, S, 0, 0);
       L.clearRect(x0, y0, x1 - x0, y1 - y0);
       L.save(); L.beginPath(); L.rect(x0, y0, x1 - x0, y1 - y0); L.clip();
+      L.setTransform(S, 0, 0, S, 0, 0);
+      for (const b of g.buildings.values()) if (b.built && LINKED.has(b.type) && b.x + 2 >= x0 && b.x - 1 <= x1 && b.y + 2 >= y0 && b.y - 1 <= y1) this.wallLinks(L, b);
       for (const b of g.buildings.values()) {
         if (!b.built || b.x + b.def.w + 1 < x0 || b.x - 1 > x1 || b.y + b.def.h + 1 < y0 || b.y - 1 > y1) continue;
         L.setTransform(S, 0, 0, S, b.x * S, b.y * S);
@@ -312,6 +315,7 @@ export class Renderer {
       ctx.imageSmoothingEnabled = false; ctx.drawImage(this.blayer, 0, 0); ctx.imageSmoothingEnabled = true;
       ctx.setTransform(z, 0, 0, z, ox, oy);
     }
+    if (!this.useLayer) for (const b of g.buildings.values()) if (b.built && LINKED.has(b.type) && b.x + 1 >= v.x0 && b.x - 1 <= v.x1 && b.y + 1 >= v.y0 && b.y - 1 <= v.y1) this.wallLinks(ctx, b); // the joins go under every piece
     for (const b of g.buildings.values()) {
       if (b.x + b.def.w < v.x0 || b.x > v.x1 || b.y + b.def.h < v.y0 || b.y > v.y1) continue;
       this.drawBuilding(ctx, b, z, ui);
@@ -471,6 +475,28 @@ export class Renderer {
       ctx.strokeStyle = wood; ctx.lineWidth = Math.max(lw, 0.045); ctx.beginPath();
       for (let k = 0; k <= Math.round(n * f); k++) { const rx = fx + fw * k / n; ctx.moveTo(rx, fy); ctx.lineTo(rx, fy + fh); }
       ctx.moveTo(fx, fy + fh / 2); ctx.lineTo(fx + fw * f, fy + fh / 2); ctx.stroke();
+    }
+  }
+
+  // Phase 104: a wall is one line, not a row of separate blocks. Under each wall piece, a band in its own colours runs
+  // to every neighbouring piece of wall, gate or tower (diagonals included), so a ring that steps across the grid
+  // reads as one palisade or one wall.
+  wallLinks(ctx, b) {
+    const w = this.g.world, cx = b.x + 0.5, cy = b.y + 0.5, stone = b.type === 'wall';
+    ctx.lineCap = 'butt';
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+      const nx = b.x + dx, ny = b.y + dy; if (!w.inb(nx, ny)) continue;
+      const o = this.g.buildings.get(w.bgrid[w.idx(nx, ny)]);
+      if (!o || !o.built || !LINKED.has(o.type) || o.col !== b.col) continue;
+      if (dx && dy) { // a diagonal step: skip it if the corner is already filled orthogonally
+        const a = this.g.buildings.get(w.bgrid[w.idx(b.x + dx, b.y)]), c = this.g.buildings.get(w.bgrid[w.idx(b.x, b.y + dy)]);
+        if ((a && LINKED.has(a.type)) || (c && LINKED.has(c.type))) continue;
+      }
+      const ox = o.x + o.def.w / 2, oy = o.y + o.def.h / 2;
+      ctx.strokeStyle = stone ? '#7d7d7d' : '#6e4a2a'; ctx.lineWidth = dx && dy ? 0.82 : 0.9;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ox, oy); ctx.stroke();
+      ctx.strokeStyle = stone ? '#9a9a9a' : '#8a5f37'; ctx.lineWidth = dx && dy ? 0.5 : 0.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ox, oy); ctx.stroke();
     }
   }
 
