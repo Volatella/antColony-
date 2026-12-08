@@ -1,8 +1,8 @@
 import { DAY_TICKS } from './defs.js';
 
 // Death spirals. A town that is losing its people loses heart, and losing heart loses it more people. Each day the
-// town weighs its decline (col.decline, 0..1): the share of its people who died in the last week, and how far it
-// has fallen from its best (col.peakPop, which itself fades slowly). Past 0.4:
+// town weighs its decline (col.decline, 0..1): the share of its people who died in the last week, and the share who
+// died in the last month (both against col.peakPop, which itself fades slowly; settlers who leave do not count). Past 0.4:
 // - everyone feels it ("Our town is dying", worse the deeper the fall), which feeds breakdowns and desertion;
 // - word gets round: wanderers stop coming (director.js), and the raiders hear it too (a dying town draws more of
 //   the storyteller's attacks);
@@ -18,8 +18,10 @@ export function declineDaily(g) {
   const pop = ppl.length;
   col.peakPop = Math.max(pop, (col.peakPop || pop) * 0.99);
   const peak = Math.max(10, col.peakPop);
-  const dead = (g.lost || []).filter(d => d.col === col.id && d.day >= g.day - 6 && !/old age/.test(d.how || '')).length;
-  const d = Math.max(0, Math.min(1, dead / peak * 2 + Math.max(0, (peak - pop) / peak)));
+  // deaths only: a town that sends out settlers or loses families to a neighbour is not dying
+  const lost = (g.lost || []).filter(d => d.col === col.id && d.day >= g.day - 29 && !/old age/.test(d.how || ''));
+  const dead = lost.filter(d => d.day >= g.day - 6).length;
+  const d = Math.max(0, Math.min(1, dead / peak * 2 + lost.length / peak));
   col.decline = d;
   if (d < 0.4 || pop < 6) return;
   const hurt = Math.round(3 + (d - 0.4) * 12);

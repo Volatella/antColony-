@@ -1504,10 +1504,10 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   40+ with `beaten >= 3` raises an inner wall (`col.inner`, radius 40% of the ring, 4-8) round the hall,
   palisade or stone on free tiles and gates on the streets (`b.inner`, `b.ring = -1`). Seed 21: towers on broken
   sides of two towns and an inner wall in Hearthmoor by day 60.
-- `decline.js` `declineDaily` (planner daily): `col.decline` = 2 x (non-old-age deaths in the last 7 days /
-  max(10, peak)) + the fall from `col.peakPop` (which fades 1% a day). From 0.4: "Our town is dying" (-3 and
-  worse), a chronicle line every 10 days, the migrants weight drops to 1.5, and the storyteller's target weight is
-  x(1 + 1.5 decline) (a dying town draws the raiders); from 0.45 the most disheartened households (whole
+- `decline.js` `declineDaily` (planner daily): `col.decline` = (2 x non-old-age deaths in the last 7 days + those
+  in the last 30) / max(10, `col.peakPop`) (the peak fades 1% a day; settlers and leavers do not count). From 0.4: "Our town is dying" (-3 and
+  worse), a chronicle line every 10 days, the migrants weight drops to 1.5 (not below 12 people), and the storyteller's target weight is
+  x(1 + 0.8 decline) (a dying town draws the raiders); from 0.45 the most disheartened households (whole
   families, mood < 40, up to 8% of the town a day) leave for the nearest town at peace within 220. Nothing rolled.
 - Phase 70, the ways of a town (`culture.js`): every town lives by one of five ways (`col.ways`): hearth
   (granary/grow, farms x1.15, +2 mood with 300+ food), shield (arms, +0.05 soldiers, +0.05 damage, sours

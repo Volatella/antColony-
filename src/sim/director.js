@@ -550,7 +550,7 @@ export class Director {
     const g = this.g, st = STORYTELLERS[this.mode];
     if (!st || !st.mult || g.tick < this.nextEvent) return;
     const cols = g.liveColonies(); if (!cols.length) return;
-    const wts = cols.map(c => Math.pow(Math.max(3, g.popOf(c)), 0.8) * (1 + (c.decline || 0) * 1.5)); // a dying town draws the raiders (decline.js)
+    const wts = cols.map(c => Math.pow(Math.max(3, g.popOf(c)), 0.8) * (1 + (c.decline || 0) * 0.8)); // a dying town draws the raiders (decline.js)
     let r = g.rng.next() * wts.reduce((a, b) => a + b, 0), target = cols[0];
     for (let k = 0; k < cols.length; k++) { r -= wts[k]; if (r <= 0) { target = cols[k]; break; } }
     return g.within(target, () => this.storyEvent(st, cols.length));
@@ -567,7 +567,7 @@ export class Director {
       ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
-      ['migrants', ((g.colony.decline || 0) > 0.4 ? 1.5 : pop < 12 ? 16 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
+      ['migrants', (pop < 12 ? 16 : (g.colony.decline || 0) > 0.4 ? 1.5 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     for (const row of table) row[1] *= eraEvent(g, row[0]);
     const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)
