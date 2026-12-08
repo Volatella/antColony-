@@ -2063,8 +2063,11 @@ and a fix found while answering "how are formations".
   - DONE (Phase 83, on branch): extremely rich towns build a castle with its own curtain wall, towers and gate
     (castle.js).
   - DONE (Phase 84, on branch): peasants sometimes rise against their rulers (revolt.js).
+  - PARTLY DONE (Phase 85, on branch): houses fill a town from its heart outward, crowd its busiest streets and
+    gather in rows (planner.js footAt/rowMates). Still to do: towns look sparse because a town of 140 has ~18 homes;
+    density (more, smaller dwellings; yards and gardens behind street-front rows) is the next step.
+  - NEXT (user's repeated asks, do as one war overhaul): items 13, 14, 16, 17, 18.
   - TODO, in order:
-    5. A city's growth should look like the organic growth of a real medieval city.
     6. A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
     8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
@@ -2078,6 +2081,10 @@ and a fix found while answering "how are formations".
     14. Kingdoms attacking each other should be deadlier than being mowed down by a tower, like raiders are.
     15. Everything should decay unless maintained, but maintenance by civilians is quick.
     16. If two cities touch they should either decide to merge or one should destroy the other.
+    17. Towns at war fight on sight: their people attack each other wherever they meet.
+    18. Kingdom armies should be intelligent and dedicated, unlike raiders: sieges, trenches/siege camps, starving a
+        town out, no running away; ruthless (prisoners, killing civilians); bleed a town until it is dead. Important
+        and visible.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

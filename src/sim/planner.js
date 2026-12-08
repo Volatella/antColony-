@@ -29,6 +29,25 @@ function friendly(g, a, b) {
   return (R.rel[a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`] ?? 20) >= 45;
 }
 
+// Phase 85: medieval growth. Footfall on the street a plot fronts (3x3 mean of w.foot round its middle), and how many
+// homes stand one alley away (the ring two tiles out from the footprint): a town's houses gather along its busiest
+// streets and against each other, so rows form from the market outward.
+function footAt(w, x, y) {
+  const f = w.foot; if (!f) return 0; let s = 0; x = Math.round(x); y = Math.round(y);
+  for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (w.inb(xx, yy)) s += f[w.idx(xx, yy)];
+  return s / 9;
+}
+function rowMates(g, w, x, y, def) {
+  let n = 0, last = 0;
+  for (let yy = y - 2; yy <= y + def.h + 1; yy++) for (let xx = x - 2; xx <= x + def.w + 1; xx++) {
+    if (xx > x - 2 && xx < x + def.w + 1 && yy > y - 2 && yy < y + def.h + 1) continue;
+    if (!w.inb(xx, yy)) continue;
+    const id = w.bgrid[w.idx(xx, yy)]; if (!id || id === last) continue;
+    const b = g.buildings.get(id); if (b && b.def.home) { n++; last = id; }
+  }
+  return n;
+}
+
 export class Planner {
   constructor(g) {
     this.g = g;
@@ -322,7 +341,7 @@ export class Planner {
       if (tight && def.blocks && front > 1) continue; // packed in: it must front a street
       const rel = rr / col.ringR;
       let sc = front <= 1 ? 0 : front === 2 ? 0.6 : 1.2 + (front - 2) * 0.9;
-      if (homely) sc += Math.abs(rel - 0.6) * 2.2 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.07 : 0);
+      if (homely) sc += rel * 1.6 + (want ? Math.min(Math.hypot(mx - want.x, my - want.y), 30) * 0.05 : 0); // Phase 85: the town fills from its heart outward
       else if (type === 'storehouse') sc += storeScore(g, col, mx, my, stores) + rel * 1.5;
       else if (type === 'manor') sc += Math.abs(rel - 0.35) * 5; // the manor stands near the heart of the town, a little apart
       else if (type === 'market' || type === 'library' || type === 'monument' || type === 'minster' || type === 'keep' || type === 'longhall') sc += rel * 6;
@@ -335,6 +354,10 @@ export class Planner {
       else if (type === 'infirmary' || type === 'well') sc += rel * 2;
       else sc += rel * 1.5;
       sc += (((x * 73856093) ^ (y * 19349663) ^ (g.tick * 83492791)) >>> 0) % 1000 / 700; // a little disorder
+      if (homely) { // Phase 85: houses crowd the busy streets and each other, in rows with an alley between
+        if (sc - 2.4 >= bs) continue;
+        sc -= Math.min(1.2, footAt(w, mx, my) / 50) + Math.min(1.2, rowMates(g, w, x, y, def) * 0.4);
+      }
       if (sc >= bs) continue;
       if (!this.fits(type, x, y, R, minR, tight)) continue;
       if (tight && !this.keepsAccess(type, x, y)) continue;
