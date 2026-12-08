@@ -1518,6 +1518,17 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   other ways for 3+ seasons takes the lord's (1.2% a day); a town whose season moots chose its own course at most
   once in eight while another ways' course came 4+ times takes those ways (grow counts for no ways). UI "Ways" row.
   All rolls are hashes. Seed 21: Hearthmoor old, Foxthwaite mason, Southham hearth by day 80.
+- Phase 71, free companies (`company.js`, `companiesTick` from game.js after the minstrel): bands of 3-6
+  adventurers under a banner (`g.companies`, up to min(3, 1 + towns/3) at once, one every 6+ days from day 10 once
+  a lair is known). They go town to town (a day's stay, fed by the town), take the worst lair that troubles the town
+  (a bounty, paid on success: 8% of its food up to 60 and up to 15 iron) or the richest one within 150 that they
+  think they can face (strength <= 0.9 x power x (1 + renown/10)), march out and delve round by round (like
+  quests.js, with harder blows); a lair that beats them is left alone 20 days. A big lair (45+) cleared for a
+  bounty is a deed of the paying town (minstrels sing it, it can become a monument). Young brave townsfolk sign on
+  (and leave for good). After 90 days, or with fewer than 2 left, the company disbands and its survivors settle in
+  its favourite town as colonists (named, skilled). Drawn with figures, a banner in its colours and its name with
+  renown stars over it (from zoom 3), a square on the minimap, and an "Adventurers" row in the town panel. Own
+  dice (mulberry32 on `C.s`). Seed 21: 4-5 companies by day 80, about 8 lairs cleared, several beaten.
 - The wild ebbs, rivals rise (director.js `wild`, settlements.js `diplomacy`): from day 40 raid strength and the
   storyteller's attack weights fall (to a third of the wild's strength by day 200; attack weights to 0.4 + 0.6 of
   that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
@@ -1531,8 +1542,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
      attacks mean more defence: strengthen the weak sections (stone, extra towers at breach points) and, in towns
      broken repeatedly, inner defences (an inner wall or barricades round the keep).
   2. Cultures that prioritise different things (coded as Phase 70, the ways of a town; pending A/B and merge with 5).
-  3. Adventurers more obvious and present (a distinct look, names over them, chronicle), and they go into and
-     clear dungeons/lairs.
+  3. Adventurers more obvious and present (coded as Phase 71, free companies; pending A/B and merge with 5).
   4. Everything fades in time: the game is about cycles of rise and fall, those who stand the test of time and
      those who do not. Audit what never fades (named places, monuments, deeds, customs, ruling houses, crypts,
      lairs and clans, legends, roads) and give each a natural fading; what endures should be rare and earned.

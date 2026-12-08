@@ -337,6 +337,7 @@ export class Renderer {
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     if (g.swarm) this.drawSwarm(ctx, g.swarm, z);
+    for (const C of g.companies || []) if (C.state !== 'done' && C.x >= v.x0 - 3 && C.x <= v.x1 + 3 && C.y >= v.y0 - 3 && C.y <= v.y1 + 3) this.drawCompany(ctx, C, z);
     const M = g.minstrel; if (M && M.x >= v.x0 - 1 && M.x <= v.x1 + 1 && M.y >= v.y0 - 1 && M.y <= v.y1 + 1) this.drawMinstrel(ctx, M, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     this.drawFire(ctx, z);
@@ -746,6 +747,35 @@ export class Renderer {
       const x = h.x + 0.5 + Math.cos(a) * r, y = h.y + 0.5 + Math.sin(a) * r * 0.8;
       ctx.fillStyle = '#5a3c22'; ctx.beginPath(); ctx.ellipse(x, y, 0.17, 0.1, 0, 0, 7); ctx.fill();
       if (z >= 6) { ctx.fillStyle = '#f2ece0'; ctx.beginPath(); ctx.arc(x + 0.15, y - 0.06, 0.06, 0, 7); ctx.fill(); }
+    }
+  }
+
+  // Phase 71: a free company: its folk in a knot behind a banner in their colours, the company's name over them (seen
+  // from far out). Down in a lair only the banner stands planted at the mouth, with a torch's glow.
+  drawCompany(ctx, C, z) {
+    const t = this.g.tick, A = C.members.filter(m => m.hp > 0), moving = C.state === 'road' || C.state === 'march', lw = 1 / z;
+    const bx = C.x, by = C.y;
+    if (C.state !== 'delve') A.forEach((m, k) => {
+      const a = k * 2.4 + C.id, r = 0.35 + (k % 3) * 0.25, x = bx + Math.cos(a) * r - 0.3, y = by + Math.sin(a) * r * 0.6 + 0.3;
+      const bob = moving ? Math.sin(t * 0.3 + k) * 0.05 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 0.3, 0.18, 0.07, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#5a5f66'; ctx.fillRect(x - 0.13, y - 0.12 + bob, 0.26, 0.38); // mail
+      ctx.fillStyle = C.colour; ctx.fillRect(x - 0.13, y - 0.02 + bob, 0.26, 0.12); // a sash in the company's colours
+      ctx.fillStyle = '#d8b08c'; ctx.beginPath(); ctx.arc(x, y - 0.24 + bob, 0.11, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#c8c8d0'; ctx.lineWidth = Math.max(lw, 0.04); ctx.beginPath(); ctx.moveTo(x + 0.16, y + 0.2 + bob); ctx.lineTo(x + 0.28, y - 0.3 + bob); ctx.stroke(); // blade
+    });
+    // the banner
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(lw * 1.5, 0.06); ctx.beginPath(); ctx.moveTo(bx + 0.4, by + 0.5); ctx.lineTo(bx + 0.4, by - 1.3); ctx.stroke();
+    const flap = Math.sin(t * 0.12 + C.id) * 0.08;
+    ctx.fillStyle = C.colour; ctx.beginPath(); ctx.moveTo(bx + 0.4, by - 1.3); ctx.lineTo(bx + 1.2, by - 1.15 + flap); ctx.lineTo(bx + 1.05, by - 0.9 + flap); ctx.lineTo(bx + 1.2, by - 0.65 + flap); ctx.lineTo(bx + 0.4, by - 0.75); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = lw; ctx.stroke();
+    if (C.state === 'delve') { ctx.fillStyle = `rgba(255,170,60,${0.25 + Math.sin(t * 0.3) * 0.08})`; ctx.beginPath(); ctx.arc(bx, by, 0.9, 0, 7); ctx.fill(); }
+    if (z >= 3) {
+      const label = `Company of ${C.banner.replace(/^the /, 'the ')}${C.renown ? ' ' + '★'.repeat(Math.min(5, C.renown)) : ''}`;
+      ctx.font = `bold ${Math.max(0.55, 14 / z)}px serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, bx + 0.4 + lw, by - 1.55 + lw);
+      ctx.fillStyle = '#f4e2a8'; ctx.fillText(label, bx + 0.4, by - 1.55);
+      ctx.textAlign = 'left';
     }
   }
 
@@ -1249,6 +1279,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
+    for (const C of g.companies || []) if (C.state !== 'done') { mc.fillStyle = C.colour; mc.fillRect(C.x - 2, C.y - 2, 4, 4); mc.strokeStyle = '#f4e2a8'; mc.lineWidth = 1; mc.strokeRect(C.x - 2, C.y - 2, 4, 4); }
     if (g.minstrel) { mc.fillStyle = '#d04a3a'; mc.fillRect(g.minstrel.x - 1.5, g.minstrel.y - 1.5, 3, 3); }
     if (g.swarm) { mc.fillStyle = 'rgba(110,90,40,0.6)'; mc.beginPath(); mc.arc(g.swarm.x, g.swarm.y, g.swarm.r, 0, 7); mc.fill(); }
     mc.fillStyle = '#6e4a2c'; for (const b of g.horseBands || []) mc.fillRect((b.x | 0) - 0.5, (b.y | 0) - 0.5, 2, 2);
