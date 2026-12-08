@@ -257,10 +257,12 @@ function heaps(g) {
     const n = P.bodies.length, col = townNear(g, P.x, P.y, 140); if (!col) continue;
     const D = col.dread || 0;
     // the heap gets up
-    if (g.rng.chance(Math.min(0.85, 0.07 * n * (1 + D / 60) * (omens(g) ? 1.8 : 1)))) {
-      const k = Math.min(n, 3 + Math.floor(n / 2));
+    const left = risenCap(g, col) - (col.risenOn === g.day ? (col.risenNight || 0) : 0); // a heap's dead count against the night's risen too
+    if (left > 0 && g.rng.chance(Math.min(0.85, 0.07 * n * (1 + D / 60) * (omens(g) ? 1.8 : 1)))) {
+      const k = Math.min(n, left, 2 + Math.floor(n / 3));
       let up = 0;
       for (const b of P.bodies.slice(0, k)) if (rise(g, col, b.x, b.y, b.name, up ? '' : `The heap of dead by ${col.name} stirs in the dark. ${k} of them get up together and come for the lights.`)) { removeBody(g, b); up++; }
+      if (up) { if (col.risenOn !== g.day) { col.risenOn = g.day; col.risenNight = 0; } col.risenNight += up; }
       continue;
     }
     // or the carrion beasts come to it, and, gorged and bold, go on to the town

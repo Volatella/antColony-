@@ -54,6 +54,7 @@ export function updateEnemy(g, e) {
     if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; }
     else {
       const d = Math.hypot(c.x - e.x, c.y - e.y);
+      if (def.undead && !c.inside && d <= def.range + 0.9 && !(c.grabbed > g.tick)) c.grabbed = g.tick + 45; // Phase 103: the dead lunge and catch hold of whoever comes within reach
       if (d <= def.range) {
         if (e.cd <= 0) {
           if (c.inside) { // in a tower: hit the tower (melee) or shoot at it (ranged)
