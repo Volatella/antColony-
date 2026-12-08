@@ -24,10 +24,10 @@ function vnoise(x, y) {
   const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
   return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2 - 1;
 }
-const FLAT = new Set(['farm', 'trap', 'camp', 'orchard']);
+const FLAT = new Set(['farm', 'trap', 'camp', 'orchard', 'garden', 'fountain', 'drillyard']);
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
+const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'garden' || b.type === 'rookery' ? b.id % 5 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
 
@@ -457,6 +457,8 @@ export class Renderer {
         if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.range, 0, 7); ctx.stroke(); }
         break;
       }
+      case 'bawdy': { const on = g.isNight ? g.isNight() : false; ctx.fillStyle = on ? '#ff4040' : '#a02828'; ctx.beginPath(); ctx.arc(x + 1.0, y + 1.85, 0.16, 0, 7); ctx.fill(); break; } // the red lantern
+      case 'tavern': { ctx.fillStyle = '#4a3420'; ctx.fillRect(x + 1.9, y + 0.9, 0.35, 0.06); ctx.fillStyle = '#d8a040'; ctx.fillRect(x + 2.05, y + 0.96, 0.22, 0.26); break; } // the hanging sign
       case 'monument': { // a plinth and an obelisk with a gilded cap
         ctx.fillStyle = '#6f6a60'; ctx.fillRect(x + 0.15, y + 0.15, w - 0.3, h - 0.3);
         ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 0.35, y + 0.35, w - 0.7, h - 0.7);
@@ -635,6 +637,68 @@ export class Renderer {
         break;
       }
       case 'minster': drawMinster(ctx, x, y, true, lw); break;
+      // Phase 80 (districts.js): what a well-grown town fills its walls with
+      case 'shrine': { // a little roofed niche with a saint inside and candles at its foot
+        ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 0.2, y + 0.25, 0.6, 0.6);
+        ctx.fillStyle = '#5a5248'; ctx.beginPath(); ctx.moveTo(x + 0.12, y + 0.35); ctx.lineTo(x + 0.5, y + 0.05); ctx.lineTo(x + 0.88, y + 0.35); ctx.fill();
+        ctx.fillStyle = '#d8d2c4'; ctx.fillRect(x + 0.42, y + 0.38, 0.16, 0.34);
+        ctx.fillStyle = '#f0c850'; for (const px of [0.3, 0.5, 0.7]) ctx.fillRect(x + px - 0.03, y + 0.82, 0.06, 0.08);
+        break;
+      }
+      case 'garden': { // gravel walks between beds of flowers, a clipped hedge round it all
+        ctx.fillStyle = '#4f7a36'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+        ctx.strokeStyle = '#2f5a24'; ctx.lineWidth = lw * 3; ctx.strokeRect(x + 0.12, y + 0.12, w - 0.24, h - 0.24);
+        ctx.fillStyle = '#cdbf98'; ctx.fillRect(x + 1.35, y + 0.2, 0.3, h - 0.4); ctx.fillRect(x + 0.2, y + 1.35, w - 0.4, 0.3);
+        ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 0.42, 0, 7); ctx.fill();
+        const fl = ['#d8506a', '#f0d050', '#c070d0', '#f09040', '#e8e8f0'];
+        for (let k = 0; k < 16; k++) { const qx = k % 2, qy = (k >> 1) % 2, j = k >> 2; ctx.fillStyle = fl[(k + va) % 5]; ctx.beginPath(); ctx.arc(x + 0.45 + qx * 1.65 + (j % 2) * 0.4, y + 0.45 + qy * 1.65 + (j >> 1) * 0.4, 0.09, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#6a8a9a'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 0.2, 0, 7); ctx.fill();
+        break;
+      }
+      case 'fountain': { // a paved square with a round basin
+        ctx.fillStyle = '#a49c8c'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+        ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = lw; ctx.beginPath();
+        for (let k = 1; k < 6; k++) { ctx.moveTo(x + k * 0.5, y + 0.05); ctx.lineTo(x + k * 0.5, y + h - 0.05); ctx.moveTo(x + 0.05, y + k * 0.5); ctx.lineTo(x + w - 0.05, y + k * 0.5); }
+        ctx.stroke();
+        ctx.fillStyle = '#d8d0c0'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 0.95, 0, 7); ctx.fill();
+        ctx.fillStyle = '#3d7fb0'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 0.78, 0, 7); ctx.fill();
+        ctx.fillStyle = '#d8d0c0'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 0.22, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(x + 1.3, y + 1.3, 0.25, 0, 7); ctx.fill();
+        break;
+      }
+      case 'drillyard': { // trodden earth, a pell post and straw butts for the bows
+        ctx.fillStyle = '#8a7350'; ctx.fillRect(x + 0.05, y + 0.05, w - 0.1, h - 0.1);
+        ctx.strokeStyle = '#5e4a30'; ctx.lineWidth = lw * 2; ctx.strokeRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
+        ctx.fillStyle = '#4a3420'; for (const px of [0.8, 1.8, 2.8]) ctx.fillRect(x + px, y + 0.6, 0.16, 0.16);
+        for (const px of [0.7, 2.0, 3.3]) { ctx.fillStyle = '#d8c070'; ctx.beginPath(); ctx.arc(x + px, y + 2.4, 0.26, 0, 7); ctx.fill(); ctx.fillStyle = '#b03a2e'; ctx.beginPath(); ctx.arc(x + px, y + 2.4, 0.1, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#9a9a92'; ctx.fillRect(x + 3.2, y + 0.4, 0.5, 0.3);
+        break;
+      }
+      case 'rookery': { // tenements piled against each other, patched roofs, washing lines
+        ctx.fillStyle = '#6b5a44'; ctx.fillRect(x + 0.04, y + 0.04, w - 0.08, h - 0.08);
+        const rf = ['#5a4a3a', '#6e5236', '#4e4234', '#7a5e3e'];
+        for (let k = 0; k < 6; k++) { ctx.fillStyle = rf[(k + va) % 4]; ctx.fillRect(x + 0.08 + (k % 3) * 0.97, y + 0.08 + Math.floor(k / 3) * 0.95, 0.92 - (k % 2) * 0.1, 0.88); }
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x + 1.0, y + 0.1, 0.06, h - 0.2); ctx.fillRect(x + 1.98, y + 0.1, 0.06, h - 0.2);
+        ctx.strokeStyle = '#ddd'; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + 0.3, y + 1.0); ctx.lineTo(x + 2.7, y + 1.0); ctx.stroke();
+        for (const [px, cl] of [[0.6, '#c84a4a'], [1.2, '#e8e0c8'], [1.9, '#4a6ac8'], [2.4, '#e8e0c8']]) { ctx.fillStyle = cl; ctx.fillRect(x + px, y + 1.0, 0.18, 0.22); }
+        break;
+      }
+      case 'arena': { // an oval of stone seats round a sanded floor
+        ctx.fillStyle = '#8f877a'; ctx.beginPath(); ctx.ellipse(x + 2, y + 2, 1.95, 1.95, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#b3aa98'; ctx.beginPath(); ctx.ellipse(x + 2, y + 2, 1.6, 1.6, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = lw; for (const rr of [1.35, 1.1]) { ctx.beginPath(); ctx.ellipse(x + 2, y + 2, rr, rr, 0, 0, 7); ctx.stroke(); }
+        ctx.fillStyle = '#d9c28a'; ctx.beginPath(); ctx.ellipse(x + 2, y + 2, 0.9, 0.9, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#6a3020'; ctx.fillRect(x + 1.8, y + 3.6, 0.4, 0.4);
+        break;
+      }
+      case 'playhouse': { // a round timber house, open to the sky, the stage on one side
+        ctx.fillStyle = '#8a6a44'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 1.45, 0, 7); ctx.fill();
+        ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 1.2, 0, 7); ctx.fill();
+        ctx.fillStyle = '#7d6a4a'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 0.85, 0, 7); ctx.fill();
+        ctx.fillStyle = '#5a3a20'; ctx.fillRect(x + 1.0, y + 0.55, 1.0, 0.5);
+        ctx.fillStyle = '#b03a2e'; ctx.fillRect(x + 1.45, y - 0.25, 0.08, 0.55); ctx.beginPath(); ctx.moveTo(x + 1.53, y - 0.25); ctx.lineTo(x + 1.95, y - 0.12); ctx.lineTo(x + 1.53, y + 0.0); ctx.fill();
+        break;
+      }
       case 'manor': { // a stone house with a slate roof and a walled yard, the ruling house's banner over the door
         ctx.fillStyle = '#9a9488'; ctx.fillRect(x + 0.02, y + 1.9, w - 0.04, h - 1.92);
         ctx.fillStyle = '#6a7a4a'; ctx.fillRect(x + 0.2, y + 2.05, w - 0.4, h - 2.2);
@@ -649,7 +713,7 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
+        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048', tavern: '#7a4a2a', bawdy: '#8a3048', bathhouse: '#6a8aa0' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
@@ -1431,6 +1495,7 @@ export class Renderer {
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
       else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);
+      else if (b.type === 'tavern' || b.type === 'bawdy' || b.type === 'playhouse' || b.type === 'arena') glow(cx, cy, 4.2, 0.85); // the night's revels (districts.js)
       else if (b.type === 'tower' || b.def.armed && b.type !== 'keep') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);

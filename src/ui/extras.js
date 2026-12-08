@@ -3,6 +3,7 @@ import { saveString, loadString } from '../sim/save.js';
 import { packSave, unpackSave, saveHead } from './store.js';
 import { chronicleStory } from '../sim/story.js';
 import { resolveCard } from '../sim/cards.js';
+import { popupsOn } from './prefs.js';
 
 // Phase 6 UI: saving and loading, the chronicle as a story, statistics, fate's cards,
 // and the auto-camera that follows the action.
@@ -138,7 +139,7 @@ export class Extras {
   }
 
   renderCard() {
-    const g = this.g, a = g && g.cards && g.cards.active, el = $('card');
+    const g = this.g, a = g && g.cards && g.cards.active && popupsOn() ? g.cards.active : null, el = $('card');
     if (!a) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); this.cardShown = null; return; }
     const inf = g.director.sandbox ? Infinity : g.director.influence;
     const sig = a.start + ':' + (inf >= 1e9 ? 'x' : a.choices.map(c => c.cost <= inf ? 1 : 0).join(''));

@@ -1,3 +1,4 @@
+import { popupsOn } from './prefs.js';
 // Procedural sound: everything is synthesised with WebAudio at runtime, no sound files.
 // Ambience follows the hour and the weather (wind, rain, birds by day, crickets at night);
 // effects come from watching the simulation: fresh visual effects and projectiles become
@@ -93,7 +94,7 @@ export class Sound {
     if (alert === 2 && this.prevAlert < 2) this.alarm();
     this.prevAlert = alert;
     const card = g.cards && g.cards.active;
-    if (card && card !== this.prevCard) this.chime([660, 880, 1320], 0.18);
+    if (card && card !== this.prevCard && popupsOn()) this.chime([660, 880, 1320], 0.18);
     this.prevCard = card;
     if (g.fallen && !this.prevFallen) this.toll(3);
     this.prevFallen = g.fallen;

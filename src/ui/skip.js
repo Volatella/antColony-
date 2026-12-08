@@ -1,5 +1,6 @@
 import { saveString, loadString } from '../sim/save.js';
 import { fastForward } from '../sim/worker.js';
+import { popupsOn } from './prefs.js';
 
 // "Skip ahead": play out days of the colony's life without drawing them. The simulation runs
 // in a Web Worker (so the page never freezes) on a copy made with the save system; the result
@@ -63,14 +64,14 @@ export class Skip {
         else if (m.type === 'error') { w.terminate(); fail(m.message); }
       };
       w.onerror = e => { w.terminate(); this.job = null; this.runHere(days, wake, save, finish, fail); };
-      w.postMessage({ save, days, wake });
+      w.postMessage({ save, days, wake, wakeCards: popupsOn() });
     } else this.runHere(days, wake, save, finish, fail);
     this.status('The days begin to blur…', 0);
   }
 
   runHere(days, wake, save, finish, fail) { // no workers: run on the page, a slice per frame
     let st;
-    try { st = fastForward(save, days, { wake }); } catch (err) { fail(err.message); return; }
+    try { st = fastForward(save, days, { wake, wakeCards: popupsOn() }); } catch (err) { fail(err.message); return; }
     const job = this.job = { kind: 'local' };
     const tick = () => {
       if (this.job !== job) return;

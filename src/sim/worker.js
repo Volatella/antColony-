@@ -18,7 +18,7 @@ export function fastForward(save, days, opts, report) {
       if (g.fallen) { st.why = 'fallen'; return true; }
       const alert = g.colony.alert, card = g.cards && g.cards.active;
       if (alert === 2 && st.alertWas < 2) { st.raids++; if (opts.wake) { st.why = 'attack'; st.alertWas = alert; return true; } }
-      if (card && card !== st.cardWas) { st.cards++; if (opts.wake) { st.why = 'card'; st.cardWas = card; return true; } }
+      if (card && card !== st.cardWas) { st.cards++; if (opts.wake && opts.wakeCards !== false) { st.why = 'card'; st.cardWas = card; return true; } }
       st.alertWas = alert; st.cardWas = card;
       if ((g.tick & 63) === 0 && Date.now() - t0 > budgetMs) { if (report) report(st); return false; }
     }
@@ -34,7 +34,7 @@ if (typeof self !== 'undefined' && typeof document === 'undefined' && typeof sel
   self.onmessage = e => {
     const { save, days, wake } = e.data;
     try {
-      const st = fastForward(save, days, { wake });
+      const st = fastForward(save, days, { wake, wakeCards: e.data.wakeCards });
       while (!st.run(100)) self.postMessage(progress(st));
       self.postMessage({ ...st.result(), save: saveString(st.g) });
     } catch (err) {
