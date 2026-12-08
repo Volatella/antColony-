@@ -1544,21 +1544,23 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   storyteller's attack weights fall (to a quarter of the wild's strength by day 115; attack weights to 0.4 + 0.6 of
   that), and by a further 0.7 when only two towns are left (0.49 with one). Strangers' regard sours faster with
   time (up to 2.5x by day 160), a big town (60+, twice the other) near a smaller one sours faster still, and wars
-  last longer later on (10 to 18 days, 4 failed hosts). Measured with long runs, see below.
+  last longer later on (10 to 18 days, 4 failed hosts).
+- A/B for Phases 69-72 together (32 seeds, day 50): 165.0 alive vs 173.1 for 69 alone (spoil, militia, ebb) and
+  192.6 on main; lairs cleared 4.1 vs 2.0. Found on the way: decline counted settlers who left as dying (fixed),
+  and fortification plus the shield ways kept too many soldiers (fortBias cap 0.12 -> 0.05; ways lean 1.6 -> 1.0).
 
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
-  1. Defense learning: towns remember where their walls were broken and how often attacks succeed; more successful
-     attacks mean more defence: strengthen the weak sections (stone, extra towers at breach points) and, in towns
-     broken repeatedly, inner defences (an inner wall or barricades round the keep).
-  2. Cultures that prioritise different things (coded as Phase 70, the ways of a town; pending A/B and merge with 5).
-  3. Adventurers more obvious and present (coded as Phase 71, free companies; pending A/B and merge with 5).
-  4. Everything fades in time (coded as Phase 72; pending A/B and merge with 5).
-  5. (in progress at the time of writing, see the phases below) food spoilage, siege militia, and the rebalance:
-     raiders ebb over time while rival towns become the main danger, so a map is rarely wiped out and one last
-     kingdom is left to resettle it. Measure with long runs (tools: scratchpad long.mjs; raid vs war kills by third
-     of the run, wipe-outs, towns alive over time).
+  1. Still open: measure the rebalance with long runs to day 120+ (scratchpad long.mjs: raid vs war kills by third
+     of the run, wipe-outs, towns alive over time). Goal: late on, rival towns, not raiders, are the main killer;
+     a map is rarely wiped out, and one last kingdom is left to resettle it. First numbers (two seeds, before the
+     steeper ebb): main late raid/war kills 308/27 and 256/9; the branch 161/81 (+206 levy dead) and 174/62. Tune
+     `wild()` and rivalry in settlements.js `diplomacy` from what the long runs show.
+  Done (Phases 69-72, one PR): defence learning (fort.js), cultures (culture.js), free companies (company.js),
+  everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
+  Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
+  turns; run A/Bs in the foreground (scratchpad resume.sh skips seeds already in the log).
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
   vs 0.03 at 450). After the flow and storehouse fixes the cost is spread over per-colonist work (needs, task
