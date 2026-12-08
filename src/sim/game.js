@@ -29,6 +29,7 @@ import { tourneyDaily } from './tourney.js';
 import { updateEclipse, inEclipse } from './eclipse.js';
 import { updateLocusts } from './locust.js';
 import { minstrelTick } from './minstrel.js';
+import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
 import { noteLost } from './namesake.js';
 import { updateFlocks, pupFound } from './flock.js';
@@ -524,6 +525,7 @@ export class Game {
     updateEclipse(this);
     updateLocusts(this);
     minstrelTick(this);
+    midwinterTick(this);
     updateDread(this);
     updateBeyond(this);
     updateQuests(this);

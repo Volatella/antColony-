@@ -1422,6 +1422,18 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   within 4 of the plot centre (was 5). A first yard in seed 21 is 4x3 tiles instead of 7x9.
 - A/B at day 50 over 32 seeds: alive 207.3 vs 201.8.
 
+## Phase 66: the long night
+
+- `midwinter.js` `midwinterTick` (every tick; acts at dusk, 0.66 of the day, on day 3 of winter): every living town
+  not yet kept this year (`col.vigilYear`) keeps a vigil. With the bell ringing (`col.alert >= 2`) it cannot: "No
+  fire on the long night" (-3). Otherwise a fire on the square till morning (`col.holiday` 'feast', or 'mourning'
+  when it lost 5+ that year, so the renderer's bonfire or candles show), food -1 per ten souls, dread -(4 + up to
+  8 for the year's dead), "Kept the long night" (+3), or +6 for anyone whose parent, partner or close friend
+  (regard 40+) is among the town's dead of the last year (`g.lost`).
+- One chronicle line for the realm: which towns lit fires, and the names spoken in the one that lost most.
+- Nothing is rolled. Town panel row "Long night" (`col.vigils`).
+- Seed 21: vigils on days 21, 45, 69; towns under attack skip it.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
