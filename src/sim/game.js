@@ -55,6 +55,7 @@ import { updateCustoms } from './custom.js';
 import { updateOmens, omenDeath, omenVictory } from './omens.js';
 import { updateGardens } from './garden.js';
 import { updateRepute, onRepelled } from './repute.js';
+import { updateTrees } from './tree.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -72,7 +73,7 @@ export const COLONIST_KEYS = ('id kind col name x y hp maxHp hunger rest mood mo
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
-  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy').split(' ');
+  'tourneys gone outlaw lentFrom exileTo grudge wyrmslayer provedLoyal metAt stuck skin shep swornDay vengeanceAt moveWhy treeDay').split(' ');
 // built from one object literal (an object filled key by key from {} drops to V8's slow dictionary mode)
 const colonistLiteral = new Function('s', `return { ${COLONIST_KEYS.map(k => `${k}: s.${k}`).join(', ')} };`);
 export function shapeColonist(src = {}) {
@@ -592,6 +593,7 @@ export class Game {
     updateOmens(this);
     updateGardens(this);
     updateRepute(this);
+    updateTrees(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
     if (this.tick % DAY_TICKS === 44) hermitsDaily(this);

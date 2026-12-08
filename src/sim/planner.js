@@ -12,6 +12,7 @@ import { siegeWatch } from './militia.js';
 import { fortDaily, fortWatch } from './fort.js';
 import { declineDaily } from './decline.js';
 import { migrantMul } from './repute.js';
+import { spared } from './tree.js';
 
 // The colony governor. It decides what to build, where walls go, how many
 // soldiers to keep, and which resources to gather. The player never controls it
@@ -513,7 +514,7 @@ export class Planner {
     const pop = this.pop;
     const R = col.ringR;
     // forget designations that are no longer valid
-    for (const i of col.chop) if (w.terrain[i] !== T.FOREST || inLot(col, i, w.W)) col.chop.delete(i); // Phase 36: a growing woodlot is let be
+    for (const i of col.chop) if (w.terrain[i] !== T.FOREST || inLot(col, i, w.W) || spared(g, col, i)) col.chop.delete(i); // Phase 36: a growing woodlot is let be
     for (const i of col.mine) if (w.terrain[i] !== T.ROCK && w.terrain[i] !== T.ORE) col.mine.delete(i);
     const raise = courseOf(col) === 'stone' ? 1.3 : 1, woodWant = (220 + pop * 4) * raise, stoneWant = (200 + pop * 3) * raise;
     const exposed = i => { const x = i % w.W, y = (i / w.W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (w.inb(x + dx, y + dy) && !w.cblock[w.idx(x + dx, y + dy)]) return true; } return false; };

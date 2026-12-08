@@ -21,6 +21,7 @@ import { guildMul } from './guild.js';
 import { pickOuting, outingDone, OUTING_LABEL } from './outings.js';
 import { shepherdTask, flockById } from './flock.js';
 import { gardenMood } from './garden.js';
+import { eveningSpot, underTree, spared } from './tree.js';
 
 // ---------------------------------------------------------------------------
 // Colonist AI: needs -> threats -> duties -> work. Each colonist owns one task
@@ -304,6 +305,7 @@ function chooseTask(g, c) {
   { const P = pilgrimage(g, col); if (P && c.pilDay !== g.day && c.age < 65 && c.hp > c.maxHp * 0.6 && g.rng.chance(c.role === 'soldier' ? 0.03 : 0.08)) { c.pilDay = g.day; return setTask(g, c, { type: 'pilgrim', place: P.id }); } }
   { const o = pickOuting(g, c, col); if (o) return setTask(g, c, o); } // free time beyond the walls (outings.js)
   { const s = shepherdTask(g, c, col); if (s) return setTask(g, c, s); } // out with the flock (flock.js)
+  if (c.role !== 'soldier' && c.hunger > 40 && c.rest > 35) { const s = eveningSpot(g, col, c, 0.18); if (s) return setTask(g, c, { type: 'wander', stage: 'move', tree: true, px: s.x, py: s.y }); } // the meeting tree (tree.js)
   if (c.role === 'soldier') {
     // peacetime duties
     const r = g.rng.next();
@@ -654,7 +656,7 @@ function runTask(g, c) {
       if (t.stage === 'carry') { if (haulTo(g, c) === 'done') endTask(g, c); return; }
       const want = t.type === 'chop' ? T.FOREST : null;
       const ter = w.terrain[t.i];
-      if ((t.type === 'chop' && (ter !== T.FOREST || lotTile(g, t.i))) || (t.type === 'mine' && ter !== T.ROCK && ter !== T.ORE)) { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return endTask(g, c); }
+      if ((t.type === 'chop' && (ter !== T.FOREST || lotTile(g, t.i) || spared(g, col, t.i))) || (t.type === 'mine' && ter !== T.ROCK && ter !== T.ORE)) { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return endTask(g, c); }
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(t.tx, t.ty, 1), t.key);
         if (r === 'fail') { (t.type === 'chop' ? col.chop : col.mine).delete(t.i); return markUnreachable(g, c, t.key); }
@@ -1061,17 +1063,23 @@ function runTask(g, c) {
         if (t.type === 'patrol') {
           const p = ringPoint(col, g.rng.range(0, Math.PI * 2), Math.max(2, col.ringR - 2));
           px = Math.round(p.x); py = Math.round(p.y);
-        } else { px = Math.round(c.x + g.rng.int(-6, 6)); py = Math.round(c.y + g.rng.int(-6, 6)); }
-        const i = w.nearest(px, py, j => !w.cblock[j], 4);
-        if (i < 0) return endTask(g, c);
-        t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
+        } else {
+          const spot = t.type === 'wander' ? eveningSpot(g, col, c) : null; // the meeting tree on a fair evening (tree.js)
+          if (spot) { t.tree = true; t.px = spot.x; t.py = spot.y; t.stage = 'move'; }
+          px = Math.round(c.x + g.rng.int(-6, 6)); py = Math.round(c.y + g.rng.int(-6, 6));
+        }
+        if (t.stage === 'go') {
+          const i = w.nearest(px, py, j => !w.cblock[j], 4);
+          if (i < 0) return endTask(g, c);
+          t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';
+        }
       }
       if (t.stage === 'move') {
         const r = goTo(g, c, rectAt(t.px, t.py, 0), 'w' + t.px + ',' + t.py);
-        if (r !== 'moving') { t.stage = 'wait'; t.t = 0; }
+        if (r !== 'moving') { t.stage = 'wait'; t.t = 0; if (t.tree && r === 'arrived') underTree(g, col, c); }
         return;
       }
-      if (t.t > (t.type === 'daze' ? 40 : 90)) endTask(g, c);
+      if (t.t > (t.type === 'daze' ? 40 : t.tree ? 260 : 90)) endTask(g, c);
       return;
     }
     case 'desert': {
