@@ -76,6 +76,15 @@
       <p id="scBlurb" class="muted scblurb"></p>
       <label>Colony name <input id="nameIn" value="Hearthmoor" maxlength="24"></label>
       <label>World seed <input id="seedIn" type="number"></label>
+      <label>Map size
+        <select id="sizeIn">
+          <option value="260x180">Small (260 x 180)</option>
+          <option value="380x270" selected>Standard (380 x 270)</option>
+          <option value="520x370">Large (520 x 370)</option>
+          <option value="700x500">Huge (700 x 500)</option>
+          <option value="900x640">Vast (900 x 640): slow on older machines</option>
+        </select>
+      </label>
       <label>Storyteller
         <select id="storyIn">
           <option value="off">Silent: nothing happens unless you will it</option>

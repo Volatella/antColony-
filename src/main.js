@@ -47,7 +47,8 @@ addEventListener('resize', resize); resize();
 $('seedIn').value = (Math.random() * 1e6) | 0;
 $('begin').onclick = () => {
   $('start').classList.add('hidden');
-  app.start({ seed: Number($('seedIn').value) || 1, storyteller: $('storyIn').value, sandbox: $('sandboxIn').checked, scenario: $('scenarioIn').value, colonyName: $('nameIn').value.trim() || 'Hearthmoor' });
+  const [mapW, mapH] = ($('sizeIn') ? $('sizeIn').value : '380x270').split('x').map(Number);
+  app.start({ mapW, mapH, seed: Number($('seedIn').value) || 1, storyteller: $('storyIn').value, sandbox: $('sandboxIn').checked, scenario: $('scenarioIn').value, colonyName: $('nameIn').value.trim() || 'Hearthmoor' });
 };
 
 let last = performance.now(), mmFrame = 0;

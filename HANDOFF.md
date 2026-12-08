@@ -1480,6 +1480,12 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   on `b.interred`, dread -5, "Our dead lie safe in the crypt" (+3). Crypt dead never stir.
 - Seed 21: two crypts in Hearthmoor by day 81 (17 and 15 dead). Town panel dread row adds "N in the crypt".
 
+## Map size on the start screen
+
+- index.html `#sizeIn`: Small 260x180, Standard 380x270 (the old fixed size, default), Large 520x370, Huge 700x500,
+  Vast 900x640. main.js passes `mapW`/`mapH` to `new Game` (game.js already took them); saves keep the world's own
+  size. A Vast world starts in about 7 s in the browser. Horse bands scale with area already.
+
 ## Known gaps / ideas backlog
 
 - Perf at scale: seed 5 reaches ~1000 souls in 13 towns by day 130 (49.5 s a game day headless, 0.05 s/soul/day
