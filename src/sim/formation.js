@@ -168,7 +168,8 @@ export function formOrder(g, e) {
     const foe = g.raids.get(F.foe), FF = foe && foe.form;
     return FF ? { x: FF.x, y: FF.y, go: true } : null;
   }
-  const p = slotPos(F, e.slot);
+  const p = slotPos(F, e.slot), W = g.world.W, Hh = g.world.H;
+  p.x = Math.max(1, Math.min(W - 2, p.x)); p.y = Math.max(1, Math.min(Hh - 2, p.y)); // ranks behind a host at the map's edge
   if (Math.hypot(p.x - e.x, p.y - e.y) > 12) return { x: F.x, y: F.y, go: true }; // fallen behind: make for the standard
   return p;
 }
