@@ -31,21 +31,23 @@ export function revoltTick(g) {
 
 function people(g, col) { return g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone); }
 
-export function rise(g, col) {
-  if (col.alert || col.rout || !col.keepWasBuilt) return;
-  if (col.revoltDay !== undefined && g.day - col.revoltDay < 30) return;
-  const all = people(g, col); if (all.length < 25) return;
+// forced (the Stir the Commons power): no grievance, no wait, no dice, and the merely discontent join in
+export function rise(g, col, forced = false) {
+  if (col.alert || col.rout || !col.keepWasBuilt || col.revolt) return false;
+  if (!forced && col.revoltDay !== undefined && g.day - col.revoltDay < 30) return false;
+  const all = people(g, col); if (all.length < (forced ? 12 : 25)) return false;
   const mood = all.reduce((a, c) => a + c.mood, 0) / all.length;
   const pop = all.length;
   const misery = (col.unrest || 0) >= 75;
   const yoke = col.lord >= 0 && (col.loyalty ?? 100) < 25 && mood < 45;
   const hunger = (col.res.food || 0) < pop * 0.5 && mood < 40;
-  if (!misery && !yoke && !hunger) return;
-  const keep = g.buildings.get(col.keepId); if (!KEEP(keep) || !keep.built) return;
-  const commons = all.filter(c => c.age >= 16 && c.role !== 'soldier' && !c.militia && !c.hero && !c.inside && c.hp > c.maxHp * 0.5);
-  const angry = commons.filter(c => c.mood < 50 && c.id !== col.stewardId).sort((a, b) => a.mood - b.mood);
-  if (angry.length < Math.max(5, commons.length * 0.2)) return;
-  if (!g.rng.chance(0.15)) return;
+  if (!misery && !yoke && !hunger && !forced) return false;
+  const keep = g.buildings.get(col.keepId); if (!KEEP(keep) || !keep.built) return false;
+  const commons = all.filter(c => c.age >= 16 && c.role !== 'soldier' && !c.militia && !c.hero && (forced || !c.inside) && c.hp > c.maxHp * 0.5);
+  let angry = commons.filter(c => c.mood < 50 && c.id !== col.stewardId).sort((a, b) => a.mood - b.mood);
+  if (forced) angry = commons.filter(c => c.id !== col.stewardId).sort((a, b) => a.mood - b.mood).slice(0, Math.max(4, Math.round(commons.length * 0.4)));
+  if (angry.length < (forced ? 4 : Math.max(5, commons.length * 0.2))) return false;
+  if (!forced && !g.rng.chance(0.15)) return false;
   const rebels = angry.slice(0, Math.max(5, Math.round(commons.length * 0.6)));
   // soldiers as bitter as the commons throw down their spears and join them
   const turn = all.filter(c => c.role === 'soldier' && c.mood < 30 && c.id !== col.captainId && c.id !== col.stewardId && !c.hero);
@@ -59,13 +61,15 @@ export function rise(g, col) {
     c.quell = { bid: keep.id, until: g.tick + DAY_TICKS * 0.6 }; c.task = null; c.path = null;
   }
   for (const c of rebels) {
+    if (c.inside) leaveBuilding(g, c);
     c.rebel = true; c.breakUntil = 0;
     c.riot = { bid: keep.id, until: col.revolt.until };
     if (c.task) { c.task = null; c.path = null; }
   }
-  const why = yoke ? `They will feed the granaries of ${g.colonies[col.lord] ? g.colonies[col.lord].name : 'their lords'} no longer` : hunger ? 'Their children are hungry and the granary is locked' : 'They have borne enough';
+  const why = forced && !misery && !yoke && !hunger ? 'A fever of anger nobody can explain runs through the lanes' : yoke ? `They will feed the granaries of ${g.colonies[col.lord] ? g.colonies[col.lord].name : 'their lords'} no longer` : hunger ? 'Their children are hungry and the granary is locked' : 'They have borne enough';
   g.say(`The peasants of ${col.name} rise! ${why}: ${rebels.length - turn.length} of them take up flails and pitchforks behind ${leader.name} and march on the ${keep.def.name.toLowerCase()}${turn.length ? `, and ${turn.length === 1 ? 'one of the soldiers goes' : `${turn.length} of the soldiers go`} over to them` : ''}.`, 'bad', { x: keep.x + 1, y: keep.y + 1 });
   col.unrest = Math.max(0, (col.unrest || 0) - 30);
+  return true;
 }
 
 function score(c) { return (c.skills.combat || 0) + (c.traits.includes('brave') ? 5 : 0) - (c.traits.includes('coward') ? 5 : 0) + (50 - c.mood) / 10; }

@@ -2065,6 +2065,26 @@ course and are ruthless.
 - Scenario (day-101 save, war declared by hand): siege begun, foragers, trebuchet and ram, the assault after a day,
   the siege lifted. Not yet seen in a scenario: a sack, prisoners, a total war, first blood.
 
+## Phase 87: a pass through the powers
+
+User ask (item 6): make the powers in the Influence panel more interesting and useful. The powers had not kept up
+with the realm: gifts were sized for a hamlet, and none of them touched the newer systems (revolts, sieges, the
+restless dead, war hosts).
+
+- Scaled gifts: Supply Caravan gives x(1 + pop/80), up to x4; Migrants brings 3-6 plus one per 40 souls (up to +10).
+- Stoke a Border War: the stronger town now raises its host at once (raiseLevy) instead of waiting for the muster.
+- New powers (all aimed at a point):
+  - Stir the Commons (Mischief, 30, key !): the poorest 40% of the town's commons rise (revolt.js rise(g, col, true):
+    no grievance, wait or roll; people indoors come out).
+  - March to War (Realm, 28, key #): the town raises its host against its current enemy, or declares war on its
+    nearest neighbour that is not its lord or vassal. Near enough, the host lays siege (Phase 86).
+  - Lift the Siege (Grace, 24, key &): the host besieging the town nearest the touch breaks for home.
+  - Raise the Dead (Wrath, 26, key *): up to 12 unburied bodies within 22 tiles rise and walk on the nearest town
+    (dread.js raiseDead).
+- Keys: m, p, - and = were already taken by the UI (cinematic camera, plan overlay, speed).
+- Scenario on the day-101 save (pow87.mjs): every power fired; March to War led to a siege; Lift the Siege broke it
+  within 20 ticks; two forced risings both overthrew their rulers (at night the guards are slow to the keep).
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2097,7 +2117,7 @@ course and are ruthless.
     density (more, smaller dwellings; yards and gardens behind street-front rows) is the next step.
   - DONE (Phase 86, on branch): the war overhaul, items 13, 14, 16, 17, 18 below (siege.js and the rest).
   - TODO, in order:
-    6. A pass through the powers (the Influence panel) to make them more interesting and useful.
+    6. (DONE, Phase 87) A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. Towns give up land they can no longer hold and condense, especially after losing much of their population.
     8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
        unburied corpses fall back into corpses when killed, so the threat has not gone.

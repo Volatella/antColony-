@@ -112,6 +112,18 @@ function rise(g, col, x, y, name, why) {
   });
 }
 
+// Phase 87 (the Raise the Dead power): up to max unburied bodies within r of (x, y) rise at once and walk on the
+// nearest town. Returns how many rose.
+export function raiseDead(g, x, y, r, max) {
+  const near = (g.bodies || []).filter(b => !b.carried && Math.hypot(b.x - x, b.y - y) <= r).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, max);
+  let n = 0;
+  for (const b of near) {
+    const home = g.colonies.filter(o => o.alive && o.keepWasBuilt).sort((p, q) => Math.hypot(p.cx - b.x, p.cy - b.y) - Math.hypot(q.cx - b.x, q.cy - b.y))[0];
+    if (home && Math.hypot(home.cx - b.x, home.cy - b.y) < 160 && rise(g, home, b.x, b.y, b.name, null)) { removeBody(g, b); n++; }
+  }
+  return n;
+}
+
 export function updateDread(g) {
   const night = isNightF(g.dayFrac);
   const bodies = g.bodies || (g.bodies = []);

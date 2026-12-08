@@ -15,6 +15,9 @@ import { oldClanComes } from './captive.js';
 import { mountRaiders } from './horse.js';
 import { inEclipse } from './eclipse.js';
 import { eventMul } from './repute.js';
+import { rise as riseUp } from './revolt.js';
+import { raiseDead } from './dread.js';
+import { raiseLevy } from './settlements.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -158,9 +161,11 @@ export class Director {
         this.harvestBoost = g.tick + DAY_TICKS * 2;
         g.say(pre + 'The fields burst with golden grain!', 'good'); return true;
       }
-      case 'migrants': return this.migrants(t, g.rng.int(3, 6), false, pre);
+      case 'migrants': return this.migrants(t, g.rng.int(3, 6) + Math.min(10, Math.floor(g.popOf(g.colony) / 40)), false, pre);
       case 'caravan': {
-        const r = g.colony.res; r.wood += 150; r.stone += 100; r.iron += 30; r.food += 180;
+        // Phase 87: the gift grows with the town (a hundred and fifty planks were nothing to a city of three hundred)
+        const k0 = Math.min(4, 1 + g.popOf(g.colony) / 80);
+        const r = g.colony.res; r.wood += Math.round(150 * k0); r.stone += Math.round(100 * k0); r.iron += Math.round(30 * k0); r.food += Math.round(180 * k0);
         const k = g.keep(); if (k) g.addFx('gift', k.x + 1, k.y + 1, 60);
         g.say(pre + 'A trade caravan arrives bearing timber, stone, iron and grain.', 'good'); return true;
       }
@@ -233,7 +238,43 @@ export class Director {
         addRelation(g, col, o, -200);
         if (o.lord === col.id || col.lord === o.id) { const v = o.lord === col.id ? o : col; v.lord = -1; v.loyalty = 0; }
         const [a, b] = this.strengthOf(col) >= this.strengthOf(o) ? [col, o] : [o, col];
-        declareWar(g, a, b, 'after a bloody quarrel at the border');
+        const war = declareWar(g, a, b, 'after a bloody quarrel at the border');
+        if (war) raiseLevy(g, a, b, war); // Phase 87: the stronger does not wait for the next muster
+        return true;
+      }
+      case 'march': {
+        const col = g.colony; if (!col.keepWasBuilt || col.besieged) return false;
+        let war = g.realm.wars.find(w => w.a === col.id || w.b === col.id), foe;
+        if (war) foe = g.colonies[war.a === col.id ? war.b : war.a];
+        if (!foe || !foe.alive) {
+          foe = g.liveColonies().filter(c => c !== col && c.keepWasBuilt && c.lord !== col.id && col.lord !== c.id).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+          if (!foe) return false;
+          war = warBetween(g, col, foe) || declareWar(g, col, foe, 'because its lord has dreamt of conquest');
+        }
+        if (!war || g.raids && [...g.raids.values()].some(r => r.levy && !r.done && !r.fleeing && r.fromCol === col.id)) return false;
+        if (!raiseLevy(g, col, foe, war)) return false;
+        g.say(pre + `The war drums beat in ${col.name}. Its host marches on ${foe.name}.`, 'warn', { x: col.cx, y: col.cy });
+        return true;
+      }
+      case 'relieve': {
+        const col = g.liveColonies().filter(c => c.besieged).sort((a, b) => Math.hypot(a.cx - t.x, a.cy - t.y) - Math.hypot(b.cx - t.x, b.cy - t.y))[0];
+        if (!col || Math.hypot(col.cx - t.x, col.cy - t.y) > col.ringR * 2.5 + 40) return false;
+        const r = g.raids.get(col.besieged.raid); if (!r || r.done || r.fleeing) return false;
+        r.breakAt = 1; r.maxDuration = 0; // updateRaids breaks it on its next pass
+        for (const c of g.colonists) if (c.col === col.id && !c.dead) g.addThought(c, 'The siege was lifted', 10, DAY_TICKS * 3);
+        g.say(pre + `A strange fear runs through the lines before ${col.name}. ${r.name} strike their tents.`, 'good', { x: col.besieged.x, y: col.besieged.y });
+        return true;
+      }
+      case 'uprising': {
+        const col = g.colony;
+        if (col.revolt || !riseUp(g, col, true)) return false;
+        return true;
+      }
+      case 'raisedead': {
+        const n = raiseDead(g, t.x, t.y, 22, 12);
+        if (!n) return false;
+        g.addFx('quake', t.x, t.y, 40);
+        g.say(pre + `${n === 1 ? 'A corpse stirs' : n + ' corpses stir'} and stand. The dead walk on the living.`, 'bad', { x: Math.round(t.x), y: Math.round(t.y) });
         return true;
       }
       case 'match': {
