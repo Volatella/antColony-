@@ -52,6 +52,7 @@ import { updateOutlaws } from './outlaw.js';
 import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
+import { updateOmens, omenDeath, omenVictory } from './omens.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -490,6 +491,7 @@ export class Game {
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
       remember(this, this.colony, u, how);
+      omenDeath(this, this.colony, u, how);
       leaveBody(this, this.colony, u, how);
       if (u.hero) addDeed(this, this.colony, `In memory of ${u.name}, Champion of ${this.colony.name}`);
       if (src && src.kind === 'colonist') src.kills++;
@@ -585,6 +587,7 @@ export class Game {
     updateHaunts(this);
     updateGuilds(this);
     updateCustoms(this);
+    updateOmens(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
     if (this.tick % DAY_TICKS === 44) hermitsDaily(this);
@@ -687,6 +690,7 @@ export class Game {
             rc.threatMemory += r.size / 10;
             if (r.kind !== 'horrors') for (const c of this.colonists) if (c.col === rc.id) this.addThought(c, 'We survived the attack', 8, DAY_TICKS * 2);
             this.within(rc, () => r.levy ? onLevyEnd(this, r) : onRaidEnd(this, r));
+            if (r.kind !== 'horrors') omenVictory(this, rc);
             if (rc.alive) battleSite(this, r, rc);
             if (!r.levy && rc.alive && (r.kind === 'siege' || r.kind === 'warlord' || r.size >= 45)) addDeed(this, rc, `${rc.name} held against ${r.name.replace(/^The /, 'the ')} in Year ${this.year}`);
             if (r.levy && !r.won && rc.alive) addDeed(this, rc, `${rc.name} threw back the host of ${(this.colonies[r.fromCol] || rc).name} in Year ${this.year}`);

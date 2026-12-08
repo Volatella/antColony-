@@ -1,4 +1,5 @@
 import { T, DAY_TICKS } from './defs.js';
+import { illOmen } from './omens.js';
 
 // Reasons to go beyond the walls. Work takes some people out (woodcutters, fishers, hunters); now free time does too.
 // On an idle hour a townsman may walk out to the inn for an evening's drink and news, to the graveyard to sit by
@@ -25,6 +26,7 @@ const nextTo = (w, j, t) => { const x = j % w.W, y = (j / w.W) | 0; for (const [
 
 // colonist.js: an idle grown-up may take an outing. Returns a task or null.
 export function pickOuting(g, c, col) {
+  if (illOmen(g, col)) return null;
   if (c.age < 15 || c.age > 70 || col.alert || col.rout || c.hp < c.maxHp * 0.7 || c.hunger < 45 || c.rest < 35 || g.day < (c.outNext || 0)) return null;
   const f = g.dayFrac, w = g.world, R = g.rng;
   if (!R.chance(c.role === 'soldier' ? 0.01 : 0.035)) return null;
