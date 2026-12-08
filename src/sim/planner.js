@@ -97,7 +97,8 @@ export class Planner {
     const need = new Float32Array(NB);
     for (const b of g.buildings.values()) {
       if (b.col !== col.id || b.crop || b.def.trap || b.decon) continue;
-      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
+      if (b.farmstead || b.type === 'camp' || b.type === 'inn' || b.type === 'outpost' || b.type === 'mill' || b.type === 'fold' || b.type === 'orchard') continue; // farms and things beyond the walls never drag the wall out to them (a long wall stalls the whole town)
+      if (this.ringSkip && this.ringSkip.has(b.id)) continue; // fuse: what stood beyond the old town's walls
       const pad = b.def.wall ? 1.6 : 2.6; // an expansion always runs outside the old wall
       for (const [px, py] of [[b.x, b.y], [b.x + b.def.w - 1, b.y], [b.x, b.y + b.def.h - 1], [b.x + b.def.w - 1, b.y + b.def.h - 1]]) {
         const a = Math.atan2(py - cy, px - cx), d = Math.hypot(px - cx, py - cy);
@@ -463,19 +464,26 @@ export class Planner {
     const g = this.g, col = g.colony;
     if (col.alert > 0 || col.ringComplete < 0.85 || g.tick - (col.lastExpand || -1e9) < DAY_TICKS * 2) return;
     col.lastExpand = g.tick;
+    this.grow(6);
+    g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
+  }
+
+  // a new, wider ring (expand, and settlements.js fuse: the outline bends out round everything the town owns); the old
+  // ring comes down once the new one stands
+  grow(dr) {
+    const g = this.g, col = g.colony;
     col.oldRings.push(col.ringR);
-    col.ringR += 6;
+    col.ringR += dr;
     this.computeRing(col.ringR, true);
     // old outer works now lie inside the walls: fill the ditch, lift the traps
-    const w = g.world, R2 = col.ringR + 1;
-    for (let y = col.cy - R2; y <= col.cy + R2; y++) for (let x = col.cx - R2; x <= col.cx + R2; x++) {
+    const w = g.world, R2 = col.ringR + 1, M = Math.ceil(R2 * Math.max(1, ...(col.edge || [1])));
+    for (let y = col.cy - M; y <= col.cy + M; y++) for (let x = col.cx - M; x <= col.cx + M; x++) {
       if (!w.inb(x, y) || rIn(col, x, y) > R2) continue;
       const i = w.idx(x, y);
       if (w.terrain[i] === T.DITCH) w.setTerrain(i, T.DIRT);
       col.dig.delete(i);
       const b = g.buildingAt(x, y); if (b && b.def.trap && b.col === col.id) g.removeBuilding(b);
     }
-    g.say(`${col.name} has outgrown its walls. A wider ring (radius ${col.ringR}) is being raised.`, 'story');
   }
 
   planFarms() {

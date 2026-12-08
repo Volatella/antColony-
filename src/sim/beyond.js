@@ -470,6 +470,7 @@ function landDaily(g) {
     }
   }
   if (pit) pitsFill(g, pit);
+  ditchesFill(g);
   // roads no one uses: paving breaks up, the dirt grasses over, and an old bridge far from any town rots and falls in
   const foot = w.foot, streets = new Set();
   for (const c of g.colonies) if (c.streets) for (const i of c.streets) streets.add(i);
@@ -523,6 +524,26 @@ function pitsFill(g, pit) {
     if (!near) far++;
   }
   if (far >= 6 && idRoll(g.day, 31) < 0.3) g.say(`The old quarry pits out in the wild are filling in; grass grows where the stone was cut.`, 'info', { x: fx, y: fy });
+}
+
+// Phase 78: an old ditch nobody keeps fills in. A ditch is a town's moat (planner.js digs it 3-4 beyond the wall); the
+// moat of a living town stays. Any other ditch (round a ruin, round a town that merged into its neighbour, or left
+// inside when a ring grew without filling it) slumps back: inside a living town it is levelled to dirt within a few
+// days (they fill it with rubble), out in the open it grasses over at 8% a day. Rolls are idRoll(tile, day).
+function ditchesFill(g) {
+  const w = g.world, alive = g.colonies.filter(c => c.alive && c.keepWasBuilt);
+  let far = 0, fx = 0, fy = 0;
+  for (let i = 0; i < w.N; i++) {
+    if (w.terrain[i] !== T.DITCH) continue;
+    const x = i % w.W, y = (i / w.W) | 0;
+    let moat = false, inside = false;
+    for (const c of alive) { const r = rIn(c, x, y); if (r >= c.ringR + 1.5 && r <= c.ringR + 6) moat = true; else if (r < c.ringR + 1.5) inside = true; }
+    if (moat) continue;
+    if (inside) { if (idRoll(i, g.day + 4242) < 0.35) w.setTerrain(i, T.DIRT); continue; }
+    if (idRoll(i, g.day + 4243) >= 0.08) continue;
+    w.setTerrain(i, T.GRASS); far++; fx = x; fy = y;
+  }
+  if (far >= 8 && idRoll(g.day, 37) < 0.25) g.say(`The ditch round an old wall is slumping in; grass grows in it now.`, 'info', { x: fx, y: fy });
 }
 
 // mining out a rock tile leaves a pit (colonist.js)

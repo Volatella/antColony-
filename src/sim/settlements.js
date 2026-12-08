@@ -561,8 +561,10 @@ export function fuse(g, big, small) {
     g.within(small, () => releaseClaims(g, c));
     c.col = big.id; c.wasOf = small.id; c.task = null; c.path = null; c.militia = false;
   }
+  const outside = new Set();
   for (const b of g.buildings.values()) {
     if (b.col !== small.id) continue;
+    if (rIn(small, b.x, b.y) > small.ringR + 2) outside.add(b.id);
     b.col = big.id; g.bIdxDirty();
     if ((b.def.wall || b.ring) && b.built && b.type !== 'gate') b.decon = true; // the walls between them come down
   }
@@ -579,6 +581,14 @@ export function fuse(g, big, small) {
   for (const v of g.caravans) { if (v.to === small.id) v.to = big.id; if (v.from === small.id) v.from = big.id; }
   small.alive = false; small.resettled = big.id; small.mergedInto = big.id; small.fellOn = g.day; small.keepId = 0;
   if (big.planner) big.planner.sdKey = null;
+  // Phase 78: the old town is not left outside the walls to rot: the bigger town's ring bends out round it (its
+  // buildings are big's now, and computeRing passes outside everything the town owns), its old ditch is filled, and
+  // the walls between come down once the new ring stands
+  if (big.planner && big.keepWasBuilt) {
+    big.planner.ringSkip = outside;
+    g.within(big, () => big.planner.grow(2));
+    big.planner.ringSkip = null;
+  }
   const gains = union(g, big, small);
   g.say(`${small.name} and ${big.name} have grown into one another. The walls between them come down, and ${small.name} lives on as a quarter of ${big.name}.${gains.length ? ' ' + gains.join(' ') : ''}`, 'story', { x: small.cx, y: small.cy });
   addDeed(g, big, `${big.name} and ${small.name} became one town in Year ${g.year}`);

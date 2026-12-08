@@ -1911,6 +1911,39 @@ armies kind of meet on a 'field of battle' between the cities. And whichever win
 - Fixed in testing: a raid that came on at the map's edge put its rear ranks off the map, and a fighter walking to
   such a slot crashed the spatial hash. Slots are clamped inside the map.
 
+## Phase 78: old towns, ditches and ruins that look ruined
+
+User asks (with screenshots):
+- "these squares are still around ruins": the ditches.
+- "can we do something better with 'old' cities?": a town merged into its neighbour (fuse) sat outside the bigger
+  town's walls.
+- "can we show more decay on ruined structures".
+
+- Old towns (settlements.js fuse → planner.js grow):
+  - When two towns grow into one, the bigger town's ring grows by 2 at once (grow(), split out of expand()). The new
+    outline bends out round everything it now owns, the old town included, because computeRing passes outside the
+    town's own buildings.
+  - The old town's buildings that stood beyond its own walls (planner.ringSkip, set only during the fuse) do not
+    drag the wall out. Mills, sheepfolds and orchards never do now, like farms, camps, inns and outposts.
+  - Ditches inside the new outline are filled at once (grow's fill loop now scans the outline's full extent, not
+    just the ring's square). The old walls between the towns come down once the new ring stands, the usual
+    oldRings path.
+  - Measured: Silver End and Barleyford fused on the day-101 late save. Barleyford's centre went from rIn 23.5
+    (well outside) to 8.2 inside a ring of 13; its 57 ditch tiles were filled; the new ring stood within 4 days.
+- Ditches fill in (beyond.js ditchesFill, in landDaily):
+  - A ditch that is not a living town's moat (rIn between ringR+1.5 and +6) slumps back.
+  - Inside a living town it becomes dirt (35% a day). Out in the open it becomes grass (8% a day, about as fast as
+    ruins go).
+  - Rolls are idRoll(tile, day), so nothing moves the game's dice.
+- Ruins look ruined (renderer drawRuin): any building whose town has fallen, and any derelict house, gets an
+  overlay instead of a health bar.
+  - Darkened by decay (1 - hp/maxHp).
+  - Roofs: 1-5 holes and a broken rafter.
+  - Walls: grassy gaps.
+  - Moss and saplings: more as it decays, and a young tree through the roof past 45%.
+  - Fallen stones round the footprint.
+  - Every mark is placed by a hash of the building's id, so nothing flickers.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -1919,6 +1952,8 @@ armies kind of meet on a 'field of battle' between the cities. And whichever win
   - DONE (with Phase 77): lights should go out on ruins. The night glow (renderer, the light layer) skips buildings of
     a fallen town, of a town given up (decline.js givenUp), of a town with nobody living or with its folk scattered,
     and derelict buildings.
+  - DONE (Phase 78): ditches still round ruins; something better with 'old' cities (a merged town is taken inside the
+    walls); more decay shown on ruined structures.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
