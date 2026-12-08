@@ -349,17 +349,29 @@ function settle(g, v, col, from) {
 }
 
 // The new town takes over what still stands of the old: walls, houses, monuments, the ring plan and salvage.
+// Phase 91: but not its old borders. The settlers are few: they raise a small ring of their own round the old heart
+// (radius 11, the old town's lumpy outline kept). The old walls, and whatever stood out beyond the new line, are
+// theirs but forsaken: never mended, crumbling a little every day (decline.js) until they are gone. Monuments, a
+// minster or a castle out there are kept, not forsaken, but do not drag the new wall out to them.
 function reclaim(g, col, ruin) {
+  const NR = 11, skip = new Set();
   for (const b of [...g.buildings.values()]) {
     if (b.col !== ruin.id) continue;
     if (!b.built) { g.removeBuilding(b); continue; }
+    const far = rIn(ruin, b.x + (b.def.w - 1) / 2, b.y + (b.def.h - 1) / 2) > NR - 2;
+    if (b.def.wall && !b.outwork || far && !b.crop) {
+      skip.add(b.id);
+      if (b.type !== 'monument' && b.type !== 'minster' && b.type !== 'castle' && !b.outwork) { b.forsaken = true; b.derelict = true; b.ring = -1; b.upgradeTo = null; }
+    }
     b.col = col.id; g.bIdxDirty();
     if (b.type === 'keep' || (b.type === 'longhall' && !col.keepId)) col.keepId = b.id;
     if (b.type === 'monument') { ruin.monuments = Math.max(0, (ruin.monuments || 1) - 1); col.monuments = (col.monuments || 0) + 1; }
   }
   if (col.keepId) col.keepWasBuilt = true;
-  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = ruin.ringR; col.oldRings = ruin.oldRings.slice(); if (ruin.edgeNoise) col.edgeNoise = ruin.edgeNoise.map(x => x.slice());
-  col.planner.computeRing(col.ringR);
+  col.cx = ruin.cx; col.cy = ruin.cy; col.ringR = Math.min(NR, ruin.ringR); col.oldRings = []; if (ruin.edgeNoise) col.edgeNoise = ruin.edgeNoise.map(x => x.slice());
+  col.planner.ringSkip = skip;
+  g.within(col, () => col.planner.computeRing(col.ringR));
+  col.planner.ringSkip = null;
   for (const k in ruin.res) { col.res[k] = (col.res[k] || 0) + Math.floor((ruin.res[k] || 0) * 0.5); ruin.res[k] = 0; }
   for (const t of ruin.tech.done) if (!col.tech.done.includes(t)) col.tech.done.push(t);
   col.deeds = (ruin.deeds || []).slice(); col.past = { house: ruin.house, rulers: (ruin.rulers || []).length, fell: ruin.fellOn || 0 };

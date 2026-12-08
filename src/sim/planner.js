@@ -682,7 +682,7 @@ export class Planner {
     }
     // homes
     const cap = new Map();
-    for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal) cap.set(b.id, b.def.beds);
+    for (const b of g.owned()) if (b.built && b.def.beds && !b.def.heal && !b.forsaken) cap.set(b.id, b.def.beds); // nobody moves into a forsaken house
     const everyone = mine.filter(c => !c.dead && !c.gone);
     for (const c of everyone) { if (c.home && cap.has(c.home) && cap.get(c.home) > 0) cap.set(c.home, cap.get(c.home) - 1); else c.home = 0; }
     const byId = new Map(everyone.map(c => [c.id, c]));

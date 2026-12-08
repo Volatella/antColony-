@@ -2149,6 +2149,21 @@ User ask (item 10): monsters can sometimes roam outside town walls, killing trav
 - Scenario (roam90.mjs, four roamers on the day-101 save, five days): 4 travellers killed; two roamers killed by
   townsfolk; the rest went home.
 
+## Phase 91: a resettled ruin makes new borders
+
+User ask (item 11): a dead city that is resettled should not come back at its original borders: it makes a new border
+while the old walls go on rotting.
+
+- settlements.js reclaim: the settlers raise a ring of radius 11 (the old town's lumpy outline, edgeNoise, kept) round
+  the old heart, with no old rings to take down.
+  - Every old wall piece, and every building out beyond the new line, passes to the new town but is forsaken (as in
+    Phase 87b): not mended and crumbling daily.
+  - Monuments, a minster or a castle out there are kept, not forsaken. Everything outside is in ringSkip, so none of it
+    drags the new wall out.
+- planner.js: nobody is housed in a forsaken building.
+- Scenario (rs91b.mjs: settlers from Haywick to the Cowden ruin, R23 and 197 buildings, on the day-151 save): the new
+  ring (R11) stood two days after arrival; 182 old pieces forsaken, about 5 a day falling in.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2187,7 +2202,7 @@ User ask (item 10): monsters can sometimes roam outside town walls, killing trav
        unburied corpses fall back into corpses when killed, so the threat has not gone.
     9. (DONE, Phase 89) Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
     10. (DONE, Phase 90) Monsters can sometimes roam outside town walls, killing travellers.
-    11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
+    11. (DONE, Phase 91) A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
     12. Battlefields should leave more corpses.
     13. (DONE, Phase 86) Be more visual in showing where wars and battles are happening.
