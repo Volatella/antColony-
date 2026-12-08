@@ -3,6 +3,7 @@ import { rIn } from './shape.js';
 import { namePlace } from './places.js';
 import { orchards, orchardDaily } from './orchard.js';
 import { idRoll } from './namesake.js';
+import { watchtowers, watchtowerTick, midway } from './countryside.js';
 
 // Phase 18: beyond the walls, and a land that remembers. Nothing is placed by a plan: each building appears where
 // what people already do calls for it, and the land itself slowly records what happened on it.
@@ -69,7 +70,7 @@ export function beyondDaily(g, planner) {
   const all = mine(g, col);
   idleCamps(g, col, all);
   if (col.alert) return;
-  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || chapel(g, planner, col, all) || orchards(g, planner, col, all);
+  camps(g, planner, col, all) || mills(g, planner, col, all) || folds(g, planner, col, all) || woodlot(g, col) || inns(g, planner, col, all) || outposts(g, planner, col, all) || watchtowers(g, planner, col, all) || chapel(g, planner, col, all) || orchards(g, planner, col, all);
 }
 
 function camps(g, planner, col, all) {
@@ -272,22 +273,24 @@ function inns(g, planner, col, all) {
   const innsAll = [...g.buildings.values()].filter(b => b.type === 'inn');
   if (innsAll.some(b => b.col === col.id && !b.built) || all.filter(b => b.type === 'inn').length >= 1 + Math.floor(pop / 90)) return false;
   let best = -1, bf = 24;
-  const span = col.ringR + 55;
+  const span = col.ringR + 80;
   for (let y = col.cy - span; y <= col.cy + span; y++) for (let x = col.cx - span; x <= col.cx + span; x++) {
     if (!w.inb(x, y)) continue;
-    const i = w.idx(x, y); if (f[i] <= bf) continue;
+    const i = w.idx(x, y); if (f[i] * 1.5 <= bf || f[i] <= 24) continue;
     if (rIn(col, x, y) < col.ringR + 16) continue;
-    const dMe = Math.hypot(x - col.cx, y - col.cy);
-    if (others.some(o => rIn(o, x, y) < o.ringR + 16 || Math.hypot(x - o.cx, y - o.cy) < dMe)) continue; // our half of the road
+    if (others.some(o => rIn(o, x, y) < o.ringR + 16)) continue;
+    // Phase 81: the inn stands out between the towns, near the middle of the road, where a day's travel ends
+    const mid = midway(g, col, x, y); if (mid < 0.45) continue;
     if (innsAll.some(b => Math.hypot(b.x - x, b.y - y) < 30)) continue;
-    best = i; bf = f[i];
+    if (f[i] * (0.5 + mid) <= bf) continue;
+    best = i; bf = f[i] * (0.5 + mid);
   }
   if (best < 0) return false;
-  const s = roadside(g, planner, best % w.W, (best / w.W) | 0, bf); if (!s) return false;
+  const s = roadside(g, planner, best % w.W, (best / w.W) | 0, f[best]); if (!s) return false;
   const b = g.addBuilding('inn', s.x, s.y, false);
   const used = new Set(innsAll.map(o => o.name));
   b.name = g.rng.pick(INN_NAMES.filter(n => !used.has(n))) || 'The Roadside Inn'; b.prioBoost = 0.9; b.guests = 0;
-  g.say(`So many wagons pass along the road out of ${col.name} that a family raises an inn beside it: ${b.name}.`, 'story', { x: s.x, y: s.y });
+  g.say(`Halfway along the road from ${col.name}, where the wagons stop for the night, a family raises an inn: ${b.name}.`, 'story', { x: s.x, y: s.y });
   return true;
 }
 
@@ -332,6 +335,7 @@ export function updateBeyond(g) {
         col.warned = g.tick + 400; col.threatDir = { x: e.x, y: e.y };
       }
     }
+    if (b.type === 'watchtower') watchtowerTick(g, b); // Phase 81: beacons (countryside.js)
     // caravans rest at inns
     if (b.type === 'inn') for (const v of g.caravans) {
       if (v.done || v.innAt === b.id || Math.hypot(v.x - b.x, v.y - b.y) > 5) continue;
@@ -356,7 +360,7 @@ export function noteRaidSide(col) {
 
 // a lit inn or outpost nearby keeps the dark woods back (dread.js)
 export function nearLight(g, x, y) {
-  for (const b of g.buildings.values()) if (b.built && (b.type === 'inn' || b.type === 'outpost' || b.type === 'camp') && Math.abs(b.x - x) < 10 && Math.abs(b.y - y) < 10) return true;
+  for (const b of g.buildings.values()) if (b.built && (b.type === 'inn' || b.type === 'outpost' || b.type === 'watchtower' || b.type === 'camp') && Math.abs(b.x - x) < 10 && Math.abs(b.y - y) < 10) return true;
   return false;
 }
 

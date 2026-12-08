@@ -64,6 +64,7 @@ export const BUILDINGS = {
   playhouse: { name: 'Playhouse', w: 3, h: 3, hp: 420, cost: { wood: 45, stone: 10 }, work: 180, blocks: true, eblock: true, inside: true, flammable: 0.6 },
   arena:     { name: 'Arena', w: 4, h: 4, hp: 1500, cost: { stone: 70, wood: 30 }, work: 300, blocks: true, eblock: true, inside: true, flammable: 0.15 },
   drillyard: { name: 'Training Ground', w: 4, h: 3, hp: 200, cost: { wood: 16 }, work: 60, blocks: false, eblock: false, train: true, flammable: 0.3 },
+  watchtower:{ name: 'Watchtower', w: 1, h: 1, hp: 650, cost: { stone: 30, wood: 20 }, work: 150, blocks: true, eblock: true, armed: { range: 7, dmg: 5, cd: 36 }, flammable: 0.2 },
   shrine:    { name: 'Wayside Shrine', w: 1, h: 1, hp: 260, cost: { stone: 8, wood: 2 }, work: 40, blocks: true, eblock: true },
   rookery:   { name: 'Rookery', w: 3, h: 2, hp: 240, cost: { wood: 14 }, work: 60, blocks: true, eblock: true, beds: 9, inside: true, flammable: 0.95, home: true },
   chapel:    { name: 'Chapel', w: 2, h: 2, hp: 520, cost: { stone: 40, wood: 20 }, work: 180, blocks: true, eblock: true, inside: true },

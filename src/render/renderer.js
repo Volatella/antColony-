@@ -457,6 +457,13 @@ export class Renderer {
         if (ui && ui.selected === b) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, b.def.range, 0, 7); ctx.stroke(); }
         break;
       }
+      case 'watchtower': { // the beacon: a red glow in its basket, a roaring fire with smoke when lit
+        const lit = b.litUntil > g.tick, fl = Math.sin(g.tick * 0.4 + b.id) * 0.05;
+        if (lit) { ctx.fillStyle = 'rgba(90,80,70,0.35)'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + 0.5 + Math.sin(g.tick * 0.05 + k) * 0.2, y - 0.3 - k * 0.45 - ((g.tick * 0.02) % 0.45), 0.22 + k * 0.08, 0, 7); ctx.fill(); }
+          ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.45, 0.24 + fl, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd860'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.45, 0.12 + fl, 0, 7); ctx.fill(); }
+        else { ctx.fillStyle = '#8a3a1a'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.08, 0, 7); ctx.fill(); }
+        break;
+      }
       case 'bawdy': { const on = g.isNight ? g.isNight() : false; ctx.fillStyle = on ? '#ff4040' : '#a02828'; ctx.beginPath(); ctx.arc(x + 1.0, y + 1.85, 0.16, 0, 7); ctx.fill(); break; } // the red lantern
       case 'tavern': { ctx.fillStyle = '#4a3420'; ctx.fillRect(x + 1.9, y + 0.9, 0.35, 0.06); ctx.fillStyle = '#d8a040'; ctx.fillRect(x + 2.05, y + 0.96, 0.22, 0.26); break; } // the hanging sign
       case 'monument': { // a plinth and an obelisk with a gilded cap
@@ -638,6 +645,14 @@ export class Renderer {
       }
       case 'minster': drawMinster(ctx, x, y, true, lw); break;
       // Phase 80 (districts.js): what a well-grown town fills its walls with
+      case 'watchtower': { // Phase 81 (countryside.js): a tall square tower of stone, crenellated, a beacon basket on top
+        ctx.fillStyle = 'rgba(10,14,6,0.3)'; ctx.fillRect(x + 0.3, y + 0.35, 1.1, 1.0);
+        ctx.fillStyle = '#6f6a62'; ctx.fillRect(x - 0.05, y - 0.05, 1.1, 1.1);
+        ctx.fillStyle = '#9d978c'; ctx.fillRect(x + 0.08, y + 0.08, 0.84, 0.84);
+        ctx.fillStyle = '#6f6a62'; for (const [px, py] of [[0, 0], [0.75, 0], [0, 0.75], [0.75, 0.75], [0.37, 0], [0, 0.37], [0.75, 0.37], [0.37, 0.75]]) ctx.fillRect(x + px, y + py, 0.25, 0.25);
+        ctx.fillStyle = '#3a3028'; ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.18, 0, 7); ctx.fill();
+        break;
+      }
       case 'shrine': { // a little roofed niche with a saint inside and candles at its foot
         ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 0.2, y + 0.25, 0.6, 0.6);
         ctx.fillStyle = '#5a5248'; ctx.beginPath(); ctx.moveTo(x + 0.12, y + 0.35); ctx.lineTo(x + 0.5, y + 0.05); ctx.lineTo(x + 0.88, y + 0.35); ctx.fill();
@@ -1494,6 +1509,7 @@ export class Renderer {
       if (!own || !own.alive || own.givenUp !== undefined || own.scatter || !peopled.has(own.id)) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
+      else if (b.type === 'watchtower' && b.litUntil > g.tick) glow(cx, cy, 9, 1); // a beacon burning
       else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);
       else if (b.type === 'tavern' || b.type === 'bawdy' || b.type === 'playhouse' || b.type === 'arena') glow(cx, cy, 4.2, 0.85); // the night's revels (districts.js)
       else if (b.type === 'tower' || b.def.armed && b.type !== 'keep') glow(cx, cy, b.garrison.length ? 5 : 3, 0.8);
