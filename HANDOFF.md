@@ -1863,10 +1863,62 @@ In the Great Mortality the dead came faster than the gravediggers. Now a stricke
   21). Inns tell of them (places.js), two were haunted, and a priest from Oatbridge laid Hearthmoor's to rest.
 - Before day 60 nothing runs, so the day-50 A/B is again identical to main (8 seeds, byte-identical).
 
+## Phase 77: hosts march as armies; the field of battle
+
+User asks: "have groups of soldiers/raiders form up like armies. Especially when two cities fight", then "have the
+armies kind of meet on a 'field of battle' between the cities. And whichever wins goes onto siege the other".
+- formation.js. A town's host (6+ soldiers) or a raiding band (10+ fighters: not beasts, the dead, flyers,
+  stalkers, engines, sappers or bosses) gets a standard, r.form, created lazily the first time one of its members
+  updates. Members get a slot, e.slot: blades in front, bows behind, sorted by id.
+- Stages:
+  - muster: they gather into a column of 3-10 files at the centroid. This ends once the mean slot distance is
+    under 1.5 after 100 ticks, or at 420 ticks.
+  - march: the standard follows the goal's flow field at 85% of the slowest member's speed, and waits while the
+    mean lag is 2.5 or more.
+  - line: at rIn <= ringR + 14 the host wheels into a line 5-24 wide, faces the town, and holds for 150 ticks.
+  - charge: the old AI.
+  - A host that has a third of its men engaged, that falls under 4, or that marches longer than 1.2 days charges
+    early. A member more than 12 from its slot is a straggler: it makes straight for the standard, or takes a
+    flow-field step only if that step brings it nearer, and otherwise waits. The standard does not wait for
+    stragglers. (Before this fix, stragglers walked the road to the enemy town alone and held up the standard.)
+    A member that is blocked from its slot uses the old flow-field AI.
+    enemy.js formOrder() is checked after the target, prey and tower blocks, so a fighter still turns on anyone
+    who comes at it.
+- The field of battle: settlements.js meetInField().
+  - When a war raises a host (raiseLevy now returns the raid), the town marched on raises its own host against the
+    attacker if 70% of its soldiers come to at least max(4, 60% of the coming host). The two raids point at each
+    other (r.foeRaid / F.foe) and both get maxDuration 3 days.
+  - The standards make straight for each other, falling back to the road when blocked. Within 16 tiles both draw
+    up facing each other, and both raids' breakAt becomes 0.45. After 120 ticks in line both go to 'battle':
+    each fighter goes for the nearest member of the other raid within 30 (e.foeT) and fights it with the usual
+    melee and arrows.
+  - When one host breaks, the other wins (win()). breakAt goes back to 0.22 and maxDuration is extended. The
+    field is named "the Field of <beaten town>" (a 'battle' place: inns tell of it). The host musters again and
+    marches on the beaten town to besiege it (line, then charge).
+  - The beaten host flees home through the usual levy end (onLevyEnd). Its dead are remembered as having "fell on
+    the field against X".
+- Defenders inside the walls (colonist.js 'post'): the posted soldiers take ranked spots, 9 a rank (bows 1.5
+  further back), behind the wall facing the threat, instead of random ones.
+- Drawn: the host's standard, a pole and pennant in the town's colour (dark red for raiders), at the head of the
+  ranks until the charge.
+- Measured on the day-101 late save, war between Silver End and Nether Farm (14 soldiers each):
+  - Both hosts marched out and met in the open; Silver End's host broke after about 200 ticks of fighting.
+  - Nether Farm held the field ("the Field of Silver End"), re-formed, drew up before Silver End's walls, charged,
+    and was thrown back.
+  - Two days later the war went on with a new pair of hosts.
+- A/B at day 50 over 32 seeds: alive 178.3 vs 168.5 on main (paired diff +9.9, SE 22.6: noise). Fewer heaps of dead
+  rise (2.8 vs 7.7): raiders who fight in ranks leave fewer piles at the walls.
+- Fixed in testing: a raid that came on at the map's edge put its rear ranks off the map, and a fighter walking to
+  such a slot crashed the spatial hash. Slots are clamped inside the map.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
-  (empty: every request so far is done; pick new phases, or tune what the long runs below show)
+  - DONE (Phase 77): groups of soldiers/raiders form up like armies, especially when two cities fight; the armies meet
+    on a field of battle between the cities, and whichever wins goes on to besiege the other.
+  - DONE (with Phase 77): lights should go out on ruins. The night glow (renderer, the light layer) skips buildings of
+    a fallen town, of a town given up (decline.js givenUp), of a town with nobody living or with its folk scattered,
+    and derelict buildings.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between

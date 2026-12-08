@@ -1024,7 +1024,12 @@ function runTask(g, c) {
         const td = col.threatDir;
         if (!td) return endTask(g, c);
         const ang = Math.atan2(td.y - col.cy, td.x - col.cx), p = ringPoint(col, ang, Math.max(2, col.ringR - 2));
-        const px = Math.round(p.x + g.rng.range(-3, 3)), py = Math.round(p.y + g.rng.range(-3, 3));
+        // Phase 77: they draw up in ranks behind the wall facing the threat, bows a step behind the blades
+        const L = col.postLine && g.tick - col.postLine.t < 400 ? col.postLine : (col.postLine = { t: g.tick, n: 0 });
+        const k = L.n++, bow = c.weapon === 'bow'; L.t = g.tick;
+        const along = ((k % 9) - 4) * 1.1, back = Math.floor(k / 9) * 1.2 + (bow ? 1.5 : 0);
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        const px = Math.round(p.x - ux * back - uy * along), py = Math.round(p.y - uy * back + ux * along);
         const i = w.nearest(px, py, j => !w.cblock[j] && insideRing(g, j % w.W, (j / w.W) | 0, 1), 6);
         if (i < 0) return endTask(g, c);
         t.px = i % w.W; t.py = (i / w.W) | 0; t.stage = 'move';

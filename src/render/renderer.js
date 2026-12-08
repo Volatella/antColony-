@@ -353,6 +353,15 @@ export class Renderer {
     for (const d of g.dogs || []) if (d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
+    // Phase 77: a host's standard, carried at the head of its ranks (formation.js)
+    for (const r of g.raids.values()) {
+      const F = r.form; if (!F || r.done || r.fleeing || F.st === 'charge' || F.x < v.x0 - 2 || F.x > v.x1 + 2 || F.y < v.y0 - 2 || F.y > v.y1 + 2) continue;
+      const col = r.levy ? g.colonies[r.fromCol] : null, lw = 1 / z, x = F.x, y = F.y, wv = Math.sin(g.tick * 0.12 + r.id) * 0.12;
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(lw * 1.5, 0.1); ctx.beginPath(); ctx.moveTo(x, y + 0.3); ctx.lineTo(x, y - 2.1); ctx.stroke();
+      ctx.fillStyle = col ? col.color : '#6e1b1b';
+      ctx.beginPath(); ctx.moveTo(x, y - 2.1); ctx.quadraticCurveTo(x + 0.6, y - 2.0 + wv, x + 1.2, y - 2.05 + wv * 2); ctx.lineTo(x + 1.15, y - 1.35 + wv * 2); ctx.quadraticCurveTo(x + 0.6, y - 1.35 + wv, x, y - 1.4); ctx.fill();
+      if (!col) { ctx.fillStyle = '#d8c8a8'; ctx.beginPath(); ctx.arc(x + 0.55, y - 1.72 + wv, 0.14, 0, 7); ctx.fill(); }
+    }
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     if (g.swarm) this.drawSwarm(ctx, g.swarm, z);
@@ -1334,8 +1343,12 @@ export class Renderer {
       if (x < v.x0 - r || x > v.x1 + r || y < v.y0 - r || y > v.y1 + r) return;
       l.globalAlpha = a; l.drawImage(gi, x - r, y - r, r * 2, r * 2);
     };
+    const peopled = new Set(); for (const c of g.colonists) if (!c.dead && !c.gone) peopled.add(c.col);
     for (const b of g.buildings.values()) {
-      if (!b.built) continue;
+      if (!b.built || b.derelict) continue;
+      const own = g.colonies[b.col];
+      // ruins, emptied towns, and towns whose folk have scattered stand dark
+      if (!own || !own.alive || own.givenUp !== undefined || own.scatter || !peopled.has(own.id)) continue;
       const cx = b.x + b.def.w / 2, cy = b.y + b.def.h / 2;
       if (b.type === 'keep') glow(cx, cy, 9, 0.9);
       else if (b.type === 'longhall') glow(cx, cy, 7, 0.85);
