@@ -398,6 +398,7 @@ function chooseTask(g, c) {
   if (c.role !== 'soldier' && c.hunger > 40 && c.rest > 35) { const s = eveningSpot(g, col, c, 0.18); if (s) return setTask(g, c, { type: 'wander', stage: 'move', tree: true, px: s.x, py: s.y }); } // the meeting tree (tree.js)
   if (c.role === 'soldier') {
     // peacetime duties
+    { const bt = pyreTask(g, c, col); if (bt && claimKey(c, bt.key, 1)) return setTask(g, c, bt); } // Phase 107: no one left to bury them: the guard burns the dead
     const r = g.rng.next();
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
     if (r >= 0.35 && r < 0.6) { const rt = rampartTask(g, c, col); if (rt) return setTask(g, c, rt); } // Phase 107: up on the wall-walk
@@ -421,11 +422,33 @@ function chooseChild(g, c) {
   return setTask(g, c, { type: 'play' });
 }
 
+// Phase 107: the dead lie unburied and there are too few townsfolk to bury them (or they have lain a day and a half):
+// a guard burns them where they lie. Nearest first, within reach of the town; not in a fight.
+function pyreTask(g, c, col) {
+  if (!g.bodies || !g.bodies.length || col.alert >= 2) return null;
+  let civs = 0; for (const k of g.colonists) if (!k.dead && !k.gone && k.col === col.id && k.role !== 'soldier' && k.age >= 14) civs++;
+  let near = 0; const reach = col.ringR + 30;
+  for (const b of g.bodies) if (!b.carried && Math.hypot(b.x - col.cx, b.y - col.cy) < reach) near++;
+  if (!near) return null;
+  const few = civs < 4 || near > civs * 2;
+  let best = null, bd = 1e9;
+  for (const b of g.bodies) {
+    if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
+    if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
+    if (!few && g.tick - b.tick < DAY_TICKS * 1.5) continue;
+    const key = 'd' + b.id; if (col.claims.has(key)) continue;
+    const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
+  }
+  return best ? { type: 'bury', body: best.id, key: 'd' + best.id, cap: 1, tx: best.x, ty: best.y, burn: true } : null;
+}
+
 function freeTower(g, c, nearThreat) {
   let best = null, bs = 1e9;
-  const td = g.colony.threatDir, me = g.colony.id;
+  const td = g.colony.threatDir, me = g.colony.id, col = g.colony;
   for (const b of g.ownedBy(me)) {
     if (b.col !== me || !b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
+    if (b.forsaken || b.decon || b.derelict) continue; // Phase 107: not an old tower left standing in the fields
+    if (!nearThreat && rIn(col, b.x, b.y) > col.ringR + 3) continue; // a peacetime watch is kept on the town's own walls
     let s = distTo(c, b.x, b.y);
     if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
     if (s < bs) { bs = s; best = b; }
@@ -538,7 +561,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider((b.foe ? 0.4 : 1.1) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 1.2 : 2.4) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -996,14 +1019,14 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
-        if (r === 'arrived' && b.foe) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
+        if (r === 'arrived' && (b.foe || t.burn)) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
         return;
       }
       if (t.stage === 'pyre') {
         t.work = (t.work || 0) + workSpeed(c);
         if (g.tick % 30 === 0) g.addFx('burn', b.x, b.y, 20);
-        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); endTask(g, c); }
+        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); if (t.burn && !b.foe) { col.dread = Math.max(0, (col.dread || 0) - 1); g.addThought(c, 'Burned our own dead', -1, DAY_TICKS); } endTask(g, c); }
         return;
       }
       const W = g.world.W, gx = t.spot % W, gy = (t.spot / W) | 0;
@@ -1174,6 +1197,7 @@ function runTask(g, c) {
       if (!b || !b.built) { if (c.inside) leaveBuilding(g, c); return endTask(g, c); }
       if (t.stage === 'go') {
         if (b.garrison.length >= garrisonCap(g, b.def)) return endTask(g, c);
+        if ((c.hunger < 22 || c.rest < 12) && col.alert < 2) return endTask(g, c); // Phase 107: a watch they are too tired or hungry to keep
         const r = goTo(g, c, rectB(b), 'b' + b.id);
         if (r === 'arrived') { enterBuilding(g, c, b, true); t.stage = 'in'; }
         else if (r === 'fail') markUnreachable(g, c, 'b' + b.id);
