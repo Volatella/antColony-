@@ -38,6 +38,7 @@ src/sim/                     pure simulation, no DOM (runs in Node for tests)
   repute.js                  what travellers say of each town: haven, might, ill name; bynames
   wyrm.js                    the wyrm: wakes in a festering cave, hunts herds, raids towns, carries its hp, hoard
   omens.js                   signs and misfortunes; old sayings that grow from coincidence and colour the day
+  tree.js                    the meeting tree: adopted beyond the walls, evening strolls, lost to fire or the walls
   quests.js                  lairs (caves, barrows, dens, ruins), adventuring parties, delving, relics
   colonist.js                colonist AI: needs -> interrupts -> task state machines
   enemy.js                   invader AI: flow field, wall bashing, targeting, fleeing
@@ -1679,6 +1680,37 @@ of its peak)); before, a husk of 5 drew a wanderer a day and never fell.
   - Colony panel row "Name abroad". Tests (4 seeds × 40 days): bynames on all 4 (3 haven by days 25–35, 1 "the
     Grim" at day 36); might reached 48 before the gain was raised. Saves round-trip; old saves load (rep is lazy);
     browser shows no errors.
+- [x] **The meeting tree** (`src/sim/tree.js`; not on the roadmap, added on request for work off the plan).
+  - **Adopting** (daily at tick 700 of the day, from day 2 of a town): the forest tile R + 7..R + 16 out with the most
+    trodden ground (dirt/road ×2) and open ground (×0.5) and the fewest trees (×1.2) within 2, nearer preferred; at
+    least 6 open or trodden tiles around it. Named for the eldest grown-up (60%: "Dirk's Yew") or "the Old/Great/
+    Lone/Crooked/Speaking X". `col.tree = { i, x, y, name, kind, days, since }`; `days` counts up daily; at 10 the
+    chronicle notes it is minded and it counts as loved.
+  - **Spared** from ordinary woodcutting: `spared(g, col, i)` drops it from `col.chop` (planner `planGathering`) and
+    a chop task on it ends. It is spared only while beyond R + 3, so when the ring grows the firebreak fells it.
+  - **Evening strolls**: 18:30–22:00 (dayFrac 0.52–0.66), no alarm, not cold weather, grown-ups not sick, once a
+    day each: `chooseTask` sends a fed, rested non-soldier with 18% per decision, an idle wander with 45%. They wait
+    under it up to 260 ticks; arriving gives "An evening under X" +2 + company within 4 (to +4) + 2 if loved; the first 4 grown-ups within 4 and the newcomer warm to each other (opinion +2 both ways).
+  - **Losing it**: fire turning its tile to ash marks it burned (`treeBurned`, fire.js); otherwise felled for the
+    walls (within R + 3) or cut down. Everyone 6+ gets "X is gone": −2 if under 3 days old, else 3 (4 burned) +
+    days × 0.5 (to +8), for 2 days (4 if loved). `col.lostTree`, `col.treesLost`; a new tree after 5 + 0.3 × days
+    days.
+  - **Weddings under it** (`wedUnder`, called from social.js): a wedding in a town whose tree stands is held there
+    (the chronicle says so); the couple carve their names (`t.carved`, last 12 kept) and each gets "Wed under X" +4.
+    When the tree is lost, carved people still living get −4 "Our names were cut in X", and with 2+ couples the
+    chronicle counts them and names the last three.
+  - **Cuttings**: when a daughter town (or survivors' village) first has its keep, and its mother's tree has stood 6+
+    days, the settlers plant a cutting on open grass R + 7..R + 11 out (the tile becomes forest): "X the Younger" or
+    "the Young Oak" (`t.from`; the mother tree counts `cuttings`). Otherwise the town adopts its own from day 2.
+  - Renderer `drawTree` (crown, shadow, name from zoom 6); colony panel row "Meeting tree" (couples carved; their names in the tooltip); carved notches on the trunk from zoom 12.
+  - Tests: trees adopted on day 3 on every seed tried; lost to wildfire, to the walls growing out, and none cut by the
+    woodcutters once the burned-vs-cut check was fixed (a burned tile can regrow to grass before the daily check).
+    Smoke tests pass; saves round-trip with a tree. A/B vs main (6 seeds) was mixed and noisy: one seed collapsed
+    from a drought, two plagues, a blight and a refused tribute, with an early tree fire among them, so the grief
+    for a young tree was cut to −2. Round 2 (seeds 21–26, 24 days): main 397 alive, branch 424. Round 3 after
+    the evening warmth (seeds 31–36, 22 days): main 361, branch 363; one branch seed collapsed (plague, drought,
+    refused tribute, then a siege killing 9 of 22 and desertions) with no tree lost, so read as divergence.
+  - Ideas: elections held under it; a hanging tree in a hard town; a grove of cuttings around a very old tree.
 
 ## Known gaps / ideas backlog
 
