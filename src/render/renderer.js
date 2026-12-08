@@ -348,6 +348,9 @@ export class Renderer {
     for (const h of g.flocks || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) this.drawFlock(ctx, h, z);
     for (const b of g.horseBands || []) if (b.x >= v.x0 - 3 && b.x <= v.x1 + 3 && b.y >= v.y0 - 3 && b.y <= v.y1 + 3) this.drawHorses(ctx, b.x, b.y, b.n, b.id, b.rest <= g.tick, b.tx >= b.x ? 1 : -1, z, false);
     for (const col of g.colonies) { const p = col.paddock; if (col.alive && col.horses > 0 && p && p.x >= v.x0 - 3 && p.x <= v.x1 + 3 && p.y >= v.y0 - 3 && p.y <= v.y1 + 3) this.drawHorses(ctx, p.x, p.y, Math.min(col.horses, 12), col.id * 7 + 1, false, 1, z, true); }
+    if (z >= 7) for (const col of g.colonies) if (col.alive && col.rats >= 12 && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 20 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 20) this.drawRats(ctx, col);
+    for (const col of g.colonies) if (col.alive && col.scarecrows && z >= 5) for (const S of col.scarecrows) if (S.x >= v.x0 - 1 && S.x <= v.x1 + 1 && S.y >= v.y0 - 1 && S.y <= v.y1 + 1) this.drawScarecrow(ctx, S);
+    for (const d of g.dogs || []) if (d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
@@ -356,7 +359,15 @@ export class Renderer {
     for (const C of g.companies || []) if (C.state !== 'done' && C.x >= v.x0 - 3 && C.x <= v.x1 + 3 && C.y >= v.y0 - 3 && C.y <= v.y1 + 3) this.drawCompany(ctx, C, z);
     const M = g.minstrel; if (M && M.x >= v.x0 - 1 && M.x <= v.x1 + 1 && M.y >= v.y0 - 1 && M.y <= v.y1 + 1) this.drawMinstrel(ctx, M, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
+    for (const f of g.crows || []) if (f.x >= v.x0 - 3 && f.x <= v.x1 + 3 && f.y >= v.y0 - 3 && f.y <= v.y1 + 3) this.drawCrows(ctx, f, z);
     this.drawFire(ctx, z);
+    for (const c of g.colonists) if (c.task && c.task.type === 'search' && !c.dead && !c.inside && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) { // a torch
+      const f = Math.sin(g.tick * 0.6 + c.id) * 0.5 + 0.5, x = c.x + 0.78, y = c.y + 0.2;
+      ctx.fillStyle = 'rgba(255,170,60,0.22)'; ctx.beginPath(); ctx.arc(x, y, 1.1 + f * 0.15, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#5a4128'; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.moveTo(x, y + 0.3); ctx.lineTo(x, y); ctx.stroke();
+      ctx.fillStyle = `rgba(255,${190 + f * 50 | 0},80,0.95)`; ctx.beginPath(); ctx.arc(x, y - 0.05, 0.09 + f * 0.03, 0, 7); ctx.fill();
+    }
+    if (g.fire.lit) for (const u of [...g.colonists, ...g.enemies]) if (u.aflame > 0 && !u.dead && !u.inside && u.x >= v.x0 && u.x <= v.x1 && u.y >= v.y0 && u.y <= v.y1) this.drawAflame(ctx, u, z);
     this.drawProjectiles(ctx, z);
     this.drawFx(ctx, z);
     this.drawWeather(ctx, z);
@@ -1112,6 +1123,72 @@ export class Renderer {
   hpBar(ctx, x, y, p, enemy) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 0.35, y - 0.1, 0.7, 0.1);
     ctx.fillStyle = enemy ? '#e85a4a' : p > 0.5 ? '#7bd06b' : '#e6c040'; ctx.fillRect(x - 0.35, y - 0.1, 0.7 * Math.max(0, p), 0.1);
+  }
+
+  // a scarecrow: a post, a crossbar with ragged sleeves and a straw head
+  drawScarecrow(ctx, S) {
+    const x = S.x + 0.5, y = S.y + 0.5, sway = Math.sin(this.g.tick * 0.05 + S.x) * 0.03;
+    ctx.strokeStyle = '#5a4128'; ctx.lineWidth = 0.07;
+    ctx.beginPath(); ctx.moveTo(x, y + 0.35); ctx.lineTo(x, y - 0.35); ctx.moveTo(x - 0.3, y - 0.15 + sway); ctx.lineTo(x + 0.3, y - 0.15 - sway); ctx.stroke();
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x - 0.13, y - 0.18, 0.26, 0.3);
+    ctx.fillStyle = '#d8c070'; ctx.beginPath(); ctx.arc(x, y - 0.36, 0.11, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x - 0.16, y - 0.48, 0.32, 0.05);
+  }
+
+  // a flock of crows: wheeling over their mark, or down on it pecking
+  drawCrows(ctx, f, z) {
+    const t = this.g.tick, n = Math.min(f.n, z < 6 ? 6 : f.n);
+    ctx.strokeStyle = '#141414'; ctx.fillStyle = '#141414'; ctx.lineWidth = Math.max(0.05, 1.3 / z);
+    for (let k = 0; k < n; k++) {
+      const seed = f.id * 7 + k * 13;
+      if (f.landed && k % 3 !== 0) { // on the ground, hopping
+        const ox = Math.sin(seed) * 1.3, oy = Math.cos(seed * 1.7) * 1.3, hop = Math.abs(Math.sin(t * 0.2 + seed)) * 0.08;
+        ctx.beginPath(); ctx.ellipse(f.x + 0.5 + ox, f.y + 0.5 + oy - hop, 0.09, 0.06, 0, 0, 7); ctx.fill();
+        continue;
+      }
+      const a = t * 0.03 * (k % 2 ? 1 : -1) + seed, r = 1.2 + (seed % 5) * 0.35;
+      const x = f.x + 0.5 + Math.cos(a) * r, y = f.y + 0.5 + Math.sin(a) * r * 0.6 - 1.2, w = 0.16 + Math.sin(t * 0.4 + seed) * 0.06;
+      ctx.beginPath(); ctx.moveTo(x - 0.18, y - w * 0.6); ctx.lineTo(x, y); ctx.lineTo(x + 0.18, y - w * 0.6); ctx.stroke();
+    }
+  }
+
+  // rats scurrying along the walls of the storehouses (more of them as the town's rats grow, and bolder after dark)
+  drawRats(ctx, col) {
+    const g = this.g, t = g.tick, n = Math.min(10, Math.floor(col.rats / (g.isNight() ? 6 : 12)));
+    if (!n) return;
+    const st = [];
+    for (const b of g.buildings.values()) if (b.col === col.id && b.built && b.def.storage) st.push(b);
+    if (!st.length) return;
+    ctx.fillStyle = '#3d342c';
+    for (let k = 0; k < n; k++) {
+      const b = st[k % st.length], per = 2 * (b.def.w + b.def.h), ph = ((t * 0.012 * (1 + (k % 3) * 0.4) + k * 1.7) % 1 + 1) % 1;
+      let s = ph * per, x, y;
+      if (s < b.def.w) { x = b.x + s; y = b.y - 0.12; } else if ((s -= b.def.w) < b.def.h) { x = b.x + b.def.w + 0.12; y = b.y + s; } else if ((s -= b.def.h) < b.def.w) { x = b.x + b.def.w - s; y = b.y + b.def.h + 0.12; } else { s -= b.def.w; x = b.x - 0.12; y = b.y + b.def.h - s; }
+      ctx.beginPath(); ctx.ellipse(x, y, 0.09, 0.05, 0, 0, 7); ctx.fill();
+      ctx.fillRect(x - 0.17, y - 0.008, 0.09, 0.016);
+    }
+  }
+
+  // a dog: a small brown (strays grey) body, head and a wagging tail
+  drawDog(ctx, d, z) {
+    const x = d.x + 0.5, y = d.y + 0.62, t = this.g.tick;
+    if (z < 7) { ctx.fillStyle = d.owner ? '#8a6238' : '#777'; ctx.fillRect(x - 0.18, y - 0.1, 0.36, 0.2); return; }
+    const fx = (d.fx = d.lx !== undefined && Math.abs(d.x - d.lx) > 0.001 ? Math.sign(d.x - d.lx) : (d.fx || 1)); d.lx = d.x;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 0.1, 0.2, 0.07, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = d.owner ? '#8a6238' : d.col < 0 ? '#5a5650' : '#8a8580';
+    ctx.beginPath(); ctx.ellipse(x, y, 0.2, 0.1, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + fx * 0.19, y - 0.08, 0.08, 0, 7); ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(x - fx * 0.18, y - 0.02); ctx.lineTo(x - fx * 0.3, y - 0.12 + Math.sin(t * 0.5 + d.id) * 0.05); ctx.stroke();
+  }
+
+  // a person (or invader) on fire: a flickering tongue of flame and a trail of smoke over them
+  drawAflame(ctx, u, z) {
+    const x = u.x + 0.5, y = u.y + 0.5, f = Math.sin(this.g.tick * 0.7 + u.id) * 0.5 + 0.5;
+    ctx.fillStyle = `rgba(255,${120 + f * 60 | 0},30,0.85)`;
+    ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.quadraticCurveTo(x + (f - 0.5) * 0.25, y - 0.75 - f * 0.2, x + 0.22, y + 0.1); ctx.fill();
+    ctx.fillStyle = `rgba(255,235,140,${0.6 + f * 0.3})`;
+    ctx.beginPath(); ctx.moveTo(x - 0.1, y + 0.05); ctx.quadraticCurveTo(x, y - 0.4 - f * 0.15, x + 0.1, y + 0.05); ctx.fill();
+    if (z > 6) { const ph = (this.g.tick * 0.03 + u.id * 0.31) % 1; ctx.fillStyle = `rgba(60,60,60,${0.4 * (1 - ph)})`; ctx.beginPath(); ctx.arc(x, y - 0.6 - ph * 1.2, 0.15 + ph * 0.35, 0, 7); ctx.fill(); }
   }
 
   drawFire(ctx, z) {

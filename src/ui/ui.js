@@ -1,5 +1,6 @@
 import { POWERS, BUILDINGS, TRAITS, DAY_TICKS, TECHS } from '../sim/defs.js';
 import { garrisonCap } from '../sim/research.js';
+import { ratWord } from '../sim/rats.js';
 import { CLAN_TEMPERS, CLAN_SPECIALS } from '../sim/defs.js';
 import { STORYTELLERS } from '../sim/director.js';
 import { lifeStage, opinion } from '../sim/social.js';
@@ -362,6 +363,7 @@ export class UI {
         ${(() => { const L = (g.gardens || []).filter(G => G.col === col.id && !G.wild), n = L.filter(G => G.kind === 'garden').length, o = L.length - n; return L.length ? `<span>Gardens</span><span title="Kitchen gardens dug by households beside their homes; a garden tended a year may become an orchard">🥬 ${n}${o ? ` · 🍎 ${o} orchard${o === 1 ? '' : 's'}` : ''}</span>` : ''; })()}
         ${col.tree ? `<span>Meeting tree</span><span title="adopted on day ${col.tree.since}${col.tree.carved && col.tree.carved.length ? ' · carved: ' + esc(col.tree.carved.map(k => k.names).join(', ')) : ''}">🌳 ${esc(col.tree.name.replace(/^the /, 'The '))} <span class="muted">${col.tree.days} day${col.tree.days === 1 ? '' : 's'}${col.tree.carved && col.tree.carved.length ? ` · ${col.tree.carved.length} couple${col.tree.carved.length === 1 ? '' : 's'} carved` : ''}</span></span>` : col.lostTree ? `<span>Meeting tree</span><span class="muted">${esc(col.lostTree.name.replace(/^the /, 'The '))} (${col.lostTree.why})</span>` : ''}
         ${(() => { const N = g.colonists.filter(c => !c.dead && c.col === col.id && c.byname); return N.length ? `<span>Named folk</span><span>${N.slice(0, 6).map(c => `<span title="${esc(c.name)}, for ${esc(c.byname.why)}">${esc(c.name.split(' ')[0] + ' ' + c.byname.name)}</span>`).join(', ')}${N.length > 6 ? ` <span class="muted">+${N.length - 6}</span>` : ''}</span>` : ''; })()}
+        ${col.rats ? `<span>Rats</span><span>🐀 ${ratWord(col)}</span>` : ''}
         ${col.customs && col.customs.length ? `<span>Customs</span><span>${col.customs.map(C => `<span title="${esc(C.why || '')}${C.why ? ' · ' : ''}kept ${C.kept} time${C.kept === 1 ? '' : 's'} since Year ${C.since}">${C.kind === 'feast' ? '🎉' : '🕯'} ${esc(C.name.replace(/^the /, 'The '))} <span class="muted">${dateWord(C.doy)}${col.holiday && col.holiday.day === g.day && col.holiday.name === C.name ? ' · <b style="color:#e2b45a">today</b>' : ''}</span></span>`).join('<br>')}</span>` : ''}
         ${(col.sayings || []).length ? `<span>Sayings</span><span>${col.sayings.map(S => `<span title="${S.from ? 'brought from ' + esc(S.from) + ' · ' : ''}believed since Year ${S.since}, borne out ${S.proven} time${S.proven === 1 ? '' : 's'}">${S.good ? '🍀' : '🐦‍⬛'} “${esc(sayingText(S))}”${col.omenToday && col.omenToday.day === g.day && col.omenToday.sign === S.sign ? ' <b style="color:#e2b45a">today</b>' : ''}</span>`).join('<br>')}</span>` : ''}
         ${col.hunt && col.hunt.deaths ? `<span>The beast</span><span><b style="color:#d08a5a">${col.hunt.deaths} killed</b> <span class="muted">since day ${col.hunt.since}${col.hunt.hanged.length ? ` · hanged: ${col.hunt.hanged.map(h => esc(h.name) + (h.known ? (h.right ? ' (rightly)' : ' (wrongly)') : '')).join(', ')}` : ''}${(() => { const t = Object.entries(col.hunt.sus).sort((a, b) => b[1] - a[1])[0]; const o = t && g.colonistById(Number(t[0])); return o && !o.dead ? ` · most suspected: ${esc(o.name)}` : ''; })()}</span></span>` : ''}
@@ -464,6 +466,7 @@ export class UI {
     if (s.wasRaider) rows.push(['Once', `a raider of ${esc(s.wasRaider)}, taken captive and sworn to the town${s.provedLoyal ? '; stood on the wall against their own' : ''}`]);
     const fk = g.colonists.filter(c => !c.dead && c.foster === s.id); if (fk.length) rows.push(['Fostering', fk.map(nm).join(', ')]);
     const kids = g.colonists.filter(c => c.parents.includes(s.id)); if (kids.length) rows.push(['Children', kids.map(nm).join(', ')]);
+    const dog = (g.dogs || []).find(d => d.owner === s.id); if (dog) rows.push(['Dog', esc(dog.name) + (g.day - dog.born < 2 ? ' (a pup)' : '')]);
     const rel = Object.entries(s.rel || {}).map(([id, v]) => [byId(Number(id)), v]).filter(([c]) => c && !c.dead);
     const fr = rel.filter(r => r[1] >= 40).sort((a, b) => b[1] - a[1]).slice(0, 3); if (fr.length) rows.push(['Friends', fr.map(r => nm(r[0])).join(', ')]);
     const rv = rel.filter(r => r[1] <= -40).sort((a, b) => a[1] - b[1]).slice(0, 3); if (rv.length) rows.push(['Rivals', rv.map(r => nm(r[0])).join(', ')]);

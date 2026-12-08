@@ -89,6 +89,7 @@ a finished building looks must be part of `bodyVariant` (or drawn live in `drawB
   wildfires, droughts, blizzards and rain. Renderer: flames, smoke, rain, snow, fog, winter/drought/autumn tints,
   fire glow at night, fire on the minimap. Also: the colony now rebuilds a fallen keep.
   Left over: (done later: storehouse stock loss; colonists flee the flames.)
+  Left over: storehouses lose some stock when burned down; no burning-unit panic behaviour yet (done later: "People on fire").
 - [x] **Phase 3: Social depth** — `src/sim/social.js`. Colonists have age (1 year per 2 days), sex, parents,
   partner, per-person temper and an opinion map. Nearby colonists chat (opinions shift with traits, temper clashes,
   family ties, festivals); friends/rivals emerge; rivals brawl; mutual affection leads to love and a wedding a few days
@@ -1764,6 +1765,66 @@ of its peak)); before, a husk of 5 drew a wanderer a day and never fell.
     features: 867 vs 752 alive over the same 8 seeds × 30 days.
   - **Gossip at the well** (social.js `atWell`): a chat within 3 tiles of a built well gets +1.2 opinion, so
     wells (including those dug on fire scars) become places where friendships start.
+- [x] **People on fire** (the Phase 2 leftover "no burning-unit panic behaviour"). `catchFire` / `burnUnits` in
+  fire.js: anyone scorched by a tile with heat > 90 may catch fire (22% × heat, ×1.4 in drought, less in rain; bucket
+  workers 4%). A burning unit takes 0.55/fire-tick (invaders 0.7) for 30–55 fire-ticks, rain shortens it, water within
+  one tile puts it out, and running over fuel can light it. Colonists drop everything for task `burn`: run to water
+  within 9 tiles, else step out to the nearest cool tile, then roll (burns out twice as fast). Witnesses −4, survivors
+  −10 for 3 days. Renderer `drawAflame`. Seed 23 wildfire at the walls: 11+ burned to death before, 7 after.
+
+- [x] **Dogs** (not from the plan; the user asked for new work). `src/sim/dogs.js` (imports defs); `updateDogs` every
+  tick, daily at tick 540, nightly at 0.8 of the day. `g.dogs = [{ id, name, col, owner, x, y, born, hp, cd, trail,
+  mourn, heir, life }]`.
+  - A town with 5+ adults, fewer dogs than adults / 4 and more than 3 food a head takes in a pup (35% a day).
+  - A dog walks its master's own trail (the tiles they stood on, up to 24), so it never needs a path; it waits at the
+    door while they are indoors, and at home while they are on a quest or delving.
+  - It barks at an invader within 11 (every colonist within 10 gets `c.warned`; colonist.js then flees from 12 tiles
+    instead of 6) and goes for one within 5 of its master: 4 damage per bite, 30% a bite to be hit back; dies at 0 hp
+    (master −8), backs off under 10 hp.
+  - The master dies: the dog lies by the body for 1.5 days, then goes to the partner, a child or a friend (opinion >
+    40), or becomes a stray around the keep that anyone may take in later. A fallen town's dogs run wild (`col = -1`).
+  - Nights: dread > 35 → 35% the dogs howl (−2 to all). Dogs near one of the cursed (skin.js) growl at them (25% a
+    night): suspicion +6 in `col.hunt.sus`, and the chronicle says so.
+  - Old age at 10–14 years (a year is 2 days, as for people: 20–28 days). Inspector row "Dog".
+  - Renderer `drawDog` (brown; strays grey). 30 days on seed 7: 14 dogs, all owned; save round-trip mid-run OK.
+    Seed 5, 26 days: 38 barks, 4 bites.
+
+- [x] **Rats** (not from the plan). `src/sim/rats.js` (imports defs, plague's now-exported `infect`); daily at tick
+  560. `col.rats` is a level 0–100. Rats find a town holding > 120 food (chance food / 2000, ≤ 25%) and breed on
+  plenty (+16%/day above 6 food a head, +8% above 3, none above 1, −30% below; +1.5 above 250 food); winter ×0.88;
+  each of the town's dogs kills 0.4–1.2. They eat min(12%, rats × 0.16%) of the food a day; ≥ 25 sours moods (−2,
+  −5 when ≥ 60); ≥ 40 may start a fever by a storehouse (plague.js `infect`); ≥ 45 with no alarm, 30% a day the
+  townsfolk hold a rat hunt (−40–70%, children +5). The fate card "Rats in the stores" now sets them (purge → 0, let
+  them be → ≥ 30). Colony row "Rats"; renderer `drawRats` runs rats round the storehouses (more at night).
+  Seed 5, 40 days: the capital, sitting on 1500–2000 food, rose to a swarm by day 29, had a fever on day 38, then
+  two rat hunts; the poorer daughters' rats died out.
+
+- [x] **Crows and scarecrows** (not from the plan). `src/sim/crows.js` (imports defs, dread); spawns every 300 ticks,
+  flocks move every 5. `g.crows = [{ id, kind, col, x, y, tx, ty, n, until, ate, bid, landed, leaving }]`, at most 6.
+  - Carrion: a body lying 0.08 days with no flock within 12 (20% a check) draws 6–16 crows for up to 1.5 days, until
+    the bodies there are gone; a town within ringR + 25 gets dread +1 ("Crows gather over the dead outside X").
+  - Fields (summer, autumn): a town with 6+ fields past 0.45 growth, 12% a check, one flock a town: 10–30 crows on a
+    ripe field for up to 0.6 days, eating 0.0012 × n / 10 growth per 5 ticks off each field in a 3×3. Anyone outdoors
+    within 4 puts them up (60% they settle on another ripe field within 25, else they go), so worked fields lose little.
+  - Scarecrows (`col.scarecrows [{ x, y, day }]`, ≤ 8, last 30 days): when a flock leaves a town whose `cropLoss` has
+    reached 0.8, the nearest grown-up puts one up where it fed (or dresses the old one anew). A flock will not come
+    down within 5 of one 90% of the time while it is under 10 days old, 35% after (the crows learn).
+  - Renderer `drawCrows` (wheeling Vs, hopping birds when landed), `drawScarecrow` (drawn live, not in the building
+    layer). Seed 11, 24 days: 4 carrion flocks, 3 field flocks, 2 scarecrows.
+
+- [x] **Search parties** (not from the plan). When someone walks out into the dark (dread.js, dread ≥ 70), up to 3 of
+  those who love them (partner 85%, parents, children, friends with opinion ≥ 40, 55% each) get `c.searchCall`;
+  colonist.js `interrupt` takes them out of bed into task `search` (nothing else interrupts it but a rout), carrying a
+  torch (renderer). They chase the lost one's current tile; within 1.6 they bring them home (lost +8 and mood ≥ 30,
+  searchers +8, dread −3). Too late: −8 "Could not reach X in time". The lost now walk at two-thirds speed, as in a
+  dream. A lost one with a dog: it whines at the door (+30% for each kinsman to wake) and, following its master as
+  ever, walks out with them. The searchers are in the woods at night too, where something may take them. Forced test (4 seeds, dread
+  held at 95): 4 walked out, 1 brought home, 2 found dead at dawn.
+
+- [x] **Named for the dead** (not from the plan). `killUnit` now keeps `g.lately` (the last 80 colonists to die: id, name, parents, col, day). At a birth (social.js), if a
+  grandparent, an older child of the couple, or someone either parent held at opinion ≥ 60 died within the last 12
+  days, 60% the baby takes their first name (`baby.namedFor`; " the Younger" if the full name would repeat); the
+  chronicle says for whom, and both parents get +6 "X lives on in our child". A couple names only one child for any one person. Forced test (a much-loved friend killed, fertility on): 2 babies in different families took her name.
 
 ## Known gaps / ideas backlog
 

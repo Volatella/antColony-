@@ -14,7 +14,7 @@ import { addDread } from './dread.js';
 
 const sickOf = (g, col) => { let n = 0, s = 0; for (const c of g.colonists) if (!c.dead && !c.gone && c.col === col.id) { n++; if (c.sick > 0) s++; } return { n, s }; };
 
-function infect(g, col, k, x, y) {
+export function infect(g, col, k, x, y) {
   const near = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id && !c.sick && !c.delving).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
   let n = 0;
   for (const c of near.slice(0, k * 2)) { if (n >= k) break; if (g.rng.chance(0.6)) { c.sick = 0.5 + g.rng.next() * 0.4; n++; } }

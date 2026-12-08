@@ -29,7 +29,7 @@ import { tally, heirMul } from './byname.js';
 // (a small state machine) and re-decides when it finishes or is interrupted.
 // ---------------------------------------------------------------------------
 
-const COMBAT_TASKS = new Set(['fight', 'garrison', 'post', 'flee', 'shelter']);
+const COMBAT_TASKS = new Set(['fight', 'garrison', 'post', 'flee', 'shelter', 'burn']);
 const rectAt = (x, y, r = 0) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
 const rectB = (b, pad = 1) => ({ x0: b.x - pad, y0: b.y - pad, x1: b.x + b.def.w - 1 + pad, y1: b.y + b.def.h - 1 + pad });
 const bCenter = b => ({ x: b.x + b.def.w / 2 - 0.5, y: b.y + b.def.h / 2 - 0.5 });
@@ -248,6 +248,8 @@ function updateNeeds(g, c) {
 // ---- decision making ----
 function interrupt(g, c) {
   const col = g.colony, tt = c.task ? c.task.type : null;
+  if (c.aflame > 0 && tt !== 'burn' && !c.inside && !c.delving) { endTask(g, c); return setTask(g, c, { type: 'burn' }); } // on fire: nothing else matters
+  if (c.searchCall) { const id = c.searchCall; c.searchCall = 0; if (tt !== 'search') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'search', lost: id }); } }
   // caught in the flames: whatever they were doing (even a breakdown), they run for the nearest cool ground
   if (c.scorched && g.tick - c.scorched < 8 && tt !== 'outfire') {
     const s = coolGround(g, c);
@@ -260,6 +262,7 @@ function interrupt(g, c) {
   if (c.moveTo != null && tt !== 'move' && tt !== 'fight' && tt !== 'flee' && tt !== 'escape') { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'move', to: c.moveTo }); }
   if (c.exileTo && tt !== 'exile') { if (c.inside) leaveBuilding(g, c); endTask(g, c); c.breakUntil = 0; return setTask(g, c, { type: 'exile', tx: c.exileTo.x, ty: c.exileTo.y }); }
   if (c.riteCall) { const id = c.riteCall; c.riteCall = 0; if (c.hunger > 35 && (!tt || !/quest|escape|lost|fight|garrison|post|shelter|flee|eat/.test(tt))) { if (c.inside) leaveBuilding(g, c); endTask(g, c); return setTask(g, c, { type: 'rite', lair: id }); } }
+  if (tt === 'search' && !col.rout) return; // nothing calls them back but the lost one
   if (tt === 'quest' || tt === 'rite' || tt === 'exile') { if (col.rout && tt !== 'exile') endTask(g, c); return; } // adventurers keep to their venture (quests.js)
   // the town is routed: everyone but the soldiers runs (those safe inside a standing keep stay put)
   if (col.rout && c.role !== 'soldier' && tt !== 'escape' && tt !== 'lost' && !(c.inside && g.keep())) {
@@ -269,7 +272,7 @@ function interrupt(g, c) {
   }
   // immediate danger
   if (c.role !== 'soldier' && !c.militia && tt !== 'flee' && tt !== 'shelter' && tt !== 'fight' && tt !== 'escape' && tt !== 'lost') {
-    const e = g.nearestEnemy(c.x, c.y, isChild(c) ? 9 : 6, e => !e.fleeing);
+    const e = g.nearestEnemy(c.x, c.y, (isChild(c) ? 9 : 6) + (g.tick - (c.warned || -1e9) < 120 ? 6 : 0), e => !e.fleeing); // a dog's bark (dogs.js) sends them running sooner
     if (e) {
       if (!isChild(c) && c.traits.includes('brave') && c.hp > c.maxHp * 0.5) return setTask(g, c, { type: 'fight', target: e.id, militia: true });
       return setTask(g, c, { type: 'flee' });
@@ -563,7 +566,7 @@ function markUnreachable(g, c, key) { (g.colony.unreach || (g.colony.unreach = n
 const STATUS = {
   eat: 'Eating', sleep: 'Sleeping', build: 'Building', decon: 'Dismantling', sow: 'Sowing', harvest: 'Harvesting', repair: 'Repairing',
   craft: 'Forging weapons', forage: 'Foraging', fish: 'Fishing', hunt: 'Hunting', bury: 'Burying the dead', quest: 'On a quest', fair: 'At the market', pilgrim: 'On a pilgrimage', shepherd: 'Tending the flock', rite: 'Out walking in the dark', exile: 'Cast out', move: 'Moving to another town', lost: 'Walking into the dark', outfire: 'Escaping the flames!', extinguish: 'Fighting a fire', research: 'Studying at the library', dig: 'Digging the ditch', pave: 'Paving the road', scrub: 'Cleaning up', bridge: 'Building a bridge', play: 'Playing', riot: 'Rioting!', chop: 'Chopping wood', mine: 'Mining', fight: 'Fighting', garrison: 'Manning a tower', post: 'Holding the wall',
-  flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
+  search: 'Searching the woods with a torch', burn: 'On fire!', flee: 'Fleeing!', escape: 'Running for their life', shelter: 'Sheltering indoors', train: 'Training', patrol: 'Patrolling', wander: 'Idling', daze: 'Mental break: wandering in a daze', desert: 'Deserting the colony',
 };
 
 function runTask(g, c) {
@@ -907,8 +910,28 @@ function runTask(g, c) {
       if (q.stage === 'return') { const k = g.keep(); if (k && rIn(col, c.x, c.y) > col.ringR - 3) goTo(g, c, rectB(k), 'k' + k.id); return; }
       return;
     }
+    case 'search': { // a search party goes out with torches after someone who walked into the dark (dread.js)
+      const L = g.colonistById(t.lost);
+      if (!L || L.dead || L.gone || !L.task || L.task.type !== 'lost') {
+        if (L && L.dead && t.t < 2400 && g.rng.chance(0.5)) g.addThought(c, `Could not reach ${L.name.split(' ')[0]} in time`, -8, DAY_TICKS * 3);
+        return endTask(g, c);
+      }
+      if (Math.hypot(L.x - c.x, L.y - c.y) < 1.6) { // caught up: take them by the arm and bring them home
+        endTask(g, L); endTask(g, c);
+        g.addThought(L, 'Brought back from the dark', 8, DAY_TICKS * 3); L.mood = Math.max(L.mood, 30);
+        for (const k of g.colonists) if (!k.dead && k.task && k.task.type === 'search' && k.task.lost === L.id) { g.addThought(k, `Found ${L.name.split(' ')[0]} in the woods`, 8, DAY_TICKS * 2); endTask(g, k); }
+        col.dread = Math.max(0, (col.dread || 0) - 3);
+        g.say(`${c.name} catches up with ${L.name} among the first trees and leads them home by the hand.`, 'good', { x: Math.round(c.x), y: Math.round(c.y) });
+        return;
+      }
+      const lx = Math.round(L.x), ly = Math.round(L.y);
+      const r = goTo(g, c, rectAt(lx, ly, 1), 'srch' + L.id + ':' + ((lx / 3) | 0) + ',' + ((ly / 3) | 0));
+      if (r === 'fail' || t.t > 2600) endTask(g, c);
+      return;
+    }
     case 'lost': { // Phase 17: a terrified soul walks out into the night and does not come back
       if (c.inside) leaveBuilding(g, c);
+      if (t.t % 3 === 0) return; // walking slowly, as in a dream
       const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'lost' + t.tx + ',' + t.ty);
       if (r === 'arrived' || r === 'fail' || t.t > 2400) {
         g.say(`${c.name} is found at dawn among the trees, cold and staring.`, 'death', { x: Math.round(c.x), y: Math.round(c.y) });
@@ -940,6 +963,36 @@ function runTask(g, c) {
       const r = goTo(g, c, rectB(k), 'k' + k.id);
       if (r === 'arrived') { enterBuilding(g, c, k, false); t.type = 'shelter'; t.stage = 'in'; }
       else if (r === 'fail' || t.t > 900) { const e = g.nearestEnemy(c.x, c.y, 4); if (e) setTask(g, c, { type: 'fight', target: e.id, militia: true }); else endTask(g, c); }
+      return;
+    }
+    case 'burn': { // on fire (fire.js): run for water if it is close, else get out of the flames, drop and roll
+      if (!(c.aflame > 0)) return endTask(g, c);
+      if (t.stage === 'go') {
+        t.stage = 'roll';
+        const heat = g.fire.heat, x0 = Math.round(c.x), y0 = Math.round(c.y);
+        let best = null, bd = 1e9;
+        for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+          const xx = x0 + dx, yy = y0 + dy; if (!w.inb(xx, yy) || w.terrain[w.idx(xx, yy)] !== T.WATER) continue;
+          const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = { x: xx, y: yy }; }
+        }
+        if (best) { t.stage = 'water'; t.tx = best.x; t.ty = best.y; }
+        else if (w.inb(x0, y0) && heat[w.idx(x0, y0)]) { // step out of the fire first: the coolest open tile nearby
+          let cool = null, cd = 1e9;
+          for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+            const xx = x0 + dx, yy = y0 + dy; if (!w.inb(xx, yy)) continue;
+            const i = w.idx(xx, yy); if (heat[i] || w.cblock[i]) continue;
+            const d = dx * dx + dy * dy + (g.fire.fuel(i) > 0.3 ? 30 : 0); if (d < cd) { cd = d; cool = { x: xx, y: yy }; }
+          }
+          if (cool) { t.stage = 'out'; t.tx = cool.x; t.ty = cool.y; }
+        }
+        return;
+      }
+      if (t.stage === 'water' || t.stage === 'out') {
+        const r = goTo(g, c, rectAt(t.tx, t.ty, t.stage === 'water' ? 1 : 0), 'burn' + t.tx + ',' + t.ty);
+        if (r === 'arrived' || r === 'fail' || t.t > 300) { t.stage = 'roll'; c.path = null; }
+        return;
+      }
+      if (g.tick % 4 === 0) c.aflame -= 1; // rolling on the ground smothers the flames faster
       return;
     }
     case 'shelter': {
