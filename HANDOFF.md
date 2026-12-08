@@ -2102,6 +2102,20 @@ population.
 - A/B, Phases 81-86 against main (ab80p), 32 seeds at day 50: alive 196.5 vs 195.9, paired diff -3.6 (SE 17.1).
   Neutral.
 
+## Phase 88: the dead will not stay down
+
+User ask (item 8): long-unburied corpses should be enough of a threat to bring down the rest of the kingdom;
+zombies risen from unburied corpses fall back into corpses when killed, so the threat has not gone.
+
+- dread.js reBody: a risen cut down (any cause but fire) or fallen at dawn lies down again as a body where it stood.
+  The body is aged so it can rise the next night, at 3x the chance (b.risen counts how often). Only burial or fire
+  ends it. game.js killUnit and the dawn burn call it; fire.js now names fire as the cause for enemies too.
+- The victims of the risen (b.bitten) rise at 4x the chance and sooner.
+- risenCap: a town faces 3 risings a night, plus one for every five of its dead left lying (up to 12).
+- Scenario (dead88.mjs, Upper Aldothorpe, pop 25): with 25 bodies left outside it buried them in four days and lost
+  nobody; with 80 (a battlefield) the dead outran the gravediggers and the town fell from 25 to 1 in six days. A dead
+  town's bodies walk on the nearest living town (within 120), so the trouble spreads.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2136,7 +2150,7 @@ population.
   - TODO, in order:
     6. (DONE, Phase 87) A pass through the powers (the Influence panel) to make them more interesting and useful.
     7. (DONE, Phase 87b) Towns give up land they can no longer hold and condense, especially after losing much of their population.
-    8. Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
+    8. (DONE, Phase 88) Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
        unburied corpses fall back into corpses when killed, so the threat has not gone.
     9. Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
     10. Monsters can sometimes roam outside town walls, killing travellers.

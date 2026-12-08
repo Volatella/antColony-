@@ -82,7 +82,7 @@ export class Fire {
       // scorch anyone standing in it
       if (h > 90) {
         g.near(g.uhash, x, y, 0.7, c => { if (!c.inside) { c.scorched = g.tick; g.damageUnit(c, 1.5, null, 'burned alive'); this.catchFire(c, h); } });
-        g.near(g.ehash, x, y, 0.7, e => { g.damageUnit(e, 1.5, null); this.catchFire(e, h); });
+        g.near(g.ehash, x, y, 0.7, e => { g.damageUnit(e, 1.5, null, 'burned alive'); this.catchFire(e, h); });
       }
       // spread
       if (h > 70) {

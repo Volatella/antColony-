@@ -38,7 +38,7 @@ import { midwinterTick } from './midwinter.js';
 import { schoolDaily } from './school.js';
 import { noteLost } from './namesake.js';
 import { updateFlocks, pupFound } from './flock.js';
-import { updateDread, leaveBody, clearGraves } from './dread.js';
+import { updateDread, leaveBody, clearGraves, reBody } from './dread.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
 import { updateMarket, houseBirth, houseDeath } from './market.js';
@@ -529,6 +529,7 @@ export class Game {
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
+      if (u.type === 'risen' && !/burn/.test(cause || '')) reBody(this, u); // Phase 88: it lies down again, and may rise again
       if (u.type === 'wolf') pupFound(this, u, src);
       if (u.mounted || u.stolen) riderFell(this, u, src); // Phase 59
       if (u.wyrm) wyrmKilled(this, u, src);
@@ -741,7 +742,7 @@ export class Game {
       }
     }
     // horrors burn at dawn
-    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; }
+    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; if (e.type === 'risen') reBody(this, e); } // the risen only lie down
   }
 
   updateBuildings() {
