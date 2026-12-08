@@ -2,6 +2,7 @@ import { caravanNear, hitCaravan } from './settlements.js';
 import { letGo } from './refuge.js';
 import { rIn } from './shape.js';
 import { leaveBuilding } from './colonist.js';
+import { formOrder } from './formation.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
 export function updateEnemy(g, e) {
@@ -74,6 +75,26 @@ export function updateEnemy(g, e) {
     else if (Math.hypot(tw.x - e.x, tw.y - e.y) <= Math.max(1.4, def.range + 0.3)) { hitBuilding(g, e, tw); return; }
     else if (!stepToward(g, e, tw.x + Math.sign(e.x - tw.x) * 0.9, tw.y + Math.sign(e.y - tw.y) * 0.9)) e.twr = 0;
     else return;
+  }
+  // Phase 77: in the ranks, or in the field against another town's host (formation.js)
+  const ord = formOrder(g, e);
+  if (ord) {
+    if (ord.foe) {
+      const o = ord.foe, d = Math.hypot(o.x - e.x, o.y - e.y);
+      if (d <= def.range) {
+        if (e.cd <= 0) {
+          if (def.ranged) g.shoot(e, o, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.3) });
+          else { g.damageUnit(o, def.dmg * (e.dmgMul || 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', o.x, o.y, 8, { enemy: true }); }
+          e.cd = def.cd;
+        }
+        return;
+      }
+      if (!stepToward(g, e, o.x, o.y)) moveTo(g, e, o.x, o.y);
+      return;
+    }
+    if (ord.go) { if (!stepToward(g, e, ord.x, ord.y)) moveTo(g, e, ord.x, ord.y); return; }
+    if (Math.hypot(ord.x - e.x, ord.y - e.y) < 0.3) return; // holds its place in the ranks
+    if (stepToward(g, e, ord.x, ord.y)) return;
   }
   // fire archers loose burning arrows at anything wooden in range
   if (def.fire && e.cd <= 0 && (g.tick + e.id) % 6 === 0) {

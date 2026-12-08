@@ -506,7 +506,8 @@ function diplomacy(g, cols) {
     if (g.raids.size && [...g.raids.values()].some(r => r.levy && !r.done && r.war === war.id)) continue;
     if (g.day < (war.nextHost || 0)) continue;
     const [att, def] = g.director.strengthOf(a) >= g.director.strengthOf(b) ? [a, b] : [b, a];
-    if (raiseLevy(g, att, def, war)) war.nextHost = g.day + g.rng.int(2, 4);
+    const host = raiseLevy(g, att, def, war);
+    if (host) { war.nextHost = g.day + g.rng.int(2, 4); meetInField(g, def, att, war, host); }
   }
 }
 
@@ -675,8 +676,23 @@ export function raiseLevy(g, att, def, war) {
     }
     raid.size = raid.alive = host.length + rams;
     g.say(`${att.name} marches ${host.length} soldiers${rams ? ` and ${rams} battering ram${rams > 1 ? 's' : ''}` : ''} on ${def.name}!`, 'bad', { x: att.cx, y: att.cy });
-    return true;
+    return raid;
   });
+}
+
+// Phase 77: the town marched on goes out to meet the host in the field, if it has soldiers enough to stand against
+// it in the open (its own host at least 60% the size of the one coming). The two hosts find each other between the
+// towns (formation.js); whichever holds the field marches on the other's town.
+function meetInField(g, def, att, war, host) {
+  const mine = alivePeople(g, def).filter(c => c.role === 'soldier' && !isChild(c) && c.hp > c.maxHp * 0.6).length;
+  if (Math.floor(mine * 0.7) < Math.max(4, host.size * 0.6)) return null;
+  const r2 = raiseLevy(g, def, att, war);
+  if (!r2) return null;
+  r2.foeRaid = host.id; host.foeRaid = r2.id;
+  if (host.form) host.form.foe = r2.id;
+  r2.maxDuration = host.maxDuration = DAY_TICKS * 3;
+  g.say(`${def.name} will not wait behind its walls: its soldiers march out to meet the host of ${att.name} in the field.`, 'bad', { x: def.cx, y: def.cy });
+  return r2;
 }
 
 // a levy soldier falls: the colonist behind the banner dies
@@ -686,7 +702,7 @@ export function onLevyKilled(g, e, src) {
   c.dead = true; c.hp = 0;
   const home = g.colonies[raid.fromCol], at = g.colonies[raid.col];
   g.stats.died++;
-  g.stats.memorial.push({ col: home.name, name: c.name, kills: c.kills || 0, day: g.day, how: `fell at the walls of ${at.name}`, age: Math.floor(c.age || 0), role: 'soldier' });
+  g.stats.memorial.push({ col: home.name, name: c.name, kills: c.kills || 0, day: g.day, how: raid.form && raid.form.field && raid.form.st !== 'charge' && !raid.form.won ? `fell on the field against ${at.name}` : `fell at the walls of ${at.name}`, age: Math.floor(c.age || 0), role: 'soldier' });
   g.within(home, () => { for (const o of g.colonists) if (!o.dead && (o.partner === c.id || c.parents.includes(o.id) || o.parents.includes(c.id))) g.addThought(o, `${c.name.split(' ')[0]} died in the war`, -16, DAY_TICKS * 5); });
 }
 
