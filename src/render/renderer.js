@@ -334,6 +334,7 @@ export class Renderer {
     for (const e of g.enemies) if (!e.dead && e.def.flying && e.x >= v.x0 - 1 && e.x <= v.x1 + 1 && e.y >= v.y0 - 1 && e.y <= v.y1 + 1) this.drawEnemy(ctx, e, z, ui);
     for (const en of g.factions.envoys) this.drawEnvoy(ctx, en, z);
     if (g.swarm) this.drawSwarm(ctx, g.swarm, z);
+    const M = g.minstrel; if (M && M.x >= v.x0 - 1 && M.x <= v.x1 + 1 && M.y >= v.y0 - 1 && M.y <= v.y1 + 1) this.drawMinstrel(ctx, M, z);
     for (const cv of g.caravans) if (!cv.done && cv.x >= v.x0 - 1 && cv.x <= v.x1 + 1 && cv.y >= v.y0 - 1 && cv.y <= v.y1 + 1) this.drawCaravan(ctx, cv, z);
     this.drawFire(ctx, z);
     this.drawProjectiles(ctx, z);
@@ -686,6 +687,26 @@ export class Renderer {
       const x = h.x + 0.5 + Math.cos(a) * r, y = h.y + 0.5 + Math.sin(a) * r * 0.8;
       ctx.fillStyle = '#5a3c22'; ctx.beginPath(); ctx.ellipse(x, y, 0.17, 0.1, 0, 0, 7); ctx.fill();
       if (z >= 6) { ctx.fillStyle = '#f2ece0'; ctx.beginPath(); ctx.arc(x + 0.15, y - 0.06, 0.06, 0, 7); ctx.fill(); }
+    }
+  }
+
+  // Phase 65: the wandering minstrel, in motley with a lute; notes rise while they sing
+  drawMinstrel(ctx, M, z) {
+    const t = this.g.tick, x = M.x, y = M.y, walk = M.at < 0 ? Math.sin(t * 0.3) * 0.06 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 0.42, 0.22, 0.08, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a3322c'; ctx.fillRect(x - 0.16, y - 0.1 + walk, 0.16, 0.42);
+    ctx.fillStyle = '#2f7a3c'; ctx.fillRect(x, y - 0.1 - walk, 0.16, 0.42);
+    ctx.fillStyle = '#e0b48c'; ctx.beginPath(); ctx.arc(x, y - 0.24, 0.13, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a3322c'; ctx.beginPath(); ctx.moveTo(x - 0.16, y - 0.3); ctx.lineTo(x + 0.3, y - 0.42); ctx.lineTo(x + 0.14, y - 0.28); ctx.fill(); // feathered cap
+    ctx.fillStyle = '#9a6a30'; ctx.beginPath(); ctx.ellipse(x + 0.16, y + 0.12, 0.12, 0.09, 0.5, 0, 7); ctx.fill(); // lute
+    ctx.strokeStyle = '#6a4520'; ctx.lineWidth = 0.04; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.1); ctx.lineTo(x + 0.42, y - 0.08); ctx.stroke();
+    if (M.at >= 0 && z >= 4) {
+      ctx.fillStyle = 'rgba(40,30,20,0.8)';
+      for (let k = 0; k < 3; k++) {
+        const p = ((t * 0.01 + k / 3) % 1), nx = x + 0.3 + Math.sin(p * 6 + k) * 0.25, ny = y - 0.5 - p * 1.2;
+        ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.arc(nx, ny, 0.06, 0, 7); ctx.fill(); ctx.fillRect(nx + 0.04, ny - 0.22, 0.025, 0.22);
+      }
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -1169,6 +1190,7 @@ export class Renderer {
     mc.fillStyle = '#f2ecd8'; for (const P of g.places || []) mc.fillRect(P.x - 0.5, P.y - 0.5, 2, 2); mc.fillStyle = '#8a7650'; for (const h of g.hermits || []) mc.fillRect(h.x - 0.5, h.y - 0.5, 2, 2);
     mc.fillStyle = '#4a5052'; for (const k of g.packs || []) mc.fillRect((k.x | 0) - 0.5, (k.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#b08a5a'; for (const h of g.herds || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
+    if (g.minstrel) { mc.fillStyle = '#d04a3a'; mc.fillRect(g.minstrel.x - 1.5, g.minstrel.y - 1.5, 3, 3); }
     if (g.swarm) { mc.fillStyle = 'rgba(110,90,40,0.6)'; mc.beginPath(); mc.arc(g.swarm.x, g.swarm.y, g.swarm.r, 0, 7); mc.fill(); }
     mc.fillStyle = '#6e4a2c'; for (const b of g.horseBands || []) mc.fillRect((b.x | 0) - 0.5, (b.y | 0) - 0.5, 2, 2);
     mc.fillStyle = '#eeeae0'; for (const h of g.flocks || []) mc.fillRect((h.x | 0) - 0.5, (h.y | 0) - 0.5, 2, 2);
