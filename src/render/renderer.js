@@ -26,7 +26,7 @@ function vnoise(x, y) {
 const FLAT = new Set(['farm', 'trap', 'camp', 'orchard']);
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
+const bodyVariant = b => b.type === 'house' ? (b.id % 4) + (b.slate ? 's' : '') + (b.farmstead ? 'f' : '') : b.type === 'farm' ? (b.crop.planted ? (b.crop.growth >= 1 ? 1 : Math.floor(b.crop.growth * 8) / 8) : '') : b.type === 'trap' ? b.hp > 1 : b.type === 'orchard' ? (b.look || 'young') + (b.hives || '') : '';
 const LAYER_Z = 20; // at or below this zoom, building bodies come from the pre-drawn layer
 const SPRITE_Z = 16; // at or below this zoom, invaders are stamped from cached sprites
 
@@ -595,7 +595,7 @@ export class Renderer {
         break;
       }
       default: {
-        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048' }[type] || '#777';
+        const roof = { house: '#8e3b2e', hall: '#56606b', storehouse: '#6d4c2f', barracks: '#3e5573', infirmary: '#d8d8d8', smithy: '#3b3b3b', library: '#4b3a6b', market: '#b8862e', camp: '#7a5a36', inn: '#6e2f2a', mill: '#7d6a4a', chapel: '#cfc8b8', outpost: '#5a5048' }[type === 'house' && String(va).includes('s') ? 'hall' : type] || '#777'; // slate roofs (firelore.js)
         ctx.fillStyle = '#c8a97e'; ctx.fillRect(x + 0.06, y + 0.06, w - 0.12, h - 0.12);
         ctx.fillStyle = roof; ctx.fillRect(x + 0.1, y + 0.1, w - 0.2, h - 0.2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 0.1, y + h / 2 - 0.04, w - 0.2, 0.08);
