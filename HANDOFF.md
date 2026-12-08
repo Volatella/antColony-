@@ -2130,6 +2130,25 @@ random sampler over the whole map (about 2% a tile a day), so a big burn stayed 
 - Scenario (ash89.mjs, wildfire in the densest forest of the day-101 save, 81x81 window), old vs new: forest
   2172 -> 271 vs 2172 -> 925 (patchy); ash peaked 1835 (still 1675 four days on) vs 794 (150 four days on).
 
+## Phase 90: things that roam
+
+User ask (item 10): monsters can sometimes roam outside town walls, killing travellers.
+
+- roam.js (new). From day 10, once a day (game.js, tick 977 of the day) with a 22% chance, while fewer than
+  min(4, 1 + live towns/4) are out, something leaves an uncleared lair (danger 20+, 30-140 tiles from a town): a bear
+  from a cave, den or camp, or a Ghoul (new enemy: 170 hp, 15 dmg, beast) from a barrow or ruin.
+- It is an enemy with no raid (e.raid 0) and e.unseen, so it raises no alarm and is noticed only up close.
+  updateEnemy hands it to roamStep.
+- It wanders the country round the two towns nearest its lair (waypoints 8-26 past their walls, or near the lair),
+  using wild.js walk with avoid 2 so it keeps off the walls. A waypoint it hasn't got nearer to in 200 ticks is
+  dropped.
+- It falls on any colonist within 8 who is outside their own walls (and not indoors), or on a caravan within 6.
+- After 4-6 days it goes home and vanishes (or simply vanishes 1.5 days later if it can't get there).
+- Killed: roamSlain tells it ("... that killed N on the roads, is dead, killed by X of Y. The roads are safe again.")
+  and cheers the killer's town. Each victim's town gets "Something hunts the roads" (-4).
+- Scenario (roam90.mjs, four roamers on the day-101 save, five days): 4 travellers killed; two roamers killed by
+  townsfolk; the rest went home.
+
 ## Known gaps / ideas backlog
 
 - USER REQUESTS, in order (work these before inventing new phases; tick each off here when merged):
@@ -2167,7 +2186,7 @@ random sampler over the whole map (about 2% a tile a day), so a big burn stayed 
     8. (DONE, Phase 88) Long-unburied corpses should be enough of a threat to bring down the rest of the kingdom; zombies risen from
        unburied corpses fall back into corpses when killed, so the threat has not gone.
     9. (DONE, Phase 89) Forest fires scar the land too much (screenshot: large dark patches; check whether they are ash or dark woods).
-    10. Monsters can sometimes roam outside town walls, killing travellers.
+    10. (DONE, Phase 90) Monsters can sometimes roam outside town walls, killing travellers.
     11. A dead city that is resettled should not come back at its original borders: it makes a new border while the
         old walls go on rotting.
     12. Battlefields should leave more corpses.

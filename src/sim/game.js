@@ -39,6 +39,7 @@ import { schoolDaily } from './school.js';
 import { noteLost } from './namesake.js';
 import { updateFlocks, pupFound } from './flock.js';
 import { updateDread, leaveBody, clearGraves, reBody } from './dread.js';
+import { roamDaily, roamSlain } from './roam.js';
 import { updateBeyond, noteRaidSide } from './beyond.js';
 import { updateQuests } from './quests.js';
 import { updateMarket, houseBirth, houseDeath } from './market.js';
@@ -530,6 +531,7 @@ export class Game {
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
       if (u.type === 'risen' && !/burn/.test(cause || '')) reBody(this, u); // Phase 88: it lies down again, and may rise again
+      if (u.roam) roamSlain(this, u, src);
       if (u.type === 'wolf') pupFound(this, u, src);
       if (u.mounted || u.stolen) riderFell(this, u, src); // Phase 59
       if (u.wyrm) wyrmKilled(this, u, src);
@@ -613,6 +615,7 @@ export class Game {
     minsterTick(this);
     revoltTick(this);
     warTick(this);
+    if (this.tick % DAY_TICKS === 977) roamDaily(this);
     districtsDaily(this);
     updateSkin(this);
     updateFeuds(this);

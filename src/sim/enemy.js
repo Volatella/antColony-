@@ -3,10 +3,12 @@ import { letGo } from './refuge.js';
 import { rIn } from './shape.js';
 import { leaveBuilding } from './colonist.js';
 import { formOrder } from './formation.js';
+import { roamStep } from './roam.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
 export function updateEnemy(g, e) {
   const w = g.world, def = e.def;
+  if (e.roam) return roamStep(g, e); // Phase 90: a thing loose in the country (roam.js)
   if (e.cd > 0) e.cd--;
   if (def.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen);
   if (def.flying) return fly(g, e);
