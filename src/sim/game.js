@@ -53,6 +53,7 @@ import { updateHaunts } from './haunt.js';
 import { updateGuilds } from './guild.js';
 import { updateCustoms } from './custom.js';
 import { updateOmens, omenDeath, omenVictory } from './omens.js';
+import { updateGardens } from './garden.js';
 
 const CELL = 8; // spatial hash cell size in tiles
 export const MAP_W = 380, MAP_H = 270;
@@ -588,6 +589,7 @@ export class Game {
     updateGuilds(this);
     updateCustoms(this);
     updateOmens(this);
+    updateGardens(this);
     if (this.tick % DAY_TICKS === 40) dailyFactions(this);
     if (this.tick % DAY_TICKS === 42) captivesDaily(this);
     if (this.tick % DAY_TICKS === 44) hermitsDaily(this);

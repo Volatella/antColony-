@@ -1,5 +1,6 @@
 import { T, DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { orchardsNear } from './garden.js';
 
 // Phase 16: the wild has a life of its own. Herds of deer graze far from the towns and walk down to the water to
 // drink, the same way each time, so their feet wear trails across the map (w.foot, like the colonists' paths:
@@ -94,18 +95,20 @@ export function updateWild(g) {
     if (fleeing) { const d = Math.hypot(h.x - h.fx, h.y - h.fy) || 1; tx = h.x + (h.x - h.fx) / d * 14; ty = h.y + (h.y - h.fy) / d * 14; }
     else {
       if (!h.go) h.go = h.water && g.rng.chance(0.5) ? 'water' : 'home';
-      const T0 = h.go === 'water' && h.water ? h.water : h.home; tx = T0.x; ty = T0.y;
+      if (h.go === 'home' && g.seasonIdx === 2 && !h.orch && g.rng.chance(0.004)) { const o = orchardsNear(g, h.home.x, h.home.y, 50); if (o.length) { const G = g.rng.pick(o); h.orch = { x: G.x, y: G.y }; h.go = 'orchard'; } } // windfalls in an old orchard
+      const T0 = h.go === 'orchard' && h.orch ? h.orch : h.go === 'water' && h.water ? h.water : h.home; tx = T0.x; ty = T0.y;
     }
     const r = walk(g, h, tx, ty, STEP * (fleeing ? 2.2 : 1), 6, Math.ceil(h.n / 3));
     if (r === 'moving') continue;
-    if (r === 'blocked') { h.rest = g.tick + 60; h.go = null; continue; }
+    if (r === 'blocked') { h.rest = g.tick + 60; h.go = null; h.orch = null; continue; }
     const dt = Math.hypot(tx - h.x, ty - h.y);
     if (!fleeing && dt < 1.5) { // arrived: drink or graze a while, then go the other way
       h.rest = g.tick + (h.go === 'water' ? g.rng.int(150, 400) : g.rng.int(500, 1600));
+      if (h.go === 'orchard') { h.orch = null; h.go = 'home'; h.best = 1e9; h.stuck = 0; continue; }
       h.go = h.go === 'water' ? 'home' : (h.water ? 'water' : 'home'); h.best = 1e9; h.stuck = 0;
       continue;
     }
-    if (!fleeing) { if (dt < h.best - 0.5) { h.best = dt; h.stuck = 0; } else if (++h.stuck === 25) h.wantRoute = true; else if (h.stuck > 160) { h.stuck = 0; h.best = 1e9; h.go = h.go === 'water' ? 'home' : 'water'; if (g.rng.chance(0.3)) { const p = pasture(g, h.home); if (p) { h.home = p.home; h.water = p.water; } } } }
+    if (!fleeing) { if (dt < h.best - 0.5) { h.best = dt; h.stuck = 0; } else if (++h.stuck === 25) h.wantRoute = true; else if (h.stuck > 160) { h.stuck = 0; h.best = 1e9; h.orch = null; h.go = h.go === 'water' ? 'home' : 'water'; if (g.rng.chance(0.3)) { const p = pasture(g, h.home); if (p) { h.home = p.home; h.water = p.water; } } } }
   }
   updatePacks(g);
 }
