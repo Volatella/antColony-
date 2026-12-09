@@ -16,7 +16,7 @@ export function updateEnemy(g, e) {
   if (def.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen);
   if (def.flying) return fly(g, e);
   if (def.stalker) return stalk(g, e);
-  if (e.fleeing) return flee(g, e);
+  if (e.fleeing) { if (def.undead) e.fleeing = false; else return flee(g, e); } // Phase 113: the dead do not run
   if (e.day && daylight(g, e)) return; // Phase 111: the dead by day
   if (e.muster) { if (g.tick < e.muster) { if ((g.tick + e.id) % 40 === 0) wobble(g, e); return; } e.muster = 0; } // gathering at their lair (director.js)
   if (def.sapper && !e.dug && sap(g, e)) return;
@@ -63,7 +63,7 @@ export function updateEnemy(g, e) {
     if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; }
     else {
       const d = Math.hypot(c.x - e.x, c.y - e.y);
-      if (def.undead && !c.inside && d <= def.range + 0.9 && !(c.grabbed > g.tick)) c.grabbed = g.tick + 45; // Phase 103: the dead lunge and catch hold of whoever comes within reach
+      if (def.undead && !e.day && !c.inside && d <= def.range + 0.9 && !(c.grabbed > g.tick)) c.grabbed = g.tick + 45; // Phase 103: the dead lunge and catch hold of whoever comes within reach
       if (d <= def.range) {
         if (e.cd <= 0) {
           if (c.inside) { // in a tower: hit the tower (melee) or shoot at it (ranged)
@@ -71,7 +71,7 @@ export function updateEnemy(g, e) {
             if (def.ranged) shootTower(g, e, c, tw);
             else if (tw) g.damageBuilding(tw, def.bdmg, e);
           } else if (def.ranged) g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.3) });
-          else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); if (def.undead) c.grabbed = g.tick + (def.endure ? 30 : 60); } // Phase 98: the dead hold on to what they catch
+          else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * (e.day ? 0.5 : 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); if (def.undead && !e.day) c.grabbed = g.tick + (def.endure ? 30 : 60); } // Phase 98: the dead hold on to what they catch
           e.cd = def.cd;
         }
         return;
@@ -367,7 +367,7 @@ function nearestStructure(g, e, r) {
 // graveyard) and goes to ground there: the risen lie down as a body that can rise again tomorrow night (dread.js), a
 // horror sinks into the dark. One that finds no cover by late afternoon lies down where it is. Night lifts it again.
 function daylight(g, e) {
-  if (g.isNight() || inEclipse(g)) { e.day = 0; e.cover = null; return false; }
+  if (g.isNight() || inEclipse(g)) { e.day = 0; e.cover = null; e.lying = false; return false; }
   const c = g.nearestColonist(e.x, e.y, 3, k => !k.inside);
   if (c) return false; // close enough to catch: it goes on with the killing, slowly
   const w = g.world;
@@ -386,9 +386,9 @@ function daylight(g, e) {
   }
   const late = g.dayFrac > 0.62;
   if (Math.hypot(e.cover.x - e.x, e.cover.y - e.y) < 1.3 || late || g.tick - e.day > DAY_TICKS * 0.5) {
-    g.addFx('dust', e.x, e.y, 30);
-    e.dead = true; e.gone = true; const r = g.raids.get(e.raid); if (r) r.alive--;
-    if (e.type === 'risen') reBody(g, e);
+    // Phase 113: it lies up in its cover until dark. It does not fade, burn or go back to being a body: it is still
+    // there, and still has to be found and cut down (or burned) by someone.
+    e.lying = true; if ((g.tick + e.id) % 60 === 0) wobble(g, e);
     return true;
   }
   if (!stepToward(g, e, e.cover.x, e.cover.y)) { const n = g.pf.flowNext(w.idx(clampI(e.x, w.W), clampI(e.y, w.H))); if (n >= 0) moveTo(g, e, n % w.W, (n / w.W) | 0); else wobble(g, e); }

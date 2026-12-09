@@ -552,7 +552,8 @@ export class Game {
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
-      if (u.type === 'risen' && !/burn/.test(cause || '')) reBody(this, u); // Phase 88: it lies down again, and may rise again
+      // Phase 88: it lies down again, and may rise again. Phase 113: unless the watch that hunted it out by day burns it where it fell
+      if (u.type === 'risen' && !/burn/.test(cause || '')) { if (src && src.task && src.task.hunt) this.addFx('burn', u.x, u.y, 60); else reBody(this, u); }
       if (u.roam) roamSlain(this, u, src);
       if (u.def.dread) lordSlain(this, u, src); // Phase 98
       foeBody(this, u); // Phase 92: the enemy dead are left on the field
@@ -696,7 +697,7 @@ export class Game {
         onFall(this, col); // Phase 109: the realm hears what took it
         this.within(col, () => {
           for (const b of [...this.buildings.values()]) if (b.col === col.id && !b.built) this.removeBuilding(b);
-          for (const e of this.enemies) if (e.goal === col.id && !e.dead && e.fromCol === undefined) e.fleeing = true;
+          for (const e of this.enemies) if (e.goal === col.id && !e.dead && e.fromCol === undefined && !e.def.undead) e.fleeing = true; // the dead stay to eat the town (dread.js hollow)
         });
         if (this.colonies.some(c => c.alive)) this.say(`${col.name} has fallen. Its walls stand empty.`, 'death', { x: col.cx, y: col.cy });
       } else if (!col.alive && live.has(col.id)) col.alive = true;
@@ -747,12 +748,13 @@ export class Game {
       const members = this.enemies.filter(e => e.raid === r.id && !e.dead && !e.gone);
       r.alive = members.length;
       const bossAlive = members.some(e => e.def.boss);
+      if (r.alive > 0 && members.every(e => e.def.undead)) continue; // Phase 113: the dead do not break, tire or go home
       const broken = r.alive <= r.size * r.breakAt && !bossAlive;
       const timedOut = this.tick - r.start > r.maxDuration;
       if (r.alive === 0 || ((broken || timedOut) && !r.fleeing)) {
         if (r.alive > 0) {
           r.fleeing = true;
-          for (const e of members) { e.fleeing = true; e.target = null; }
+          for (const e of members) if (!e.def.undead) { e.fleeing = true; e.target = null; }
           this.say(`${r.name} break and flee!`, r.levy ? 'warn' : 'good');
           takeCaptive(this, r, this.colonies[r.col] || this.colony, members);
         }

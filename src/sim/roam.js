@@ -60,7 +60,7 @@ export function roamStep(g, e) {
   const R = e.roam, def = e.def;
   if (e.cd > 0) e.cd--;
   // home again: it goes back into the dark
-  if (g.tick > R.until) {
+  if (g.tick > R.until && !def.undead) {
     if (Math.hypot(e.x - R.lx, e.y - R.ly) < 2.5 || g.tick > R.until + DAY_TICKS * 1.5) { e.gone = true; return; }
     if (walk(g, e, R.lx, R.ly, def.speed, 2, 0) === 'blocked') e.wantRoute = true;
     return;
