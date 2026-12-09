@@ -109,7 +109,6 @@ export function clearGraves(g, b) {
 // ---------------------------------------------------------------- the night
 function rise(g, col, x, y, name, why, again = 0, hollowed = false) {
   if (!col || (!col.alive && !hollowed) || !col.keepWasBuilt) return false;
-  if (again >= 2) return false; // Phase 114: cut down twice already: only bones now, past rising
   return g.within(col, () => {
     const w = g.world;
     g.ensureFlow(col, true, 300); // Phase 118: one field serves a whole night's rising
@@ -166,16 +165,17 @@ export function updateDread(g) {
   // the unburied rise in the dark
   if (night && g.tick % 20 === 9) {
     for (const b of bodies.slice()) {
-      if (b.carried || g.tick - b.tick < DAY_TICKS * 0.4 || (b.risen || 0) >= 2) continue; // Phase 114: cut down twice, it is only bones
+      if (b.carried || g.tick - b.tick < DAY_TICKS * 0.4) continue; // Phase 120: no corpse is past rising while it lies unburied (cut down twice, it only rises slower)
       const col = g.colonies[b.col]; if (!col) continue;
       const far = col.alive ? rIn(col, b.x, b.y) > col.ringR + 25 : true;
       const home0 = col.alive ? col : null;
       if (home0 && (home0.risenNight || 0) >= risenCap(g, home0) && home0.risenOn === g.day) continue; // the dead rise a few at a time (more where many lie unburied)
       let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
-      let p = 0.0012 * (b.foe ? 0.2 : 1) * (b.bitten ? 4 : 1) * (b.risen ? 1.5 : 1) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      const lain = (g.tick - b.tick) / DAY_TICKS;
+      let p = 0.0012 * (b.foe ? 0.5 : 1) * (b.bitten ? 4 : 1) * (b.risen === 1 ? 1.5 : b.risen >= 2 ? 0.6 : 1) * (1 + Math.min(4, lain * 0.6)) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
-      const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120);
-      if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0)) {
+      const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120) || col; // Phase 120: far from any living town, it rises into its own dead town's horde
+      if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0, !home.alive)) {
         removeBody(g, b);
         if (home.risenOn !== g.day) { home.risenOn = g.day; home.risenNight = 0; } home.risenNight++;
       }
@@ -200,12 +200,12 @@ function hollow(g) {
     const horde = g.enemies.filter(e => !e.dead && !e.gone && e.def.undead && e.goal === col.id && e.fromCol === undefined);
     if (!horde.length) { col.hollowSince = 0; continue; }
     const R = col.ringR + 18;
-    const left = (g.bodies || []).filter(b => !b.carried && (b.risen || 0) < 2 && Math.hypot(b.x - col.cx, b.y - col.cy) < R);
+    const left = (g.bodies || []).filter(b => !b.carried && Math.hypot(b.x - col.cx, b.y - col.cy) < R);
     if (left.length) {
       col.hollowSince = 0;
       if (!night) continue;
       let up = 0;
-      for (const b of left.filter(b => (b.risen || 0) < 2).slice(0, 4)) if (rise(g, col, b.x, b.y, b.name, null, b.risen || 0, true)) { removeBody(g, b); up++; }
+      for (const b of left.slice(0, 4)) if (rise(g, col, b.x, b.y, b.name, null, b.risen || 0, true)) { removeBody(g, b); up++; }
       if (up && !col.hollowSaid) { col.hollowSaid = true; g.say(`Nobody is left alive in ${col.name}, but it is not empty. The dead that took it walk its streets, and one by one its own dead get up to join them.`, 'death', { x: col.cx, y: col.cy }); }
       continue;
     }
