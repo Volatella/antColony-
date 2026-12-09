@@ -1328,8 +1328,9 @@ function runTask(g, c) {
     }
     case 'exile': { // Phase 21: cast out of the town; they walk away and are not seen again
       if (c.inside) leaveBuilding(g, c);
+      if (!t.camp) { const L = outlawed(g, c, 'was cast out', true); t.camp = 1; if (L && Math.hypot(L.x - t.tx, L.y - t.ty) > 3 && (t.tx <= 1 || t.tx >= w.W - 2)) { t.tx = L.x; t.ty = L.y; } } // Phase 122: to the woods, not off the edge of the world
       const r = goTo(g, c, rectAt(t.tx, t.ty, 1), 'ex' + t.tx + ',' + t.ty);
-      if (r === 'arrived' || r === 'fail' || t.t > 3000) { c.gone = true; c.dead = true; releaseClaims(g, c); outlawed(g, c, 'was cast out'); }
+      if (r === 'arrived' || r === 'fail' || t.t > 3000) { c.gone = true; c.dead = true; releaseClaims(g, c); }
       return;
     }
     case 'outing': { // free time beyond the walls (outings.js)
@@ -1415,9 +1416,10 @@ function runTask(g, c) {
       return;
     }
     case 'desert': {
-      if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; } // they steal a little bread on the way out
-      const r = goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
-      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); noteToll(g, g.colonies[c.col], 'strife', 0.5); outlawed(g, c, 'deserted'); }
+      // Phase 122: a deserter makes for the outlaws in the woods (outlaw.js), not the edge of the world
+      if (t.stage === 'go') { const L = outlawed(g, c, 'deserted', true); t.px = L ? L.x : c.x < w.W / 2 ? 0 : w.W - 1; t.py = L ? L.y : Math.round(c.y); t.camp = !!L; t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; }
+      const r = t.camp ? goTo(g, c, rectAt(t.px, t.py, 1), 'dc' + t.px + ',' + t.py) : goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
+      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted ${(g.colonies[c.col] || {}).name || 'the colony'}${t.camp ? ' for the outlaws in the woods' : ''}.`, 'bad', { x: Math.round(c.x), y: Math.round(c.y) }); noteToll(g, g.colonies[c.col], 'strife', 0.5); }
       return;
     }
   }

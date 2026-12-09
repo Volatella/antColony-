@@ -2719,3 +2719,18 @@ pass before any building body (both in the zoomed-out building layer and the per
   towns. Wiping a day-80 realm by hand (300 corpses -> ~300 undead) overran the newcomers in 10 days before the
   grace period and 16-strong founding; natural falls leave far fewer dead. Day-50 A/B not rerun: nothing changes
   until the whole realm has fallen.
+
+## Phase 122: nobody runs off the edge of the world
+
+- User: "too many people keep fleeing the map." Measured (exits2.mjs in the scratchpad, 4 seeds x 50 days): 50-170
+  broken raiders per realm walked to the nearest map edge and vanished; townsfolk leaving were a handful.
+- enemy.js flee(): a fleeing enemy now heads for a haven on the map (outlaw.js havenFor): the nearest uncleared camp,
+  ruin or cave within 150 tiles and clear of living towns (beasts: den or cave); with none, a new camp (beasts: den) is
+  made at campSpot. One haven per raid (raid.haven / raid.havenB), with one chronicle line. On arrival (or after a day
+  of trying) reachHaven: a camp gains an outlaw entry (cap 14), other lairs gain danger (+3 men, +4 beasts), so the
+  survivors come raiding again from there. Siege engines are abandoned where they stand. The map edge is used only if
+  no haven can be found. Lair raids (quests.js) set haven to their own lair; a camp's own spill raid is not re-counted.
+- colonist.js: deserters and the cast-out (cult exiles) walk to an outlaw camp (outlawed(..., force=true) now returns
+  the camp and always makes one) instead of the map edge.
+- Check: after, 0-2 non-engine units per realm reached the edge. A/B 32 seeds day 50 vs ab120b: -8.5 (se 12.6);
+  lair raids 10.3 vs 9.3.

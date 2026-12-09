@@ -45,7 +45,7 @@ function forsakenWood(g, x, y) {
 const camps = g => (g.lairs || []).filter(L => L.kind === 'camp');
 
 // colonist.js: someone has left a town for good, alive. Where do they go?
-export function outlawed(g, c, why) {
+export function outlawed(g, c, why, force = false) {
   if (c.age < 15 || !g.lairs) return;
   const col = g.colonies[c.col];
   const x = c.x, y = c.y;
@@ -55,7 +55,7 @@ export function outlawed(g, c, why) {
     else { L.cleared = false; L.outlaws = []; if (L.found) g.say(`Outlaws are gathering again in ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
   }
   if (!L) {
-    if (!g.rng.chance(0.6)) return; // not everyone who leaves turns to the woods
+    if (!force && !g.rng.chance(0.6)) return; // not everyone who leaves turns to the woods
     // Phase 43: a wood planted by a town that has since fallen (beyond.js woodlots) stands untended, and the cast-out
     // take to it before anywhere else
     const wd = forsakenWood(g, x, y);
@@ -66,9 +66,44 @@ export function outlawed(g, c, why) {
     L.outlaws = []; L.robbed = 0; L.loot = { food: 10, weapons: 1 }; L.relic = null;
   }
   L.outlaws = L.outlaws || [];
+  if (c.outlaw === L.id) return L; // Phase 122: already counted when they set out for it
   L.outlaws.push({ name: c.name, from: col ? col.name : '', why, day: g.day });
   c.outlaw = L.id;
   if (L.outlaws.length === 3 && L.found === false) g.say(`Travellers whisper of masterless folk living rough in the woods: deserters and the cast-out, more of them every season.`, 'warn', { x: L.x, y: L.y });
+  return L;
+}
+
+// Phase 122: nobody runs off the edge of the world. A broken host does not vanish over the horizon: its men fall back
+// to an outlaw camp, a ruin or a cave they know of (or make a camp of their own in the nearest deep wood), and what
+// is left of them comes raiding again from there. Beasts go to ground in a den. State: raid.haven = lair id.
+const HAVEN = { man: ['camp', 'ruin', 'cave'], beast: ['den', 'cave'] };
+export function havenFor(g, raid, x, y, beast) {
+  if (!g.lairs) return null;
+  const key = beast ? 'havenB' : 'haven';
+  if (raid && raid[key]) { const L = g.lairs.find(l => l.id === raid[key]); if (L && !L.cleared) return L; }
+  const kinds = HAVEN[beast ? 'beast' : 'man'];
+  const safe = L => !g.colonies.some(c => c.alive && Math.hypot(c.cx - L.x, c.cy - L.y) < c.ringR + 14);
+  let L = g.lairs.filter(l => !l.cleared && kinds.includes(l.kind) && Math.hypot(l.x - x, l.y - y) < 150 && safe(l))
+    .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  if (!L) {
+    const p = campSpot(g, x, y); if (!p) return null;
+    L = addLair(g, beast ? 'den' : 'camp', p.x, p.y, { danger: beast ? 25 : 10 });
+    if (!L) return null;
+    if (!beast) { L.outlaws = []; L.robbed = 0; L.loot = { food: 10, weapons: 2 }; L.relic = null; }
+  }
+  if (raid) {
+    raid[key] = L.id;
+    if (!beast && !raid.havenSaid) { raid.havenSaid = true; g.say(`What is left of ${raid.name.replace(/^The /, 'the ')} falls back to ${L.name}. They will be heard from again.`, 'warn', { x: L.x, y: L.y }); }
+  }
+  return L;
+}
+export function reachHaven(g, L, e, raid) {
+  if (raid && raid.list && L.spillRaid === raid.id) return; // its own men coming home: outlaw.js daily already kept them
+  if (L.kind === 'camp') {
+    L.outlaws = L.outlaws || [];
+    if (L.outlaws.length < 14) L.outlaws.push({ name: `${g.rng.pick(FIRST_NAMES)} the ${g.rng.pick(['Scarred', 'Lame', 'Broken', 'Grim', 'One-Eyed', 'Silent', 'Hungry'])}`, from: raid ? raid.name : '', why: 'survived a broken host', day: g.day });
+    L.danger = Math.min(100, 8 + L.outlaws.length * 7 + (L.robbed || 0) * 2);
+  } else L.danger = Math.min(100, L.danger + (e.def.beast ? 4 : 3));
 }
 
 // a robbery on the road
