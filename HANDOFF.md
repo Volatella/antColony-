@@ -2573,3 +2573,15 @@ pass before any building body (both in the zoomed-out building layer and the per
   lessons off -41 (neither was the cause), Phase 108 reverted: seed 4 back to 49.
 - Final 32-seed A/B at day 50 vs the Phase 104 baseline (abl_fix2): -28.1, se 14.8 (alive 158.9). Part of it is the
   new threats doing what they are for.
+
+## Phase 112: the works of the wary
+
+- src/sim/wary.js (first in beyond.js beyondDaily chain, towns of 20+): lessons become visible works.
+  - Flood lesson: earth dykes (defs 'dyke', 1x1, wood 2) along bank tiles within ringR+10+4L, up to 30+20L, 14 a day.
+    growth.js: a dyke stops a flood and takes no damage from it.
+  - Plague lesson (pop 30+): a Pest House outside the walls (6 beds, heals). The sick prefer it; nobody inside it spreads sickness.
+  - Dead lesson (pop 25+): a Pyre Ground outside the walls. Buriers carry bodies there and burn them (stage 'burn') instead of digging.
+  - Raiders lesson on a coast: a shore watchtower (b.shore) on the coast, lit like any beacon.
+  - Woods lesson: every 10 days, forest round the walls (R+3..R+3+4L) is marked for cutting as a firebreak.
+- decline.js serves() keeps these from going derelict; planner.fits lets a watchtower stand in flood land.
+- renderer: dyke, pesthouse, pyreground bodies; pyre flame while burning; dyke and pyre are flat (no shadow).

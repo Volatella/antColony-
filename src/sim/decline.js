@@ -101,7 +101,7 @@ function trodden(w, b) {
 }
 // in use without footfall: a fold with its flock, a mill with fields round it, a chapel (its comfort is felt at home)
 function serves(g, b, fields) {
-  if (b.type === 'chapel' || TRADES[b.type]) return true; // Phase 99: a trade is in use while the town lives
+  if (b.type === 'chapel' || TRADES[b.type] || b.type === 'dyke' || b.type === 'pesthouse' || b.type === 'pyreground') return true; // Phase 112: the works of the wary // Phase 99: a trade is in use while the town lives
   if (b.type === 'fold') return (g.flocks || []).some(f => f.fold === b.id && f.n > 0);
   if (b.type === 'dock') return g.day - (b.sailed ?? -99) < 8; // Phase 106: a dock is in use while its boat goes out
   if (b.type === 'mill') return fields.some(f => Math.abs(f.x - b.x) < 9 && Math.abs(f.y - b.y) < 9);

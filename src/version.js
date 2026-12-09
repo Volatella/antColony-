@@ -1,7 +1,9 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 111;
+export const PHASE = 112;
 export const NEW = [
+  'Towns build against what they have learned: dykes along flooding banks, pest houses for the sick, pyre grounds for the dead',
+  'Coastal towns that met sea raiders raise shore beacons; towns burned by forest fires cut firebreaks',
   'New powers: Longships, The Brood, Possession, Dancing Plague, Foul the Wells, Rising Waters, Twister, Sinkhole (dull ones cut)',
   'The dead no longer burn at dawn: by day they are slow and go to ground in the woods and ruins, to rise again',
   'Sieges pour in through the breach instead of hammering the rest of the walls',

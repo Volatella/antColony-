@@ -1,5 +1,6 @@
 import { tradeN } from './trades.js';
 import { maniaStep, caveIn } from './threats.js';
+import { pyreOf } from './wary.js';
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
 import { coldFelt } from './wool.js';
@@ -247,7 +248,7 @@ function updateNeeds(g, c) {
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
     if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, c.sickHow || 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
-    if (g.tick % 60 === c.id % 60 && c.sickHow !== 'the flux') g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08 * (1 - 0.2 * lesson(g.colonies[c.col], 'plague')))) o.sick = 0.6 + g.rng.next() * 0.4; });
+    if (g.tick % 60 === c.id % 60 && c.sickHow !== 'the flux' && !(c.inside && g.buildings.get(c.inside)?.type === 'pesthouse')) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08 * (1 - 0.2 * lesson(g.colonies[c.col], 'plague')))) o.sick = 0.6 + g.rng.next() * 0.4; });
     if (c.sick <= 0) { c.sick = 0; c.sickHow = null; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
   }
   // rations are passed around to anyone holed up inside a building
@@ -693,7 +694,7 @@ function runTask(g, c) {
         let bed = c.home ? g.buildings.get(c.home) : null;
         if (t.heal) { // the infirmary is chosen once (a sweep of every building in the realm, every tick of the walk, was half the game's time late on)
           let inf = t.inf ? g.buildings.get(t.inf) : null;
-          if (t.inf === undefined || (inf && (!inf.built || inf.occupants.length >= inf.def.beds))) { inf = g.nearestOf(g.ownedBy(col.id).filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), c.x, c.y); t.inf = inf ? inf.id : 0; }
+          if (t.inf === undefined || (inf && (!inf.built || inf.occupants.length >= inf.def.beds))) { const free = g.ownedBy(col.id).filter(b => b.built && b.def.heal && b.col === col.id && b.occupants.length < b.def.beds), pest = c.sick > 0 ? free.filter(b => b.type === 'pesthouse') : []; inf = g.nearestOf(pest.length ? pest : free, c.x, c.y); /* Phase 112: the sick to the pest house */ t.inf = inf ? inf.id : 0; }
           if (inf && inf.built && inf.occupants.length < inf.def.beds) bed = inf; // full by the time they come: home to bed
         }
         if (!bed || !bed.built) { t.stage = 'sleeping'; t.ground = true; g.addThought(c, 'Slept on the ground', -5, DAY_TICKS); return; }
@@ -1041,6 +1042,8 @@ function runTask(g, c) {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
         if (r === 'arrived' && (b.foe || t.burn || (b.plague && lesson(col, 'plague')))) { t.stage = 'pyre'; return; } // Phase 109: the plague dead are burned where the town has learned // the enemy dead are burnt where they lie
+        const pg = r === 'arrived' && pyreOf(g, col); // Phase 112: a town with a pyre ground sends its dead to the fire
+        if (pg) { b.carried = c.id; t.stage = 'carry'; t.pyreAt = pg.id; t.spot = g.world.idx(pg.x + (b.id & 1), pg.y + ((b.id >> 1) & 1)); return; }
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
         return;
       }
@@ -1054,7 +1057,20 @@ function runTask(g, c) {
       if (t.stage === 'carry') {
         const r = goTo(g, c, rectAt(gx, gy, 1), 'grave' + t.spot);
         if (r === 'fail') { b.carried = 0; return markUnreachable(g, c, t.key); }
-        if (r === 'arrived') t.stage = 'dig';
+        if (r === 'arrived') t.stage = t.pyreAt ? 'burn' : 'dig';
+        return;
+      }
+      if (t.stage === 'burn') { // Phase 112: on the pyre ground, with the rites
+        const pg = g.buildings.get(t.pyreAt);
+        b.x = gx; b.y = gy;
+        t.work = (t.work || 0) + workSpeed(c);
+        if (g.tick % 20 === 0) g.addFx('burn', gx, gy, 24);
+        if (pg) pg.burnUntil = g.tick + 400;
+        if (t.work >= 35) {
+          removeBody(g, b); tally(c, 'bury');
+          for (const k of g.colonists) if (!k.dead && k.col === col.id && Math.hypot(k.x - c.x, k.y - c.y) < 10) g.addThought(k, 'Gave one of our own to the fire', 1, DAY_TICKS);
+          endTask(g, c);
+        }
         return;
       }
       t.work = (t.work || 0) + workSpeed(c);
