@@ -443,7 +443,7 @@ function landDaily(g) {
     if (!col || col.alive || col.resettled !== undefined || col.abandoned) continue;
     if (b.crop) { g.removeBuilding(b, false); continue; }
     // a dead town goes fast: wind, fire, scavengers and roots. Unreclaimed for a fortnight or so, nothing is left
-    b.hp -= b.maxHp * (b.type === 'minster' || b.type === 'castle' ? 0.025 : b.def.wall || b.type === 'keep' || b.type === 'longhall' || b.type === 'monument' ? 0.07 : 0.11);
+    b.hp -= b.maxHp * (b.type === 'minster' || b.type === 'castle' ? 0.06 : b.def.wall || b.type === 'keep' || b.type === 'longhall' || b.type === 'monument' ? 0.14 : 0.22); // Phase 120: a week or so, not a month
     if (b.hp > 0) continue;
     for (let y = b.y; y < b.y + b.def.h; y++) for (let x = b.x; x < b.x + b.def.w; x++) {
       const i = w.idx(x, y);
@@ -451,6 +451,27 @@ function landDaily(g) {
     }
     g.removeBuilding(b, false);
     gone.set(col.id, col);
+  }
+  // Phase 120: a living town clears the ruins on its own ground (a dead town's, or its own forsaken old walls) for the
+  // stone and timber in them, nearest first, so they stop standing where it means to build
+  for (const col of g.colonies) {
+    if (!col.alive || !col.keepWasBuilt) continue;
+    const R = col.ringR + 25, near = [];
+    for (const b of g.buildings.values()) {
+      const o = g.colonies[b.col]; if (!o || b.crop) continue;
+      const ruin = (!o.alive && o.resettled === undefined && !o.abandoned) || (b.col === col.id && b.forsaken);
+      if (!ruin) continue;
+      const d = rIn(col, b.x, b.y); if (d < R) near.push([d, b]);
+    }
+    if (!near.length) continue;
+    near.sort((a, b) => a[0] - b[0]);
+    let n = 0, wood = 0, stone = 0;
+    for (const [, b] of near.slice(0, 40)) {
+      const c = b.def.cost || {}; wood += Math.floor((c.wood || 0) * 0.4); stone += Math.floor((c.stone || 0) * 0.4);
+      const o = g.colonies[b.col]; g.removeBuilding(b, false); n++; if (o && !o.alive) gone.set(o.id, o);
+    }
+    col.res.wood = (col.res.wood || 0) + wood; col.res.stone = (col.res.stone || 0) + stone;
+    if (n >= 8 && g.rng.chance(0.3)) g.say(`The people of ${col.name} pull down old ruins on their ground for the timber and stone in them.`, 'build', { x: col.cx, y: col.cy });
   }
   for (const col of gone.values()) if (![...g.buildings.values()].some(b => b.col === col.id) && !col.swallowed) {
     col.swallowed = true;

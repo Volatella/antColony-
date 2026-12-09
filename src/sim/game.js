@@ -690,19 +690,35 @@ export class Game {
 
   // A settlement falls when nobody is left in it (settlers on the road still count).
   checkFallen() {
-    const live = new Set();
-    for (const c of this.colonists) if (!c.dead && !c.gone) live.add(c.col);
-    for (const v of this.caravans || []) for (const r of v.riders) live.add(r.col);
+    // Phase 120: a town lives while some of its people are at home (or on the road to found it): one adventurer off on
+    // a quest, or a runaway in the hills, no longer keeps a whole town standing. A fallen town is raised again only by
+    // a few of its people come home together.
+    const live = new Map(), away = new Map();
+    for (const c of this.colonists) {
+      if (c.dead || c.gone) continue;
+      const col = this.colonies[c.col]; if (!col) continue;
+      const home = (c.inside && this.buildings.get(c.inside) && this.buildings.get(c.inside).col === col.id) || rIn(col, c.x, c.y) < col.ringR + 45;
+      if (home) live.set(c.col, (live.get(c.col) || 0) + 1); else away.set(c.col, (away.get(c.col) || 0) + 1);
+    }
+    for (const v of this.caravans || []) for (const r of v.riders) live.set(r.col, (live.get(r.col) || 0) + 1);
     for (const col of this.colonies) {
-      if (col.alive && !live.has(col.id)) {
+      if (col.alive && !live.has(col.id) && !((away.get(col.id) || 0) >= 3 && !this.colonies.some(o => o.alive && o !== col))) { // the last town of all holds while a band of its people (fled, or away) still lives
         col.alive = false; col.fellOn = this.day;
+        if (away.has(col.id)) { // those who were away when it fell take refuge in the nearest town still standing
+          const to = this.colonies.filter(o => o.alive && o !== col).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+          if (to) for (const c of this.colonists) if (!c.dead && !c.gone && c.col === col.id) { this.within(col, () => releaseClaims(this, c)); c.col = to.id; c.home = 0; c.task = null; c.path = null; }
+        }
         onFall(this, col); // Phase 109: the realm hears what took it
         this.within(col, () => {
           for (const b of [...this.buildings.values()]) if (b.col === col.id && !b.built) this.removeBuilding(b);
           for (const e of this.enemies) if (e.goal === col.id && !e.dead && e.fromCol === undefined && !e.def.undead) e.fleeing = true; // the dead stay to eat the town (dread.js hollow)
         });
         if (this.colonies.some(c => c.alive)) this.say(`${col.name} has fallen. Its walls stand empty.`, 'death', { x: col.cx, y: col.cy });
-      } else if (!col.alive && live.has(col.id)) col.alive = true;
+      } else if (!col.alive && (live.get(col.id) || 0) >= 3) col.alive = true;
+      else if (!col.alive && (live.has(col.id) || away.has(col.id)) && this.tick % 300 === 15) { // a straggler or two of a dead town: they go to the nearest living one
+        const to = this.colonies.filter(o => o.alive).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+        if (to) for (const c of this.colonists) if (!c.dead && !c.gone && c.col === col.id) { this.within(col, () => releaseClaims(this, c)); c.col = to.id; c.home = 0; c.task = null; c.path = null; }
+      }
     }
     const anyAlive = this.colonies.some(c => c.alive);
     if (!this.fallen && !anyAlive) { this.fallen = true; this.say(`${this.colonies[0].name} has fallen. Nothing stirs within its walls.`, 'death'); }

@@ -127,6 +127,15 @@ export function updateEnemy(g, e) {
       return;
     }
   }
+  // Phase 120: scaffolding is no obstacle. An attacker on or beside a half-built wall, tower or house of the town it
+  // marches on pulls it down (a site has a tenth of the strength it will have), and one that has stood stuck for a
+  // while beside any site of that town does the same, instead of milling against it.
+  if (!def.flying && !def.artillery && e.cd <= 0 && (g.tick + e.id) % 4 === 0) {
+    const moved = e._px === undefined || Math.hypot(e.x - e._px, e.y - e._py) > 0.35;
+    if ((g.tick + e.id) % 60 === 0) { e._stuck = moved ? 0 : (e._stuck || 0) + 1; e._px = e.x; e._py = e.y; }
+    const site = siteNear(g, e, e._stuck >= 2 ? 1.6 : 0.8);
+    if (site) { hitBuilding(g, e, site); return; }
+  }
   // ranged units shoot at walls/towers in range when nothing else to do
   const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
   const n = g.pf.flowNext(i);
@@ -138,6 +147,7 @@ export function updateEnemy(g, e) {
   const bid = w.bgrid[n];
   if (bid) {
     const b = g.buildings.get(bid);
+    if (b && !b.built && b.def.eblock && (e.fromCol === undefined || b.col === e.goal)) { hitBuilding(g, e, b); return; } // Phase 120: a site in the way is pulled down
     if (b && b.built && b.def.eblock) {
       if (def.carrier && !e.unloaded && b.def.wall) unload(g, e, b);
       if (def.ranged) { // archers stand off and shoot defenders or the obstacle
@@ -348,6 +358,16 @@ function hitBuilding(g, e, b) {
   g.damageBuilding(b, e.def.bdmg * g.rng.range(0.8, 1.2), e);
   g.addFx('hit', b.x + b.def.w / 2 - 0.5 + g.rng.range(-0.3, 0.3), b.y + b.def.h / 2 - 0.5, 10);
   e.cd = e.def.cd;
+}
+
+function siteNear(g, e, r) {
+  for (let y = Math.floor(e.y - r); y <= Math.ceil(e.y + r); y++) for (let x = Math.floor(e.x - r); x <= Math.ceil(e.x + r); x++) {
+    const b = g.buildingAt(x, y);
+    if (!b || b.built || b.crop || b.def.trap || !b.def.eblock || (e.fromCol !== undefined && b.col !== e.goal)) continue;
+    if (e.fromCol === undefined && e.goal !== undefined && b.col !== e.goal) continue;
+    if (Math.hypot(x - e.x, y - e.y) <= r) return b;
+  }
+  return null;
 }
 
 function nearestStructure(g, e, r) {
