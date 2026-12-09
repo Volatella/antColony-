@@ -2683,3 +2683,24 @@ pass before any building body (both in the zoomed-out building layer and the per
   town a scanned a (2*best+1)^2 tile square). It now skips buildings outside the bounding box of b's buildings by more
   than the best found. Same answers: realms loaded from the day-60 and day-80 saves end two days later with identical
   populations, so no A/B was needed.
+
+## Phase 120: sites, questers, ruins and corpses (user requests)
+
+- Attackers vs construction sites: enemy.js siteNear/hitBuilding: an attacker on or beside an unbuilt wall/tower/
+  house (eblock) of the town it marches on pulls it down (sites have a tenth of their strength); one stuck in place
+  for two minutes looks a little farther. A site on its flow path is hit too. (Before, every attack path skipped
+  !b.built, so hosts stood against scaffolding they could not touch.) 3-day siege test: 55 site hits.
+- A town lives only while some of its people are at home: game.js checkFallen counts colonists inside its buildings
+  or within ringR+45 (and settlers on the road). One adventurer away on a quest no longer keeps it standing (tested:
+  the old code kept Kingswell alive with one man 70 tiles out; now it falls and he joins the nearest town). Those
+  away when it falls, and stragglers of a dead town, are moved to the nearest living town. A fallen town is raised
+  again only by 3+ of its people at home. The very last town holds while a band of 3+ of its people lives anywhere.
+- Ruins: dead towns crumble about twice as fast (houses ~5 days, walls/keep ~7, minster/castle ~16); a reclaimed
+  town's forsaken old walls 0.12/day (was 0.065). beyond.js: each day a living town pulls down up to 40 ruins (a dead
+  town's, or its own forsaken) within ringR+25, nearest first, for 40% of their wood and stone.
+- Corpses that just lie there: a body's chance to rise grows the longer it lies (x1 + 0.6/day, up to x5), enemy
+  corpses rise at half the townsfolk rate (was a fifth), and a corpse far from any living town rises into its own
+  dead town's horde. Bones (cut down twice) still never rise (letting them rise sent day-100 population from ~225 to
+  ~68 over 4 seeds) but now crumble after 3 days instead of lying for ever.
+- A/B 32 seeds day 50: -18 (se 17) vs Phase 118, rise 8.4 (was 4.2), towns 3.0 (3.3). Day-100 spot check, 4 seeds:
+  mean ~230 alive (Phase 119: ~225).
