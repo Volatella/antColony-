@@ -2600,6 +2600,8 @@ pass before any building body (both in the zoomed-out building layer and the per
   hollowed flag to work on a dead town). When none are left within ringR+18 they wait 0.3 day, then by night march
   together on the nearest living town as "The dead of X" (breakAt 0, effectively no time limit).
 - Bodies: the 260 cap that silently dropped the oldest is now 600 and drops enemy dead first (capBodies).
+- colonist.js huntDead/dayHunt: by day, when nothing awake threatens the town, soldiers and turned-out militia go out
+  (3 to each, nearest first) after the dead lying up within ringR+45; a 'post' re-checks every 60 ticks.
 - Killing still works as before: a cut-down risen becomes a body that can rise again unless burned or buried.
 - Test (seed 5): 14 risen at Hearthmoor lay up through the day, militia burned them out. Brambleden killed by 6
   risen: its dead rose, 16 marched on Hearthmoor on day 19, Hearthmoor fell from 71 to 25 in four days.

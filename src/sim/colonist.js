@@ -403,6 +403,7 @@ function chooseTask(g, c) {
   if (c.role !== 'soldier' && c.hunger > 40 && c.rest > 35) { const s = eveningSpot(g, col, c, 0.18); if (s) return setTask(g, c, { type: 'wander', stage: 'move', tree: true, px: s.x, py: s.y }); } // the meeting tree (tree.js)
   if (c.role === 'soldier') {
     // peacetime duties
+    { const h = huntDead(g, c, col); if (h) return setTask(g, c, h); } // Phase 113: the dead lying up by day are hunted out
     { const bt = pyreTask(g, c, col); if (bt && claimKey(c, bt.key, 1)) return setTask(g, c, bt); } // Phase 107: no one left to bury them: the guard burns the dead
     const r = g.rng.next();
     if (r < 0.35) { const tw = freeTower(g, c, false); if (tw) return setTask(g, c, { type: 'garrison', bid: tw.id, watch: true }); }
@@ -478,8 +479,25 @@ function freeTower(g, c, nearThreat) {
   return best;
 }
 
+// Phase 113: the dead no longer fade at dawn: they lie up in cover, slow and dull, and kill whoever blunders within
+// reach. By day the watch goes out to find them and cut them down (and the town then burns what falls, or it rises).
+function huntDead(g, c, col) {
+  if (g.isNight() || c.hp < c.maxHp * 0.6 || c.hunger < 20 || c.rest < 15) return null;
+  const R = col.ringR + 45, list = [];
+  for (const k of g.enemies) if (k.def.undead && k.day && !k.dead && !k.gone && !k.def.boss && Math.hypot(k.x - col.cx, k.y - col.cy) < R) list.push(k);
+  list.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+  for (const e of list) if (claimKey(c, 'hunt' + e.id, 3)) return { type: 'fight', target: e.id, key: 'hunt' + e.id, hunt: true };
+  return null;
+}
+
+function dayHunt(g, c, col) {
+  if (g.isNight() || g.nearestEnemy(col.cx, col.cy, col.ringR + 30, k => !k.fleeing && !k.day && !k.dead)) return null; // something awake still comes on: hold the walls
+  return huntDead(g, c, col);
+}
+
 function chooseDefense(g, c) {
   const col = g.colony;
+  { const h = dayHunt(g, c, col); if (h) return setTask(g, c, h); } // Phase 113: only dazed dead about: go out and finish them
   // enemy already inside the walls: everyone engages
   const breach = g.nearestEnemy(col.cx, col.cy, col.ringR * 1.25, e => !e.fleeing && rIn(col, e.x, e.y) < col.ringR - 0.5);
   if (breach && distTo(c, breach.x, breach.y) < 40) return setTask(g, c, { type: 'fight', target: breach.id });
@@ -1199,6 +1217,7 @@ function runTask(g, c) {
     }
     case 'post': {
       // hold position just inside the wall nearest the threat and shoot
+      if (t.t % 60 === 59) { const h = dayHunt(g, c, col); if (h) return setTask(g, c, h); } // Phase 113
       if (t.stage === 'go') {
         const td = col.threatDir;
         if (!td) return endTask(g, c);
