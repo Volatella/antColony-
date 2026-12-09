@@ -709,7 +709,7 @@ export function raiseLevy(g, att, def, war) {
   if (n < 4 || soldiers.length - n < 2) return false;
   const host = g.rng.shuffle(soldiers.slice()).slice(0, n);
   return g.within(def, () => {
-    g.ensureFlow(def, true);
+    g.ensureFlow(def, true, 300); // Phase 118: only to find a mustering ground; the march itself forces a fresh field
     const w = g.world, a = Math.atan2(def.cy - att.cy, def.cx - att.cx), p = ringPoint(att, a, att.ringR + 4);
     const i = w.nearest(Math.round(p.x), Math.round(p.y), j => w.tpass[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 10);
     if (i < 0) return false;

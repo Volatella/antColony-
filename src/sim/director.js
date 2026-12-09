@@ -216,7 +216,7 @@ export class Director {
       case 'fertility': { g.colony.fertilityUntil = g.tick + DAY_TICKS * 4; g.say(pre + 'A fertile season. Cradles are being carved.', 'good'); return true; }
       case 'discord': { discord(g); g.say(pre + 'Old grudges flare across the colony.', 'bad'); return true; }
       case 'prophet': {
-        const sp = this.walkIn(this.edgeSpawn(t.x !== undefined ? t : null)); if (!sp) return false;
+        const sp = this.walkIn(this.edgeSpawn(t.x !== undefined ? t : null, true)); if (!sp) return false;
         const hope = g.rng.chance(0.5);
         const c = g.spawnColonist(sp.x, sp.y, { age: g.rng.range(35, 60), prophet: hope ? 'hope' : 'doom' });
         c.name = 'Prophet ' + c.name.split(' ')[0];
@@ -366,11 +366,11 @@ export class Director {
     if (!sp) return null;
     const g = this.g, w = g.world, col = g.colony, a = Math.atan2(sp.y - col.cy, sp.x - col.cx);
     const d = Math.min(Math.hypot(sp.x - col.cx, sp.y - col.cy), col.ringR + 30);
-    const i = w.nearest(Math.round(col.cx + Math.cos(a) * d), Math.round(col.cy + Math.sin(a) * d), j => w.tpass[j] && !w.cblock[j] && !w.bgrid[j] && g.pf.dist[j] < 1e8, 20);
+    const i = w.nearest(Math.round(col.cx + Math.cos(a) * d), Math.round(col.cy + Math.sin(a) * d), j => w.tpass[j] && !w.cblock[j] && !w.bgrid[j] && (!col.fdist || g.pf.dist[j] < 1e8), 20); // Phase 118: no field yet: any open tile by the town
     return i < 0 ? sp : { x: i % w.W, y: (i / w.W) | 0 };
   }
 
-  edgeSpawn(t) {
+  edgeSpawn(t, walkers = false) {
     const g = this.g, w = g.world;
     let ex, ey;
     if (t && t.x !== undefined) {
@@ -382,7 +382,10 @@ export class Director {
       ey = s === 2 ? 0 : s === 3 ? w.H - 1 : g.rng.int(0, w.H - 1);
     }
     ex = Math.round(ex); ey = Math.round(ey);
-    g.ensureFlow(g.colony, true); // spawn points must be able to reach this colony
+    // Phase 118: walkers-in (migrants, pilgrims) need no route field: the land is kept joined (world.js), so any open
+    // edge tile leads to the town; only a host needs a field it can follow, and a field from today will do for that.
+    if (walkers) { const i = w.nearest(ex, ey, j => w.tpass[j] && !w.bgrid[j], 60); return i < 0 ? null : { x: i % w.W, y: (i / w.W) | 0 }; }
+    g.ensureFlow(g.colony, true, DAY_TICKS); // spawn points must be able to reach this colony
     const i = w.nearest(ex, ey, j => w.tpass[j] && g.pf.dist[j] < 1e8 && !w.bgrid[j], 60);
     return i < 0 ? null : { x: i % w.W, y: (i / w.W) | 0 };
   }
@@ -572,7 +575,7 @@ export class Director {
   migrants(t, n, auto, pre = '') {
     if (auto && isShell(this.g.colony, this.g.popOf(this.g.colony))) return false; // nobody walks into the shell of a great town
     const g = this.g;
-    const sp = this.walkIn(this.edgeSpawn(t && t.x !== undefined ? t : null));
+    const sp = this.walkIn(this.edgeSpawn(t && t.x !== undefined ? t : null, true));
     if (!sp) return false;
     const names = [];
     for (let k = 0; k < n; k++) {

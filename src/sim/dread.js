@@ -112,7 +112,7 @@ function rise(g, col, x, y, name, why, again = 0, hollowed = false) {
   if (again >= 2) return false; // Phase 114: cut down twice already: only bones now, past rising
   return g.within(col, () => {
     const w = g.world;
-    g.ensureFlow(col, true);
+    g.ensureFlow(col, true, 300); // Phase 118: one field serves a whole night's rising
     const i = w.nearest(x, y, q => w.tpass[q] && !w.cblock[q] && g.pf.dist[q] < 1e8, 6);
     if (i < 0) return false;
     let raid = col.risenRaid ? g.raids.get(col.risenRaid) : null;
