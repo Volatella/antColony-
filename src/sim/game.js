@@ -600,8 +600,8 @@ export class Game {
     let rebuilt = false;
     if (this.enemies.length) {
       const targeted = new Set();
-      for (const e of this.enemies) if (!e.dead && !e.def.flying) targeted.add(e.goal);
-      for (const col of cols) if (targeted.has(col.id) && !rebuilt) rebuilt = this.ensureFlow(col);
+      for (const e of this.enemies) if (!e.dead && !e.def.flying && !e.lying) targeted.add(e.goal); // Phase 117: the dead lying up by day are not marching
+      for (const col of cols) if (targeted.has(col.id) && !rebuilt && (col.alive || !col.fdist)) rebuilt = this.ensureFlow(col); // a dead town's horde mills about on the old field
     }
     for (const col of cols) if (col.alive) { this.use(col); this.updateAlert(); }
     for (const c of this.colonists) if (!c.dead) { if (c.col !== this.colony.id) this.use(cols[c.col] || cap); updateColonist(this, c); }
@@ -794,6 +794,7 @@ export class Game {
       }
       if (b.crop && season === 3 && b.crop.planted && b.crop.growth < 1 && this.tick % 600 === 0 && this.rng.chance(0.3)) { b.crop.planted = false; b.crop.growth = 0; }
       // armed structures (keep, ballistae, cannons) fire on their own
+      if (!b.crop && !(cols[b.col] && cols[b.col].alert)) continue; // Phase 117: no enemy near its town, nothing to look for
       const cxB = b.x + b.def.w / 2 - 0.5, cyB = b.y + b.def.h / 2 - 0.5;
       const A = b.def.armed;
       if ((A || b.def.garrison) && b.col !== this.colony.id && this.colonies[b.col]) this.use(this.colonies[b.col]);

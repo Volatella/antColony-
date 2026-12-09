@@ -465,12 +465,17 @@ function pyreTask(g, c, col) {
   return best ? { type: 'bury', body: best.id, key: 'd' + best.id, cap: 1, tx: best.x, ty: best.y, burn: true } : null;
 }
 
+// Phase 117: per-town, per-tick lookups shared by all its defenders (kept off the colony so saves don't carry them)
+const TC = new WeakMap();
+const tc = col => { let o = TC.get(col); if (!o) TC.set(col, o = {}); return o; };
+
 function freeTower(g, c, nearThreat) {
   let best = null, bs = 1e9;
   const td = g.colony.threatDir, me = g.colony.id, col = g.colony;
-  for (const b of g.ownedBy(me)) {
-    if (b.col !== me || !b.built || !b.def.garrison || b.garrison.length >= garrisonCap(g, b.def)) continue;
-    if (b.forsaken || b.decon || b.derelict) continue; // Phase 107: not an old tower left standing in the fields
+  // Phase 117: the town's towers are gathered once a tick, not for every soldier who looks for one
+  if (tc(col).twT !== g.tick) { tc(col).twT = g.tick; tc(col).tw = []; for (const b of g.ownedBy(me)) if (b.col === me && b.built && b.def.garrison && !b.forsaken && !b.decon && !b.derelict) tc(col).tw.push(b); }
+  for (const b of tc(col).tw) {
+    if (b.dead || !b.built || b.garrison.length >= garrisonCap(g, b.def)) continue;
     if (!nearThreat && rIn(col, b.x, b.y) > col.ringR + 3) continue; // a peacetime watch is kept on the town's own walls
     let s = distTo(c, b.x, b.y);
     if (nearThreat && td) s = s * 0.4 + Math.hypot(b.x - td.x, b.y - td.y);
@@ -483,15 +488,19 @@ function freeTower(g, c, nearThreat) {
 // reach. By day the watch goes out to find them and cut them down (and the town then burns what falls, or it rises).
 function huntDead(g, c, col) {
   if (g.isNight() || c.hp < c.maxHp * 0.6 || c.hunger < 20 || c.rest < 15) return null;
-  const R = col.ringR + 45, list = [];
-  for (const k of g.enemies) if (k.def.undead && k.day && !k.dead && !k.gone && !k.def.boss && Math.hypot(k.x - col.cx, k.y - col.cy) < R) list.push(k);
+  const R = col.ringR + 45;
+  if (tc(col).hdT !== g.tick) { tc(col).hdT = g.tick; tc(col).hd = []; for (const k of g.enemies) if (k.def.undead && k.day && !k.dead && !k.gone && !k.def.boss && Math.hypot(k.x - col.cx, k.y - col.cy) < R) tc(col).hd.push(k); } // Phase 117: once a tick
+  if (!tc(col).hd.length) return null;
+  const list = tc(col).hd.filter(k => !k.dead);
   list.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
   for (const e of list) if (claimKey(c, 'hunt' + e.id, 3)) return { type: 'fight', target: e.id, key: 'hunt' + e.id, hunt: true };
   return null;
 }
 
 function dayHunt(g, c, col) {
-  if (g.isNight() || g.nearestEnemy(col.cx, col.cy, col.ringR + 30, k => !k.fleeing && !k.day && !k.dead)) return null; // something awake still comes on: hold the walls
+  if (g.isNight()) return null;
+  if (tc(col).awT !== g.tick) { tc(col).awT = g.tick; tc(col).aw = !!g.nearestEnemy(col.cx, col.cy, col.ringR + 30, k => !k.fleeing && !k.day && !k.dead); } // Phase 117: once a tick
+  if (tc(col).aw) return null; // something awake still comes on: hold the walls
   return huntDead(g, c, col);
 }
 
@@ -499,7 +508,8 @@ function chooseDefense(g, c) {
   const col = g.colony;
   { const h = dayHunt(g, c, col); if (h) return setTask(g, c, h); } // Phase 113: only dazed dead about: go out and finish them
   // enemy already inside the walls: everyone engages
-  const breach = g.nearestEnemy(col.cx, col.cy, col.ringR * 1.25, e => !e.fleeing && rIn(col, e.x, e.y) < col.ringR - 0.5);
+  if (tc(col).brT !== g.tick) { tc(col).brT = g.tick; tc(col).br = g.nearestEnemy(col.cx, col.cy, col.ringR * 1.25, e => !e.fleeing && rIn(col, e.x, e.y) < col.ringR - 0.5); } // Phase 117: once a tick
+  const breach = tc(col).br && !tc(col).br.dead ? tc(col).br : null;
   if (breach && distTo(c, breach.x, breach.y) < 40) return setTask(g, c, { type: 'fight', target: breach.id });
   if (c.weapon === 'bow' && c.role === 'soldier') {
     const tw = freeTower(g, c, true);
