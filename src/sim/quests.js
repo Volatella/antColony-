@@ -152,7 +152,7 @@ function spill(g, L) {
   g.within(col, () => {
     const w = g.world;
     g.ensureFlow(col, true);
-    const raid = { id: g.nextId++, col: col.id, name: `Things from ${L.name}`, kind: L.kind === 'barrow' ? 'horrors' : L.kind === 'camp' ? 'raid' : 'beasts', size: 0, alive: 0, start: g.tick, breakAt: L.kind === 'barrow' ? 0 : 0.35, maxDuration: DAY_TICKS, fleeing: false, list: [] };
+    const raid = { id: g.nextId++, col: col.id, name: `Things from ${L.name}`, kind: L.kind === 'barrow' ? 'horrors' : L.kind === 'camp' ? 'raid' : 'beasts', size: 0, alive: 0, start: g.tick, breakAt: L.kind === 'barrow' ? 0 : 0.35, maxDuration: DAY_TICKS, fleeing: false, list: [], haven: L.id, havenB: L.id, havenSaid: true }; // Phase 122: survivors go home to it
     let k = 0;
     for (let j = 0; j < n; j++) {
       let type = g.rng.pick(K.spill);

@@ -7,6 +7,7 @@ import { rIn } from './shape.js';
 import { leaveBuilding } from './colonist.js';
 import { formOrder } from './formation.js';
 import { roamStep } from './roam.js';
+import { havenFor, reachHaven } from './outlaw.js';
 // Invader AI: follow the flow field toward the keep, smash whatever blocks the
 // way, and break off to kill colonists that come within reach.
 export function updateEnemy(g, e) {
@@ -468,12 +469,25 @@ function wobble(g, e) { e.x += g.rng.range(-0.03, 0.03); e.y += g.rng.range(-0.0
 function flee(g, e) {
   const w = g.world;
   if (e.fleeTo === undefined) {
-    const opts = [[0, e.y], [w.W - 1, e.y], [e.x, 0], [e.x, w.H - 1]];
-    opts.sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y));
-    e.fleeTo = opts[0];
+    // Phase 122: a siege engine is left where it stands; men fall back to a camp, ruin or cave on the map (outlaw.js
+    // havenFor) and beasts to a den. Only if there is nowhere at all do they make for the edge as before.
+    if (e.def.siege) { e.gone = e.dead = true; return; }
+    const raid = e.raid ? g.raids.get(e.raid) : null;
+    const H = havenFor(g, raid, e.x, e.y, !!e.def.beast);
+    if (H) { e.haven = H.id; e.fleeTo = [H.x, H.y]; }
+    else {
+      const opts = [[0, e.y], [w.W - 1, e.y], [e.x, 0], [e.x, w.H - 1]];
+      opts.sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y));
+      e.fleeTo = opts[0];
+    }
   }
   const [tx, ty] = e.fleeTo;
-  if (Math.hypot(tx - e.x, ty - e.y) < 1.5) { e.gone = true; e.dead = true; return; }
+  if (Math.hypot(tx - e.x, ty - e.y) < (e.haven ? 2.5 : 1.5) || (e.haven && e.fledT > DAY_TICKS)) {
+    const L = e.haven ? (g.lairs || []).find(l => l.id === e.haven) : null;
+    if (L && !L.cleared) reachHaven(g, L, e, e.raid ? g.raids.get(e.raid) : null);
+    e.gone = true; e.dead = true; return;
+  }
+  if (e.haven) e.fledT = (e.fledT || 0) + 1;
   if (!stepToward(g, e, tx, ty)) {
     // route around obstacles by walking up the flow field (away from the keep)
     const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
