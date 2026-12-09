@@ -1,7 +1,15 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 107;
+export const PHASE = 111;
 export const NEW = [
+  'New powers: Longships, The Brood, Possession, Dancing Plague, Foul the Wells, Rising Waters, Twister, Sinkhole (dull ones cut)',
+  'The dead no longer burn at dawn: by day they are slow and go to ground in the woods and ruins, to rise again',
+  'Sieges pour in through the breach instead of hammering the rest of the walls',
+  'Castles keep the growing town wall out of their bailey, so nobody is shut in there',
+  'Many threats: sea reavers in longships, spider broods, the flux, dancing mania, floods that drown, cave-ins',
+  'Kingdoms learn what killed them and what killed their neighbours, and adapt (the Lessons line on a town)',
+  'Lairs, dens and ruins fade away with the years',
+  'The militia turns out against the dead instead of hiding; burial comes first',
   'Guards climb up and walk along the walls, and shoot further from up there',
   'Anyone shut in by walls climbs out over them',
   'Castles are built against the town wall, joined to it, with a gate through',

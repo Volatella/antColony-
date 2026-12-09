@@ -2441,6 +2441,15 @@ ground with a string line, timber or stone stacked in a corner, then corner post
     35. (DONE, Phase 107) Units stuck behind walls (walled-in pockets): they climb out; old walls come down sooner.
     36. (DONE, Phase 107) Keeps/castles attached to the town they belong to.
     37. (DONE, Phase 107) Burying the dead is a priority; guards burn bodies when too few townsfolk are left.
+    38. (DONE, Phase 108) A limit to sheltering in place, above all against the undead: the militia turns out against them.
+    39. (DONE, Phase 108) Civilians stuck between houses: rows never seal a pocket.
+    40. (DONE, Phases 109-110) Myriad threats, and kingdoms learn what killed other kingdoms and adapt (lessons.js,
+        threats.js).
+    41. (DONE, Phase 110) Everything fades, dungeons and ruins too: lairs wear away (quests.js fadeLairs).
+    42. (DONE, Phase 111) More fun powers, cut the dull ones.
+    43. (DONE, Phase 111) Sieges stop hammering the walls once they are in the town.
+    44. (DONE, Phase 111) More trapped units (screenshot: the town ring run through a castle bailey).
+    45. (DONE, Phase 111) Zombies should not just be killed by daylight.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js; town companies since Phase 102),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
@@ -2508,3 +2517,52 @@ pass before any building body (both in the zoomed-out building layer and the per
 - urgentBurial: by day, with no alarm, any free adult civilian goes to bury the nearest unclaimed body of their own
   town within R+40 before leisure, fairs or ordinary work.
 - Test (horde.mjs, a pack of risen at night): militia turned out 7-19 per town vs 0-5 before.
+
+- Phase 108 (cont.): planner.js keepsAccess also refuses a blocking building that would seal a pocket of fewer than 40
+  tiles (sealsPocket); climbOut hops up to 4 blocked tiles; game.js completeBuilding pushes anyone standing on a new
+  blocking footprint to the nearest free tile.
+
+## Phase 109: the kingdoms learn from one another's graves (lessons.js)
+
+- Every death is put down to a cause (classify: dead, plague, famine, fire, war, raiders, beasts, strife, flood, cold,
+  delving, woods) and kept in a fading tally per town (col.toll, x0.93 a day).
+- A town bleeding hard from one cause (toll >= max(4, pop/6)) learns it itself (col.lessons[cause].lv 0-3, at most
+  once per 15 days per cause); when a town falls the realm records what took it (g.realm.falls) and every living town
+  takes the lesson (within 150 tiles or tied: always; further: half the time), with a chronicle line saying who fell,
+  to what, and what the others now do. Lessons fade a level after 80 days without the cause striking again.
+- What a lesson changes, read with lesson(col, cause): dead -> burial weight, pyres sooner, militia turns out sooner;
+  plague -> less contagion, plague dead burned, apothecary; famine -> hungerLore, granary/bakehouse, fields and fish;
+  fire -> fireLore, bucket house; war/raiders/beasts -> soldier share, hunting; strife -> mood, moot hall; flood ->
+  build back from the banks (planner fits); delving -> fewer cave-ins, companies go down only in strength; woods ->
+  more woodcutting, smaller broods.
+- UI: a "Lessons" line in the colony panel.
+
+## Phase 110: many threats; lairs fade (threats.js, quests.js)
+
+- Director story events (director.js storyEvent): searaid (towns with open water near, coastOf), brood (spiders out
+  of the woods), flux (bad water; wells and the plague lesson shrink it; not contagious), mania (dancing: c.mania,
+  colonist.js maniaStep: no work, exhaustion, some dance to death), flood (autumn).
+- growth.js startFlood: spring melt or autumn rains; now batters buildings on the bank and drowns some of those
+  caught on the flooded ground.
+- colonist.js mine: caveIn (0.6% per load, less with the delving lesson).
+- New enemies: reaver (longship raiders; g.longships drawn on the water until their raid is over), spider.
+- quests.js fadeLairs: L.fade grows (cleared lairs ~a month after 10 days empty; dens unfed after day 25; camps with
+  no outlaws; ruins/caves/barrows slowly after day 40) and at 1 the lair is gone with a chronicle line, unless a
+  quest, company, cult, wyrm, outlaws or a live raid still needs it. Drawn paler as it fades.
+
+## Phase 111: the breach, the bailey, the dead by day, new powers
+
+- enemy.js: the first invader inside a town's ring marks it breached (col.breached); while it is, the flow field
+  (path.js buildFlow breachCol) costs that town's walls +200, so the rest go round to the breach and the gates;
+  inside, they hunt people (aggro 11); siege engines ignore unmanned walls and roll on. A town with no keep is
+  aimed at through its houses and halls, not its walls (game.js ensureFlow goals). Test (breach.mjs): wall damage
+  after the breach down ~30%; most of what remains is against manned towers.
+- castle.js inBailey: the town ring (planner ringPlan) skips tiles inside a castle's curtain and pulls down pieces
+  already there; climbOut floods pockets up to 400 tiles.
+- The dead and the dawn: undead (not Death Knights or Liches) no longer burn at sunrise. By day (e.day) they are slow,
+  go for anyone within 3 tiles, otherwise shamble to cover (woods, a lair, a ruin, a graveyard) and go to ground; the
+  risen lie down as a body that can rise again. Dazed dead outside the walls ring no bells (alert 1). Test (horde6):
+  shorter shelters and fewer dead than before.
+- Powers: cut Ill Omen, Inspiration, Fertile Season, Revelation, Bribe/Curse a Clan, Send an Envoy, Whisper
+  Sedition, Sow Betrayal, Stone Gift, Blight. Added Longships, The Brood, Possession (a colonist becomes an enemy),
+  Dancing Plague, Foul the Wells, Rising Waters, Twister (g.twisters, wanders and wrecks), Sinkhole (a pit of water).
