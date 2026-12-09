@@ -2637,3 +2637,11 @@ pass before any building body (both in the zoomed-out building layer and the per
 - threats.js sinkhole: a rim of churned dirt (R+1.6, ragged) round the new water.
 - renderer.js drawLabels: town names and quarter names sit on a soft dark rounded plate, readable over roofs.
 - Left for later: town interiors still look sparse at day 30 inside a large ring.
+
+## Phase 116: lived-in towns (chosen after Phase 115)
+
+- renderer.js propsFor/drawProps: purely visual clutter on open ground inside a live town's walls (grass, dirt or
+  fertile; not a building, garden, street or worn path; within 2 tiles of one of the town's own buildings; ~45% of such
+  tiles by a per-tile hash, so it never flickers): woodpiles, haystacks, barrels, fence runs, bushes, garden scraps,
+  handcarts, washing lines, drawn 1.3x tile scale at z >= 6, wintry in winter. The list is cached per town and rebuilt
+  every 900 ticks or when the building count changes. The sim knows nothing of them.

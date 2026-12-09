@@ -18152,7 +18152,7 @@ return { MAP_W, COLONIST_KEYS, shapeColonist, Game };
 // ---- src/render/renderer.js ----
 __mods["src/render/renderer.js"] = (() => {
 const { T } = __mods["src/sim/defs.js"];
-const { ringPoint } = __mods["src/sim/shape.js"];
+const { ringPoint, rIn } = __mods["src/sim/shape.js"];
 const { QUARTER } = __mods["src/sim/growth.js"];
 const { RNG } = __mods["src/sim/rng.js"];
 const { STALLS } = __mods["src/sim/market.js"];
@@ -18481,6 +18481,7 @@ class Renderer {
       for (const col of g.colonies) if (col.alive) { ctx.beginPath(); for (let k = 0; k <= 96; k++) { const p = ringPoint(col, k / 96 * Math.PI * 2); if (k) ctx.lineTo(p.x + 0.5, p.y + 0.5); else ctx.moveTo(p.x + 0.5, p.y + 0.5); } ctx.stroke(); }
       ctx.setLineDash([]);
     }
+    if (z >= 6) this.drawProps(ctx, v, z); // Phase 116: the clutter of a lived-in town
     this.useLayer = z <= LAYER_Z;
     if (this.useLayer) {
       this.syncBuildingLayer();
@@ -19345,6 +19346,84 @@ class Renderer {
     }
     ctx.textAlign = 'start';
     ctx.restore();
+  }
+
+  // Phase 116: the small life between the houses: woodpiles, haystacks, barrels, fences, bushes, a cart, a bit of
+  // garden. Only drawn (the sim knows nothing of them), only on open ground inside a town's walls that lies beside a
+  // house and is not a street or a worn path. Recomputed now and then as the town changes.
+  propsFor(col) {
+    const g = this.g, w = g.world;
+    if (col._props && g.tick - col._propsT < 900 && col._propsN === g.buildings.size) return col._props;
+    const out = [], R = col.ringR, x0 = Math.max(1, Math.floor(col.cx - R - 2)), x1 = Math.min(w.W - 2, Math.ceil(col.cx + R + 2)), y0 = Math.max(1, Math.floor(col.cy - R - 2)), y1 = Math.min(w.H - 2, Math.ceil(col.cy + R + 2));
+    const garden = new Set((g.gardens || []).map(G => G.y * w.W + G.x));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * w.W + x, t = w.terrain[i];
+      if (w.bgrid[i] || garden.has(i) || (t !== T.GRASS && t !== T.DIRT && t !== T.FERTILE)) continue;
+      if ((col.streets && col.streets.has(i)) || (w.foot && w.foot[i] >= 25) || rIn(col, x, y) > R - 1.4) continue;
+      const h = (Math.imul(i, 2654435761) >>> 0) ^ (col.id * 40503);
+      if ((h & 1023) > 470) continue;
+      let near = 0;
+      for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) { const b = g.buildings.get(w.bgrid[i + dy * w.W + dx]); if (b && b.built && b.col === col.id && !b.def.wall && !b.crop) { near = 1; break; } }
+      if (near) out.push({ x, y, k: (h >>> 10) % 8, r: ((h >>> 14) & 255) / 255 });
+    }
+    col._props = out; col._propsT = g.tick; col._propsN = g.buildings.size;
+    return out;
+  }
+
+  drawProps(ctx, v, z) {
+    const g = this.g, win = g.seasonIdx === 3;
+    for (const col of g.colonies) {
+      if (!col.alive || !col.keepWasBuilt) continue;
+      if (col.cx + col.ringR < v.x0 || col.cx - col.ringR > v.x1 || col.cy + col.ringR < v.y0 || col.cy - col.ringR > v.y1) continue;
+      for (const p of this.propsFor(col)) {
+        if (p.x < v.x0 || p.x > v.x1 || p.y < v.y0 || p.y > v.y1) continue;
+        const { k, r } = p, x = 0, y = 0, S = 1.3;
+        ctx.save(); ctx.translate(p.x + 0.5 - S / 2, p.y + 0.5 - S / 2); ctx.scale(S, S);
+        const ox = 0.12 + r * 0.22, oy = 0.14 + ((r * 7) % 1) * 0.22;
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        switch (k) {
+          case 0: // woodpile
+            ctx.fillRect(ox + 0.04, oy + 0.3, 0.5, 0.12);
+            for (let j = 0; j < 3; j++) { ctx.fillStyle = j === 1 ? '#7a5634' : '#8c6440'; ctx.fillRect(ox, oy + j * 0.1, 0.5, 0.09); }
+            ctx.fillStyle = '#c9a77a'; for (let j = 0; j < 3; j++) ctx.fillRect(ox, oy + j * 0.1 + 0.02, 0.05, 0.05);
+            break;
+          case 1: // haystack
+            ctx.beginPath(); ctx.ellipse(ox + 0.27, oy + 0.42, 0.28, 0.1, 0, 0, 7); ctx.fill();
+            ctx.fillStyle = win ? '#b8ab88' : '#d8b84e'; ctx.beginPath(); ctx.ellipse(ox + 0.25, oy + 0.28, 0.24, 0.18, 0, Math.PI, 0); ctx.lineTo(ox + 0.49, oy + 0.38); ctx.lineTo(ox + 0.01, oy + 0.38); ctx.fill();
+            ctx.fillStyle = 'rgba(120,90,30,0.35)'; ctx.fillRect(ox + 0.05, oy + 0.3, 0.4, 0.03);
+            break;
+          case 2: // barrels
+            for (const [bx, by] of [[0, 0.1], [0.2, 0.14], [0.1, 0]]) { ctx.fillStyle = '#5e4128'; ctx.beginPath(); ctx.arc(ox + bx + 0.09, oy + by + 0.09, 0.09, 0, 7); ctx.fill(); ctx.fillStyle = '#8a6a44'; ctx.beginPath(); ctx.arc(ox + bx + 0.09, oy + by + 0.09, 0.05, 0, 7); ctx.fill(); }
+            break;
+          case 3: { // a run of fence
+            ctx.strokeStyle = '#7a6040'; ctx.lineWidth = 0.05; const vert = r > 0.5;
+            ctx.beginPath(); if (vert) { ctx.moveTo(x + 0.15, y + 0.05); ctx.lineTo(x + 0.15, y + 0.95); } else { ctx.moveTo(x + 0.05, y + 0.85); ctx.lineTo(x + 0.95, y + 0.85); } ctx.stroke();
+            ctx.fillStyle = '#5e4630'; for (let j = 0; j < 3; j++) { if (vert) ctx.fillRect(x + 0.12, y + 0.08 + j * 0.38, 0.07, 0.07); else ctx.fillRect(x + 0.08 + j * 0.38, y + 0.82, 0.07, 0.07); }
+            break;
+          }
+          case 4: // a bush
+            ctx.beginPath(); ctx.ellipse(ox + 0.22, oy + 0.4, 0.24, 0.09, 0, 0, 7); ctx.fill();
+            ctx.fillStyle = win ? '#6a6450' : '#4f7f3a'; ctx.beginPath(); ctx.arc(ox + 0.16, oy + 0.24, 0.15, 0, 7); ctx.arc(ox + 0.3, oy + 0.22, 0.13, 0, 7); ctx.fill();
+            if (!win && r > 0.6) { ctx.fillStyle = '#d06a8a'; ctx.fillRect(ox + 0.2, oy + 0.18, 0.05, 0.05); ctx.fillRect(ox + 0.1, oy + 0.28, 0.05, 0.05); }
+            break;
+          case 5: // a scrap of garden
+            ctx.fillStyle = '#5c4632'; ctx.fillRect(ox - 0.05, oy, 0.55, 0.42);
+            if (!win) { ctx.fillStyle = '#6f9e44'; for (let j = 0; j < 3; j++) for (let m = 0; m < 4; m++) ctx.fillRect(ox + m * 0.13, oy + 0.05 + j * 0.13, 0.06, 0.06); }
+            break;
+          case 6: // a handcart
+            ctx.fillRect(ox, oy + 0.32, 0.5, 0.08);
+            ctx.fillStyle = '#8a6440'; ctx.fillRect(ox, oy + 0.1, 0.42, 0.22);
+            ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 0.04; ctx.beginPath(); ctx.moveTo(ox + 0.42, oy + 0.2); ctx.lineTo(ox + 0.62, oy + 0.12); ctx.stroke();
+            ctx.fillStyle = '#3e2c1c'; ctx.beginPath(); ctx.arc(ox + 0.12, oy + 0.34, 0.07, 0, 7); ctx.arc(ox + 0.32, oy + 0.34, 0.07, 0, 7); ctx.fill();
+            break;
+          default: // a washing line between two posts
+            ctx.strokeStyle = '#5e4630'; ctx.lineWidth = 0.04; ctx.beginPath(); ctx.moveTo(ox, oy + 0.4); ctx.lineTo(ox, oy); ctx.moveTo(ox + 0.6, oy + 0.4); ctx.lineTo(ox + 0.6, oy); ctx.stroke();
+            ctx.strokeStyle = 'rgba(230,225,210,0.6)'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.moveTo(ox, oy + 0.03); ctx.quadraticCurveTo(ox + 0.3, oy + 0.12, ox + 0.6, oy + 0.03); ctx.stroke();
+            if (!win) for (const [cx2, cc] of [[0.12, '#c9c0a8'], [0.3, '#8aa0c0'], [0.46, '#b07a5a']]) { ctx.fillStyle = cc; ctx.fillRect(ox + cx2, oy + 0.07, 0.1, 0.14); }
+        }
+        ctx.restore();
+      }
+    }
   }
 
   drawLabels(ctx, z, ox, oy) {
@@ -21024,8 +21103,9 @@ __mods["src/version.js"] = (() => {
 
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-const PHASE = 115;
+const PHASE = 116;
 const NEW = [
+  'Towns look lived-in: woodpiles, haystacks, barrels, carts, washing lines and garden scraps between the houses',
   'Softer water: ponds, shores and sinkholes have rounded edges (and a sinkhole leaves a muddy rim)',
   'Town and quarter names sit on a soft plate, readable over the roofs',
   'Polish: the top bar never cuts off your stores; the town panel reads cleanly',
