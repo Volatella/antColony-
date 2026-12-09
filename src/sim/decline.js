@@ -22,7 +22,7 @@ export function declineDaily(g) {
   const col = g.colony;
   upkeep(g, col);
   // Phase 87b: a forsaken wall (planner.condense) crumbles; nobody mends it, and in a fortnight or so it is gone
-  for (const b of g.owned()) if (b.forsaken) { b.hp -= b.maxHp * 0.065; if (b.hp <= b.maxHp * 0.1) g.removeBuilding(b, false); }
+  for (const b of g.owned()) if (b.forsaken) { b.hp -= b.maxHp * 0.12; if (b.hp <= b.maxHp * 0.1) g.removeBuilding(b, false); }
   const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
   const pop = ppl.length;
   col.peakPop = Math.max(pop, (col.peakPop || pop) * 0.99);

@@ -1,7 +1,11 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 119;
+export const PHASE = 120;
 export const NEW = [
+  'Attackers pull down half-built walls and towers in their way instead of milling against them',
+  'A town falls when nobody is left at home: one adventurer off on a quest no longer keeps it alive',
+  'Ruins crumble about twice as fast, and towns pull down old ruins on their ground for timber and stone',
+  'Unburied corpses rise more readily the longer they lie; bones crumble away after a few days',
   'The daily check of where towns meet is much quicker in big realms',
   'Smoother play: about half as many hitches in big realms (route maps are reused instead of rebuilt)',
   'Faster long games: big realms under attack run about a fifth quicker',
