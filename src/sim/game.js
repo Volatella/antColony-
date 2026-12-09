@@ -67,6 +67,7 @@ import { updateTrees } from './tree.js';
 import { updateBynames, bynameDeath, wounded, fullCalled, passHeirloom } from './byname.js';
 import { onBurnedDown, fireLoreDaily } from './firelore.js';
 import { onStarved, leanDaily } from './lean.js';
+import { noteToll, classify, onFall, lessonsDaily } from './lessons.js';
 import { updateDogs } from './dogs.js';
 import { updateRats } from './rats.js';
 import { updateCrows } from './crows.js';
@@ -531,6 +532,7 @@ export class Game {
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
       if (how === 'starvation') onStarved(this, this.colony);
+      noteToll(this, this.colony, classify(how, src, this.colony.id)); // Phase 109 (lessons.js)
       this.stats.memorial.push({ col: this.colony.name, name: fullCalled(u), kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
@@ -658,7 +660,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 600) tourneyDaily(this); // mid-morning
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
-    if (this.tick % DAY_TICKS === 47) { fireLoreDaily(this); leanDaily(this); }
+    if (this.tick % DAY_TICKS === 47) { fireLoreDaily(this); leanDaily(this); lessonsDaily(this); }
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); updateRout(this, col); }
     this.use(cap);
@@ -686,6 +688,7 @@ export class Game {
     for (const col of this.colonies) {
       if (col.alive && !live.has(col.id)) {
         col.alive = false; col.fellOn = this.day;
+        onFall(this, col); // Phase 109: the realm hears what took it
         this.within(col, () => {
           for (const b of [...this.buildings.values()]) if (b.col === col.id && !b.built) this.removeBuilding(b);
           for (const e of this.enemies) if (e.goal === col.id && !e.dead && e.fromCol === undefined) e.fleeing = true;

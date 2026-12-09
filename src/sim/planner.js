@@ -9,6 +9,7 @@ import { beyondDaily, MILL_R, inLot } from './beyond.js';
 import { courseOf } from './moot.js';
 import { spoilDaily } from './spoil.js';
 import { siegeWatch } from './militia.js';
+import { lessonsPrio, lesson } from './lessons.js';
 import { fortDaily, fortWatch } from './fort.js';
 import { wantsMinster, minsterBegun } from './minster.js';
 import { declineDaily } from './decline.js';
@@ -49,6 +50,11 @@ function rowMates(g, w, x, y, def) {
 }
 
 const GREAT_ON_RING = new Set(['keep', 'castle', 'minster', 'monument', 'longhall', 'market']);
+
+function nearWater(w, x, y, r) {
+  for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.WATER) return true;
+  return false;
+}
 
 export class Planner {
   constructor(g) {
@@ -390,7 +396,7 @@ export class Planner {
   // Phase 80 (districts.js): `tight` lets a building stand wall to wall with its neighbours (a packed old town),
   // so long as nobody is shut in (keepsAccess)
   fits(type, x, y, R, minR = 0, tight = false) {
-    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
+    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type], fl = lesson(col, 'flood');
     for (const [px, py] of [[x, y], [x + def.w - 1, y], [x, y + def.h - 1], [x + def.w - 1, y + def.h - 1]]) {
       const r = rIn(col, px, py);
       if (r > R || r < minR) return false;
@@ -408,6 +414,7 @@ export class Planner {
         const ter = w.terrain[i];
         if (ter === T.FOREST) { if (!inLot(col, i, w.W)) col.chop.add(i); return false; }
         if (!TERRAIN[ter].build) return false;
+        if (fl && type !== 'dock' && type !== 'mill' && nearWater(w, xx, yy, fl + 1)) return false; // Phase 109: a town the water took learns to build back from the banks
       } else if (!w.tpass[i] && w.terrain[i] !== T.FOREST) return false;
     }
     return true;
@@ -787,6 +794,7 @@ export class Planner {
     else if (K === 'arms') P.repair *= 1.3;
     else if (K === 'grow') P.build *= 1.25;
     waysPrio(col, P); // Phase 70: the town's ways
+    lessonsPrio(col, P); // Phase 109 (lessons.js)
   }
 
   // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda

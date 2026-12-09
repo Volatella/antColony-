@@ -16,6 +16,7 @@ import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { freeDock, seaRoute, row, land } from './boats.js';
 import { rampartTask, walkWall, offWall } from './rampart.js';
+import { lesson, noteToll } from './lessons.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
 import { questById, lairById, brokeThrough } from './quests.js';
@@ -245,7 +246,7 @@ function updateNeeds(g, c) {
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
     if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
-    if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08)) o.sick = 0.6 + g.rng.next() * 0.4; });
+    if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08 * (1 - 0.2 * lesson(g.colonies[c.col], 'plague')))) o.sick = 0.6 + g.rng.next() * 0.4; });
     if (c.sick <= 0) { c.sick = 0; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
   }
   // rations are passed around to anyone holed up inside a building
@@ -454,7 +455,7 @@ function pyreTask(g, c, col) {
   for (const b of g.bodies) {
     if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
     if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
-    if (!few && g.tick - b.tick < DAY_TICKS * 1.5) continue;
+    if (!few && g.tick - b.tick < DAY_TICKS * 1.5 / (1 + lesson(col, 'dead'))) continue; // Phase 109: a town that has learned burns them sooner
     const key = 'd' + b.id; if (col.claims.has(key)) continue;
     const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
   }
@@ -580,7 +581,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider((b.foe ? 1.2 : 2.4) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 1.2 : 2.4) * (1 + lesson(col, 'dead') * 0.4) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -1038,7 +1039,7 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
-        if (r === 'arrived' && (b.foe || t.burn)) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
+        if (r === 'arrived' && (b.foe || t.burn || (b.plague && lesson(col, 'plague')))) { t.stage = 'pyre'; return; } // Phase 109: the plague dead are burned where the town has learned // the enemy dead are burnt where they lie
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
         return;
       }
@@ -1370,7 +1371,7 @@ function runTask(g, c) {
     case 'desert': {
       if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; } // they steal a little bread on the way out
       const r = goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
-      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); outlawed(g, c, 'deserted'); }
+      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); noteToll(g, g.colonies[c.col], 'strife', 0.5); outlawed(g, c, 'deserted'); }
       return;
     }
   }

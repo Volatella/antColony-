@@ -26,7 +26,7 @@ export function leaveBody(g, col, u, how) {
   const bodies = g.bodies || (g.bodies = []);
   const violent = !/old age|starv|illness|plague|sick|fever/.test(how || '');
   const bitten = /risen dead|the thing that was/.test(how || '');
-  bodies.push({ id: g.nextId++, x: Math.round(u.x), y: Math.round(u.y), name: u.name, col: col.id, tick: bitten ? g.tick - Math.round(DAY_TICKS * 0.3) : g.tick, violent, carried: 0, bitten });
+  bodies.push({ id: g.nextId++, x: Math.round(u.x), y: Math.round(u.y), name: u.name, col: col.id, tick: bitten ? g.tick - Math.round(DAY_TICKS * 0.3) : g.tick, violent, carried: 0, bitten, plague: /plague|fever|flux/.test(how || '') });
   if (bodies.length > 260) bodies.shift();
   addDread(col, violent ? 4 : 1.5);
 }

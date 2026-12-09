@@ -1,5 +1,6 @@
 import { DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
+import { lesson } from './lessons.js';
 
 // Siege militia. Civilians hide while the walls hold; but when a town has been under attack for a third of a day
 // and its soldiers are fewer than the enemies at its walls, the townsfolk stop hiding: able adults (16-55, not
@@ -28,7 +29,7 @@ export function siegeWatch(g) {
     foes++; if (e.def.undead) dead++;
   }
   const undead = foes > 0 && dead * 2 >= foes;
-  if (col.siege < (undead ? 240 : DAY_TICKS / 3)) return;
+  if (col.siege < (undead ? 240 / (1 + lesson(col, 'dead')) : DAY_TICKS / 3 / (1 + lesson(col, 'war') * 0.3))) return; // Phase 109: sooner where the town has learned
   const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
   const soldiers = ppl.filter(c => c.role === 'soldier' || c.militia).length;
   const want = undead ? foes * 2 : foes;
