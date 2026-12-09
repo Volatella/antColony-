@@ -141,11 +141,12 @@ function climbOut(g, c) {
   let best = null, bd = 1e9;
   for (const i of seen) {
     const x = i % W, y = (i / W) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const k of [2, 3]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 2; k <= 5; k++) { // Phase 108: over a wall or through a house (up to 4 tiles of it)
       const mx = x + dx, my = y + dy, ox = x + dx * k, oy = y + dy * k;
       if (!w.inb(ox, oy) || !w.cblock[w.idx(mx, my)]) continue;
       const o = w.idx(ox, oy); if (w.cblock[o] || seen.has(o)) continue;
-      if (k === 3 && !w.cblock[w.idx(x + dx * 2, y + dy * 2)]) continue;
+      let solid = true; for (let m = 2; m < k; m++) if (!w.cblock[w.idx(x + dx * m, y + dy * m)]) { solid = false; break; }
+      if (!solid) continue;
       const d = Math.hypot(ox - c.x, oy - c.y); if (d < bd) { bd = d; best = { x: ox, y: oy }; }
     }
   }

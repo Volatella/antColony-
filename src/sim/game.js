@@ -330,6 +330,13 @@ export class Game {
     b.maxHp = Math.round(b.def.hp * hpMult(this, b.def)); b.built = true; b.hp = b.maxHp; b.progress = b.def.work; b.paid = false;
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) w.refreshTile(w.idx(xx, yy));
+    // Phase 108: anyone standing where the walls have just gone up steps out to open ground, not left inside the stonework
+    if (b.def.blocks) for (const c of this.colonists) {
+      if (c.dead || c.inside || c.onWall || c.afloat) continue;
+      const cx = Math.round(c.x), cy = Math.round(c.y);
+      if (cx < b.x || cx >= b.x + b.def.w || cy < b.y || cy >= b.y + b.def.h) continue;
+      const i = w.nearest(cx, cy, j => !w.cblock[j], 6); if (i >= 0) { c.x = i % w.W; c.y = (i / w.W) | 0; c.path = null; }
+    }
     w.version++;
     this.onBuilt(b, false);
     // eject anyone standing inside a now-solid footprint

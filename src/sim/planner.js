@@ -432,7 +432,32 @@ export class Planner {
       const before = ways(b.x, b.y, b.def.w, b.def.h, false), after = ways(b.x, b.y, b.def.w, b.def.h, true);
       if (!after.any || (before.st && !after.st)) return false;
     }
-    return true;
+    return def.blocks ? !this.sealsPocket(x, y, def.w, def.h) : true;
+  }
+
+  // Phase 108: would a building here shut a scrap of open ground in (an alley closed at both ends, a yard boxed in
+  // by houses)? From each open tile round the footprint, flood the open ground with the footprint counted as built
+  // on: a flood that runs dry inside 40 tiles is a pocket someone could be shut in.
+  sealsPocket(x, y, bw, bh) {
+    const w = this.g.world, W = w.W, inFoot = (xx, yy) => xx >= x && xx < x + bw && yy >= y && yy < y + bh;
+    const done = new Set();
+    for (let yy = y - 1; yy <= y + bh; yy++) for (let xx = x - 1; xx <= x + bw; xx++) {
+      if (inFoot(xx, yy) || !w.inb(xx, yy)) continue;
+      const s0 = w.idx(xx, yy); if (w.cblock[s0] || done.has(s0)) continue;
+      const seen = new Set([s0]), q = [s0]; let open = false;
+      while (q.length) {
+        const i = q.pop(); if (seen.size >= 40) { open = true; break; }
+        const cx = i % W, cy = (i / W) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy; if (!w.inb(nx, ny) || inFoot(nx, ny)) continue;
+          const j = ny * W + nx; if (seen.has(j) || w.cblock[j]) continue;
+          seen.add(j); q.push(j);
+        }
+      }
+      if (!open) return true;
+      for (const i of seen) done.add(i);
+    }
+    return false;
   }
 
   // The keep: a town is not born with one. Once it is big and has stood a while (a year, or 70 souls), and has stone
