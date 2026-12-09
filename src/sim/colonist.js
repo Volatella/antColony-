@@ -1,4 +1,5 @@
 import { tradeN } from './trades.js';
+import { maniaStep, caveIn } from './threats.js';
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
 import { coldFelt } from './wool.js';
@@ -16,6 +17,7 @@ import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { freeDock, seaRoute, row, land } from './boats.js';
 import { rampartTask, walkWall, offWall } from './rampart.js';
+import { lesson, noteToll } from './lessons.js';
 import { bridgeNext, bridgeDone, BRIDGE_WORK, wishCross, plied, scrubbed } from './growth.js';
 import { escapeGoal, takeIn } from './refuge.js';
 import { questById, lairById, brokeThrough } from './quests.js';
@@ -129,7 +131,7 @@ function climbOut(g, c) {
   const w = g.world, W = w.W, s0 = w.idx(Math.round(c.x), Math.round(c.y));
   const seen = new Set([s0]), q = [s0];
   while (q.length) {
-    const i = q.pop(); if (seen.size > 80) return false; // room enough: not shut in, just a long way round
+    const i = q.pop(); if (seen.size > 400) return false; // room enough: not shut in, just a long way round
     const x = i % W, y = (i / W) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (!w.inb(nx, ny)) continue;
@@ -141,11 +143,12 @@ function climbOut(g, c) {
   let best = null, bd = 1e9;
   for (const i of seen) {
     const x = i % W, y = (i / W) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const k of [2, 3]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 2; k <= 5; k++) { // Phase 108: over a wall or through a house (up to 4 tiles of it)
       const mx = x + dx, my = y + dy, ox = x + dx * k, oy = y + dy * k;
       if (!w.inb(ox, oy) || !w.cblock[w.idx(mx, my)]) continue;
       const o = w.idx(ox, oy); if (w.cblock[o] || seen.has(o)) continue;
-      if (k === 3 && !w.cblock[w.idx(x + dx * 2, y + dy * 2)]) continue;
+      let solid = true; for (let m = 2; m < k; m++) if (!w.cblock[w.idx(x + dx * m, y + dy * m)]) { solid = false; break; }
+      if (!solid) continue;
       const d = Math.hypot(ox - c.x, oy - c.y); if (d < bd) { bd = d; best = { x: ox, y: oy }; }
     }
   }
@@ -242,10 +245,10 @@ function updateNeeds(g, c) {
     const mc = g.mortality && !c.pestDay ? g.colonies[c.col] : null, mort = !!(mc && mc.mortal), doom = mort && doomed(g, c, mc);
     c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (tradeN(g.colonies[c.col], 'apothecary') ? 1.6 : 1) * (doom ? 0 : mort ? 0.8 : 1);
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
-    if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
+    if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, c.sickHow || 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
-    if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08)) o.sick = 0.6 + g.rng.next() * 0.4; });
-    if (c.sick <= 0) { c.sick = 0; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
+    if (g.tick % 60 === c.id % 60 && c.sickHow !== 'the flux') g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08 * (1 - 0.2 * lesson(g.colonies[c.col], 'plague')))) o.sick = 0.6 + g.rng.next() * 0.4; });
+    if (c.sick <= 0) { c.sick = 0; c.sickHow = null; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
   }
   // rations are passed around to anyone holed up inside a building
   if (c.inside && c.hunger < 25 && g.colony.res.food > 0) { g.colony.res.food--; c.hunger += 60; }
@@ -382,11 +385,12 @@ function chooseTask(g, c) {
   if (soldier && col.alert > 0) return chooseDefense(g, c);
   if (col.alert === 2 && !soldier) {
     // try to keep working inside the walls, otherwise shelter
-    if (g.rng.chance(0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); }
+    if (g.rng.chance(col.deadAtWalls && (col.siege || 0) > DAY_TICKS / 2 ? 0.85 : 0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); } // Phase 108: a long alarm: life inside the walls goes on
     return setTask(g, c, { type: 'shelter' });
   }
   if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
   if (c.rest < 15 || (night && c.rest < 80)) return setTask(g, c, { type: 'sleep' });
+  { const bt = urgentBurial(g, c, col, night); if (bt && claimKey(c, bt.key, 1)) return setTask(g, c, bt); } // Phase 108: the dead are buried before they rise
   const lean = col.hungry || col.res.food < (col.popT || 0) * 2; // Phase 103: with the stores near empty there is no time for pleasures: everyone works
   if (lean && c.role !== 'soldier') { const job = findWork(g, c, false, false); if (job) return setTask(g, c, job); }
   if (fairGoing(g, col) && !c.fairDay && g.rng.chance(c.role === 'soldier' ? 0.1 : 0.3)) { c.fairDay = g.day; return setTask(g, c, { type: 'fair' }); }
@@ -422,6 +426,23 @@ function chooseChild(g, c) {
   return setTask(g, c, { type: 'play' });
 }
 
+// Phase 108: in daylight, the town's own dead lying near it are buried before anything else is done: left out, they get
+// up at nightfall (dread.js) and a town that leaves them is soon fighting its own dead every night. The nearest
+// unclaimed body to anyone free; soldiers are not drawn off the walls for it (pyreTask is theirs).
+function urgentBurial(g, c, col, night) {
+  if (night || !g.bodies || !g.bodies.length || col.alert >= 2 || c.role === 'soldier' || c.age < 16 || c.hp < c.maxHp * 0.5) return null;
+  let best = null, bd = 1e9; const reach = col.ringR + 40;
+  for (const b of g.bodies) {
+    if (b.carried || b.foe) continue;
+    if (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive) continue;
+    if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
+    const key = 'd' + b.id; if (col.claims.has(key)) continue;
+    if ((col.unreach && col.unreach.get(key) > g.tick)) continue;
+    const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
+  }
+  return best ? { type: 'bury', body: best.id, key: 'd' + best.id, cap: 1, tx: best.x, ty: best.y } : null;
+}
+
 // Phase 107: the dead lie unburied and there are too few townsfolk to bury them (or they have lain a day and a half):
 // a guard burns them where they lie. Nearest first, within reach of the town; not in a fight.
 function pyreTask(g, c, col) {
@@ -435,7 +456,7 @@ function pyreTask(g, c, col) {
   for (const b of g.bodies) {
     if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
     if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
-    if (!few && g.tick - b.tick < DAY_TICKS * 1.5) continue;
+    if (!few && g.tick - b.tick < DAY_TICKS * 1.5 / (1 + lesson(col, 'dead'))) continue; // Phase 109: a town that has learned burns them sooner
     const key = 'd' + b.id; if (col.claims.has(key)) continue;
     const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
   }
@@ -561,7 +582,7 @@ function findWork(g, c, defensiveOnly, insideOnly) {
         if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
         const d = Math.hypot(b.x - col.cx, b.y - col.cy); if (d > col.ringR + 40) continue;
         const key = 'd' + b.id; if (col.claims.has(key) || !ok(key)) continue;
-        consider((b.foe ? 1.2 : 2.4) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
+        consider((b.foe ? 1.2 : 2.4) * (1 + lesson(col, 'dead') * 0.4) * dusk * (1 + (col.dread || 0) / 80) * (1 + Math.min(4, b.heap || 0) * 0.3) / (1 + distTo(c, b.x, b.y) / 18), { type: 'bury', body: b.id, key, cap: 1, tx: b.x, ty: b.y });
       }
     }
     // those who already fish (or hunt) keep at it: a trade is a habit (growth.plied)
@@ -797,7 +818,7 @@ function runTask(g, c) {
         w.amount[t.i] -= take;
         const rtype = t.type === 'chop' ? 'wood' : (ter === T.ORE ? 'iron' : 'stone');
         c.carry = c.carry ? { type: rtype, n: c.carry.n + take } : { type: rtype, n: take };
-        if (t.type === 'mine') c.skills.mining = Math.min(20, c.skills.mining + 0.02);
+        if (t.type === 'mine') { c.skills.mining = Math.min(20, c.skills.mining + 0.02); if (caveIn(g, c, t.tx, t.ty)) { c.carry = null; return endTask(g, c); } }
         plied(c, t.type === 'chop' ? 'wood' : 'mine', t.tx, t.ty);
         if (w.amount[t.i] <= 0) {
           if (t.type === 'mine') { dugOut(w, t.i); if (rIn(col, t.tx, t.ty) > col.ringR + 4) brokeThrough(g, col, t.tx, t.ty); }
@@ -1019,7 +1040,7 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
-        if (r === 'arrived' && (b.foe || t.burn)) { t.stage = 'pyre'; return; } // the enemy dead are burnt where they lie
+        if (r === 'arrived' && (b.foe || t.burn || (b.plague && lesson(col, 'plague')))) { t.stage = 'pyre'; return; } // Phase 109: the plague dead are burned where the town has learned // the enemy dead are burnt where they lie
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
         return;
       }
@@ -1143,7 +1164,7 @@ function runTask(g, c) {
     }
     case 'shelter': {
       if (t.stage === 'in' && !c.inside) { t.type = 'flee'; t.stage = 'go'; t.to = 0; t.t = 0; return; } // thrown out (the roof came down): find another
-      if (t.stage === 'in') { if (col.alert < 2 && t.t > 60) { leaveBuilding(g, c); endTask(g, c); } return; }
+      if (t.stage === 'in') { if ((col.alert < 2 && t.t > 60) || (col.deadAtWalls && (col.siege || 0) > DAY_TICKS / 3 && t.t > DAY_TICKS / 5)) { leaveBuilding(g, c); endTask(g, c); } return; } // Phase 108: nobody hides for ever
       t.type = 'flee'; return;
     }
     case 'fight': {
@@ -1351,7 +1372,7 @@ function runTask(g, c) {
     case 'desert': {
       if (t.stage === 'go') { t.px = c.x < w.W / 2 ? 0 : w.W - 1; t.py = Math.round(c.y); t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; } // they steal a little bread on the way out
       const r = goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
-      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); outlawed(g, c, 'deserted'); }
+      if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted the colony.`, 'bad'); noteToll(g, g.colonies[c.col], 'strife', 0.5); outlawed(g, c, 'deserted'); }
       return;
     }
   }
@@ -1363,6 +1384,7 @@ export function updateColonist(g, c) {
   updateNeeds(g, c);
   if (c.dead) return;
   if (c.cd > 0) c.cd--;
+  if (c.mania && maniaStep(g, c)) return; // Phase 110: the dancing (threats.js)
   // mental breaks
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
     if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); { const dc = g.colonies[c.col]; if (dc && dc.res.food > 0 && c.hunger < 60) { dc.res.food--; c.hunger = 60; } } /* bread for the road */ c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }

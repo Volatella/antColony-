@@ -81,6 +81,14 @@ export function castle(g, planner, col, all) {
   return true;
 }
 
+// Phase 111: strictly inside a castle's curtain (its bailey). A town ring that grows out past the castle must not run
+// through it: the keep and the bailey walls between them would shut folk in (planner.js skips and pulls down such pieces).
+export function inBailey(col, x, y) {
+  const C = col && col.castleWall; if (!C) return false;
+  const B = C.box || (C.box = C.tiles.reduce((o, [tx, ty]) => ({ x0: Math.min(o.x0, tx), y0: Math.min(o.y0, ty), x1: Math.max(o.x1, tx), y1: Math.max(o.y1, ty) }), { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }));
+  return x > B.x0 && x < B.x1 && y > B.y0 && y < B.y1;
+}
+
 // a way through from the town: the castle's gatehouse faces the town wall, so the town wall gets a gate there too
 function openWay(g, col, gate) {
   const w = g.world, [gx, gy] = gate;

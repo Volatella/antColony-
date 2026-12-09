@@ -1,3 +1,4 @@
+import { inBailey } from './castle.js';
 import { waysPrio, waysDaily, waysOf } from './culture.js';
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
@@ -9,6 +10,7 @@ import { beyondDaily, MILL_R, inLot } from './beyond.js';
 import { courseOf } from './moot.js';
 import { spoilDaily } from './spoil.js';
 import { siegeWatch } from './militia.js';
+import { lessonsPrio, lesson } from './lessons.js';
 import { fortDaily, fortWatch } from './fort.js';
 import { wantsMinster, minsterBegun } from './minster.js';
 import { declineDaily } from './decline.js';
@@ -49,6 +51,11 @@ function rowMates(g, w, x, y, def) {
 }
 
 const GREAT_ON_RING = new Set(['keep', 'castle', 'minster', 'monument', 'longhall', 'market']);
+
+function nearWater(w, x, y, r) {
+  for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (w.inb(xx, yy) && w.terrain[w.idx(xx, yy)] === T.WATER) return true;
+  return false;
+}
 
 export class Planner {
   constructor(g) {
@@ -254,6 +261,7 @@ export class Planner {
       const i = w.idx(t.x, t.y);
       const ter = w.terrain[i];
       if (!w.tpass[i]) continue; // rock and water are natural walls
+      if (inBailey(col, t.x, t.y)) { const ob = w.bgrid[i] && g.buildings.get(w.bgrid[i]); if (ob && ob.col === col.id && ob.def.wall && !ob.castleWall) ob.decon = true; continue; } // Phase 111: the castle's bailey is not the town's to wall
       total++;
       if (ter === T.FOREST) { col.chop.add(i); missing++; continue; }
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;
@@ -390,7 +398,7 @@ export class Planner {
   // Phase 80 (districts.js): `tight` lets a building stand wall to wall with its neighbours (a packed old town),
   // so long as nobody is shut in (keepsAccess)
   fits(type, x, y, R, minR = 0, tight = false) {
-    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type];
+    const g = this.g, w = g.world, col = g.colony, def = BUILDINGS[type], fl = lesson(col, 'flood');
     for (const [px, py] of [[x, y], [x + def.w - 1, y], [x, y + def.h - 1], [x + def.w - 1, y + def.h - 1]]) {
       const r = rIn(col, px, py);
       if (r > R || r < minR) return false;
@@ -408,6 +416,7 @@ export class Planner {
         const ter = w.terrain[i];
         if (ter === T.FOREST) { if (!inLot(col, i, w.W)) col.chop.add(i); return false; }
         if (!TERRAIN[ter].build) return false;
+        if (fl && type !== 'dock' && type !== 'mill' && nearWater(w, xx, yy, fl + 1)) return false; // Phase 109: a town the water took learns to build back from the banks
       } else if (!w.tpass[i] && w.terrain[i] !== T.FOREST) return false;
     }
     return true;
@@ -432,7 +441,32 @@ export class Planner {
       const before = ways(b.x, b.y, b.def.w, b.def.h, false), after = ways(b.x, b.y, b.def.w, b.def.h, true);
       if (!after.any || (before.st && !after.st)) return false;
     }
-    return true;
+    return def.blocks ? !this.sealsPocket(x, y, def.w, def.h) : true;
+  }
+
+  // Phase 108: would a building here shut a scrap of open ground in (an alley closed at both ends, a yard boxed in
+  // by houses)? From each open tile round the footprint, flood the open ground with the footprint counted as built
+  // on: a flood that runs dry inside 40 tiles is a pocket someone could be shut in.
+  sealsPocket(x, y, bw, bh) {
+    const w = this.g.world, W = w.W, inFoot = (xx, yy) => xx >= x && xx < x + bw && yy >= y && yy < y + bh;
+    const done = new Set();
+    for (let yy = y - 1; yy <= y + bh; yy++) for (let xx = x - 1; xx <= x + bw; xx++) {
+      if (inFoot(xx, yy) || !w.inb(xx, yy)) continue;
+      const s0 = w.idx(xx, yy); if (w.cblock[s0] || done.has(s0)) continue;
+      const seen = new Set([s0]), q = [s0]; let open = false;
+      while (q.length) {
+        const i = q.pop(); if (seen.size >= 40) { open = true; break; }
+        const cx = i % W, cy = (i / W) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy; if (!w.inb(nx, ny) || inFoot(nx, ny)) continue;
+          const j = ny * W + nx; if (seen.has(j) || w.cblock[j]) continue;
+          seen.add(j); q.push(j);
+        }
+      }
+      if (!open) return true;
+      for (const i of seen) done.add(i);
+    }
+    return false;
   }
 
   // The keep: a town is not born with one. Once it is big and has stood a while (a year, or 70 souls), and has stone
@@ -762,6 +796,7 @@ export class Planner {
     else if (K === 'arms') P.repair *= 1.3;
     else if (K === 'grow') P.build *= 1.25;
     waysPrio(col, P); // Phase 70: the town's ways
+    lessonsPrio(col, P); // Phase 109 (lessons.js)
   }
 
   // outer works: tower upgrades, spike traps, the ditch, and the scholars' agenda

@@ -90,13 +90,13 @@ No dependencies, no install. Plain JavaScript and Canvas.
   map. Caravans carry trade, tribute and famine relief along roads their wheels wear into the grass, and raiders
   ambush them. Daughters owe their lord loyalty and may break away; towns that come to hate each other go to war,
   marching their own soldiers and battering rams on each other's walls — razing a keep makes its town a vassal. The
-  Realm powers let you lead settlers, whisper sedition, stoke a border war or broker peace.
+  Realm powers let you lead settlers, stoke a border war or broker peace.
 - **Towns that grow into one**: friendly neighbours whose fields meet become one town. Both gain: a feast, a season
   of many hands (faster work), happier people who soon count each other as friends, the smaller town's speciality and
   friends among the other towns, calmer streets, and a place of honour for its old steward.
 - **Diplomacy**: towns on good terms marry their ruling houses to each other and swear alliances; when one is
   besieged, its allies, lord or vassals send riders to its defence. Each town becomes known for what its land gives
-  (timber, stone, grain or fish). Powers: Arrange a Marriage, Call the Banners, Sow Betrayal.
+  (timber, stone, grain or fish). Powers: Arrange a Marriage, Call the Banners.
 - **Ages & legacy**: each year the world turns to a new age (Plenty, Iron, Wolves, Ash, Kings, Omens, the Long
   Winter) that tilts harvests, weather, the clans and fate. Stewards found ruling houses and pass the seat to their
   children; great deeds are carved into monuments; fallen towns leave ruins that later settlers reclaim.

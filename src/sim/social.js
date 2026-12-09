@@ -1,4 +1,5 @@
 import { houseHold } from './fading.js';
+import { lessonsPolicy } from './lessons.js';
 import { waysPolicy } from './culture.js';
 import { DAY_TICKS } from './defs.js';
 import { feudBetween, brawled, feudWedding } from './feud.js';
@@ -122,6 +123,7 @@ export function updatePolicy(g) {
   else if (K === 'rest') { p.work -= 0.05; p.mood += 4; }
   else if (K === 'grow') p.mood += 1;
   waysPolicy(col, p); // Phase 70: the town's ways
+  lessonsPolicy(col, p); // Phase 109: what the town has learned (lessons.js)
   col.policy = p;
 }
 

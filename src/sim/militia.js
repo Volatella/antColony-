@@ -1,4 +1,6 @@
 import { DAY_TICKS } from './defs.js';
+import { rIn } from './shape.js';
+import { lesson } from './lessons.js';
 
 // Siege militia. Civilians hide while the walls hold; but when a town has been under attack for a third of a day
 // and its soldiers are fewer than the enemies at its walls, the townsfolk stop hiding: able adults (16-55, not
@@ -17,23 +19,39 @@ export function siegeWatch(g) {
     return;
   }
   col.siege = (col.siege || 0) + 30;
-  if (col.siege < DAY_TICKS / 3) return;
-  let foes = 0;
-  for (const e of g.enemies) if (!e.dead && !e.fleeing && e.raid && g.raids.get(e.raid)?.col === col.id) foes++;
+  // Phase 108: whatever is at the walls counts, not only a raid's warriors: the risen dead belong to no raid. And the
+  // dead do not tire and go home: a town that only hides from them is eaten, so against the dead alone the townsfolk
+  // turn out within a few hours, and in greater numbers (the dead get up again; there must be enough to finish them).
+  // (Phase 111: only against the dead. Against living raiders the old rule holds: a raid's own warriors are counted,
+  // and the townsfolk keep to shelter; turning them out against every band cost towns a third of their people.)
+  let foes = 0, dead = 0, raiders = 0;
+  for (const e of g.enemies) {
+    if (e.dead || e.fleeing || e.unseen) continue;
+    const ours = e.raid && g.raids.get(e.raid)?.col === col.id;
+    if (ours && !e.def.undead) raiders++;
+    if (!(ours || e.goal === col.id || rIn(col, e.x, e.y) < col.ringR + 22)) continue;
+    foes++; if (e.def.undead) dead++;
+  }
+  const undead = foes > 0 && dead * 2 >= foes;
+  col.deadAtWalls = undead; // colonist.js: only the dead keep nobody hiding
+  if (!undead) foes = raiders;
+  if (col.siege < (undead ? 240 / (1 + lesson(col, 'dead')) : DAY_TICKS / 3 / (1 + lesson(col, 'war') * 0.3))) return; // Phase 109: sooner where the town has learned
   const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
   const soldiers = ppl.filter(c => c.role === 'soldier' || c.militia).length;
-  if (soldiers >= foes) return;
-  const late = col.siege >= DAY_TICKS;
+  const want = undead ? foes * 2 : foes;
+  if (soldiers >= want) return;
+  const late = col.siege >= DAY_TICKS || undead;
   let n = 0;
   for (const c of ppl) {
     if (c.role === 'soldier' || c.militia || c.age < 16 || c.age > 55 || c.sick > 0.2 || c.hp < c.maxHp * 0.6 || c.delving) continue;
     if (c.traits.includes('coward') && !late) continue;
     if (c.task && /quest|escape|lost|exile/.test(c.task.type)) continue;
     c.militia = true; c.foughtSiege = g.day; n++;
-    if (soldiers + n >= foes * 1.5) break;
+    if (soldiers + n >= want * 1.5) break;
   }
   if (n && !col.militiaCalled) {
     col.militiaCalled = true;
-    g.say(`The attack on ${col.name} has gone on too long to hide from. ${n} of its townsfolk take up axes, pitchforks and spears and go to the walls as militia.`, 'warn', { x: col.cx, y: col.cy });
+    g.say(undead ? `The dead will not go back to their graves on their own, and the folk of ${col.name} will not wait to be dragged from their beds. ${n} of them take up torches, axes and spades and go out to put the dead down.`
+      : `The attack on ${col.name} has gone on too long to hide from. ${n} of its townsfolk take up axes, pitchforks and spears and go to the walls as militia.`, 'warn', { x: col.cx, y: col.cy });
   }
 }

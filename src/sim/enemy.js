@@ -1,3 +1,6 @@
+import { DAY_TICKS, T } from './defs.js';
+import { inEclipse } from './eclipse.js';
+import { reBody } from './dread.js';
 import { caravanNear, hitCaravan } from './settlements.js';
 import { letGo } from './refuge.js';
 import { rIn } from './shape.js';
@@ -14,6 +17,7 @@ export function updateEnemy(g, e) {
   if (def.flying) return fly(g, e);
   if (def.stalker) return stalk(g, e);
   if (e.fleeing) return flee(g, e);
+  if (e.day && daylight(g, e)) return; // Phase 111: the dead by day
   if (e.muster) { if (g.tick < e.muster) { if ((g.tick + e.id) % 40 === 0) wobble(g, e); return; } e.muster = 0; } // gathering at their lair (director.js)
   if (def.sapper && !e.dug && sap(g, e)) return;
   if ((g.tick + e.id) % 3 === 0 && !(e.trapCd > g.tick)) {
@@ -30,7 +34,12 @@ export function updateEnemy(g, e) {
 
   if (--e.think <= 0) {
     e.think = 12;
-    const aggro = def.beast ? 10 : def.siege ? 0 : def.ranged ? def.range + 1 : 6;
+    // Phase 111: in through the walls. The first of them inside marks the town breached (game.js ensureFlow: its walls
+    // cost the rest dear, so they follow in by the breach and the gates); inside, they hunt people, not stones.
+    const gc = g.colonies[e.goal];
+    const inside = !!(gc && gc.alive && !def.flying && (gc.ringComplete || 0) > 0.4 && rIn(gc, e.x, e.y) < gc.ringR - 1.5);
+    if (inside) { if (!(gc.breached > g.tick - DAY_TICKS / 4)) gc.flowVersion = -1; gc.breached = g.tick; }
+    const aggro = def.beast ? 10 : def.siege ? 0 : inside ? (def.ranged ? def.range + 2 : 11) : def.ranged ? def.range + 1 : 6;
     const t = aggro ? g.nearestColonist(e.x, e.y, aggro, c => (e.fromCol === undefined || c.col === e.goal) && (!c.inside || isTowerGarrison(g, c)) && !letGo(e, c)) : null;
     e.target = t ? t.id : null;
     // a manned tower that has been shooting at them draws the fury of the warriors near it
@@ -314,7 +323,9 @@ function siegeTarget(g, e, r) {
     const b = g.buildingAt(x, y);
     if (!b || !b.built || b.crop || b.def.trap || (e.fromCol !== undefined && b.col !== e.goal)) continue;
     const d = Math.hypot(x - e.x, y - e.y); if (d > r) continue;
-    const s = (b.def.garrison ? 30 : b.def.wall ? 18 : 8) - d;
+    const gc = g.colonies[e.goal], broken = gc && gc.breached > g.tick - DAY_TICKS / 4; // Phase 111: the walls are behind them
+    if (broken && b.def.wall && !(b.garrison && b.garrison.length)) continue; // past the walls: roll on until the town itself is in reach
+    const s = (b.def.garrison ? 30 : b.def.wall ? 18 : broken ? 14 : 8) - d;
     if (s > bs) { bs = s; best = b; }
   }
   return best;
@@ -351,9 +362,42 @@ function nearestStructure(g, e, r) {
   return best;
 }
 
+// Phase 111: an undead thing caught by the day. It is not burned away: it slows, and unless someone is within a few
+// steps (whom it still goes for) it shambles to the nearest cover (woods, a lair, a ruined or empty building, a
+// graveyard) and goes to ground there: the risen lie down as a body that can rise again tomorrow night (dread.js), a
+// horror sinks into the dark. One that finds no cover by late afternoon lies down where it is. Night lifts it again.
+function daylight(g, e) {
+  if (g.isNight() || inEclipse(g)) { e.day = 0; e.cover = null; return false; }
+  const c = g.nearestColonist(e.x, e.y, 3, k => !k.inside);
+  if (c) return false; // close enough to catch: it goes on with the killing, slowly
+  const w = g.world;
+  if (!e.cover) {
+    let best = null, bd = 1e9;
+    const x0 = Math.round(e.x), y0 = Math.round(e.y);
+    for (let r = 1; r <= 18 && !best; r++) for (let k = -r; k <= r; k++) for (const [x, y] of [[x0 + k, y0 - r], [x0 + k, y0 + r], [x0 - r, y0 + k], [x0 + r, y0 + k]]) {
+      if (!w.inb(x, y)) continue;
+      const i = w.idx(x, y); let ok = w.terrain[i] === T.FOREST;
+      if (!ok && w.bgrid[i]) { const b = g.buildings.get(w.bgrid[i]); ok = !!(b && (b.derelict || b.forsaken || b.type === 'graveyard' || !g.colonies[b.col] || !g.colonies[b.col].alive)); }
+      if (!ok) continue;
+      const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = { x, y }; }
+    }
+    for (const L of g.lairs || []) { const d = Math.hypot(L.x - e.x, L.y - e.y); if (!L.cleared && d < 30 && d < bd) { bd = d; best = { x: L.x, y: L.y }; } }
+    e.cover = best || { x: Math.round(e.x), y: Math.round(e.y) };
+  }
+  const late = g.dayFrac > 0.62;
+  if (Math.hypot(e.cover.x - e.x, e.cover.y - e.y) < 1.3 || late || g.tick - e.day > DAY_TICKS * 0.5) {
+    g.addFx('dust', e.x, e.y, 30);
+    e.dead = true; e.gone = true; const r = g.raids.get(e.raid); if (r) r.alive--;
+    if (e.type === 'risen') reBody(g, e);
+    return true;
+  }
+  if (!stepToward(g, e, e.cover.x, e.cover.y)) { const n = g.pf.flowNext(w.idx(clampI(e.x, w.W), clampI(e.y, w.H))); if (n >= 0) moveTo(g, e, n % w.W, (n / w.W) | 0); else wobble(g, e); }
+  return true;
+}
+
 function speedOf(g, e) {
   const w = g.world; const i = w.idx(clampI(e.x, w.W), clampI(e.y, w.H));
-  return e.def.speed / w.moveCost(i) * g.weather.get('move') * (e.slowUntil > g.tick ? 0.5 : 1) * (e.mounted || e.stolen ? 1.4 : 1);
+  return e.def.speed / w.moveCost(i) * g.weather.get('move') * (e.slowUntil > g.tick ? 0.5 : 1) * (e.mounted || e.stolen ? 1.4 : 1) * (e.day ? 0.55 : 1);
 }
 
 function moveTo(g, e, tx, ty) {

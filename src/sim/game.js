@@ -67,6 +67,8 @@ import { updateTrees } from './tree.js';
 import { updateBynames, bynameDeath, wounded, fullCalled, passHeirloom } from './byname.js';
 import { onBurnedDown, fireLoreDaily } from './firelore.js';
 import { onStarved, leanDaily } from './lean.js';
+import { noteToll, classify, onFall, lessonsDaily } from './lessons.js';
+import { updateThreats } from './threats.js';
 import { updateDogs } from './dogs.js';
 import { updateRats } from './rats.js';
 import { updateCrows } from './crows.js';
@@ -83,7 +85,7 @@ export const MAP_W = 380, MAP_H = 270;
 // time (a wedding here, a school day there), the realm's people came in hundreds of shapes, and every read of a
 // colonist's field anywhere in the game went the slow way. Unset fields are undefined (never deleted: delete has
 // the same cost); saves leave them out and loading puts them back in this order (save.js).
-export const COLONIST_KEYS = ('afloat afloatAt heading onWall id kind col name x y hp maxHp hunger rest mood moodTarget role weapon gear skills traits task path pathKey pathI ' +
+export const COLONIST_KEYS = ('afloat afloatAt heading onWall mania sickHow id kind col name x y hp maxHp hunger rest mood moodTarget role weapon gear skills traits task path pathKey pathI ' +
   'carry cd home inside sick hero thoughts kills arrived think dead status breakUntil age sex parents partner rel temper prophet ' +
   '_g gen trained claim trade wx wy militia married lastHit outNext foughtSiege pilDay failKey failUntil idleUntil fairDay wedDay armor riot ' +
   'schoolDays taughtBy founded wasOf cloak schoolDone lastBirth pack moveTo foster master namedFor twin delving quests bitten veteran reeve ' +
@@ -227,12 +229,15 @@ export class Game {
       const goals = [];
       const k = col.keepId ? this.buildings.get(col.keepId) : null;
       if (k) { for (let yy = k.y; yy < k.y + 3; yy++) for (let xx = k.x; xx < k.x + 3; xx++) goals.push(w.idx(xx, yy)); }
-      else for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
+      else { // no keep: the town itself, its houses and halls, not the walls round it (Phase 111)
+        for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm' && !b.def.wall && !b.crop) goals.push(w.idx(b.x, b.y));
+        if (!goals.length) for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
+      }
       if (!goals.length) goals.push(w.idx(col.cx, col.cy));
       this.pf.dist = col.fdist;
       let stops = null; // a routine rebuild only needs to reach the invaders on the march (path.js buildFlow)
       if (!force) { stops = []; for (const e of this.enemies) if (!e.dead && !e.def.flying && e.goal === col.id) { const ex = Math.floor(e.x), ey = Math.floor(e.y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (w.inb(ex + dx, ey + dy)) stops.push(w.idx(ex + dx, ey + dy)); } if (!stops.length) stops = null; }
-      this.pf.buildFlow(goals, this, stops);
+      this.pf.buildFlow(goals, this, stops, col.breached > this.tick - DAY_TICKS / 4 ? col.id : -1);
       col.flowVersion = w.version;
       if (this.colony !== col) this.use(this.colony);
       return true;
@@ -330,6 +335,13 @@ export class Game {
     b.maxHp = Math.round(b.def.hp * hpMult(this, b.def)); b.built = true; b.hp = b.maxHp; b.progress = b.def.work; b.paid = false;
     const w = this.world;
     for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) w.refreshTile(w.idx(xx, yy));
+    // Phase 108: anyone standing where the walls have just gone up steps out to open ground, not left inside the stonework
+    if (b.def.blocks) for (const c of this.colonists) {
+      if (c.dead || c.inside || c.onWall || c.afloat) continue;
+      const cx = Math.round(c.x), cy = Math.round(c.y);
+      if (cx < b.x || cx >= b.x + b.def.w || cy < b.y || cy >= b.y + b.def.h) continue;
+      const i = w.nearest(cx, cy, j => !w.cblock[j], 6); if (i >= 0) { c.x = i % w.W; c.y = (i / w.W) | 0; c.path = null; }
+    }
     w.version++;
     this.onBuilt(b, false);
     // eject anyone standing inside a now-solid footprint
@@ -524,6 +536,7 @@ export class Game {
       const causeKey = how.replace(/ by .*/, ' by ' + (src && src.def ? src.def.name.toLowerCase() : 'unknown')).replace(/ by unknown$/, '');
       this.stats.causes[causeKey] = (this.stats.causes[causeKey] || 0) + 1;
       if (how === 'starvation') onStarved(this, this.colony);
+      noteToll(this, this.colony, classify(how, src, this.colony.id)); // Phase 109 (lessons.js)
       this.stats.memorial.push({ col: this.colony.name, name: fullCalled(u), kills: u.kills || 0, day: this.day, how, age: Math.floor(u.age || 0), role: u.hero ? 'champion' : u.id === this.colony.stewardId ? 'steward' : u.id === this.colony.captainId ? 'captain' : u.role });
       if (this.stats.memorial.length > 400) this.stats.memorial.shift();
       onDeath(this, u);
@@ -651,7 +664,7 @@ export class Game {
     if (this.tick % DAY_TICKS === 600) tourneyDaily(this); // mid-morning
     if (this.tick % DAY_TICKS === 45 && this.world.foot) { const f = this.world.foot; for (let i = 0; i < f.length; i++) if (f[i]) f[i] = (f[i] * 0.93) | 0; } // paths fade unless walked
     if (this.tick % DAY_TICKS === 45) fadeWishes(this.world);
-    if (this.tick % DAY_TICKS === 47) { fireLoreDaily(this); leanDaily(this); }
+    if (this.tick % DAY_TICKS === 47) { fireLoreDaily(this); leanDaily(this); lessonsDaily(this); }
     if (this.tick % DAY_TICKS === 50 || (this.world.flood && this.tick >= this.world.flood.until)) floodDaily(this, (this.day - 1) % DAYS_PER_SEASON, this.seasonIdx);
     for (const col of cols) if (col.alive) { this.use(col); col.planner.update(); updateRout(this, col); }
     this.use(cap);
@@ -661,6 +674,7 @@ export class Game {
     updateGoals(this);
     this.use(cap);
     this.director.update();
+    updateThreats(this);
     this.weather.update();
     this.fire.update();
     this.updateWorld();
@@ -679,6 +693,7 @@ export class Game {
     for (const col of this.colonies) {
       if (col.alive && !live.has(col.id)) {
         col.alive = false; col.fellOn = this.day;
+        onFall(this, col); // Phase 109: the realm hears what took it
         this.within(col, () => {
           for (const b of [...this.buildings.values()]) if (b.col === col.id && !b.built) this.removeBuilding(b);
           for (const e of this.enemies) if (e.goal === col.id && !e.dead && e.fromCol === undefined) e.fleeing = true;
@@ -705,13 +720,15 @@ export class Game {
   updateAlert() {
     if (this.tick % 10) return;
     const { cx, cy, ringR, id } = this.colony;
-    let alert = 0, nearest = null, nd = 1e9;
+    let alert = 0, nearest = null, nd = 1e9, dazed = null;
     for (const e of this.enemies) {
       if (e.dead || e.fleeing || e.unseen || (e.fromCol !== undefined && e.goal !== id)) continue;
       const d = Math.hypot(e.x - cx, e.y - cy);
       if (e.goal !== id && d > ringR + 50) continue; // another town's trouble, far off: no bells here (they rang realm-wide and froze every town's work outside the walls)
+      if (e.day && d < ringR + 40 && rIn(this.colony, e.x, e.y) > ringR) { dazed = dazed || e; continue; } // Phase 111: the dead by day, dazed out in the fields: seen, but no bells
       if (d < nd) { nd = d; nearest = e; }
     }
+    if (!nearest && dazed) { alert = 1; this.colony.threatDir = { x: dazed.x, y: dazed.y }; }
     if (nearest) { alert = rIn(this.colony, nearest.x, nearest.y) < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
     if (alert === 2 && this.colony.alert < 2) { this.say(`Alarm bells${this.colonies.length > 1 ? ' in ' + this.colony.name : ''}! Enemies approach the walls.`, 'warn', { x: nearest.x, y: nearest.y }); noteRaidSide(this.colony); }
     if (alert === 0 && this.colony.alert > 0) this.colony.threatDir = null;
@@ -756,8 +773,9 @@ export class Game {
         }
       }
     }
-    // horrors burn at dawn
-    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.def.endure && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; if (e.type === 'risen') reBody(this, e); } // the risen only lie down
+    // Phase 111: the dawn does not burn the dead away. By day they are slow and dazed (enemy.js daylight) and go to
+    // ground in the nearest cover; the risen lie down there as bodies that can get up again, horrors sink into it.
+    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.def.endure && !e.dead && !e.day) e.day = this.tick;
   }
 
   updateBuildings() {

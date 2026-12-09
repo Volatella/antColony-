@@ -374,9 +374,17 @@ export function floodDaily(g, dayOfSeason, season) {
     return;
   }
   if (season !== 0 || dayOfSeason !== 1 || !g.rng.chance(0.55)) return;
-  const reach = g.rng.int(1, 3), dist = new Int8Array(w.N).fill(-1), q = [];
+  startFlood(g, g.rng.int(1, 3), 'spring');
+}
+
+// Phase 110: a flood rises (spring melt, or the director's autumn rains). It drowns the sown fields as before, and
+// now also knocks at the buildings on the bank and drowns whoever is caught on the low ground (cause 'flood',
+// lessons.js; towns that learn build back from the banks, planner.js fits).
+export function startFlood(g, reach, why = 'spring') {
+  const w = g.world; if (w.flood) return false;
+  const dist = new Int8Array(w.N).fill(-1), q = [];
   for (let i = 0; i < w.N; i++) if (w.terrain[i] === T.WATER) { dist[i] = 0; q.push(i); }
-  const tiles = [];
+  const tiles = [], hit = new Set();
   for (let h = 0; h < q.length; h++) {
     const i = q[h], d = dist[i]; if (d >= reach) continue;
     const x = i % w.W, y = (i / w.W) | 0;
@@ -384,18 +392,31 @@ export function floodDaily(g, dayOfSeason, season) {
       const xx = x + dx, yy = y + dy; if (!w.inb(xx, yy)) continue;
       const j = w.idx(xx, yy); if (dist[j] >= 0) continue;
       const t = w.terrain[j];
-      if (t !== T.GRASS && t !== T.FERTILE && t !== T.SAND && t !== T.DIRT && t !== T.ASH) continue;
+      if (t !== T.GRASS && t !== T.FERTILE && t !== T.SAND && t !== T.DIRT && t !== T.ASH && t !== T.ROAD) continue;
       const b = w.bgrid[j] ? g.buildings.get(w.bgrid[j]) : null;
-      if (b && !b.crop) continue;
+      if (b && !b.crop) { if (b.type !== 'dock' && b.type !== 'mill') hit.add(b); continue; }
       dist[j] = d + 1; q.push(j); tiles.push(j);
     }
   }
-  if (tiles.length < 30) return;
+  if (tiles.length < 30) return false;
   w.flood = { tiles, until: g.tick + Math.round(DAY_TICKS * 1.5) };
   const drowned = new Map();
   for (const i of tiles) { const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null; if (b && b.crop && b.crop.planted) { b.crop.planted = false; b.crop.growth = 0; drowned.set(b.col, (drowned.get(b.col) || 0) + 1); } }
+  // the water at the doors: buildings on the bank are battered, wooden ones worst
+  let struck = 0;
+  for (const b of hit) { if (!b.built || b.dead) continue; g.damageBuilding(b, b.maxHp * g.rng.range(0.1, b.def.cost && b.def.cost.stone ? 0.25 : 0.5), null); struck++; }
+  // and anyone out on the low ground when it comes
+  const wet = new Set(tiles); let lost = 0;
+  for (const c of g.colonists) {
+    if (c.dead || c.inside || c.afloat || c.onWall) continue;
+    if (!wet.has(w.idx(Math.round(c.x), Math.round(c.y)))) continue;
+    if (!g.rng.chance(c.age < 12 || c.age > 60 ? 0.3 : 0.15)) continue;
+    g.damageUnit(c, g.rng.range(50, 160), null, 'drowned in the flood'); if (c.dead) lost++;
+  }
+  const W = why === 'spring' ? 'Meltwater lifts the lakes over their banks' : why === 'power' ? 'The rivers and the lakes rise as one and come up over their banks' : 'The autumn rains will not stop, and the waters come up over the banks';
   const near = g.colonies.filter(c => c.alive && tiles.some(i => rIn(c, i % w.W, (i / w.W) | 0) < c.ringR + 24));
-  if (near.length) g.say(`Meltwater lifts the lakes over their banks${near.length === 1 ? ' near ' + near[0].name : ''}.${drowned.size ? ` ${[...drowned.values()].reduce((a, b) => a + b, 0)} sown fields are drowned.` : ''}`, 'warn');
+  if (near.length) g.say(`${W}${near.length === 1 ? ' near ' + near[0].name : ''}.${drowned.size ? ` ${[...drowned.values()].reduce((a, b) => a + b, 0)} sown fields are drowned.` : ''}${struck ? ` The water batters ${struck} buildings on the banks.` : ''}${lost ? ` ${lost} ${lost === 1 ? 'is' : 'are'} drowned.` : ''}`, lost ? 'bad' : 'warn');
+  return true;
 }
 
 // ---------------------------------------------------------------- cleaning up

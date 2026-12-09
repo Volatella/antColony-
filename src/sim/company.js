@@ -1,4 +1,5 @@
 import { DAY_TICKS } from './defs.js';
+import { lesson } from './lessons.js';
 import { addDread, removeBody } from './dread.js';
 import { addDeed } from './legacy.js';
 import { releaseClaims, leaveBuilding } from './colonist.js';
@@ -58,7 +59,7 @@ function jobFor(g, C, col, P) {
     if ((g.quests || []).some(q => q.lair === L.id && q.stage !== 'done')) continue;
     if (C && g.day - ((C.beaten || {})[L.id] ?? -99) < 20) continue; // not again, not yet
     const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 150) continue;
-    if (P && strength(L) > P * 0.9 * (1 + (C ? C.renown : 0) * 0.1)) continue; // (they do not always judge it right: a lair grows while they march)
+    if (P && strength(L) * (1 + lesson(col, 'delving') * 0.3) > P * 0.9 * (1 + (C ? C.renown : 0) * 0.1)) continue; // Phase 109: a town that lost its people below goes down only in strength // (they do not always judge it right: a lair grows while they march)
     const threat = L.danger >= 20 && d < 110 ? L.danger * 1.6 : 0;
     const greed = (L.relic ? 25 : 0) + Object.values(L.loot || {}).reduce((a, b) => a + b, 0) / 8;
     const s = (threat + greed) / (1 + d / 60);

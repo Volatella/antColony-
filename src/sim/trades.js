@@ -1,3 +1,4 @@
+import { lessonWant } from './lessons.js';
 // Phase 99: the trades of a grown town. Each building here does one plain thing for the town that has it, and
 // is raised the way its pleasures are (districts.js: a well-grown town with open ground inside its walls puts up
 // one thing at a time, by what it lacks). Counts are kept on col.trades (refreshed daily, tradesDaily) so the
@@ -66,6 +67,7 @@ export function tradeWants(g, col, pop, cnt) {
     if (t === 'apothecary') wt += Math.min(1.5, g.colonists.filter(c => !c.dead && c.col === col.id && c.sick > 0).length * 0.25);
     if (t === 'buckethouse') wt += (col.burnedDown || 0) > 0 ? 1 : 0;
     if (t === 'moothall') wt += (col.revolts || 0) > 0 ? 1 : 0;
+    wt += lessonWant(col, t); // Phase 109 (lessons.js)
     out.push([t, wt / (1 + have)]);
   }
   return out;
