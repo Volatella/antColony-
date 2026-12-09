@@ -2566,3 +2566,10 @@ pass before any building body (both in the zoomed-out building layer and the per
 - Powers: cut Ill Omen, Inspiration, Fertile Season, Revelation, Bribe/Curse a Clan, Send an Envoy, Whisper
   Sedition, Sow Betrayal, Stone Gift, Blight. Added Longships, The Brood, Possession (a colonist becomes an enemy),
   Dancing Plague, Foul the Wells, Rising Waters, Twister (g.twisters, wanders and wrecks), Sinkhole (a pit of water).
+- Regression found and fixed before merge: Phase 108 turned the militia out against every raid (it counted any
+  enemy near) and sent sheltering folk back out under any long alarm; towns lost a third of their people (32-seed
+  A/B -55, se 16; seed 4 fell from 70 to 12 by day 30). Now both apply only when the dead are at the walls
+  (col.deadAtWalls); against living raiders the old rule holds. Ablations on 12 seeds: main +10, threats off -61,
+  lessons off -41 (neither was the cause), Phase 108 reverted: seed 4 back to 49.
+- Final 32-seed A/B at day 50 vs the Phase 104 baseline (abl_fix2): -28.1, se 14.8 (alive 158.9). Part of it is the
+  new threats doing what they are for.
