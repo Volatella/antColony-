@@ -2657,3 +2657,19 @@ pass before any building body (both in the zoomed-out building layer and the per
 - game.js: the dead lying up by day no longer count as marching on a town, so they don't force flow-field rebuilds;
   updateBuildings skips non-crop buildings of towns not on alert (the armed-building logic only matters on alert).
 - 32-seed A/B at day 50 vs Phase 114: +12 people (se 13): no behaviour change.
+
+## Phase 118: fewer hitches
+
+- Measured per tick from fixed saves (scratchpad spikes.mjs / slowprof.mjs: a CPU profile restricted to ticks over
+  30-40 ms). The slow ticks were forced whole-map flow-field rebuilds (25-100 ms each): the daily migrant check
+  (planner.daily -> director.migrants -> edgeSpawn), each rising of the dead (dread.js rise) and a war levy's muster
+  point (settlements.js raiseLevy).
+- game.js ensureFlow(col, force, fresh): a forced call is skipped when the town already has a WHOLE-map field
+  (col.flowFull, set when built without `stops`) younger than `fresh` ticks. A routine field built with stops only
+  reaches the invaders on the march, so it never stands in for a forced one (the first try let it, and raids failed
+  to find edge spawns: raids 11.6 vs 14.3, alive -37 in the A/B; fixed).
+- director.js edgeSpawn(t, walkers): walkers-in (migrants, prophets) need no field at all (the land is kept joined,
+  world.js); walkIn uses the town's field if it has one. Raids use a field up to a day old. rise() and raiseLevy
+  accept one up to 300 ticks old.
+- Seed 11 day 60 save, 2 days: ticks over 33 ms 11-13 -> 6, p99 21 -> 15 ms, worst 80-93 -> ~60 ms.
+- 32-seed A/B at day 50: -17 (se 18) vs Phase 117, -5 (se 22) vs Phase 114: noise. Raids 13.8 (117: 14.3).

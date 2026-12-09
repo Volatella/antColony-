@@ -221,8 +221,9 @@ export class Game {
   // run fn with another colony as context, then restore
   within(col, fn) { const prev = this.colony; this.use(col); try { return fn(); } finally { this.use(prev); } }
   // Keep a colony's invader flow field current. Rebuilt lazily: only while invaders march on it.
-  ensureFlow(col, force = false) {
+  ensureFlow(col, force = false, fresh = 0) {
     const w = this.world;
+    if (force && fresh && col.fdist && col.flowFull && col.flowVersion !== -1 && this.tick - col.flowTick < fresh) return false; // Phase 118: a recent field is good enough for this
     if (!col.fdist) { col.fdist = new Float32Array(w.N).fill(1e9); col.flowVersion = -1; force = true; }
     if (col.flowVersion !== w.version && (force || this.tick - col.flowTick > 150)) { // a busy realm changes the map every few ticks: routine rebuilds wait a while
       col.flowTick = this.tick;
@@ -238,6 +239,7 @@ export class Game {
       let stops = null; // a routine rebuild only needs to reach the invaders on the march (path.js buildFlow)
       if (!force) { stops = []; for (const e of this.enemies) if (!e.dead && !e.def.flying && e.goal === col.id) { const ex = Math.floor(e.x), ey = Math.floor(e.y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (w.inb(ex + dx, ey + dy)) stops.push(w.idx(ex + dx, ey + dy)); } if (!stops.length) stops = null; }
       this.pf.buildFlow(goals, this, stops, col.breached > this.tick - DAY_TICKS / 4 ? col.id : -1);
+      col.flowFull = !stops; // Phase 118: only a whole-map field can stand in for a forced one
       col.flowVersion = w.version;
       if (this.colony !== col) this.use(this.colony);
       return true;
