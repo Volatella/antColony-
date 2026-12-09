@@ -11,8 +11,10 @@ select, input { font: inherit; color: var(--fg); background: #1c1e25; border: 1p
 #topbar { position: fixed; top: 8px; left: 8px; right: 8px; height: 44px; display: flex; align-items: center; gap: 18px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px); }
 .brand { font-weight: 800; letter-spacing: 2px; color: var(--accent); white-space: nowrap; }
 .brand span { color: var(--fg); letter-spacing: 0; font-weight: 600; margin-left: 6px; }
-#date { color: var(--muted); white-space: nowrap; min-width: 300px; }
-#resources { display: flex; gap: 12px; flex: 1; flex-wrap: nowrap; overflow: hidden; }
+#date { color: var(--muted); white-space: nowrap; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+#topbar .tools, #topbar .speed, .brand, #alert { flex-shrink: 0; }
+@media (max-width: 1900px) { #resources .lbl { display: none; } }
+#resources { display: flex; gap: 12px; flex: 1 0 auto; flex-wrap: nowrap; overflow: hidden; }
 .res { white-space: nowrap; } .res b { font-variant-numeric: tabular-nums; }
 .res i { font-style: normal; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
 #alert { font-weight: 700; white-space: nowrap; }
@@ -46,7 +48,9 @@ select, input { font: inherit; color: var(--fg); background: #1c1e25; border: 1p
 #log .e .d { color: var(--muted); font-size: 11px; margin-right: 4px; }
 #log .e.at { cursor: pointer; } #log .e.at:hover { background: rgba(255,255,255,0.05); }
 #log .bad { color: var(--bad); } #log .good { color: var(--good); } #log .warn { color: var(--warn); } #log .death { color: #ff9e9e; } #log .story { color: var(--accent); font-style: italic; } #log .build { color: #a9c8ff; }
-.kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 6px 0; }
+.kv { display: grid; grid-template-columns: fit-content(52%) minmax(0, 1fr); gap: 2px 12px; margin: 6px 0; }
+.kv > span:nth-child(odd) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kv > span:nth-child(even) { overflow-wrap: anywhere; }
 .kv span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 h3.sec { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin: 12px 0 4px; }
