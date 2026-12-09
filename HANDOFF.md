@@ -2496,3 +2496,15 @@ pass before any building body (both in the zoomed-out building layer and the per
 - freeTower: never a forsaken/derelict/dismantled tower; in peacetime only towers on the town's own ring (rIn <= R+3).
   A guard too hungry or tired gives up the walk to a tower (they wandered out to field towers and back at Rest 0).
 - 8-seed A/B at day 50 vs the previous batch: -27 alive, se 34 (noise).
+
+## Phase 108: nobody hides for ever
+
+- militia.js siegeWatch counts every enemy at the town (any of: its raid, e.goal, within R+22), not only a raid's
+  warriors, so the risen dead (who belong to no raid) call the militia too. Against the dead (half or more of what is
+  at the walls) the townsfolk turn out after 240 ticks (not a third of a day), cowards included, enough for 2 per
+  dead x1.5 (the dead get up again), with their own line in the chronicle.
+- colonist.js: under a long alarm (col.siege > DAY/2) 85% of civilians keep working inside the walls instead of 50%;
+  anyone sheltering leaves after DAY/5 once the alarm has run DAY/3 (and chooses again).
+- urgentBurial: by day, with no alarm, any free adult civilian goes to bury the nearest unclaimed body of their own
+  town within R+40 before leisure, fairs or ordinary work.
+- Test (horde.mjs, a pack of risen at night): militia turned out 7-19 per town vs 0-5 before.

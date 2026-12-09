@@ -382,11 +382,12 @@ function chooseTask(g, c) {
   if (soldier && col.alert > 0) return chooseDefense(g, c);
   if (col.alert === 2 && !soldier) {
     // try to keep working inside the walls, otherwise shelter
-    if (g.rng.chance(0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); }
+    if (g.rng.chance((col.siege || 0) > DAY_TICKS / 2 ? 0.85 : 0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); } // Phase 108: a long alarm: life inside the walls goes on
     return setTask(g, c, { type: 'shelter' });
   }
   if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
   if (c.rest < 15 || (night && c.rest < 80)) return setTask(g, c, { type: 'sleep' });
+  { const bt = urgentBurial(g, c, col, night); if (bt && claimKey(c, bt.key, 1)) return setTask(g, c, bt); } // Phase 108: the dead are buried before they rise
   const lean = col.hungry || col.res.food < (col.popT || 0) * 2; // Phase 103: with the stores near empty there is no time for pleasures: everyone works
   if (lean && c.role !== 'soldier') { const job = findWork(g, c, false, false); if (job) return setTask(g, c, job); }
   if (fairGoing(g, col) && !c.fairDay && g.rng.chance(c.role === 'soldier' ? 0.1 : 0.3)) { c.fairDay = g.day; return setTask(g, c, { type: 'fair' }); }
@@ -420,6 +421,23 @@ function chooseChild(g, c) {
   if (col.alert === 2) return setTask(g, c, { type: 'shelter' });
   if (c.rest < 30 || g.isNight()) return setTask(g, c, { type: 'sleep' });
   return setTask(g, c, { type: 'play' });
+}
+
+// Phase 108: in daylight, the town's own dead lying near it are buried before anything else is done: left out, they get
+// up at nightfall (dread.js) and a town that leaves them is soon fighting its own dead every night. The nearest
+// unclaimed body to anyone free; soldiers are not drawn off the walls for it (pyreTask is theirs).
+function urgentBurial(g, c, col, night) {
+  if (night || !g.bodies || !g.bodies.length || col.alert >= 2 || c.role === 'soldier' || c.age < 16 || c.hp < c.maxHp * 0.5) return null;
+  let best = null, bd = 1e9; const reach = col.ringR + 40;
+  for (const b of g.bodies) {
+    if (b.carried || b.foe) continue;
+    if (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive) continue;
+    if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
+    const key = 'd' + b.id; if (col.claims.has(key)) continue;
+    if ((col.unreach && col.unreach.get(key) > g.tick)) continue;
+    const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
+  }
+  return best ? { type: 'bury', body: best.id, key: 'd' + best.id, cap: 1, tx: best.x, ty: best.y } : null;
 }
 
 // Phase 107: the dead lie unburied and there are too few townsfolk to bury them (or they have lain a day and a half):
@@ -1143,7 +1161,7 @@ function runTask(g, c) {
     }
     case 'shelter': {
       if (t.stage === 'in' && !c.inside) { t.type = 'flee'; t.stage = 'go'; t.to = 0; t.t = 0; return; } // thrown out (the roof came down): find another
-      if (t.stage === 'in') { if (col.alert < 2 && t.t > 60) { leaveBuilding(g, c); endTask(g, c); } return; }
+      if (t.stage === 'in') { if ((col.alert < 2 && t.t > 60) || ((col.siege || 0) > DAY_TICKS / 3 && t.t > DAY_TICKS / 5)) { leaveBuilding(g, c); endTask(g, c); } return; } // Phase 108: nobody hides for ever
       t.type = 'flee'; return;
     }
     case 'fight': {
