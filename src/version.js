@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 115;
+export const PHASE = 116;
 export const NEW = [
+  'Towns look lived-in: woodpiles, haystacks, barrels, carts, washing lines and garden scraps between the houses',
   'Softer water: ponds, shores and sinkholes have rounded edges (and a sinkhole leaves a muddy rim)',
   'Town and quarter names sit on a soft plate, readable over the roofs',
   'Polish: the top bar never cuts off your stores; the town panel reads cleanly',
