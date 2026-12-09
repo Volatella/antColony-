@@ -2628,3 +2628,12 @@ pass before any building body (both in the zoomed-out building layer and the per
   114: mean alive 242 vs 222, towns 5.8 vs 5.3, realms extinct 0 vs 0 (Phase 113 had wiped out 2 of 3 long runs).
 - Next-phase candidates noted during the sweep: sinkhole water is a hard-edged square pond with no shore; town
   interiors are still sparse at day 30 inside a large ring; quarter labels overlap buildings.
+
+## Phase 115: visual pass (chosen after the Phase 114 sweep)
+
+- renderer.js drawTile: water tiles round their outer corners (a quarter disc of water over the neighbouring land
+  colour, radius 7 of 16px) wherever both side neighbours and the diagonal are dry, so ponds, sinkholes and shores no
+  longer read as stacked squares. Neighbours are already redrawn when a tile changes.
+- threats.js sinkhole: a rim of churned dirt (R+1.6, ragged) round the new water.
+- renderer.js drawLabels: town names and quarter names sit on a soft dark rounded plate, readable over roofs.
+- Left for later: town interiors still look sparse at day 30 inside a large ring.

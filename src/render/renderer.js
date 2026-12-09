@@ -128,8 +128,20 @@ export class Renderer {
       let land = 9; for (let yy = -3; yy <= 3 && land > 0; yy++) for (let xx = -3; xx <= 3; xx++) { const q = at(x + xx, y + yy); if (q !== T.WATER && q !== T.BRIDGE) land = Math.min(land, Math.max(Math.abs(xx), Math.abs(yy))); }
       const deep = Math.min(4, land === 9 ? 4 : land) / 4; dr = -14 * deep + 8; dg = -18 * deep + 12; db = -16 * deep + 6; v *= 0.4;
     }
-    c.fillStyle = `rgb(${R + v + dr | 0},${G + v + dg | 0},${B + v + db | 0})`;
+    const base = `rgb(${R + v + dr | 0},${G + v + dg | 0},${B + v + db | 0})`;
+    c.fillStyle = base;
     c.fillRect(px, py, TS, TS);
+    // Phase 115: round the outer corners of water, so ponds and shores are not drawn as stacked squares
+    if (t === T.WATER) for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const a = at(x + cx, y), b = at(x, y + cy), dry = q => q !== T.WATER && q !== T.BRIDGE;
+      if (!dry(a) || !dry(b) || !dry(at(x + cx, y + cy))) continue;
+      const [lr, lg, lb] = TERRAIN_COLORS[a] || TERRAIN_COLORS[T.GRASS], R0 = 7;
+      const qx = cx < 0 ? px : px + TS - R0, qy = cy < 0 ? py : py + TS - R0;
+      c.save(); c.beginPath(); c.rect(qx, qy, R0, R0); c.clip();
+      c.fillStyle = `rgb(${lr},${lg},${lb})`; c.fillRect(qx, qy, R0, R0);
+      c.fillStyle = base; c.beginPath(); c.arc(cx < 0 ? px + R0 : px + TS - R0, cy < 0 ? py + R0 : py + TS - R0, R0, 0, 7); c.fill();
+      c.restore();
+    }
     // edges
     for (let s = 0; s < 4; s++) {
       const [dx, dy] = SIDES[s], nt = at(x + dx, y + dy);
@@ -1176,6 +1188,13 @@ export class Renderer {
 
   drawLabels(ctx, z, ox, oy) {
     const g = this.g, cv = this.canvas;
+    // Phase 115: a soft dark plate behind a label, so names read over roofs and streets
+    const plate = (text, sx, sy, a = 0.38) => {
+      const m = ctx.measureText(text), w = m.width + 10, h = (m.actualBoundingBoxAscent || 10) + (m.actualBoundingBoxDescent || 3) + 6, y = sy - (m.actualBoundingBoxAscent || 10) - 3;
+      ctx.fillStyle = `rgba(16,14,10,${a})`; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(sx - w / 2, y, w, h, h / 2); else ctx.rect(sx - w / 2, y, w, h);
+      ctx.fill();
+    };
     ctx.font = `bold ${Math.round(Math.max(11, Math.min(16, z * 1.2)))}px sans-serif`; ctx.textAlign = 'center';
     for (const col of g.colonies.length > 1 ? g.colonies : []) {
       if ((!col.alive && !col.keepWasBuilt) || col.resettled !== undefined) continue;
@@ -1183,6 +1202,7 @@ export class Renderer {
       if (sx < -100 || sy < -30 || sx > cv.width + 100 || sy > cv.height + 30) continue;
       const war = g.realm.wars.some(w => w.a === col.id || w.b === col.id);
       const text = col.alive ? (col.crown ? '♔ ' : '') + col.name + (war ? ' ⚔' : '') : `${col.name} (ruins)`;
+      plate(text, sx, sy, 0.42);
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, sx, sy);
       ctx.fillStyle = !col.alive ? '#999' : war ? '#ff8a7a' : col.color; ctx.fillText(text, sx, sy);
       if (col.alive && col.epithet) { // the byname travellers give it (repute.js), small and italic under the name
@@ -1207,6 +1227,7 @@ export class Renderer {
       for (const col of g.colonies) for (const q of col.quarters || []) {
         const sx = (q.x + 0.5) * z + ox, sy = (q.y + 0.5) * z + oy;
         if (sx < -80 || sy < -20 || sx > cv.width + 80 || sy > cv.height + 20) continue;
+        plate(q.name, sx, sy, 0.32);
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(q.name, sx, sy);
         ctx.fillStyle = (QUARTER[q.trade] || {}).color || '#ddd'; ctx.fillText(q.name, sx, sy);
       }
