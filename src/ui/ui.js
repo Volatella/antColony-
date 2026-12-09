@@ -266,8 +266,8 @@ export class UI {
     const alive = g.colonists.filter(c => !c.dead && c.col === g.colony.id);
     const soldiers = alive.filter(c => c.role === 'soldier').length;
     const realm = multi ? g.colonists.filter(c => !c.dead).length : 0;
-    const html = [`<span class="res" title="Colonists of ${esc(g.colony.name)} (soldiers)${multi ? ' · whole realm' : ''}">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)${multi ? ` · realm ${realm} in ${g.liveColonies().length}` : ''}</span></span>`];
-    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons', 'armor']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i>${k} <b>${Math.floor(r[k])}</b></span>`);
+    const html = [`<span class="res" title="Colonists of ${esc(g.colony.name)} (soldiers)${multi ? ' · whole realm' : ''}">👥 <b>${alive.length}</b> <span class="muted">(${soldiers}⚔)${multi ? ` · <span class="lbl">realm </span>${realm}<span class="lbl"> in ${g.liveColonies().length}</span>` : ''}</span></span>`];
+    for (const k of ['food', 'wood', 'stone', 'iron', 'weapons', 'armor']) html.push(`<span class="res" title="${k}"><i style="background:${RES_COLORS[k]}"></i><span class="lbl">${k} </span><b>${Math.floor(r[k])}</b></span>`);
     $('resources').innerHTML = html.join('');
     const enemies = g.enemies.filter(e => !e.dead).length;
     const a = $('alert');
