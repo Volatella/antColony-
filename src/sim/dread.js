@@ -162,17 +162,19 @@ export function updateDread(g) {
   }
   // how heaped each body is (colonist.js buries heaps first)
   if (g.tick % 100 === 41) for (const b of bodies) { let n = 0; for (const o of bodies) if (o !== b && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) n++; b.heap = n; }
+  // Phase 120: bones (twice cut down) do not lie about for ever: after a few days they crumble into the grass
+  if (g.tick % 300 === 141) for (const b of bodies.slice()) if (!b.carried && (b.risen || 0) >= 2 && g.tick - b.tick > DAY_TICKS * 3) removeBody(g, b);
   // the unburied rise in the dark
   if (night && g.tick % 20 === 9) {
     for (const b of bodies.slice()) {
-      if (b.carried || g.tick - b.tick < DAY_TICKS * 0.4) continue; // Phase 120: no corpse is past rising while it lies unburied (cut down twice, it only rises slower)
+      if (b.carried || g.tick - b.tick < DAY_TICKS * 0.4 || (b.risen || 0) >= 2) continue; // cut down twice, it is only bones (Phase 114): they crumble instead (below)
       const col = g.colonies[b.col]; if (!col) continue;
       const far = col.alive ? rIn(col, b.x, b.y) > col.ringR + 25 : true;
       const home0 = col.alive ? col : null;
       if (home0 && (home0.risenNight || 0) >= risenCap(g, home0) && home0.risenOn === g.day) continue; // the dead rise a few at a time (more where many lie unburied)
       let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
       const lain = (g.tick - b.tick) / DAY_TICKS;
-      let p = 0.0012 * (b.foe ? 0.5 : 1) * (b.bitten ? 4 : 1) * (b.risen === 1 ? 1.5 : b.risen >= 2 ? 0.6 : 1) * (1 + Math.min(4, lain * 0.6)) * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      let p = 0.0012 * (b.foe ? 0.5 : 1) * (b.bitten ? 4 : 1) * (b.risen === 1 ? 1.5 : 1) * (1 + Math.min(4, lain * 0.6)) /* Phase 120: the longer it lies, the likelier */ * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120) || col; // Phase 120: far from any living town, it rises into its own dead town's horde
       if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0, !home.alive)) {
