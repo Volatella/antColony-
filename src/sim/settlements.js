@@ -545,8 +545,15 @@ function diplomacy(g, cols) {
 // until it comes to war.
 function reach(g, a, b, max) {
   const w = g.world; let best = max;
+  // Phase 119: the box round b's buildings: a building of a farther from it than the best found cannot do better
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const o of g.buildings.values()) if (o.col === b.id) { if (o.x < x0) x0 = o.x; if (o.y < y0) y0 = o.y; if (o.x + o.def.w - 1 > x1) x1 = o.x + o.def.w - 1; if (o.y + o.def.h - 1 > y1) y1 = o.y + o.def.h - 1; }
+  if (x1 < x0) return best;
+  const sep = Math.hypot(a.cx - b.cx, a.cy - b.cy);
   for (const k of g.buildings.values()) {
-    if (k.col !== a.id || Math.hypot(k.x - b.cx, k.y - b.cy) > Math.hypot(a.cx - b.cx, a.cy - b.cy)) continue; // only a's side facing b
+    if (k.col !== a.id) continue;
+    if (Math.max(x0 - k.x, k.x - x1, y0 - k.y, k.y - y1) >= best) continue;
+    if (Math.hypot(k.x - b.cx, k.y - b.cy) > sep) continue; // only a's side facing b
     for (let dy = -best; dy <= best; dy++) for (let dx = -best; dx <= best; dx++) {
       const x = k.x + dx, y = k.y + dy; if (!w.inb(x, y)) continue;
       const id = w.bgrid[w.idx(x, y)]; if (!id) continue;

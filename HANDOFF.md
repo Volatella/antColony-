@@ -2673,3 +2673,13 @@ pass before any building body (both in the zoomed-out building layer and the per
   accept one up to 300 ticks old.
 - Seed 11 day 60 save, 2 days: ticks over 33 ms 11-13 -> 6, p99 21 -> 15 ms, worst 80-93 -> ~60 ms.
 - 32-seed A/B at day 50: -17 (se 18) vs Phase 117, -5 (se 22) vs Phase 114: noise. Raids 13.8 (117: 14.3).
+
+## Phase 119: drawing checked, border check cut
+
+- Browser frame timing on a day-80 save (scratchpad fps3.cjs / rprof.cjs, headless Chromium, software canvas): the
+  renderer's own draw functions cost under 4 ms a frame at any zoom; the rest of the 7-14 ms is canvas raster, which a
+  GPU browser does far faster. No drawing change was worth making.
+- The one JS hotspot in the browser profile was the sim's daily border check (settlements.js reach: every building of
+  town a scanned a (2*best+1)^2 tile square). It now skips buildings outside the bounding box of b's buildings by more
+  than the best found. Same answers: realms loaded from the day-60 and day-80 saves end two days later with identical
+  populations, so no A/B was needed.
