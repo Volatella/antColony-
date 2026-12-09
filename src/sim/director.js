@@ -18,6 +18,8 @@ import { eventMul } from './repute.js';
 import { rise as riseUp } from './revolt.js';
 import { raiseDead } from './dread.js';
 import { raiseLevy } from './settlements.js';
+import { coastOf, seaRaid, brood, flux, mania } from './threats.js';
+import { startFlood } from './growth.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
 export const STORYTELLERS = {
@@ -610,17 +612,20 @@ export class Director {
       ['plague', pop > 10 ? 4 * B : 0], ['blight', g.seasonIdx !== 3 ? 4 * B : 0], ['quake', day > 8 ? 2 * B : 0],
       ['siege', day >= 12 ? 9 * B : 0], ['host', day >= 30 && g.colonists.length >= 150 ? 5 * B * Math.min(2, g.colonists.length / 250) : 0], ['warlord', day >= 24 ? 3 * B : 0], ['troll', day >= 28 ? 1.5 * B : 0], ['envoy', day >= 6 ? 3 : 0], ['horrors', g.isNight() && day > 4 ? 6 * B : 0],
       ['wildfire', (g.weather.def.dry ? 8 : g.seasonIdx === 1 ? 3 : 0) * B], ['blizzard', g.seasonIdx === 3 ? 3 * B : 0], ['drought', g.seasonIdx === 1 && !g.weather.def.dry ? 3 * B : 0],
+      // Phase 110 (threats.js)
+      ['searaid', day >= 10 && coastOf(g, g.colony) ? 7 * B : 0], ['brood', day >= 6 ? 4 * B : 0], ['flux', pop > 20 ? (g.seasonIdx === 1 ? 4 : 2) * B : 0],
+      ['mania', day >= 15 && pop > 30 ? 1.5 * B : 0], ['flood', g.seasonIdx === 2 && !g.world.flood ? 2 * B : 0],
       ['rain', g.fire.burning.size > 20 || g.weather.def.dry ? 6 * G : 1 * G],
       ['migrants', (isShell(g.colony, pop) ? 0 : pop < 12 ? 16 : (g.colony.decline || 0) > 0.4 ? 1.5 : 7) * G], ['caravan', 7 * G], ['harvest', g.seasonIdx < 3 ? 4 * G : 0], ['inspire', 4 * G], ['heal', 2 * G],
     ];
     for (const row of table) row[1] *= eraEvent(g, row[0]) * eventMul(g.colony, row[0]);
     const wild = this.wild(); // fewer attacks from the wild as it ebbs (and fewer still on the last towns)
-    for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors', 'envoy'].includes(row[0])) row[1] *= wild;
+    for (const row of table) if (['raid', 'beasts', 'siege', 'warlord', 'troll', 'host', 'horrors', 'envoy', 'searaid', 'brood'].includes(row[0])) row[1] *= wild;
     const total = table.reduce((s, r) => s + r[1], 0);
     let r = g.rng.next() * total, pick = 'raid';
     for (const [id, wgt] of table) { r -= wgt; if (r <= 0) { pick = id; break; } }
     const scale = st.mult;
-    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll', 'host'];
+    const attacks = ['raid', 'beasts', 'siege', 'warlord', 'horrors', 'troll', 'host', 'searaid', 'brood'];
     // give the colony room to breathe between attacks, more so while it is young
     const minGap = DAY_TICKS * (day < 15 ? 3.2 : day < 30 ? 2.2 : 1.6) / Math.sqrt(Math.max(0.3, scale));
     if (attacks.includes(pick) && g.tick - (g.colony.lastAttack || this.lastAttack || -1e9) < minGap) {
@@ -654,6 +659,11 @@ export class Director {
         break;
       }
       case 'migrants': ok = this.migrants(null, g.rng.int(2, 5), true); break;
+      case 'searaid': ok = seaRaid(this, Math.round(this.raidPoints(0.9) * scale)); break;
+      case 'brood': ok = brood(this, Math.round(this.raidPoints(0.5) * scale)); break;
+      case 'flux': ok = flux(this); break;
+      case 'mania': ok = mania(this); break;
+      case 'flood': ok = startFlood(g, g.rng.int(2, 4), 'autumn'); break;
       default: ok = this.exec(pick, {}, true);
     }
     this.lastStory = pick;

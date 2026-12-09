@@ -110,6 +110,9 @@ export const ENEMIES = {
   troll:   { name: 'Mountain Troll', hp: 1800, speed: 0.04, dmg: 40, cd: 40, range: 1.5, bdmg: 80, cost: 140, color: '#5b6b4a', r: 0.75, boss: true, beast: true, regen: 0.6 },
   skin:    { name: 'Skin-changer', hp: 230, speed: 0.1, dmg: 20, cd: 18, range: 1.1, bdmg: 12, cost: 0, color: '#3b2e26', r: 0.42, beast: true, stalker: true, bite: 0.3 },
   // soldiers of a settlement marching on another (Phase 8): stats are set from the colonist they were
+  // Phase 110 (threats.js): longship raiders off the water, and the brood out of the woods
+  reaver:  { name: 'Sea Reaver', hp: 85, speed: 0.058, dmg: 10, cd: 24, range: 1.2, bdmg: 9, cost: 12, color: '#2f5868', r: 0.33 },
+  spider:  { name: 'Giant Spider', hp: 55, speed: 0.085, dmg: 8, cd: 20, range: 1.1, bdmg: 2, cost: 9, color: '#2a221c', r: 0.36, beast: true, spider: true },
   levy:    { name: 'Levy Spearman', hp: 100, speed: 0.06, dmg: 11, cd: 26, range: 1.3, bdmg: 16, cost: 12, color: '#3d5a80', r: 0.3 },
   levybow: { name: 'Levy Archer', hp: 100, speed: 0.06, dmg: 8, cd: 32, range: 7, bdmg: 3, cost: 12, color: '#4f7cac', r: 0.3, ranged: true },
   warlord: { name: 'Warlord', hp: 1400, speed: 0.045, dmg: 35, cd: 30, range: 1.5, bdmg: 60, cost: 150, color: '#4a0e4e', r: 0.7, boss: true },

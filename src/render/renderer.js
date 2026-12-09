@@ -369,7 +369,7 @@ export class Renderer {
       if (z >= 6) { const t = g.tick * 0.02; ctx.fillStyle = 'rgba(200,200,200,0.35)'; for (let k = 0; k < 3; k++) { const p = (t + k / 3) % 1; ctx.beginPath(); ctx.arc(x + 0.25 + Math.sin(t * 3 + k) * 0.1, y - 0.5 - p * 0.9, 0.08 + p * 0.12, 0, 7); ctx.fill(); } }
     }
     for (const col of g.colonies) { const t = col.alive && col.tree; if (t && g.world.terrain[t.i] === 1 && t.x >= v.x0 - 6 && t.x <= v.x1 + 6 && t.y >= v.y0 - 4 && t.y <= v.y1 + 4) this.drawTree(ctx, t, z); }
-    for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLair(ctx, L, z);
+    for (const L of g.lairs || []) if (L.found && L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) { this.drawLair(ctx, L, z); ctx.globalAlpha = 1; }
     for (const k of g.packs || []) if (k.x >= v.x0 - 3 && k.x <= v.x1 + 3 && k.y >= v.y0 - 3 && k.y <= v.y1 + 3) this.drawPack(ctx, k, z);
     for (const h of g.herds || []) if (h.x >= v.x0 - 3 && h.x <= v.x1 + 3 && h.y >= v.y0 - 3 && h.y <= v.y1 + 3) (h.sheep ? this.drawFlock(ctx, h, z) : this.drawHerd(ctx, h, z));
     for (const col of g.colonies) for (const l of col.lots || []) { // Phase 36: saplings in a woodlot still growing
@@ -393,6 +393,7 @@ export class Renderer {
     if (z >= 7) for (const col of g.colonies) if (col.alive && col.rats >= 12 && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 20 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 20) this.drawRats(ctx, col);
     for (const col of g.colonies) if (col.alive && col.scarecrows && z >= 5) for (const S of col.scarecrows) if (S.x >= v.x0 - 1 && S.x <= v.x1 + 1 && S.y >= v.y0 - 1 && S.y <= v.y1 + 1) this.drawScarecrow(ctx, S);
     for (const d of g.dogs || []) if (d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
+    for (const L of g.longships || []) if (L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLongship(ctx, L, 1 / z); // Phase 110
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
     // Phase 77: a host's standard, carried at the head of its ranks (formation.js)
@@ -982,8 +983,22 @@ export class Renderer {
     ctx.fillStyle = '#5a3c22'; ctx.fillRect(-0.05, -0.2, 0.08, 0.4);
     ctx.restore();
   }
+  // Phase 110: a raiders' longship, drawn up at the shore with its striped sail and a dragon at the prow
+  drawLongship(ctx, L, lw) {
+    const a = Math.atan2(-L.dy, -L.dx), bob = Math.sin(this.g.tick * 0.04 + L.x) * 0.04;
+    ctx.save(); ctx.translate(L.x + 0.5, L.y + 0.5 + bob); ctx.rotate(a); ctx.scale(2.2, 2.2);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.ellipse(-0.9, 0, 0.5, 0.18, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3e2a18'; ctx.beginPath(); ctx.moveTo(1.05, 0); ctx.quadraticCurveTo(0.4, -0.42, -0.9, -0.3); ctx.quadraticCurveTo(-1.1, 0, -0.9, 0.3); ctx.quadraticCurveTo(0.4, 0.42, 1.05, 0); ctx.fill();
+    ctx.fillStyle = '#6a4a2c'; ctx.beginPath(); ctx.moveTo(0.9, 0); ctx.quadraticCurveTo(0.35, -0.3, -0.8, -0.2); ctx.lineTo(-0.8, 0.2); ctx.quadraticCurveTo(0.35, 0.3, 0.9, 0); ctx.fill();
+    const sh = ['#b03a2e', '#e0c060', '#2e5a8a'];
+    for (let k = 0; k < 5; k++) for (const s of [-1, 1]) { ctx.fillStyle = sh[(k + (s > 0 ? 1 : 0)) % 3]; ctx.beginPath(); ctx.arc(-0.6 + k * 0.3, s * 0.27, 0.075, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = lw * 2.5; ctx.beginPath(); ctx.moveTo(1.0, 0); ctx.quadraticCurveTo(1.25, -0.05, 1.2, -0.22); ctx.stroke(); // the prow beast
+    ctx.fillStyle = '#d8d0bc'; ctx.fillRect(-0.08, -0.42, 0.16, 0.84); // the sail, furled across
+    ctx.fillStyle = '#a8302a'; for (const o of [-0.3, 0, 0.3]) ctx.fillRect(-0.08, o - 0.06, 0.16, 0.1);
+    ctx.restore();
+  }
   drawColonist(ctx, c, z, ui) {
-    const x = c.x + 0.5, y = c.y + 0.5, lw = 1 / z;
+    const x = c.x + 0.5, y = c.y + 0.5 - (c.mania ? Math.abs(Math.sin(this.g.tick * 0.25 + c.id)) * 0.18 : 0), lw = 1 / z;
     if (c.afloat && z >= 7) { const sw = Math.sin(this.g.tick * 0.2 + c.id) * 0.25; this.drawBoat(ctx, x, y, c.heading || 0, lw); ctx.strokeStyle = '#4a3220'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(x - Math.sin(c.heading || 0) * 0.45 + Math.cos(c.heading || 0) * sw, y + Math.cos(c.heading || 0) * 0.45 + Math.sin(c.heading || 0) * sw); ctx.lineTo(x + Math.sin(c.heading || 0) * 0.45 + Math.cos(c.heading || 0) * sw, y - Math.cos(c.heading || 0) * 0.45 + Math.sin(c.heading || 0) * sw); ctx.stroke(); }
     const r = c.hero ? 0.36 : c.age < 14 ? 0.17 + c.age * 0.007 : 0.27;
     if (z < 7) { ctx.fillStyle = c.role === 'soldier' ? '#5aa0ef' : '#f0d0a8'; ctx.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); return; }
@@ -1451,6 +1466,7 @@ export class Renderer {
     const poly = pts => { ctx.beginPath(); ctx.moveTo(x + pts[0][0], y + pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(x + pts[k][0], y + pts[k][1]); ctx.closePath(); };
     const blob = (cx, cy, rx, ry, n, jag) => { const pts = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, r = 1 - jag * rnd(); pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]); } return pts; };
     const dark = live ? '#0a080c' : '#3a342e';
+    if (L.fade > 0.05) ctx.globalAlpha = 1 - L.fade * 0.7; // Phase 110: worn away by the years
     if (z < 6) { // far out: a small inked token
       ctx.fillStyle = live ? '#5a2a66' : '#6a6460'; ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.lineTo(x + 0.9, y + 0.7); ctx.lineTo(x - 0.9, y + 0.7); ctx.closePath(); ctx.fill(); ink(1.6);
       ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(x, y + 0.35, 0.3, Math.PI, 0); ctx.fill(); return;
@@ -1605,6 +1621,13 @@ export class Renderer {
       ctx.fillStyle = d.color; ctx.fillRect(x - 0.55, y - 0.35, 1.1, 0.7);
       ctx.fillStyle = '#3e2a1e'; ctx.fillRect(x - 0.7, y - 0.08, 1.4, 0.16);
       ctx.fillStyle = '#222'; for (const ox of [-0.4, 0.4]) for (const oy of [-0.38, 0.38]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 0.12, 0, 7); ctx.fill(); }
+    } else if (d.spider) { // Phase 110: eight legs, a fat abdomen, a red mark
+      ctx.strokeStyle = d.color; ctx.lineWidth = lw * 2.2;
+      for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const a0 = -0.9 + k * 0.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a0) * 0.35 * s, y - 0.32 + k * 0.18, x + Math.cos(a0) * 0.55 * s, y - 0.1 + k * 0.2); ctx.stroke(); }
+      ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x, y + 0.14, 0.24, 0.28, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y - 0.18, 0.15, 0, 7); ctx.fill();
+      ctx.fillStyle = '#a02020'; ctx.beginPath(); ctx.moveTo(x, y + 0.02); ctx.lineTo(x + 0.07, y + 0.14); ctx.lineTo(x, y + 0.26); ctx.lineTo(x - 0.07, y + 0.14); ctx.fill();
+      ctx.fillStyle = '#e04030'; for (const ox of [-0.05, 0.05]) ctx.fillRect(x + ox - 0.02, y - 0.25, 0.04, 0.04);
     } else if (d.beast) {
       ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x, y, d.r * 1.3, d.r * 0.85, 0, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.arc(x + d.r * 1.1, y - d.r * 0.3, d.r * 0.55, 0, 7); ctx.fill();
@@ -1619,6 +1642,11 @@ export class Renderer {
       if (d.boss) { ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.moveTo(x - 0.35, y - 0.55); ctx.lineTo(x - 0.35, y - 0.85); ctx.lineTo(x - 0.15, y - 0.7); ctx.lineTo(x, y - 0.9); ctx.lineTo(x + 0.15, y - 0.7); ctx.lineTo(x + 0.35, y - 0.85); ctx.lineTo(x + 0.35, y - 0.55); ctx.fill(); }
       if (d.ranged && z > 12) { ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.arc(x - 0.18, y, 0.2, 2, 4.3); ctx.stroke(); }
       if (e.type === 'brute' && z > 12) { ctx.fillStyle = '#ddd'; ctx.fillRect(x + 0.25, y - 0.35, 0.12, 0.5); }
+      if (e.type === 'reaver') { // a horned helm and a round shield
+        ctx.fillStyle = '#9aa0a6'; ctx.beginPath(); ctx.arc(x, y - 0.12, 0.2, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = lw * 2; ctx.beginPath(); ctx.moveTo(x - 0.18, y - 0.18); ctx.quadraticCurveTo(x - 0.34, y - 0.3, x - 0.3, y - 0.48); ctx.moveTo(x + 0.18, y - 0.18); ctx.quadraticCurveTo(x + 0.34, y - 0.3, x + 0.3, y - 0.48); ctx.stroke();
+        ctx.fillStyle = '#b03a2e'; ctx.beginPath(); ctx.arc(x - 0.26, y + 0.08, 0.16, 0, 7); ctx.fill(); ctx.fillStyle = '#e0c060'; ctx.beginPath(); ctx.arc(x - 0.26, y + 0.08, 0.05, 0, 7); ctx.fill();
+      }
     }
   }
 

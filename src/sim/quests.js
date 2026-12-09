@@ -188,7 +188,7 @@ function dailyLairs(g) {
   g.lairHints = [];
   for (const L of g.lairs) {
     if (L.cleared) {
-      if (L.kind !== 'camp' && g.day - L.clearedAt > 24 && g.rng.chance(0.08)) { L.cleared = false; L.danger = 12; if (L.found) g.say(`Something has moved into the empty dark of ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
+      if (L.kind !== 'camp' && g.day - L.clearedAt > 24 && g.rng.chance(0.08)) { L.cleared = false; L.danger = 12; L.fade = Math.max(0, (L.fade || 0) - 0.3); if (L.found) g.say(`Something has moved into the empty dark of ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
       continue;
     }
     const omens = g.legacy && g.legacy.era === 'omens';
@@ -197,6 +197,48 @@ function dailyLairs(g) {
     if (L.sheep > 0 && g.rng.chance(0.3)) L.sheep--;
     L.danger = Math.min(100, L.danger + ({ barrow: 0.8 + L.dead * 0.15, ruin: 0.7, cave: 0.55, den: 0.5, camp: 0 }[L.kind]) * (omens && L.kind === 'barrow' ? 1.6 : 1) * fed);
   }
+  fadeLairs(g);
+}
+
+// Phase 110: everything fades. A lair is worn away by the years (L.fade 0..1, drawn paler as it goes) and at 1 it
+// is gone from the world: a cleared one fastest (a month or so once it has lain empty ten days), a den once its
+// pack has gone a month without being fed, an outlaw camp its outlaws have left, and the old places slowly
+// (ruins in about five months, caves and barrows longer; a barrow fed with dead holds on). Nothing that a quest, a
+// company, a cult, a wyrm or a raid still has business with fades out from under it.
+const FADE = { cave: 1 / 200, barrow: 1 / 160, ruin: 1 / 150, den: 1 / 45, camp: 1 / 60 };
+const GONE = {
+  cave: n => `The roof of ${n} has come down. There is only a scar in the rock where it was.`,
+  barrow: n => `${n} has sunk back into the hill. Sheep graze over it, and no one remembers whose it was.`,
+  ruin: n => `The last stones of ${n} have been carted off or buried in the grass. Nothing marks it now.`,
+  den: n => `${n} is empty: the pack has gone, and the bones in it are grown over with moss.`,
+  camp: n => `${n} is abandoned: the outlaws' fire-rings are cold and the briars have taken it.`,
+};
+function lairBusy(g, L) {
+  if ((g.quests || []).some(q => q.lair === L.id && q.stage !== 'done')) return true;
+  if ((g.companies || []).some(C => C.state !== 'done' && C.lair === L.id)) return true;
+  if (g.colonies.some(c => c.cult && c.cult.lair === L.id)) return true;
+  if (g.wyrm && g.wyrm.lair === L.id) return true;
+  if (L.outlaws && L.outlaws.length) return true;
+  for (const r of g.raids.values()) if (r.lair === L.id && r.alive > 0) return true;
+  return false;
+}
+function fadeLairs(g) {
+  const out = [];
+  for (const L of g.lairs) {
+    const age = g.day - (L.born ?? 0);
+    let f = 0;
+    if (L.cleared) f = g.day - L.clearedAt > 10 ? 1 / 30 : 0;
+    else if (L.kind === 'den') f = age > 25 && !(L.sheep > 0) ? FADE.den : 0;
+    else if (L.kind === 'camp') f = !(L.outlaws && L.outlaws.length) ? FADE.camp : 0;
+    else f = age > 40 ? FADE[L.kind] * (L.kind === 'barrow' && L.dead > 0 ? 0.5 : 1) : 0;
+    L.fade = Math.min(1, (L.fade || 0) + f);
+    if (L.fade >= 1 && !lairBusy(g, L)) {
+      if (L.found) g.say(GONE[L.kind] ? GONE[L.kind](L.name[0].toUpperCase() + L.name.slice(1)) : `${L.name} is gone.`, 'info', { x: L.x, y: L.y });
+      continue;
+    }
+    out.push(L);
+  }
+  g.lairs = out;
 }
 
 // ---------------------------------------------------------------- quests

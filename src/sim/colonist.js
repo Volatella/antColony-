@@ -1,4 +1,5 @@
 import { tradeN } from './trades.js';
+import { maniaStep, caveIn } from './threats.js';
 import { T, BUILDINGS, DAY_TICKS } from './defs.js';
 import { rides } from './horse.js';
 import { coldFelt } from './wool.js';
@@ -244,10 +245,10 @@ function updateNeeds(g, c) {
     const mc = g.mortality && !c.pestDay ? g.colonies[c.col] : null, mort = !!(mc && mc.mortal), doom = mort && doomed(g, c, mc);
     c.sick -= (c.inside && g.buildings.get(c.inside)?.def.heal ? 0.0012 : 0.0005) * (hasTech(g, 'medicine') ? 1.7 : 1) * (tradeN(g.colonies[c.col], 'apothecary') ? 1.6 : 1) * (doom ? 0 : mort ? 0.8 : 1);
     c.hp -= 0.012 * c.sick * (doom ? 4 : mort ? 1.5 : 1);
-    if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, 'plague'); return; }
+    if (c.hp <= 0) { if (mort) mortalDeath(g, mc); g.killUnit(c, null, c.sickHow || 'plague'); return; }
     if (c.sick <= 0 && mort) c.pestDay = g.day;
-    if (g.tick % 60 === c.id % 60) g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08 * (1 - 0.2 * lesson(g.colonies[c.col], 'plague')))) o.sick = 0.6 + g.rng.next() * 0.4; });
-    if (c.sick <= 0) { c.sick = 0; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
+    if (g.tick % 60 === c.id % 60 && c.sickHow !== 'the flux') g.near(g.uhash, c.x, c.y, 1.8, o => { if (o !== c && !o.sick && g.rng.chance(0.08 * (1 - 0.2 * lesson(g.colonies[c.col], 'plague')))) o.sick = 0.6 + g.rng.next() * 0.4; });
+    if (c.sick <= 0) { c.sick = 0; c.sickHow = null; g.addThought(c, 'Recovered from sickness', 6, DAY_TICKS); }
   }
   // rations are passed around to anyone holed up inside a building
   if (c.inside && c.hunger < 25 && g.colony.res.food > 0) { g.colony.res.food--; c.hunger += 60; }
@@ -817,7 +818,7 @@ function runTask(g, c) {
         w.amount[t.i] -= take;
         const rtype = t.type === 'chop' ? 'wood' : (ter === T.ORE ? 'iron' : 'stone');
         c.carry = c.carry ? { type: rtype, n: c.carry.n + take } : { type: rtype, n: take };
-        if (t.type === 'mine') c.skills.mining = Math.min(20, c.skills.mining + 0.02);
+        if (t.type === 'mine') { c.skills.mining = Math.min(20, c.skills.mining + 0.02); if (caveIn(g, c, t.tx, t.ty)) { c.carry = null; return endTask(g, c); } }
         plied(c, t.type === 'chop' ? 'wood' : 'mine', t.tx, t.ty);
         if (w.amount[t.i] <= 0) {
           if (t.type === 'mine') { dugOut(w, t.i); if (rIn(col, t.tx, t.ty) > col.ringR + 4) brokeThrough(g, col, t.tx, t.ty); }
@@ -1383,6 +1384,7 @@ export function updateColonist(g, c) {
   updateNeeds(g, c);
   if (c.dead) return;
   if (c.cd > 0) c.cd--;
+  if (c.mania && maniaStep(g, c)) return; // Phase 110: the dancing (threats.js)
   // mental breaks
   if (c.mood < 18 && g.tick % 300 === c.id % 300 && c.breakUntil < g.tick) {
     if (c.mood < 8 && g.rng.chance(0.08)) { setTask(g, c, { type: 'desert' }); { const dc = g.colonies[c.col]; if (dc && dc.res.food > 0 && c.hunger < 60) { dc.res.food--; c.hunger = 60; } } /* bread for the road */ c.breakUntil = g.tick + 99999; g.say(`${c.name} has lost all hope and is leaving.`, 'bad', { x: c.x, y: c.y }); return; }

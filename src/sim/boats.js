@@ -15,7 +15,7 @@ const DOCK_NAMES = ['the Staithe', 'Net Landing', 'the Jetty', 'Boat Steps', 'th
 const wet = (w, x, y) => w.inb(x, y) && w.terrain[w.idx(x, y)] === T.WATER;
 
 // how much open water lies within reach of (x, y) (a pond is not worth a boat)
-function waterSize(w, sx, sy, cap = 80) {
+export function waterSize(w, sx, sy, cap = 80) {
   const seen = new Set([w.idx(sx, sy)]), q = [[sx, sy]];
   while (q.length && seen.size < cap) {
     const [x, y] = q.shift();
