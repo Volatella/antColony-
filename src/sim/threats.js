@@ -227,6 +227,13 @@ export function sinkhole(g, x, y) {
   for (const c of g.colonists) if (!c.dead && !c.inside && inHole(c)) { if (g.rng.chance(0.6)) { g.damageUnit(c, 1e4, null, 'swallowed when the ground fell in'); lost++; } }
   for (const e of g.enemies) if (!e.dead && !e.def.flying && inHole(e)) g.damageUnit(e, 1e4, null);
   for (const [xx, yy] of tiles) { const i = w.idx(xx, yy); if (!w.bgrid[i]) w.setTerrain(i, T.WATER); g.addFx('dust', xx, yy, 50); }
+  // Phase 115: a raw rim of churned earth round it, so it reads as a hole in the ground and not a square of paint
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const xx = x + dx, yy = y + dy, d = Math.hypot(dx, dy); if (!w.inb(xx, yy) || d > R + 1.6 + g.rng.range(-0.5, 0.5)) continue;
+    const i = w.idx(xx, yy), t = w.terrain[i];
+    if (t === T.WATER || t === T.ROAD || t === T.BRIDGE || t === T.ROCK || w.bgrid[i]) continue;
+    w.setTerrain(i, T.DIRT);
+  }
   // whoever was not swallowed scrambles out onto firm ground
   for (const o of [...g.colonists, ...g.enemies]) if (!o.dead && !o.inside && !(o.def && o.def.flying) && inHole(o)) {
     const i = w.nearest(Math.round(o.x), Math.round(o.y), j => w.tpass[j] && !w.cblock[j], 6);
