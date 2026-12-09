@@ -43,6 +43,7 @@ export function classify(how, src, colId) {
     if (src.fromCol !== undefined) return 'war';
     if (src.def.undead) return 'dead';
     if (src.type === 'spider' || src.brood) return 'woods';
+    if (src.type === 'possessed') return 'strife';
     if (src.def.beast || src.def.flying || src.type === 'troll' || src.wyrm || src.skinOf) return 'beasts';
     if (RAIDER.has(src.type)) return 'raiders';
   }

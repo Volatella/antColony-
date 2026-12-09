@@ -131,7 +131,7 @@ function climbOut(g, c) {
   const w = g.world, W = w.W, s0 = w.idx(Math.round(c.x), Math.round(c.y));
   const seen = new Set([s0]), q = [s0];
   while (q.length) {
-    const i = q.pop(); if (seen.size > 80) return false; // room enough: not shut in, just a long way round
+    const i = q.pop(); if (seen.size > 400) return false; // room enough: not shut in, just a long way round
     const x = i % W, y = (i / W) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (!w.inb(nx, ny)) continue;

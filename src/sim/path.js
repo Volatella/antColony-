@@ -95,7 +95,7 @@ export class Pathfinder {
   // `stops` (optional): tiles that must be reached (the invaders marching on this goal). Invaders only ever step
   // downhill, so once every one of them is settled nothing farther than the farthest (plus some slack) is wanted,
   // and the search ends there instead of sweeping the whole map. Unreached tiles keep dist 1e9.
-  buildFlow(goals, game, stops) {
+  buildFlow(goals, game, stops, breachCol = -1) {
     const w = this.world, W = w.W, H = w.H, N = w.N, dist = this.dist, tp = w.tpass, bg = w.bgrid;
     dist.fill(1e9);
     const done = this.fdone; done.fill(0);
@@ -106,7 +106,8 @@ export class Pathfinder {
     for (const b of game.buildings.values()) {
       if (!b.built || !b.def.eblock) continue;
       for (let yy = b.y; yy < b.y + b.def.h; yy++) for (let xx = b.x; xx < b.x + b.def.w; xx++) {
-        const i = yy * W + xx; extra[i] = 2 + b.hp / 22; hard[i] = 1; this.hardList.push(i);
+        // Phase 111: once the town's walls are breached, its walls cost the invaders dear: they go round, in at the breach
+        const i = yy * W + xx; extra[i] = 2 + b.hp / 22 + (b.col === breachCol && b.def.wall ? 200 : 0); hard[i] = 1; this.hardList.push(i);
       }
     }
     const tc = w.terrainCost || (w.terrainCost = Float32Array.from(TERRAIN.map(t => t.cost || 1)));

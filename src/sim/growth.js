@@ -413,7 +413,7 @@ export function startFlood(g, reach, why = 'spring') {
     if (!g.rng.chance(c.age < 12 || c.age > 60 ? 0.3 : 0.15)) continue;
     g.damageUnit(c, g.rng.range(50, 160), null, 'drowned in the flood'); if (c.dead) lost++;
   }
-  const W = why === 'spring' ? 'Meltwater lifts the lakes over their banks' : 'The autumn rains will not stop, and the waters come up over the banks';
+  const W = why === 'spring' ? 'Meltwater lifts the lakes over their banks' : why === 'power' ? 'The rivers and the lakes rise as one and come up over their banks' : 'The autumn rains will not stop, and the waters come up over the banks';
   const near = g.colonies.filter(c => c.alive && tiles.some(i => rIn(c, i % w.W, (i / w.W) | 0) < c.ringR + 24));
   if (near.length) g.say(`${W}${near.length === 1 ? ' near ' + near[0].name : ''}.${drowned.size ? ` ${[...drowned.values()].reduce((a, b) => a + b, 0)} sown fields are drowned.` : ''}${struck ? ` The water batters ${struck} buildings on the banks.` : ''}${lost ? ` ${lost} ${lost === 1 ? 'is' : 'are'} drowned.` : ''}`, lost ? 'bad' : 'warn');
   return true;

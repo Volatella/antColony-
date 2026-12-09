@@ -1,3 +1,4 @@
+import { inBailey } from './castle.js';
 import { waysPrio, waysDaily, waysOf } from './culture.js';
 import { T, BUILDINGS, DAY_TICKS, TERRAIN } from './defs.js';
 import { dailySocial, isChild, isElder } from './social.js';
@@ -260,6 +261,7 @@ export class Planner {
       const i = w.idx(t.x, t.y);
       const ter = w.terrain[i];
       if (!w.tpass[i]) continue; // rock and water are natural walls
+      if (inBailey(col, t.x, t.y)) { const ob = w.bgrid[i] && g.buildings.get(w.bgrid[i]); if (ob && ob.col === col.id && ob.def.wall && !ob.castleWall) ob.decon = true; continue; } // Phase 111: the castle's bailey is not the town's to wall
       total++;
       if (ter === T.FOREST) { col.chop.add(i); missing++; continue; }
       const b = w.bgrid[i] ? g.buildings.get(w.bgrid[i]) : null;

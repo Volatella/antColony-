@@ -18,7 +18,7 @@ import { eventMul } from './repute.js';
 import { rise as riseUp } from './revolt.js';
 import { raiseDead } from './dread.js';
 import { raiseLevy } from './settlements.js';
-import { coastOf, seaRaid, brood, flux, mania } from './threats.js';
+import { coastOf, seaRaid, brood, flux, mania, twister, sinkhole, possess } from './threats.js';
 import { startFlood } from './growth.js';
 
 // The player's hand (powers paid with Influence) and the autonomous storyteller.
@@ -89,6 +89,15 @@ export class Director {
         cl.forEach((c, k) => this.pending.push({ at: g.tick + 1 + k * 40, act: 'clanAttack', clan: c.id, kind: 'raid', mult: 0.9, force: true }));
         return true;
       }
+      // Phase 111: the new powers (threats.js)
+      case 'searaid': { const ok = seaRaid(this, Math.round(this.raidPoints(1) * 1)); if (!ok) g.say(`${g.colony.name} has no shore a longship could land on.`, 'info'); return ok; }
+      case 'brood': return brood(this, this.raidPoints(0.6), t && t.x !== undefined ? t : null);
+      case 'mania': { const ok = mania(this, 6); if (!ok) g.say(`${g.colony.name} is too small for the dancing to take.`, 'info'); return ok; }
+      case 'flux': return flux(this);
+      case 'flood': { const ok = startFlood(g, g.rng.int(2, 4), 'power'); if (!ok) g.say('The waters are already up.', 'info'); return ok; }
+      case 'twister': return twister(g, t.x, t.y);
+      case 'sinkhole': return sinkhole(g, Math.round(t.x), Math.round(t.y));
+      case 'possess': return possess(g, t.unit);
       case 'bribe': {
         const c = this.focusedClan() || liveClans(g).sort((a, b) => b.grudge - a.grudge)[0];
         if (!c) return false;

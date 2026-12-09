@@ -393,6 +393,7 @@ export class Renderer {
     if (z >= 7) for (const col of g.colonies) if (col.alive && col.rats >= 12 && Math.abs(col.cx - (v.x0 + v.x1) / 2) < (v.x1 - v.x0) / 2 + 20 && Math.abs(col.cy - (v.y0 + v.y1) / 2) < (v.y1 - v.y0) / 2 + 20) this.drawRats(ctx, col);
     for (const col of g.colonies) if (col.alive && col.scarecrows && z >= 5) for (const S of col.scarecrows) if (S.x >= v.x0 - 1 && S.x <= v.x1 + 1 && S.y >= v.y0 - 1 && S.y <= v.y1 + 1) this.drawScarecrow(ctx, S);
     for (const d of g.dogs || []) if (d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1) this.drawDog(ctx, d, z);
+    for (const V of g.twisters || []) if (V.x >= v.x0 - 4 && V.x <= v.x1 + 4 && V.y >= v.y0 - 6 && V.y <= v.y1 + 4) this.drawTwister(ctx, V);
     for (const L of g.longships || []) if (L.x >= v.x0 - 4 && L.x <= v.x1 + 4 && L.y >= v.y0 - 4 && L.y <= v.y1 + 4) this.drawLongship(ctx, L, 1 / z); // Phase 110
     for (const c of g.colonists) if (!c.dead && !c.inside && !c.delving && c.x >= v.x0 && c.x <= v.x1 && c.y >= v.y0 && c.y <= v.y1) this.drawColonist(ctx, c, z, ui);
     for (const e of g.enemies) if (!e.dead && !e.def.flying && e.x >= v.x0 && e.x <= v.x1 && e.y >= v.y0 && e.y <= v.y1) this.drawEnemy(ctx, e, z, ui);
@@ -982,6 +983,20 @@ export class Renderer {
     ctx.fillStyle = '#8a6440'; ctx.beginPath(); ctx.moveTo(0.42, 0); ctx.quadraticCurveTo(0.15, -0.2, -0.36, -0.16); ctx.lineTo(-0.36, 0.16); ctx.quadraticCurveTo(0.15, 0.2, 0.42, 0); ctx.fill();
     ctx.fillStyle = '#5a3c22'; ctx.fillRect(-0.05, -0.2, 0.08, 0.4);
     ctx.restore();
+  }
+  // Phase 111: a twister: a leaning funnel of grey wind, spinning bands and debris round its foot
+  drawTwister(ctx, V) {
+    const t = this.g.tick, x = V.x + 0.5, y = V.y + 0.5;
+    ctx.fillStyle = 'rgba(60,55,50,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 1.8, 0.7, 0, 0, 7); ctx.fill();
+    for (let k = 0; k < 9; k++) {
+      const h = k / 8, cx = x + Math.sin(t * 0.05 + h * 3) * h * 0.9, cy = y - h * 4.2, rx = 0.35 + h * 1.5;
+      ctx.fillStyle = `rgba(${120 + k * 6},${118 + k * 6},${112 + k * 6},${0.55 - h * 0.25})`;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.3, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(230,230,225,0.35)'; ctx.lineWidth = 0.05;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.3, 0, (t * 0.3 + k) % 6.28, (t * 0.3 + k) % 6.28 + 2.2); ctx.stroke();
+    }
+    ctx.fillStyle = '#5a4128';
+    for (let k = 0; k < 6; k++) { const a = t * 0.25 + k * 1.05, r = 0.8 + (k % 3) * 0.35; ctx.fillRect(x + Math.cos(a) * r, y - 0.3 - (k % 4) * 0.5 + Math.sin(a) * r * 0.3, 0.14, 0.08); }
   }
   // Phase 110: a raiders' longship, drawn up at the shore with its striped sail and a dragon at the prow
   drawLongship(ctx, L, lw) {

@@ -67,6 +67,7 @@ export function seaRaid(D, points) {
 
 // the boats leave once their raid is over (game.js daily-ish tick via updateThreats)
 export function updateThreats(g) {
+  updateTwisters(g);
   if (g.longships && g.longships.length && g.tick % 30 === 0) {
     g.longships = g.longships.filter(L => {
       const r = g.raids.get(L.raid);
@@ -76,12 +77,13 @@ export function updateThreats(g) {
 }
 
 // the director: the brood comes out of the woods near the town
-export function brood(D, points) {
+export function brood(D, points, at = null) {
   const g = D.g, col = g.colony, w = g.world;
-  const L = lesson(col, 'woods');
+  const L = at ? 0 : lesson(col, 'woods');
   points *= 1 / (1 + L * 0.35);
   g.ensureFlow(col, true);
   let sp = null;
+  if (at) { const i = w.nearest(Math.round(at.x), Math.round(at.y), j => w.tpass[j] && !w.bgrid[j], 6); if (i >= 0) sp = { x: i % w.W, y: (i / w.W) | 0 }; }
   for (let k = 0; k < 200 && !sp; k++) {
     const a = g.rng.range(0, Math.PI * 2), r = g.rng.range(col.ringR + 10 + L * 5, col.ringR + 40);
     const x = Math.round(col.cx + Math.cos(a) * r), y = Math.round(col.cy + Math.sin(a) * r);
@@ -99,7 +101,7 @@ export function brood(D, points) {
   g.raids.set(raid.id, raid);
   D.spawnGroup(sp, new Array(n).fill('spider'), raid, null);
   for (const e of g.enemies) if (e.raid === raid.id) e.brood = true;
-  g.say(`Something stirs in the woods by ${col.name}: ${n} spiders the size of dogs come out from under the trees.${L ? ' The woods were cut back, and fewer came.' : ''}`, 'bad', sp);
+  g.say(at ? `The ground splits near ${col.name} and ${n} spiders the size of dogs boil up out of it.` : `Something stirs in the woods by ${col.name}: ${n} spiders the size of dogs come out from under the trees.${L ? ' The woods were cut back, and fewer came.' : ''}`, 'bad', sp);
   return true;
 }
 
@@ -117,10 +119,10 @@ export function flux(D) {
 }
 
 // the director: the dancing begins
-export function mania(D) {
+export function mania(D, least = 25) {
   const g = D.g, col = g.colony;
   const alive = g.members().filter(c => !c.dead && c.age >= 14 && !c.mania);
-  if (alive.length < 25) return false;
+  if (alive.length < least) return false;
   const calm = (tradeN(col, 'moothall') ? 0.6 : 1) / (1 + lesson(col, 'strife') * 0.3 + lesson(col, 'plague') * 0.2);
   const n = Math.max(3, Math.round(alive.length * g.rng.range(0.05, 0.12) * calm));
   for (const c of g.rng.shuffle(alive.slice()).slice(0, n)) startMania(g, c, calm);
@@ -162,4 +164,97 @@ export function caveIn(g, c, x, y) {
   g.near(g.uhash, x, y, 2.2, o => { if (o.kind === 'colonist' && !o.dead) { g.damageUnit(o, g.rng.range(25, 90), null, 'buried in a cave-in'); hurt++; } });
   g.say(`The rock comes down at the workings near ${col.name}.${hurt > 1 ? ` ${hurt} miners are caught under it.` : ' A miner is caught under it.'}`, 'bad', { x, y });
   return true;
+}
+
+// ---------------------------------------------------------------- Phase 111: the player's new powers
+// (director.js exec: longships, brood and dancing at the town touched, the waters, and these three)
+
+// A twister: it wanders over the land for a few hours, tearing at roofs, uprooting trees and crops, and flinging
+// whoever it catches. g.twisters [{ x, y, a, until }], moved by updateThreats, drawn by the renderer.
+export function twister(g, x, y) {
+  const T_ = g.twisters || (g.twisters = []);
+  T_.push({ id: g.nextId++, x, y, a: g.rng.range(0, Math.PI * 2), until: g.tick + Math.round(DAY_TICKS * g.rng.range(0.2, 0.35)) });
+  const col = g.nearestColony(x, y);
+  g.say(`The sky turns green over ${col ? 'the land near ' + col.name : 'the wilds'}, and a twister drops out of it.`, 'bad', { x, y });
+  return true;
+}
+function twisterStep(g, V) {
+  const w = g.world;
+  V.a += g.rng.range(-0.12, 0.12);
+  const nx = V.x + Math.cos(V.a) * 0.07, ny = V.y + Math.sin(V.a) * 0.07;
+  if (!w.inb(Math.round(nx), Math.round(ny))) { V.a += Math.PI; return; }
+  V.x = nx; V.y = ny;
+  if (g.tick % 6) return;
+  const r = 1.8, x0 = Math.round(V.x), y0 = Math.round(V.y);
+  const seen = new Set();
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x = x0 + dx, y = y0 + dy; if (!w.inb(x, y) || Math.hypot(dx, dy) > r) continue;
+    const i = w.idx(x, y);
+    if (w.terrain[i] === T.FOREST && g.rng.chance(0.08)) { w.setTerrain(i, T.GRASS); g.addFx('chip', x, y, 20); }
+    const id = w.bgrid[i]; if (!id || seen.has(id)) continue; seen.add(id);
+    const b = g.buildings.get(id); if (!b) continue;
+    if (b.crop) { if (b.crop.planted) { b.crop.planted = false; b.crop.growth = 0; } continue; }
+    g.damageBuilding(b, b.maxHp * (b.def.wall ? 0.02 : 0.06), null);
+  }
+  const hit = o => {
+    if (o.dead || o.inside || Math.hypot(o.x - V.x, o.y - V.y) > r) return;
+    g.damageUnit(o, g.rng.range(6, 18), null, 'thrown by the twister');
+    if (o.dead) return;
+    const a = g.rng.range(0, Math.PI * 2), d = g.rng.range(2, 4);
+    const i = w.nearest(Math.round(o.x + Math.cos(a) * d), Math.round(o.y + Math.sin(a) * d), j => w.tpass[j] && !w.cblock[j], 3);
+    if (i >= 0) { o.x = i % w.W; o.y = (i / w.W) | 0; o.path = null; }
+  };
+  g.near(g.uhash, V.x, V.y, r, hit);
+  for (const e of g.enemies) if (!e.def.flying && Math.abs(e.x - V.x) < r && Math.abs(e.y - V.y) < r) hit(e);
+  g.addFx('dust', V.x + g.rng.range(-1, 1), V.y + g.rng.range(-1, 1), 30);
+}
+
+// The ground gives way: a round of earth drops into a pool of black water, and whatever stood on it goes down too.
+export function sinkhole(g, x, y) {
+  const w = g.world, R = 2.6;
+  if (!w.inb(x, y)) return false;
+  let n = 0, lost = 0;
+  const tiles = [];
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const xx = x + dx, yy = y + dy; if (!w.inb(xx, yy) || Math.hypot(dx, dy) > R + g.rng.range(-0.4, 0.4)) continue;
+    tiles.push([xx, yy]);
+  }
+  for (const [xx, yy] of tiles) {
+    const i = w.idx(xx, yy), id = w.bgrid[i];
+    if (id) { const b = g.buildings.get(id); if (b) { g.damageBuilding(b, b.hp + 1e6, null); n++; } }
+  }
+  const inHole = o => tiles.some(([xx, yy]) => Math.round(o.x) === xx && Math.round(o.y) === yy);
+  for (const c of g.colonists) if (!c.dead && !c.inside && inHole(c)) { if (g.rng.chance(0.6)) { g.damageUnit(c, 1e4, null, 'swallowed when the ground fell in'); lost++; } }
+  for (const e of g.enemies) if (!e.dead && !e.def.flying && inHole(e)) g.damageUnit(e, 1e4, null);
+  for (const [xx, yy] of tiles) { const i = w.idx(xx, yy); if (!w.bgrid[i]) w.setTerrain(i, T.WATER); g.addFx('dust', xx, yy, 50); }
+  // whoever was not swallowed scrambles out onto firm ground
+  for (const o of [...g.colonists, ...g.enemies]) if (!o.dead && !o.inside && !(o.def && o.def.flying) && inHole(o)) {
+    const i = w.nearest(Math.round(o.x), Math.round(o.y), j => w.tpass[j] && !w.cblock[j], 6);
+    if (i >= 0) { o.x = i % w.W; o.y = (i / w.W) | 0; o.path = null; }
+  }
+  g.addFx('quake', x, y, 60);
+  const col = g.nearestColony(x, y);
+  g.say(`The ground ${col && rIn(col, x, y) < col.ringR + 10 ? 'in ' + col.name : 'out in the country'} groans and falls in: a pit of black water opens where it stood.${n ? ` ${n} building${n > 1 ? 's go' : ' goes'} down with it.` : ''}${lost ? ` ${lost} ${lost > 1 ? 'are' : 'is'} swallowed.` : ''}`, 'bad', { x, y });
+  return true;
+}
+
+// Something gets into a colonist: they are gone, and what wears them turns on their own town.
+export function possess(g, c) {
+  if (!c || c.kind !== 'colonist' || c.dead || c.gone) return false;
+  if (c.inside) { const b = g.buildings.get(c.inside); if (b) { c.x = b.x + (b.def.w >> 1); c.y = b.y + b.def.h; } c.inside = null; }
+  const col = g.colonies[c.col];
+  const raid = { id: g.nextId++, col: c.col, name: `${c.name}, possessed`, kind: 'possessed', size: 1, alive: 1, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS * 2, fleeing: false };
+  g.raids.set(raid.id, raid);
+  const e = g.within(col, () => g.spawnEnemy('possessed', c.x, c.y, raid.id));
+  e.goal = c.col; e.name = `${c.name}, possessed`;
+  c.gone = true; c.dead = true; c.task = null;
+  g.addFx('boom', c.x, c.y, 30, { r: 1 });
+  g.say(`${c.name} of ${col.name} stops in the street, turns, and smiles with too many teeth. Whatever is wearing them now goes for their neighbours.`, 'bad', { x: c.x, y: c.y });
+  return true;
+}
+
+export function updateTwisters(g) {
+  if (!g.twisters || !g.twisters.length) return;
+  for (const V of g.twisters) twisterStep(g, V);
+  g.twisters = g.twisters.filter(V => g.tick < V.until);
 }

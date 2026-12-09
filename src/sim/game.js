@@ -229,12 +229,15 @@ export class Game {
       const goals = [];
       const k = col.keepId ? this.buildings.get(col.keepId) : null;
       if (k) { for (let yy = k.y; yy < k.y + 3; yy++) for (let xx = k.x; xx < k.x + 3; xx++) goals.push(w.idx(xx, yy)); }
-      else for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
+      else { // no keep: the town itself, its houses and halls, not the walls round it (Phase 111)
+        for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm' && !b.def.wall && !b.crop) goals.push(w.idx(b.x, b.y));
+        if (!goals.length) for (const b of this.buildings.values()) if (b.col === col.id && b.built && b.type !== 'farm') goals.push(w.idx(b.x, b.y));
+      }
       if (!goals.length) goals.push(w.idx(col.cx, col.cy));
       this.pf.dist = col.fdist;
       let stops = null; // a routine rebuild only needs to reach the invaders on the march (path.js buildFlow)
       if (!force) { stops = []; for (const e of this.enemies) if (!e.dead && !e.def.flying && e.goal === col.id) { const ex = Math.floor(e.x), ey = Math.floor(e.y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (w.inb(ex + dx, ey + dy)) stops.push(w.idx(ex + dx, ey + dy)); } if (!stops.length) stops = null; }
-      this.pf.buildFlow(goals, this, stops);
+      this.pf.buildFlow(goals, this, stops, col.breached > this.tick - DAY_TICKS / 4 ? col.id : -1);
       col.flowVersion = w.version;
       if (this.colony !== col) this.use(this.colony);
       return true;
@@ -717,13 +720,15 @@ export class Game {
   updateAlert() {
     if (this.tick % 10) return;
     const { cx, cy, ringR, id } = this.colony;
-    let alert = 0, nearest = null, nd = 1e9;
+    let alert = 0, nearest = null, nd = 1e9, dazed = null;
     for (const e of this.enemies) {
       if (e.dead || e.fleeing || e.unseen || (e.fromCol !== undefined && e.goal !== id)) continue;
       const d = Math.hypot(e.x - cx, e.y - cy);
       if (e.goal !== id && d > ringR + 50) continue; // another town's trouble, far off: no bells here (they rang realm-wide and froze every town's work outside the walls)
+      if (e.day && d < ringR + 40 && rIn(this.colony, e.x, e.y) > ringR) { dazed = dazed || e; continue; } // Phase 111: the dead by day, dazed out in the fields: seen, but no bells
       if (d < nd) { nd = d; nearest = e; }
     }
+    if (!nearest && dazed) { alert = 1; this.colony.threatDir = { x: dazed.x, y: dazed.y }; }
     if (nearest) { alert = rIn(this.colony, nearest.x, nearest.y) < ringR + 22 ? 2 : 1; this.colony.threatDir = { x: nearest.x, y: nearest.y }; }
     if (alert === 2 && this.colony.alert < 2) { this.say(`Alarm bells${this.colonies.length > 1 ? ' in ' + this.colony.name : ''}! Enemies approach the walls.`, 'warn', { x: nearest.x, y: nearest.y }); noteRaidSide(this.colony); }
     if (alert === 0 && this.colony.alert > 0) this.colony.threatDir = null;
@@ -768,8 +773,9 @@ export class Game {
         }
       }
     }
-    // horrors burn at dawn
-    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.def.endure && !e.dead && this.rng.chance(0.05)) { this.addFx('burn', e.x, e.y, 30); e.dead = true; const r = this.raids.get(e.raid); if (r) r.alive--; if (e.type === 'risen') reBody(this, e); } // the risen only lie down
+    // Phase 111: the dawn does not burn the dead away. By day they are slow and dazed (enemy.js daylight) and go to
+    // ground in the nearest cover; the risen lie down there as bodies that can get up again, horrors sink into it.
+    if (!this.isNight() && !inEclipse(this)) for (const e of this.enemies) if (e.def.undead && !e.def.endure && !e.dead && !e.day) e.day = this.tick;
   }
 
   updateBuildings() {
