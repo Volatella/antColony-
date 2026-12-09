@@ -552,7 +552,8 @@ export class Game {
       const raid = this.raids.get(u.raid); if (raid) raid.alive--;
       noteKill(this, u, src);
       if (u.fromCol !== undefined) onLevyKilled(this, u, src); else onEnemyKilled(this, u, src);
-      if (u.type === 'risen' && !/burn/.test(cause || '')) reBody(this, u); // Phase 88: it lies down again, and may rise again
+      // Phase 88: it lies down again, and may rise again. Phase 113: unless the watch that hunted it out by day burns it where it fell
+      if (u.type === 'risen' && !/burn/.test(cause || '')) { if (src && src.task && src.task.hunt) this.addFx('burn', u.x, u.y, 60); else reBody(this, u); }
       if (u.roam) roamSlain(this, u, src);
       if (u.def.dread) lordSlain(this, u, src); // Phase 98
       foeBody(this, u); // Phase 92: the enemy dead are left on the field

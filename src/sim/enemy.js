@@ -63,7 +63,7 @@ export function updateEnemy(g, e) {
     if (!c || c.dead || (c.inside && !isTowerGarrison(g, c))) { e.target = null; }
     else {
       const d = Math.hypot(c.x - e.x, c.y - e.y);
-      if (def.undead && !c.inside && d <= def.range + 0.9 && !(c.grabbed > g.tick)) c.grabbed = g.tick + 45; // Phase 103: the dead lunge and catch hold of whoever comes within reach
+      if (def.undead && !e.day && !c.inside && d <= def.range + 0.9 && !(c.grabbed > g.tick)) c.grabbed = g.tick + 45; // Phase 103: the dead lunge and catch hold of whoever comes within reach
       if (d <= def.range) {
         if (e.cd <= 0) {
           if (c.inside) { // in a tower: hit the tower (melee) or shoot at it (ranged)
@@ -71,7 +71,7 @@ export function updateEnemy(g, e) {
             if (def.ranged) shootTower(g, e, c, tw);
             else if (tw) g.damageBuilding(tw, def.bdmg, e);
           } else if (def.ranged) g.shoot(e, c, def.dmg * (e.dmgMul || 1), { miss: g.rng.chance(0.3) });
-          else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); if (def.undead) c.grabbed = g.tick + (def.endure ? 30 : 60); } // Phase 98: the dead hold on to what they catch
+          else { g.damageUnit(c, def.dmg * (e.dmgMul || 1) * (e.day ? 0.5 : 1) * g.rng.range(0.7, 1.3), e); g.addFx('slash', c.x, c.y, 8, { enemy: true }); if (def.undead && !e.day) c.grabbed = g.tick + (def.endure ? 30 : 60); } // Phase 98: the dead hold on to what they catch
           e.cd = def.cd;
         }
         return;
