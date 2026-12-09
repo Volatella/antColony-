@@ -22,13 +22,19 @@ export function siegeWatch(g) {
   // Phase 108: whatever is at the walls counts, not only a raid's warriors: the risen dead belong to no raid. And the
   // dead do not tire and go home: a town that only hides from them is eaten, so against the dead alone the townsfolk
   // turn out within a few hours, and in greater numbers (the dead get up again; there must be enough to finish them).
-  let foes = 0, dead = 0;
+  // (Phase 111: only against the dead. Against living raiders the old rule holds: a raid's own warriors are counted,
+  // and the townsfolk keep to shelter; turning them out against every band cost towns a third of their people.)
+  let foes = 0, dead = 0, raiders = 0;
   for (const e of g.enemies) {
     if (e.dead || e.fleeing || e.unseen) continue;
-    if (!((e.raid && g.raids.get(e.raid)?.col === col.id) || e.goal === col.id || rIn(col, e.x, e.y) < col.ringR + 22)) continue;
+    const ours = e.raid && g.raids.get(e.raid)?.col === col.id;
+    if (ours && !e.def.undead) raiders++;
+    if (!(ours || e.goal === col.id || rIn(col, e.x, e.y) < col.ringR + 22)) continue;
     foes++; if (e.def.undead) dead++;
   }
   const undead = foes > 0 && dead * 2 >= foes;
+  col.deadAtWalls = undead; // colonist.js: only the dead keep nobody hiding
+  if (!undead) foes = raiders;
   if (col.siege < (undead ? 240 / (1 + lesson(col, 'dead')) : DAY_TICKS / 3 / (1 + lesson(col, 'war') * 0.3))) return; // Phase 109: sooner where the town has learned
   const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
   const soldiers = ppl.filter(c => c.role === 'soldier' || c.militia).length;

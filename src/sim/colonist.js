@@ -385,7 +385,7 @@ function chooseTask(g, c) {
   if (soldier && col.alert > 0) return chooseDefense(g, c);
   if (col.alert === 2 && !soldier) {
     // try to keep working inside the walls, otherwise shelter
-    if (g.rng.chance((col.siege || 0) > DAY_TICKS / 2 ? 0.85 : 0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); } // Phase 108: a long alarm: life inside the walls goes on
+    if (g.rng.chance(col.deadAtWalls && (col.siege || 0) > DAY_TICKS / 2 ? 0.85 : 0.5)) { const job = findWork(g, c, false, true); if (job) return setTask(g, c, job); } // Phase 108: a long alarm: life inside the walls goes on
     return setTask(g, c, { type: 'shelter' });
   }
   if ((c.hp < c.maxHp * 0.4 || (c.sick > 0.3)) && !c.inside) return setTask(g, c, { type: 'sleep', heal: true });
@@ -1164,7 +1164,7 @@ function runTask(g, c) {
     }
     case 'shelter': {
       if (t.stage === 'in' && !c.inside) { t.type = 'flee'; t.stage = 'go'; t.to = 0; t.t = 0; return; } // thrown out (the roof came down): find another
-      if (t.stage === 'in') { if ((col.alert < 2 && t.t > 60) || ((col.siege || 0) > DAY_TICKS / 3 && t.t > DAY_TICKS / 5)) { leaveBuilding(g, c); endTask(g, c); } return; } // Phase 108: nobody hides for ever
+      if (t.stage === 'in') { if ((col.alert < 2 && t.t > 60) || (col.deadAtWalls && (col.siege || 0) > DAY_TICKS / 3 && t.t > DAY_TICKS / 5)) { leaveBuilding(g, c); endTask(g, c); } return; } // Phase 108: nobody hides for ever
       t.type = 'flee'; return;
     }
     case 'fight': {
