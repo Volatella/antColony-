@@ -9,13 +9,14 @@ import { DAY_TICKS } from './defs.js';
 export function fastForward(save, days, opts, report) {
   const g = typeof save === 'string' ? loadString(save) : save;
   const start = g.tick, end = start + Math.round(days * DAY_TICKS);
-  const st = { g, start, end, why: null, raids: 0, cards: 0 };
+  const st = { g, start, end, why: null, raids: 0, cards: 0, fallenWas: g.fallen };
   st.alertWas = g.colony.alert; st.cardWas = g.cards && g.cards.active;
   st.run = budgetMs => { // advance for about budgetMs; returns true when finished
     const t0 = Date.now();
     while (g.tick < end) {
       g.step();
-      if (g.fallen) { st.why = 'fallen'; return true; }
+      if (g.fallen && !st.fallenWas) { st.why = 'fallen'; return true; } // Phase 121: a skip begun after the fall runs on (a new people comes)
+      if (!g.fallen) st.fallenWas = false;
       const alert = g.colony.alert, card = g.cards && g.cards.active;
       if (alert === 2 && st.alertWas < 2) { st.raids++; if (opts.wake) { st.why = 'attack'; st.alertWas = alert; return true; } }
       if (card && card !== st.cardWas) { st.cards++; if (opts.wake && opts.wakeCards !== false) { st.why = 'card'; st.cardWas = card; return true; } }

@@ -213,7 +213,7 @@ function hollow(g) {
     }
     if (!col.hollowSince) { col.hollowSince = g.tick; continue; }
     if (g.tick - col.hollowSince < DAY_TICKS * 0.3 || !night) continue; // they come out by dark
-    const prey = g.colonies.filter(o => o.alive && o.keepWasBuilt).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+    const prey = g.colonies.filter(o => o.alive && o.keepWasBuilt && !(o.newPeople && g.tick - o.founded < DAY_TICKS * 12)).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
     if (!prey) continue;
     const raid = { id: g.nextId++, col: prey.id, name: `The dead of ${col.name}`, kind: 'horrors', size: horde.length, alive: horde.length, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS * 999, fleeing: false, list: horde.map(e => e.type), hollow: col.id };
     g.raids.set(raid.id, raid);

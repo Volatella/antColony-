@@ -63,7 +63,7 @@ export class Summary {
     const sc = SCENARIOS[g.goals.scenario], st = g.stats;
     const alive = g.colonists.filter(c => !c.dead && !c.gone);
     const towns = g.colonies.filter(c => c.keepWasBuilt);
-    const outcome = g.fallen ? `<div class="outcome lost">The realm has fallen on day ${g.day}.</div>`
+    const outcome = g.fallen ? `<div class="outcome lost">The realm has fallen on day ${g.day}.</div><div class="muted">Play on, and in a few days a new people will come to settle the empty land.</div>`
       : `<div class="outcome">The tale goes on: day ${g.day}, Year ${g.year}.</div>`;
     const goals = goalList(g).map(x => `<li class="${x.done ? 'done' : ''}">${x.done ? '✔' : '○'} ${esc(x.name)} <span class="muted">${x.done ? 'day ' + x.done : esc(x.desc)}</span></li>`).join('');
     const heroes = [...alive.map(c => ({ n: c.name, k: c.kills || 0, d: false })), ...(st.memorial || []).map(m => ({ n: m.name, k: m.kills, d: true }))]

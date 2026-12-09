@@ -34,7 +34,7 @@ export class Skip {
 
   start(days) {
     const app = this.app, g = app.game;
-    if (!g || this.job || g.fallen) return;
+    if (!g || this.job) return;
     const wake = $('skipWake').checked;
     this.resume = app.speed || app.lastSpeed || 1;
     app.setSpeed(0);
