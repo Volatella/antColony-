@@ -2610,3 +2610,21 @@ pass before any building body (both in the zoomed-out building layer and the per
   hunt it was -34; with a hunt at full undead strength and no burning, -47 (the cut-down dead rose again that night).
 - Test (seed 5): 14 risen at Hearthmoor lay up through the day, militia burned them out. Brambleden killed by 6
   risen: its dead rose, 16 marched on Hearthmoor on day 19, Hearthmoor fell from 71 to 25 in four days.
+
+## Phase 114: polish pass
+
+- Health sweep: save/load round trip on two mid-game saves (day 33, hollow towns and undead about) plays on
+  identically for 2 days; no console errors in the browser build; frame time ~21 ms median at day 30.
+- UI: the top bar no longer cuts off resources (labels hide under 1900px wide, the date line ellipsizes, the alert and
+  buttons never shrink); the town panel's label column no longer wraps ("Towers / walls / gates"); powers listed 8, 9.
+- Long games (day 80-120) found Phase 113's dead ending whole realms (2 of 3 extinct by day 101, 180 dead walking an
+  empty map). Fixes, keeping "the dead never die on their own":
+  - dread.js rise(): a body already cut down twice (risen >= 2) is bones and never rises; a cut-down body rises at
+    1.5x a fresh one's chance (was 3x).
+  - militia.js: against the dead, the militia stand down at night (c.nightOff) and shelter unless the dead are inside
+    the walls; they turn out again by day, when the dead are dull and hunted (colonist.js huntDead). The "leave
+    shelter after DAY/5" rule against the dead is day-only.
+- Results: 32 seeds at day 50 vs Phase 113 (live): -3.8 +- 10.7 alive. Long games, 8 seeds at day 80, Phase 112 vs
+  114: mean alive 242 vs 222, towns 5.8 vs 5.3, realms extinct 0 vs 0 (Phase 113 had wiped out 2 of 3 long runs).
+- Next-phase candidates noted during the sweep: sinkhole water is a hard-edged square pond with no shore; town
+  interiors are still sparse at day 30 inside a large ring; quarter labels overlap buildings.
