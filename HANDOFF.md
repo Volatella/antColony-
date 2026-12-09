@@ -2606,5 +2606,7 @@ pass before any building body (both in the zoomed-out building layer and the per
 - game.js killUnit: a risen cut down by a hunter (task.hunt) is burned where it falls; any other kill still leaves a
   body that rises again unless buried or burned.
 - Killing still works as before: a cut-down risen becomes a body that can rise again unless burned or buried.
+- A/B (32 seeds, day 50) vs Phase 112: -21.3 +- 11.6 alive, towns 3.9 vs 3.8, risings 8.9 vs 8.6. Without the day
+  hunt it was -34; with a hunt at full undead strength and no burning, -47 (the cut-down dead rose again that night).
 - Test (seed 5): 14 risen at Hearthmoor lay up through the day, militia burned them out. Brambleden killed by 6
   risen: its dead rose, 16 marched on Hearthmoor on day 19, Hearthmoor fell from 71 to 25 in four days.

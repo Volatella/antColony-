@@ -3,6 +3,7 @@
 export const PHASE = 113;
 export const NEW = [
   'The dead never fade, burn in the sun or go home: by day they lie up in cover until someone cuts them down',
+  'By day the watch hunts out the dead lying up near the town and burns what it cuts down',
   'A town taken by the dead stays theirs: its own dead rise to join them, then the whole host marches on the nearest town',
   'Towns build against what they have learned: dykes along flooding banks, pest houses for the sick, pyre grounds for the dead',
   'Coastal towns that met sea raiders raise shore beacons; towns burned by forest fires cut firebreaks',
