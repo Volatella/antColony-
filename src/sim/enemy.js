@@ -16,7 +16,7 @@ export function updateEnemy(g, e) {
   if (def.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen);
   if (def.flying) return fly(g, e);
   if (def.stalker) return stalk(g, e);
-  if (e.fleeing) return flee(g, e);
+  if (e.fleeing) { if (def.undead) e.fleeing = false; else return flee(g, e); } // Phase 113: the dead do not run
   if (e.day && daylight(g, e)) return; // Phase 111: the dead by day
   if (e.muster) { if (g.tick < e.muster) { if ((g.tick + e.id) % 40 === 0) wobble(g, e); return; } e.muster = 0; } // gathering at their lair (director.js)
   if (def.sapper && !e.dug && sap(g, e)) return;
@@ -367,7 +367,7 @@ function nearestStructure(g, e, r) {
 // graveyard) and goes to ground there: the risen lie down as a body that can rise again tomorrow night (dread.js), a
 // horror sinks into the dark. One that finds no cover by late afternoon lies down where it is. Night lifts it again.
 function daylight(g, e) {
-  if (g.isNight() || inEclipse(g)) { e.day = 0; e.cover = null; return false; }
+  if (g.isNight() || inEclipse(g)) { e.day = 0; e.cover = null; e.lying = false; return false; }
   const c = g.nearestColonist(e.x, e.y, 3, k => !k.inside);
   if (c) return false; // close enough to catch: it goes on with the killing, slowly
   const w = g.world;
@@ -386,9 +386,9 @@ function daylight(g, e) {
   }
   const late = g.dayFrac > 0.62;
   if (Math.hypot(e.cover.x - e.x, e.cover.y - e.y) < 1.3 || late || g.tick - e.day > DAY_TICKS * 0.5) {
-    g.addFx('dust', e.x, e.y, 30);
-    e.dead = true; e.gone = true; const r = g.raids.get(e.raid); if (r) r.alive--;
-    if (e.type === 'risen') reBody(g, e);
+    // Phase 113: it lies up in its cover until dark. It does not fade, burn or go back to being a body: it is still
+    // there, and still has to be found and cut down (or burned) by someone.
+    e.lying = true; if ((g.tick + e.id) % 60 === 0) wobble(g, e);
     return true;
   }
   if (!stepToward(g, e, e.cover.x, e.cover.y)) { const n = g.pf.flowNext(w.idx(clampI(e.x, w.W), clampI(e.y, w.H))); if (n >= 0) moveTo(g, e, n % w.W, (n / w.W) | 0); else wobble(g, e); }

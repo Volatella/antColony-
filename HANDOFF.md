@@ -2450,6 +2450,8 @@ ground with a string line, timber or stone stacked in a corner, then corner post
     43. (DONE, Phase 111) Sieges stop hammering the walls once they are in the town.
     44. (DONE, Phase 111) More trapped units (screenshot: the town ring run through a castle bailey).
     45. (DONE, Phase 111) Zombies should not just be killed by daylight.
+    46. (DONE, Phase 113) The dead never die or vanish on their own (sun, time, fleeing): they are the persistent spiral,
+        and once they have eaten a town they march on its neighbours.
   Done (Phases 69-72, one PR; the rebalance measured and tuned in the PR after): defence learning (fort.js), cultures (culture.js), free companies (company.js; town companies since Phase 102),
   everything fades (fading.js), food spoilage, siege militia, death spirals, the wild ebbs.
   Note on cloud sessions: the container is reclaimed when the session goes idle, so background runs die between
@@ -2585,3 +2587,19 @@ pass before any building body (both in the zoomed-out building layer and the per
   - Woods lesson: every 10 days, forest round the walls (R+3..R+3+4L) is marked for cutting as a firebreak.
 - decline.js serves() keeps these from going derelict; planner.fits lets a watchtower stand in flood land.
 - renderer: dyke, pesthouse, pyreground bodies; pyre flame while burning; dyke and pyre are flat (no shadow).
+
+## Phase 113: the dead do not go away (user request 46)
+
+- User: undead kept dying for no reason; they must never die or vanish on their own (sun, time, fleeing). They are the
+  persistent death spiral: unburied dead rise, and once they have eaten a town they threaten its neighbours.
+- enemy.js: the undead never flee (e.fleeing is cleared); by day (daylight) they still walk to cover, slow, but then
+  lie up there (e.lying) instead of vanishing or turning back into a body. Night lifts them again.
+- game.js updateRaids: a raid of only undead never breaks or times out; mixed raids send only the living home.
+  checkFallen does not send the undead off when their town falls. roam.js: undead roamers never go home.
+- dread.js hollow() (every 100 ticks): undead in a fallen town raise its bodies (4 a pass, by night; rise() takes a
+  hollowed flag to work on a dead town). When none are left within ringR+18 they wait 0.3 day, then by night march
+  together on the nearest living town as "The dead of X" (breakAt 0, effectively no time limit).
+- Bodies: the 260 cap that silently dropped the oldest is now 600 and drops enemy dead first (capBodies).
+- Killing still works as before: a cut-down risen becomes a body that can rise again unless burned or buried.
+- Test (seed 5): 14 risen at Hearthmoor lay up through the day, militia burned them out. Brambleden killed by 6
+  risen: its dead rose, 16 marched on Hearthmoor on day 19, Hearthmoor fell from 71 to 25 in four days.

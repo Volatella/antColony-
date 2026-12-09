@@ -27,7 +27,7 @@ export function leaveBody(g, col, u, how) {
   const violent = !/old age|starv|illness|plague|sick|fever/.test(how || '');
   const bitten = /risen dead|the thing that was/.test(how || '');
   bodies.push({ id: g.nextId++, x: Math.round(u.x), y: Math.round(u.y), name: u.name, col: col.id, tick: bitten ? g.tick - Math.round(DAY_TICKS * 0.3) : g.tick, violent, carried: 0, bitten, plague: /plague|fever|flux/.test(how || '') });
-  if (bodies.length > 260) bodies.shift();
+  capBodies(bodies);
   addDread(col, violent ? 4 : 1.5);
 }
 // Phase 88: the risen are not ended by a blade or the dawn. Cut down, or fallen at sunrise, the thing lies down again as
@@ -37,7 +37,7 @@ export function reBody(g, e) {
   const bodies = g.bodies || (g.bodies = []);
   const name = (e.name || 'a stranger').replace(/^the thing that was /, '');
   bodies.push({ id: g.nextId++, x: Math.round(e.x), y: Math.round(e.y), name, col: col.id, tick: g.tick - Math.round(DAY_TICKS * 0.3), violent: true, carried: 0, risen: (e.risen || 0) + 1 });
-  if (bodies.length > 260) bodies.shift();
+  capBodies(bodies);
 }
 // Phase 92: the enemy dead. Fighters cut down (levies always, raiders more often than not) are left where they fell, so
 // a battlefield is strewn with them. The town whose ground it is burns them where they lie (colonist.js bury), and
@@ -48,7 +48,7 @@ export function foeBody(g, e) {
   const col = g.colonies[e.goal] || g.colony; if (!col) return;
   const bodies = g.bodies || (g.bodies = []);
   bodies.push({ id: g.nextId++, x: Math.round(e.x), y: Math.round(e.y), name: e.name || `a ${e.def.name.toLowerCase()}`, col: col.id, tick: g.tick, violent: true, carried: 0, foe: true });
-  if (bodies.length > 260) bodies.shift();
+  capBodies(bodies);
 }
 export function bodyById(g, id) { return (g.bodies || []).find(b => b.id === id) || null; }
 export function removeBody(g, b) { const k = g.bodies.indexOf(b); if (k >= 0) g.bodies.splice(k, 1); }
@@ -107,8 +107,8 @@ export function clearGraves(g, b) {
 }
 
 // ---------------------------------------------------------------- the night
-function rise(g, col, x, y, name, why, again = 0) {
-  if (!col || !col.alive || !col.keepWasBuilt) return false;
+function rise(g, col, x, y, name, why, again = 0, hollowed = false) {
+  if (!col || (!col.alive && !hollowed) || !col.keepWasBuilt) return false;
   return g.within(col, () => {
     const w = g.world;
     g.ensureFlow(col, true);
@@ -185,6 +185,41 @@ export function updateDread(g) {
   if (night && g.tick % 200 === 77) lichCast(g);
   if (f === Math.floor(DAY_TICKS * 0.82)) midnight(g);
   if (f === 70) dawn(g);
+  if (g.tick % 100 === 53) hollow(g);
+}
+
+// Phase 113: the hollow town. When the dead take a town they do not go away: they stay in it and get its dead up,
+// every body there, a few at a time each night. When nothing of it is left to rise they come out of it together and
+// walk on the nearest living town, as one host that does not break, tire or go home. Only cutting them down (and
+// burning what falls, or it gets up again) ends it.
+function hollow(g) {
+  const night = isNightF(g.dayFrac);
+  for (const col of g.colonies) {
+    if (col.alive || !col.keepWasBuilt) continue;
+    const horde = g.enemies.filter(e => !e.dead && !e.gone && e.def.undead && e.goal === col.id && e.fromCol === undefined);
+    if (!horde.length) { col.hollowSince = 0; continue; }
+    const R = col.ringR + 18;
+    const left = (g.bodies || []).filter(b => !b.carried && Math.hypot(b.x - col.cx, b.y - col.cy) < R);
+    if (left.length) {
+      col.hollowSince = 0;
+      if (!night) continue;
+      let up = 0;
+      for (const b of left.slice(0, 4)) if (rise(g, col, b.x, b.y, b.name, null, b.risen || 0, true)) { removeBody(g, b); up++; }
+      if (up && !col.hollowSaid) { col.hollowSaid = true; g.say(`Nobody is left alive in ${col.name}, but it is not empty. The dead that took it walk its streets, and one by one its own dead get up to join them.`, 'death', { x: col.cx, y: col.cy }); }
+      continue;
+    }
+    if (!col.hollowSince) { col.hollowSince = g.tick; continue; }
+    if (g.tick - col.hollowSince < DAY_TICKS * 0.3 || !night) continue; // they come out by dark
+    const prey = g.colonies.filter(o => o.alive && o.keepWasBuilt).sort((a, b) => Math.hypot(a.cx - col.cx, a.cy - col.cy) - Math.hypot(b.cx - col.cx, b.cy - col.cy))[0];
+    if (!prey) continue;
+    const raid = { id: g.nextId++, col: prey.id, name: `The dead of ${col.name}`, kind: 'horrors', size: horde.length, alive: horde.length, start: g.tick, breakAt: 0, maxDuration: DAY_TICKS * 999, fleeing: false, list: horde.map(e => e.type), hollow: col.id };
+    g.raids.set(raid.id, raid);
+    for (const e of horde) { e.goal = prey.id; e.raid = raid.id; e.target = null; e.cover = null; e.day = 0; e.lying = false; }
+    col.hollowSince = 0; col.hollowSaid = false;
+    g.within(prey, () => g.ensureFlow(prey, true));
+    addDread(prey, 10);
+    g.say(`${col.name} has nothing left to give the dead. ${horde.length} of them come out of its gates together and turn towards ${prey.name}.`, 'death', { x: col.cx, y: col.cy });
+  }
 }
 
 // Phase 98: the long-unburied. One of a town's own dead left lying six days and more is no shambling corpse when it
@@ -475,3 +510,6 @@ function searchParty(g, col, lost) {
   }
   return party;
 }
+
+// Phase 113: the town's own dead are never simply dropped from the world; past the cap the oldest enemy dead go first
+export function capBodies(bodies) { while (bodies.length > 600) { const k = bodies.findIndex(b => b.foe); bodies.splice(k >= 0 ? k : 0, 1); } }
