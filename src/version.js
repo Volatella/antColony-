@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 117;
+export const PHASE = 118;
 export const NEW = [
+  'Smoother play: about half as many hitches in big realms (route maps are reused instead of rebuilt)',
   'Faster long games: big realms under attack run about a fifth quicker',
   'Towns look lived-in: woodpiles, haystacks, barrels, carts, washing lines and garden scraps between the houses',
   'Softer water: ponds, shores and sinkholes have rounded edges (and a sinkhole leaves a muddy rim)',
