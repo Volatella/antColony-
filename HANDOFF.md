@@ -2645,3 +2645,15 @@ pass before any building body (both in the zoomed-out building layer and the per
   tiles by a per-tile hash, so it never flickers): woodpiles, haystacks, barrels, fence runs, bushes, garden scraps,
   handcarts, washing lines, drawn 1.3x tile scale at z >= 6, wintry in winter. The list is cached per town and rebuilt
   every 900 ticks or when the building count changes. The sim knows nothing of them.
+
+## Phase 117: a faster long game
+
+- Fixed-workload benchmark: a day-60/day-80 save loaded into old and new code (saveString/loadString) and timed
+  over 3 days, so the two runs simulate the same realm. Seed 11 day 60 (387 people): 5453 → 4307 ms/day (−21%).
+  Seed 24 day 80 (300 people): ~flat (it had few defenders out).
+- colonist.js: chooseDefense/freeTower/dayHunt/huntDead were scanning every enemy and every town building for each
+  soldier on each think. The town's towers, the dazed-dead list, the "something awake coming" check and the breach
+  check are now gathered once per tick per town (a WeakMap keyed by colony, so saves don't carry them).
+- game.js: the dead lying up by day no longer count as marching on a town, so they don't force flow-field rebuilds;
+  updateBuildings skips non-crop buildings of towns not on alert (the armed-building logic only matters on alert).
+- 32-seed A/B at day 50 vs Phase 114: +12 people (se 13): no behaviour change.
