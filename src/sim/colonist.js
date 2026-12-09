@@ -1198,7 +1198,7 @@ function runTask(g, c) {
     }
     case 'shelter': {
       if (t.stage === 'in' && !c.inside) { t.type = 'flee'; t.stage = 'go'; t.to = 0; t.t = 0; return; } // thrown out (the roof came down): find another
-      if (t.stage === 'in') { if ((col.alert < 2 && t.t > 60) || (col.deadAtWalls && (col.siege || 0) > DAY_TICKS / 3 && t.t > DAY_TICKS / 5)) { leaveBuilding(g, c); endTask(g, c); } return; } // Phase 108: nobody hides for ever
+      if (t.stage === 'in') { if ((col.alert < 2 && t.t > 60) || (col.deadAtWalls && !g.isNight() && (col.siege || 0) > DAY_TICKS / 3 && t.t > DAY_TICKS / 5)) { leaveBuilding(g, c); endTask(g, c); } return; } // Phase 108: nobody hides for ever
       t.type = 'flee'; return;
     }
     case 'fight': {

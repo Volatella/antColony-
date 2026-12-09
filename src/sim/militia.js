@@ -1,6 +1,7 @@
 import { DAY_TICKS } from './defs.js';
 import { rIn } from './shape.js';
 import { lesson } from './lessons.js';
+import { releaseClaims } from './colonist.js';
 
 // Siege militia. Civilians hide while the walls hold; but when a town has been under attack for a third of a day
 // and its soldiers are fewer than the enemies at its walls, the townsfolk stop hiding: able adults (16-55, not
@@ -34,6 +35,20 @@ export function siegeWatch(g) {
   }
   const undead = foes > 0 && dead * 2 >= foes;
   col.deadAtWalls = undead; // colonist.js: only the dead keep nobody hiding
+  // Phase 114: but not in the dark. Townsfolk who go out against the dead at night die there and get up with them; by
+  // night they keep behind the walls (the soldiers hold them) unless the dead are already in the streets, and by day,
+  // when the dead are slow and dull, they go out and finish them.
+  if (undead) {
+    let inside = false;
+    for (const e of g.enemies) if (!e.dead && e.def.undead && rIn(col, e.x, e.y) < col.ringR - 1 && Math.hypot(e.x - col.cx, e.y - col.cy) < col.ringR * 1.6) { inside = true; break; }
+    const stand = !g.isNight() || inside;
+    for (const c of g.colonists) {
+      if (c.dead || c.col !== col.id) continue;
+      if (!stand && c.militia) { c.militia = false; c.nightOff = true; if (c.task && /fight|post|garrison|rampart|patrol/.test(c.task.type)) { g.within(col, () => releaseClaims(g, c)); c.task = null; c.path = null; } }
+      else if (stand && c.nightOff) { c.nightOff = false; c.militia = true; }
+    }
+    if (!stand) return;
+  } else for (const c of g.colonists) if (c.nightOff && c.col === col.id) c.nightOff = false;
   if (!undead) foes = raiders;
   if (col.siege < (undead ? 240 / (1 + lesson(col, 'dead')) : DAY_TICKS / 3 / (1 + lesson(col, 'war') * 0.3))) return; // Phase 109: sooner where the town has learned
   const ppl = g.colonists.filter(c => !c.dead && !c.gone && c.col === col.id);
