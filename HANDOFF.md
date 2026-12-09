@@ -2704,3 +2704,18 @@ pass before any building body (both in the zoomed-out building layer and the per
   ~68 over 4 seeds) but now crumble after 3 days instead of lying for ever.
 - A/B 32 seeds day 50: -18 (se 17) vs Phase 118, rise 8.4 (was 4.2), towns 3.0 (3.3). Day-100 spot check, 4 seeds:
   mean ~230 alive (Phase 119: ~225).
+
+## Phase 121: after the fall (user request)
+
+- newpeople.js afterTheFall (game.js step, tick % 100 === 61): three days after the last town falls (g.fallen), a
+  new people (16 founders, 3 families; game.found) raise a longhall at the best findSite spot of 30 tries, scored by
+  distance from any living enemy (cap 130) and from the old towns (cap 70). g.fallen clears, g.goals.shown is reset
+  so a later fall shows the summary again, g.focus moves to them, g.newPeoples counts them. It can happen again and
+  again.
+- dread.js hollow: the old realm's dead do not march on a col.newPeople town in its first 12 days.
+- summary.js: the fall still pauses and shows the summary, now with "Play on, and in a few days a new people will
+  come". skip.js allows a skip while fallen; worker.js stops a skip only for a fall that happens during it.
+- Tests: seed 33 fell on days 25 and 39; each time a new people came, and by day 130 the realm had 317 people in 8
+  towns. Wiping a day-80 realm by hand (300 corpses -> ~300 undead) overran the newcomers in 10 days before the
+  grace period and 16-strong founding; natural falls leave far fewer dead. Day-50 A/B not rerun: nothing changes
+  until the whole realm has fallen.

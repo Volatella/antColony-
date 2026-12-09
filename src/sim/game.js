@@ -20,6 +20,7 @@ import { initLegacy, updateLegacy, eraMul, addDeed, onMonumentBuilt, onMonumentL
 import { initDiplomacy, updateDiplomacy } from './diplomacy.js';
 import { specMul } from './specs.js';
 import { rIn } from './shape.js';
+import { afterTheFall } from './newpeople.js';
 import { fadeWishes, floodDaily, remember } from './growth.js';
 import { updateRout } from './refuge.js';
 import { updateWild, initWild } from './wild.js';
@@ -685,6 +686,7 @@ export class Game {
     if (this.tick % 10 === 0) this.fx = this.fx.filter(f => f.life > 0);
     if (this.tick % 300 === 0) this.recordHistory();
     if (this.tick % 30 === 15) this.checkFallen();
+    if (this.tick % 100 === 61) afterTheFall(this); // Phase 121: a new people comes after the fall
     this.use(this.colonies[this.focus] && this.colonies[this.focus].alive ? this.colonies[this.focus] : this.capital);
   }
 
