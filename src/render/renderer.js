@@ -8,7 +8,7 @@ import { eclipseDark } from '../sim/eclipse.js';
 import { minsterDone } from '../sim/minster.js';
 const lairX = g => { const L = (g.lairs || []).find(l => l.id === g.wyrm.lair); return L ? L.x : g.wyrm.x; };
 
-function FLAT_TYPES() { return ['farm', 'trap', 'camp', 'orchard', 'garden', 'fountain', 'drillyard']; }
+function FLAT_TYPES() { return ['farm', 'trap', 'camp', 'orchard', 'garden', 'fountain', 'drillyard', 'pyreground', 'dyke']; }
 const TS = 16; // terrain cache pixels per tile
 // Phase 95: one house style, "ink and wash". Every standing building is drawn with the same warm ink outline (baked
 // into the building layer and the close-up bodies, so it costs nothing per frame), people and beasts are inked in the
@@ -511,6 +511,11 @@ export class Renderer {
     if (b.type === 'trap') return;
     // live parts
     switch (b.type) {
+      case 'pyreground': if (b.burnUntil > g.tick) { // the fire, while someone is being given to it
+        const f = 0.5 + 0.5 * Math.sin(g.tick * 0.3 + b.id);
+        ctx.fillStyle = `rgba(255,${120 + f * 60},40,${0.5 + f * 0.3})`; ctx.beginPath(); ctx.moveTo(x + 0.6, y + 1.3); ctx.quadraticCurveTo(x + 0.8, y + 0.4 - f * 0.2, x + 1, y + 0.2 - f * 0.3); ctx.quadraticCurveTo(x + 1.2, y + 0.4 - f * 0.2, x + 1.4, y + 1.3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,230,120,0.7)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 1.05, 0.2, 0.3 + f * 0.1, 0, 0, 7); ctx.fill();
+      } break;
       case 'dock': if (!b.boatOut && b.sea && !b.derelict) this.drawBoat(ctx, b.x + 0.5 + b.sea.dx * 1.4 + b.sea.dy * 0.55, b.y + 0.5 + b.sea.dy * 1.4 + b.sea.dx * 0.55, Math.atan2(b.sea.dy, b.sea.dx) + Math.PI / 2, lw, Math.sin(g.tick * 0.05 + b.id) * 0.03); break;
       case 'ballista': case 'cannon': {
         const cn = b.type === 'cannon', a = b.aim ?? -Math.PI / 2;
@@ -596,6 +601,31 @@ export class Renderer {
     const x = 0, y = 0;
     if (!FLAT.has(type)) { ctx.fillStyle = 'rgba(10,14,6,0.26)'; ctx.fillRect(x + 0.14, y + 0.2, w, h); } // a soft drop shadow so buildings stand up off the ground
     switch (type) {
+      case 'dyke': { // Phase 112: a raised earth bank, turfed on top, staked against the water
+        ctx.fillStyle = '#7d6748'; ctx.fillRect(x - 0.02, y - 0.02, 1.04, 1.04); // whole tile, so a run of them is one bank
+        ctx.fillStyle = '#6f9a4a'; ctx.fillRect(x + 0.18, y + 0.18, 0.64, 0.64);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 0.18, y + 0.18, 0.12, 0.64);
+        ctx.fillStyle = '#4a3220'; for (const [px, py] of [[0.06, 0.06], [0.84, 0.06], [0.06, 0.84], [0.84, 0.84]]) ctx.fillRect(x + px, y + py, 0.1, 0.1);
+        break;
+      }
+      case 'pesthouse': { // Phase 112: a long low lazar-house of grey timber, shuttered, a yellow flag on a pole by the door
+        ctx.fillStyle = '#8a8270'; ctx.fillRect(x + 0.1, y + 0.4, w - 0.2, h - 0.55);
+        ctx.fillStyle = '#5f6a58'; ctx.beginPath(); ctx.moveTo(x, y + 1.0); ctx.lineTo(x + 0.25, y + 0.1); ctx.lineTo(x + w - 0.25, y + 0.1); ctx.lineTo(x + w, y + 1.0); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(30,30,20,0.4)'; ctx.lineWidth = lw; for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(x + 0.2 + k * 0.27, y + 0.15); ctx.lineTo(x + 0.12 + k * 0.27, y + 0.95); ctx.stroke(); }
+        ctx.fillStyle = '#3a3226'; for (const px of [0.3, 0.75, 1.45]) ctx.fillRect(x + px, y + 1.25, 0.24, 0.22);
+        ctx.fillStyle = '#2a2018'; ctx.fillRect(x + 1.0, y + 1.3, 0.3, 0.55);
+        ctx.strokeStyle = '#4a3a28'; ctx.lineWidth = lw * 1.6; ctx.beginPath(); ctx.moveTo(x + 1.85, y + 1.9); ctx.lineTo(x + 1.85, y + 0.95); ctx.stroke();
+        ctx.fillStyle = '#e0c030'; ctx.fillRect(x + 1.86, y + 0.95, 0.3, 0.2);
+        break;
+      }
+      case 'pyreground': { // Phase 112: a ring of stones on scorched earth round a stacked pyre
+        ctx.fillStyle = 'rgba(40,32,26,0.55)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 0.95, 0.85, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8a857a'; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ctx.beginPath(); ctx.arc(x + 1 + Math.cos(a) * 0.88, y + 1 + Math.sin(a) * 0.78, 0.09, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#6a4a2a'; for (let k = 0; k < 4; k++) { ctx.fillRect(x + 0.55, y + 0.62 + k * 0.2, 0.9, 0.1); }
+        ctx.fillStyle = '#5a3c22'; for (let k = 0; k < 3; k++) { ctx.fillRect(x + 0.62 + k * 0.33, y + 0.55, 0.1, 0.85); }
+        ctx.fillStyle = '#2a2018'; ctx.fillRect(x + 0.7, y + 0.85, 0.6, 0.22);
+        break;
+      }
       case 'dock': { // Phase 106: a timber landing on the bank, its jetty run out over the water (boats.js)
         const [sx, sy] = String(va).split(',').map(Number), L = 2.2;
         const jx = sx ? (sx > 0 ? 0.6 : -L + 0.4) : 0.3, jy = sy ? (sy > 0 ? 0.6 : -L + 0.4) : 0.3, jw = sx ? L : 0.4, jh = sy ? L : 0.4;

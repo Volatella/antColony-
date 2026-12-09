@@ -394,7 +394,7 @@ export function startFlood(g, reach, why = 'spring') {
       const t = w.terrain[j];
       if (t !== T.GRASS && t !== T.FERTILE && t !== T.SAND && t !== T.DIRT && t !== T.ASH && t !== T.ROAD) continue;
       const b = w.bgrid[j] ? g.buildings.get(w.bgrid[j]) : null;
-      if (b && !b.crop) { if (b.type !== 'dock' && b.type !== 'mill') hit.add(b); continue; }
+      if (b && !b.crop) { if (b.type !== 'dock' && b.type !== 'mill' && b.type !== 'dyke') hit.add(b); continue; } // a dyke holds the water (Phase 112)
       dist[j] = d + 1; q.push(j); tiles.push(j);
     }
   }

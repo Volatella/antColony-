@@ -416,7 +416,7 @@ export class Planner {
         const ter = w.terrain[i];
         if (ter === T.FOREST) { if (!inLot(col, i, w.W)) col.chop.add(i); return false; }
         if (!TERRAIN[ter].build) return false;
-        if (fl && type !== 'dock' && type !== 'mill' && nearWater(w, xx, yy, fl + 1)) return false; // Phase 109: a town the water took learns to build back from the banks
+        if (fl && type !== 'dock' && type !== 'mill' && type !== 'watchtower' && nearWater(w, xx, yy, fl + 1)) return false; // Phase 109: a town the water took learns to build back from the banks
       } else if (!w.tpass[i] && w.terrain[i] !== T.FOREST) return false;
     }
     return true;
