@@ -19988,11 +19988,21 @@ class Renderer {
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; for (let k = 0; k < 3; k++) { const cx = x - 0.9 + k * 0.12; ctx.beginPath(); ctx.moveTo(cx, y - 0.1); ctx.lineTo(cx + 0.3, y + 0.25); ctx.stroke(); }
       ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(x + 0.1, y + 0.3, 0.55, 0.38, 0, 0, 7); ctx.fill(); ink(1.4);
       bones(live ? 6 : 2, 0.1, 1.0, 2.0);
-    } else if (L.kind === 'camp') { // Phase 27: lean-tos of hide round a fire, a stockade of stakes
-      ctx.fillStyle = '#7a6240'; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, sx = x + Math.cos(a) * 1.9, sy = y + Math.sin(a) * 1.3; ctx.beginPath(); ctx.moveTo(sx - 0.07, sy + 0.1); ctx.lineTo(sx, sy - 0.25); ctx.lineTo(sx + 0.07, sy + 0.1); ctx.closePath(); ctx.fill(); ink(0.8); }
-      for (const [dx, dy, c] of [[-0.9, -0.3, '#6a5034'], [0.75, -0.45, '#5a4a3a'], [0.1, 0.65, '#7a5a3a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x + dx - 0.5, y + dy + 0.38); ctx.lineTo(x + dx, y + dy - 0.42); ctx.lineTo(x + dx + 0.5, y + dy + 0.38); ctx.closePath(); ctx.fill(); ink(1.2); ctx.fillStyle = '#1e1610'; ctx.fillRect(x + dx - 0.1, y + dy + 0.08, 0.2, 0.3); }
+    } else if (L.kind === 'camp') { // Phase 27: lean-tos of hide round a fire, a stockade of stakes. Phase 123: the camp
+      // grows with the outlaws in it (broken hosts fall back to camps, outlaw.js havenFor): more shelters, a wider
+      // stockade and the outlaws themselves sitting round the fire.
+      const n = live ? (L.outlaws || []).length : 0, sc = 1 + Math.min(0.7, n * 0.05);
+      const stakes = Math.round(14 * sc);
+      ctx.fillStyle = '#7a6240'; for (let k = 0; k < stakes; k++) { if (n >= 6 && k === 0) continue; const a = k / stakes * Math.PI * 2 + Math.PI / 2, sx = x + Math.cos(a) * 1.9 * sc, sy = y + Math.sin(a) * 1.3 * sc; ctx.beginPath(); ctx.moveTo(sx - 0.07, sy + 0.1); ctx.lineTo(sx, sy - 0.25); ctx.lineTo(sx + 0.07, sy + 0.1); ctx.closePath(); ctx.fill(); ink(0.8); }
+      const huts = Math.min(8, 3 + Math.floor(n / 2.5)), cols3 = ['#6a5034', '#5a4a3a', '#7a5a3a', '#64503a'];
+      for (let k = 0; k < huts; k++) { const a = k / huts * Math.PI * 2 + 0.4 + (k >= 3 ? 0.35 : 0), r = k < 3 ? 1.2 : 1.55 * sc, dx = Math.cos(a) * r * 1.1, dy = Math.sin(a) * r * 0.7 - 0.1, hs = k < 3 ? 1 : 0.8;
+        ctx.fillStyle = cols3[k % 4]; ctx.beginPath(); ctx.moveTo(x + dx - 0.5 * hs, y + dy + 0.38 * hs); ctx.lineTo(x + dx, y + dy - 0.42 * hs); ctx.lineTo(x + dx + 0.5 * hs, y + dy + 0.38 * hs); ctx.closePath(); ctx.fill(); ink(1.2); ctx.fillStyle = '#1e1610'; ctx.fillRect(x + dx - 0.1 * hs, y + dy + 0.08 * hs, 0.2 * hs, 0.3 * hs); }
       ctx.fillStyle = '#4a4440'; ctx.beginPath(); ctx.arc(x - 0.1, y + 0.05, 0.26, 0, 7); ctx.fill(); ink(1);
-      if (live && (L.outlaws || []).length) { ctx.fillStyle = `rgba(255,${140 + 50 * Math.sin(t * 0.3) | 0},40,0.95)`; ctx.beginPath(); ctx.moveTo(x - 0.25, y + 0.1); ctx.quadraticCurveTo(x - 0.1, y - 0.45 - 0.08 * Math.sin(t * 0.5), x + 0.05, y + 0.1); ctx.closePath(); ctx.fill(); }
+      if (n) { ctx.fillStyle = `rgba(255,${140 + 50 * Math.sin(t * 0.3) | 0},40,0.95)`; ctx.beginPath(); ctx.moveTo(x - 0.25, y + 0.1); ctx.quadraticCurveTo(x - 0.1, y - 0.45 - 0.08 * Math.sin(t * 0.5), x + 0.05, y + 0.1); ctx.closePath(); ctx.fill(); }
+      for (let k = 0; k < Math.min(n, 8); k++) { // the outlaws, hunched round the fire in dark hoods
+        const a = k / Math.min(n, 8) * Math.PI * 2 + 0.2, fx = x - 0.1 + Math.cos(a) * 0.55, fy = y + 0.1 + Math.sin(a) * 0.36, bob = Math.sin(t * 0.05 + k * 1.7) * 0.02;
+        ctx.fillStyle = ['#3e4a2e', '#4a3a2a', '#2e3a3a', '#5a4630'][k % 4]; ctx.beginPath(); ctx.ellipse(fx, fy + bob, 0.12, 0.15, 0, 0, 7); ctx.fill(); ink(0.8);
+        ctx.fillStyle = '#d8b48c'; ctx.beginPath(); ctx.arc(fx + Math.cos(a + Math.PI) * 0.04, fy - 0.15 + bob, 0.06, 0, 7); ctx.fill(); }
     } else { // a ruin: broken walls of dressed stone, rubble, a dark stair going down
       ctx.fillStyle = '#8a7e6e'; ctx.beginPath(); ctx.ellipse(x, y + 0.2, 1.9, 1.1, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#9d9484';
@@ -20007,7 +20017,7 @@ class Renderer {
       ctx.setLineDash([0.25, 0.2]); ctx.strokeStyle = `rgba(170,80,210,${0.45 + 0.35 * pu})`; ctx.lineWidth = lw * 2; ctx.stroke(); ctx.setLineDash([]); }
     if (z >= 5) {
       ctx.font = `italic ${Math.max(0.55, 11 / z)}px serif`; ctx.textAlign = 'center';
-      const label = L.wyrm && this.g.wyrm ? `${L.name}, lair of ${this.g.wyrm.name}` : L.name;
+      const label = L.wyrm && this.g.wyrm ? `${L.name}, lair of ${this.g.wyrm.name}` : L.kind === 'camp' && live && (L.outlaws || []).length ? `${L.name} (${L.outlaws.length} outlaw${L.outlaws.length > 1 ? 's' : ''})` : L.name;
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(label, x + lw, y + 2.1 + lw);
       ctx.fillStyle = L.wyrm ? '#ff9a6a' : live ? '#e8d0f0' : '#ccc'; ctx.fillText(label, x, y + 2.1); ctx.textAlign = 'left';
     }
@@ -21283,8 +21293,9 @@ __mods["src/version.js"] = (() => {
 
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-const PHASE = 122;
+const PHASE = 123;
 const NEW = [
+  'Outlaw camps grow on the map as survivors and deserters gather in them: more shelters, a wider stockade, outlaws round the fire, and a count on the label',
   'Broken raiders no longer vanish off the edge of the map: they fall back to an outlaw camp, ruin or den and raid again from there',
   'Deserters and the cast-out go to the outlaws in the woods instead of walking off the map',
   'After the fall: a few days after the last town falls, a new people arrives and founds a town far from the dead',
