@@ -2734,3 +2734,9 @@ pass before any building body (both in the zoomed-out building layer and the per
   the camp and always makes one) instead of the map edge.
 - Check: after, 0-2 non-engine units per realm reached the edge. A/B 32 seeds day 50 vs ab120b: -8.5 (se 12.6);
   lair raids 10.3 vs 9.3.
+
+## Phase 123: camps that show their numbers (chosen after Phase 122)
+
+- renderer.js drawLair camp: since broken hosts now fall back to camps (Phase 122), a camp's drawing grows with
+  L.outlaws: up to 8 lean-tos in two rings, a wider stockade (with a gap from 6 outlaws), and up to 8 hooded outlaws
+  sitting round the fire. The map label reads "Name (N outlaws)". Drawing only; the sim is unchanged.
