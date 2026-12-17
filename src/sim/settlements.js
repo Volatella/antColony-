@@ -390,6 +390,7 @@ function reclaim(g, col, ruin) {
   col.deeds = (ruin.deeds || []).slice(); col.past = { house: ruin.house, rulers: (ruin.rulers || []).length, fell: ruin.fellOn || 0 };
 }
 
+const roadKey = (a, b) => Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id);
 // Caught by raiders: the wagons burn; soldiers and the lucky scatter on foot to the nearest town.
 function ambushed(g, v) {
   v.done = true;
@@ -405,6 +406,19 @@ function ambushed(g, v) {
   g.fire.ignite(Math.round(v.x), Math.round(v.y), 100);
   if (v.kind === 'settlers') { to.abandoned = true; if (to.ruinOf !== undefined) g.colonies[to.ruinOf].resettled = undefined; g.say(`The settlers bound for ${to.name} are ambushed on the road! ${survivors.length} of ${v.riders.length} escape to ${home.name}.`, 'bad', { x: v.x, y: v.y }); }
   else g.say(`${/^[aeiou]/.test(v.kind) ? 'An' : 'A'} ${v.kind} caravan between ${from.name} and ${to.name} is plundered on the road.`, 'bad', { x: v.x, y: v.y });
+  // Phase 136: the road is remembered as bad (the next wagons go under guard), and the plunder is carried off to the
+  // nearest outlaw camp, where a watch that breaks the camp may win it back (quests.js haul)
+  if (from && to) (g.realm.badRoads || (g.realm.badRoads = {}))[roadKey(from, to)] = g.day;
+  const goods = Object.entries(v.cargo || {}).filter(([k, n]) => n > 0 && k !== 'people');
+  if (goods.length) {
+    let L = null, bd = 60 * 60;
+    for (const l of g.lairs || []) { if (l.kind !== 'camp' || l.cleared) continue; const d = (l.x - v.x) ** 2 + (l.y - v.y) ** 2; if (d < bd) { bd = d; L = l; } }
+    if (L) {
+      L.loot = L.loot || {};
+      for (const [k, n] of goods) L.loot[k] = (L.loot[k] || 0) + Math.floor(n * 0.7);
+      g.say(`The plunder is carried off to the outlaws of ${L.name}.`, 'warn', { x: L.x, y: L.y });
+    }
+  }
 }
 
 // raiders in reach of a wagon fall on it (called from enemy.js)
@@ -442,6 +456,12 @@ function send(g, kind, from, to, cargo) {
   for (const [k, n] of Object.entries(cargo)) from.res[k] -= n;
   const v = makeCaravan(g, kind, from, to, gateToward(g, from, { x: to.cx, y: to.cy }), cargo);
   if (!v) { for (const [k, n] of Object.entries(cargo)) from.res[k] += n; return null; }
+  // Phase 136: a road where wagons were lately plundered is travelled under guard: an escort rides with the wagons
+  const bad = g.realm.badRoads && g.realm.badRoads[roadKey(from, to)];
+  if (bad !== undefined && g.day - bad <= 10) {
+    v.escort = true; v.hp = v.maxHp = 150;
+    g.say(`Wagons were lately plundered on the road from ${from.name} to ${to.name}. This ${kind} caravan goes under guard.`, 'info', { x: v.x, y: v.y });
+  }
   return v;
 }
 
