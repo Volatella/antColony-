@@ -2850,3 +2850,10 @@ pass before any building body (both in the zoomed-out building layer and the per
   'releaseClaims' of __mods['src/sim/colonist.js']" at load: the live game would not start. warBetween is now inlined
   in quests.js. Same behaviour, no A/B needed. Lesson: run the browser check (scratchpad uicheck.cjs) on every phase
   that adds an import, not only node smoke.
+
+## Phase 134: the dead lying up are drawn lying down
+
+- renderer.js drawEnemy: an undead with e.lying (enemy.js, the dead gone to ground by day) is drawn as a body flat on
+  the ground (a long ellipse at an angle set by its id, a head, a shadow, a faint purple outline) with a slow purple
+  wisp rising off it, instead of the same upright circle as a walking corpse. Drawing only. Checked on the seed-21
+  day-75 spiral save at midday (39 lying dead round the ruins of Goosethorpe) and in the browser check.

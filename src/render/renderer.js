@@ -1803,6 +1803,13 @@ export class Renderer {
         ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(x - d.r * 0.2, y - d.r * 0.55, d.r * 0.7, d.r * 0.45, 0, 0, 7); ctx.fill();
         ctx.fillStyle = '#f4e04a'; for (const oy of [-0.5, -0.12]) { ctx.beginPath(); ctx.arc(x + d.r * 1.35, y + d.r * oy, d.r * 0.12, 0, 7); ctx.fill(); }
       }
+    } else if (d.undead && e.lying && !d.boss) { // Phase 133: the dead lying up by day: a body flat on the ground, a wisp over it
+      const a = (e.id % 7) * 0.45 - 1.3, t = (this.g.tick * 0.02 + e.id * 0.37) % 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x + 0.05, y + 0.12, d.r * 1.5, d.r * 0.6, a, 0, 7); ctx.fill();
+      ctx.fillStyle = d.color; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(x, y + 0.05, d.r * 1.4, d.r * 0.5, a, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * d.r * 1.25, y + 0.05 + Math.sin(a) * d.r * 1.25, d.r * 0.42, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(190,130,240,0.8)'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.ellipse(x, y + 0.05, d.r * 1.4, d.r * 0.5, a, 0, 7); ctx.stroke();
+      ctx.fillStyle = `rgba(200,150,255,${0.5 * (1 - t)})`; ctx.beginPath(); ctx.arc(x + Math.sin(t * 6 + e.id) * 0.1, y - 0.15 - t * 0.7, 0.08 + t * 0.12, 0, 7); ctx.fill();
     } else {
       ctx.fillStyle = d.color; ctx.beginPath(); ctx.arc(x, y, d.r, 0, 7); ctx.fill();
       ctx.strokeStyle = d.undead ? '#d9a0ff' : 'rgba(0,0,0,0.7)'; ctx.lineWidth = lw * (d.undead ? 2 : 1); ctx.stroke();
