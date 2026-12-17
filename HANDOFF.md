@@ -2857,3 +2857,11 @@ pass before any building body (both in the zoomed-out building layer and the per
   the ground (a long ellipse at an angle set by its id, a head, a shadow, a faint purple outline) with a slow purple
   wisp rising off it, instead of the same upright circle as a walking corpse. Drawing only. Checked on the seed-21
   day-75 spiral save at midday (39 lying dead round the ruins of Goosethorpe) and in the browser check.
+
+## Phase 135: the build refuses an import cycle
+
+- tools/build.mjs bundle(): modules are run in bundle order, each destructuring its imports from __mods at load. A
+  module importing one not yet run (an import cycle, as Phase 132's quests.js -> settlements.js) now fails the build
+  with "Import cycle: A imports B, which is not loaded yet ..." instead of producing a page that throws at load. The
+  Pages workflow runs the build before deploying, so such a bundle can no longer go live. Checked by putting the
+  Phase 132 import back in a scratch copy: the build stops and names settlements.js and colonist.js.

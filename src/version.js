@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 134;
+export const PHASE = 135;
 export const NEW = [
+  "Behind the scenes: an update that would stop the game from starting can no longer be published",
   "The dead lying up by day are drawn lying on the ground with a wisp rising off them, so they read apart from the dead on the move",
   "Fixes the game not starting in the browser after the last update",
   "When a town's watch goes against a big outlaw camp, nearby towns at peace with it send some of their own to fight beside them",
