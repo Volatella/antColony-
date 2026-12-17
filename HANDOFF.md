@@ -2740,3 +2740,14 @@ pass before any building body (both in the zoomed-out building layer and the per
 - renderer.js drawLair camp: since broken hosts now fall back to camps (Phase 122), a camp's drawing grows with
   L.outlaws: up to 8 lean-tos in two rings, a wider stockade (with a gap from 6 outlaws), and up to 8 hooded outlaws
   sitting round the fire. The map label reads "Name (N outlaws)". Drawing only; the sim is unchanged.
+
+## Phase 124: the watch breaks the camps (chosen after Phase 123)
+
+- quests.js postQuests: an unfound outlaw camp with 8+ outlaws whose nearest town is this one becomes known to it
+  ("Word comes to ..."). Such a camp outranks every other lair (threat 80 + 4 per outlaw), and the quest raised for it
+  is a posse (q.posse): 4 + outlaws/3 people (max 8, at most 20% of the town), soldiers first by the usual score, no
+  sellsword. At the camp the posse does not go "down" (no c.delving): it stands round the camp in plain view. Each
+  round (160 ticks, not 70) it cuts down max(1, round(P/70)) outlaws, and the camp's danger is its numbers
+  (8 + 7 per outlaw, as outlaw.js daily). Own chronicle lines for call-out, attack, win/loss and homecoming.
+- Scenario (posse.mjs, seeds 21 and 5, 12-outlaw camp 41 tiles out): the watch gathers on day 12, breaks the camp
+  the same or next day (one man lost in seed 5) and comes home with its food. A/B 32 seeds day 50 vs ab122: +0.6 (se 2.8).
