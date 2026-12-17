@@ -391,6 +391,7 @@ function stepQuest(g, q) {
           if (o === col || !o.alive) { g.say(`Among the outlaws' stores in ${L.name} the watch of ${col.name} finds ${list} taken off ${o === col ? 'its own' : o.name + "'s"} wagons on day ${P.day}.`, 'good', { x: L.x, y: L.y }); continue; }
           for (const [k, n] of what) { q.haul[k] -= n; o.res[k] = (o.res[k] || 0) + n; }
           const rk = o.id < col.id ? `${o.id}:${col.id}` : `${col.id}:${o.id}`; g.realm.rel[rk] = Math.min(100, (g.realm.rel[rk] ?? 20) + 10);
+          (o.debts || (o.debts = {}))[col.id] = g.day + 40; // Phase 138: a debt, paid in riders if the rescuer is besieged (diplomacy.js relief)
           g.say(`Among the outlaws' stores in ${L.name} are ${list} taken off ${o.name}'s wagons on day ${P.day}. The watch of ${col.name} sends them home to ${o.name}, which will not forget it.`, 'good', { x: L.x, y: L.y });
         }
         L.plunder = [];
