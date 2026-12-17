@@ -245,7 +245,7 @@ function fadeLairs(g) {
 const busy = (g, c) => c.task && ['quest', 'escape', 'lost', 'fight', 'garrison', 'post'].includes(c.task.type);
 function postQuests(g) {
   for (const col of g.colonies) {
-    if (!col.alive || !col.keepWasBuilt || col.alert || col.rout) continue;
+    if (!col.alive || !col.keepWasBuilt || col.alert >= 2 || col.rout) continue; // Phase 125: a watchful town (alert 1) still sends out a party
     if (g.quests.some(q => q.col === col.id && q.stage !== 'done')) continue;
     if (g.tick - (col.questAt || -1e9) < DAY_TICKS * 3) continue;
     const pop = g.popOf(col); if (pop < 16) continue;
