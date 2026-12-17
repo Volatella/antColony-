@@ -272,9 +272,12 @@ function postQuests(g) {
     people.sort((a, b) => score(b) - score(a));
     const posse = best.kind === 'camp' && (best.outlaws || []).length >= 8;
     if (col.alert && !posse) continue; // only the watch goes out from a watchful town; adventurers wait for quiet
-    const size = posse ? Math.min(8, 4 + Math.floor(best.outlaws.length / 3), Math.floor(pop * 0.2))
+    // Phase 131: the watch is sized to the camp (up to 12), and a town too small to match half the camp's numbers
+    // does not throw its men away; after a beating it waits to muster again (col.posseWait)
+    if (posse && g.tick < (col.posseWait || 0)) continue;
+    const size = posse ? Math.min(12, 4 + Math.ceil(best.outlaws.length / 2), Math.floor(pop * 0.2))
       : Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
-    if (size < (posse ? 4 : 3) || people.length < size) continue;
+    if (size < (posse ? Math.max(4, Math.ceil(best.outlaws.length / 2)) : 3) || people.length < size) continue;
     const party = people.slice(0, size);
     const inn = [...g.buildings.values()].find(b => b.type === 'inn' && b.built && b.col === col.id);
     const keep = col.keepId ? g.buildings.get(col.keepId) : null;
@@ -370,6 +373,7 @@ function stepQuest(g, q) {
         L.sheep = 0;
       } else q.haul = g.rng.chance(0.4) ? Object.fromEntries(Object.entries(L.loot).map(([k, v]) => [k, Math.floor(v * 0.25)])) : null;
       q.won = won; q.stage = 'return'; q.since = g.tick;
+      if (q.posse && !won) col.posseWait = g.tick + DAY_TICKS * 8;
       for (const c of alive) { c.delving = 0; c.x = L.x + g.rng.range(-1, 1); c.y = L.y + g.rng.range(-1, 1); g.unstick(c); }
       const lost = q.lost.length ? ` ${q.lost.join(', ')} ${q.posse ? (q.lost.length > 1 ? 'fall' : 'falls') + ' in the fight' : (q.lost.length > 1 ? 'do' : 'does') + ' not come up'}.` : '';
       if (q.posse) g.say(won ? `The watch of ${col.name} breaks the camp in ${L.name} and burns its shelters. The roads are safer.${lost}` : `The watch of ${col.name} is beaten back from ${L.name}.${lost}`, won ? 'good' : 'bad', { x: L.x, y: L.y });

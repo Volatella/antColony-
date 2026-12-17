@@ -2821,3 +2821,13 @@ pass before any building body (both in the zoomed-out building layer and the per
   zoom 6 up). Ordinary adventurers keep their small red pennant at zoom 9 up.
 - ui.js town panel: the quest row reads "The watch" for a posse, with the camp's outlaws left and "fighting at the camp"
   for the delve stage. Drawing and panel only, no A/B.
+
+## Phase 131: the long game to day 150; the watch sized to the camp
+
+- Long check, six worlds to day 150 (long120.mjs on Phase 130): every realm alive at day 150 (125-494 people, 3-9 towns),
+  rise and fall throughout, 1.5-8 s of compute per game day. Weakness found: posses were beaten back about half the
+  time (s21: 10 of 16), and camps at the 16 cap lingered, because the watch was capped at 8 against 16 outlaws.
+- quests.js postQuests: a posse is sized min(12, 4 + ceil(n/2), 20% of pop) and goes only if it can field at least half
+  the camp's numbers; a watch beaten back sets col.posseWait (8 days) before the town musters again.
+- posse16.mjs (seed 21, 16-outlaw camp 41 tiles off): the town waits until it can field 8 (day 17 instead of 12) and
+  breaks the camp. A/B vs ab128: +5.9 (se 6.9).
