@@ -147,6 +147,16 @@ export class Game {
   get seasonIdx() { return Math.floor((this.day - 1) / DAYS_PER_SEASON) % 4; }
   get season() { return SEASONS[this.seasonIdx]; }
   get year() { return Math.floor((this.day - 1) / (DAYS_PER_SEASON * 4)) + 1; }
+  // Phase 126: the hunt for the dead lying up by day (colonist.js huntDead) is told at dusk, and a town that sees its
+  // watch come home with a good tally takes heart: it is fighting back, not only waiting for the night.
+  huntTold() {
+    for (const col of this.colonies) {
+      const n = col.hunted || 0; col.hunted = 0;
+      if (!col.alive || n < 2) continue;
+      this.say(`The watch of ${col.name} comes in at dusk: ${n} of the dead found lying up in the woods and ruins and cut down${n >= 6 ? ', and the pyres burn late' : ''}.`, 'good', { x: col.cx, y: col.cy });
+      for (const c of this.colonists) if (!c.dead && !c.gone && c.col === col.id) this.addThought(c, 'We are fighting back', Math.min(6, 1 + Math.floor(n / 2)), DAY_TICKS);
+    }
+  }
   isNight() { const f = this.dayFrac; return f > 0.68 || f < 0.04; }
   clock() { const h = (6 + this.dayFrac * 24) % 24; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; }
   dateStr() { return `Day ${((this.day - 1) % DAYS_PER_SEASON) + 1} of ${this.season}, Year ${this.year}`; }
@@ -524,6 +534,7 @@ export class Game {
     if (u.dead) return;
     if (u.kind === 'colonist' && u.col !== this.colony.id && this.colonies[u.col]) return this.within(this.colonies[u.col], () => this.killUnit(u, src, cause));
     u.dead = true; u.hp = 0;
+    if (u.def && u.def.undead && u.day && src && src.kind === 'colonist') { const h = this.colonies[(src.ref || src).col]; if (h) h.hunted = (h.hunted || 0) + 1; } // Phase 126: the day's hunt, told at dusk
     this.addFx('death', u.x, u.y, 60, { color: u.kind === 'colonist' ? '#f4d03f' : (u.def?.color || '#900') });
     if (u.kind === 'colonist') {
       this.stats.died++;
@@ -687,6 +698,7 @@ export class Game {
     if (this.tick % 300 === 0) this.recordHistory();
     if (this.tick % 30 === 15) this.checkFallen();
     if (this.tick % 100 === 61) afterTheFall(this); // Phase 121: a new people comes after the fall
+    if (this.tick % DAY_TICKS === Math.floor(DAY_TICKS * 0.66)) this.huntTold(); // Phase 126
     this.use(this.colonies[this.focus] && this.colonies[this.focus].alive ? this.colonies[this.focus] : this.capital);
   }
 

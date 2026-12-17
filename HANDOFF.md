@@ -2770,3 +2770,16 @@ pass before any building body (both in the zoomed-out building layer and the per
 - Results at day 120: seed 3 22 -> 255, seed 8 21 -> 373 (day 100), seed 13 258 -> 426, seed 21 153 -> 16 (an undead
   spiral either way: it was 0 in another variant), seed 27 48 -> 42, seed 33 4 -> 36. Camps stop at 16.
   A/B 32 seeds day 50 vs ab124: +4.4 (se 11.7). (A first version that let every quest leave a watchful town: -20.)
+
+## Phase 126: the hunt told at dusk (chosen after Phase 125)
+
+- Checked whether towns fight back in an undead spiral (spiral.mjs: seed 21 from day 75 to 100, save
+  sav_spiral_21_75.json in the scratchpad): they do. Townsfolk cut down 188 undead (85 more fell to other causes),
+  375 bodies were buried or burned, the dead killed 52 and 22 deserted; the realm stood at 175 with 42 undead. The
+  miserable mostly suffer "The stench of the unburied dead", "Terror of the night", "The dead walk", "Our town is
+  dying". But none of the fighting back reached the chronicle.
+- game.js killUnit: an undead killed by day (u.day) by a colonist (src or src.ref) counts toward col.hunted.
+  huntTold() at dayFrac 0.66: each living town with 2+ such kills that day says "The watch of X comes in at dusk: N of
+  the dead ... cut down" (", and the pyres burn late" from 6), and its people get "We are fighting back"
+  (+1 + N/2, max 6) for a day.
+- Check: from the day-75 save, Cloverton and Eldermoor report 2-5 a day. A/B 32 seeds day 50 vs ab125d: -1.9 (se 4.5).
