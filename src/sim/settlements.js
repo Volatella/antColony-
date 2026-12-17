@@ -486,7 +486,7 @@ function trade(g, cols) {
   // vassals send tribute every few days
   for (const col of cols) {
     const lord = lordOf(g, col);
-    if (!lord || !lord.alive || (g.day - (col.lastTribute || 0)) < 3 || busy(g, col, lord) || (col.remitUntil || 0) > g.day) continue; // Phase 139: a remitted tribute is not sent
+    if (!lord || !lord.alive || (g.day - (col.lastTribute || 0)) < 3 || busy(g, col, lord)) continue;
     const cargo = {};
     for (const [k, n] of surplus(g, col)) cargo[k] = Math.floor(n * 0.25);
     col.lastTribute = g.day;
@@ -511,25 +511,20 @@ function loyalty(g, cols) {
       hunger: col.res.food < pop * 2 ? 2 : 0, // a hungry town blames its lord
       years: 0.6 * Math.max(0, Math.min(1.5, (g.day - 40) / 80)), // as the land fills, old oaths wear thin (the rivals rise)
     };
-    let d = 0.5;
-    for (const k in parts) { d -= parts[k]; grudge(col, k, parts[k]); }
+    for (const k in parts) grudge(col, k, parts[k]);
+    let d = 0.5 - (col.unrest || 0) / 25 - Math.max(0, dist - 70) / 30 - pop / Math.max(10, lpop) * 2.2 + (g.realm.wars.some(w => w.a === lord.id || w.b === lord.id) ? -0.6 : 0);
     const st = g.colonists.find(c => c.id === col.stewardId && !c.dead);
     if (st && st.traits.includes('brave')) { d -= 1; grudge(col, 'steward', 1); }
     if (st && st.traits.includes('coward')) d += 1;
-    if ((col.remitUntil || 0) > g.day && d < 0) d *= 0.4; // Phase 139: a season without tribute softens the grumbling
+    if (col.res.food < pop * 2) d -= 2; // a hungry town blames its lord
+    d -= 0.6 * Math.max(0, Math.min(1.5, (g.day - 40) / 80)); // as the land fills, old oaths wear thin (the rivals rise)
     col.loyalty = clamp(col.loyalty + d + eraAdd(g, 'loyalty'), 0, 100);
     if (g.rng.chance(0.04) && col.loyalty < 70) { col.loyalty -= 12; grudge(col, 'firebrands', 12); g.say(`Firebrands in ${col.name} ask why they should feed the granaries of ${lord.name}.`, 'warn', { x: col.cx, y: col.cy }); }
-    // Phase 139: the turn is seen coming. Below 30 the talk is told once (until loyalty recovers past 45), and a lord at
-    // peace with full granaries may remit the tribute for a season to win the town back
+    // Phase 139: the turn is seen coming. Below 30 the talk is told once (until loyalty recovers past 45)
     if (col.loyalty >= 45) col.loyWarned = false;
     if (col.loyalty < 30 && !col.loyWarned && col.loyalty >= 12) {
       col.loyWarned = true;
       g.say(`Talk in ${col.name} turns against ${lord.name}: ${whyText(col, lord, 1)}.`, 'warn', { x: col.cx, y: col.cy });
-      const atWar = g.realm.wars.some(w => w.a === lord.id || w.b === lord.id);
-      if (!atWar && (lord.res.food || 0) > lpop * 10 && g.rng.chance(0.5)) {
-        col.remitUntil = g.day + 15; col.loyalty = clamp(col.loyalty + 15, 0, 100); if (col.why) col.why.tribute = 0;
-        g.say(`${lord.name} remits ${col.name}'s tribute for a season. The talk quiets, for now.`, 'info', { x: lord.cx, y: lord.cy });
-      }
     }
     if (col.loyalty < 12) secede(g, col, lord);
   }
