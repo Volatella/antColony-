@@ -4,6 +4,7 @@ import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
 import { houseNote } from './market.js';
 import { goWild } from './wild.js';
+import { warBetween } from './settlements.js';
 
 // Phase 19: lairs, adventurers and quests. Like everything else, the dungeons come out of what happens:
 // - Lairs (g.lairs): caves in deep rock (a few from the start; miners can break into new ones), barrows (an old
@@ -277,7 +278,7 @@ function postQuests(g) {
     if (posse && g.tick < (col.posseWait || 0)) continue;
     const size = posse ? Math.min(12, 4 + Math.ceil(best.outlaws.length / 2), Math.floor(pop * 0.2))
       : Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
-    if (size < (posse ? Math.max(4, Math.ceil(best.outlaws.length / 2)) : 3) || people.length < size) continue;
+    if (size < (posse ? 4 : 3) || people.length < size) continue;
     const party = people.slice(0, size);
     const inn = [...g.buildings.values()].find(b => b.type === 'inn' && b.built && b.col === col.id);
     const keep = col.keepId ? g.buildings.get(col.keepId) : null;
@@ -287,11 +288,24 @@ function postQuests(g) {
       const s = g.spawnColonist(inn.x + 1, inn.y + 2.5, { age: g.rng.range(22, 40) });
       if (s) { s.role = 'soldier'; s.skills.combat = Math.max(s.skills.combat, 9); party.push(s); g.say(`${s.name}, a sellsword drinking at ${inn.name}, signs on with them for a share.`, 'info', { x: inn.x, y: inn.y }); }
     });
-    const q = { id: g.nextId++, col: col.id, lair: best.id, party: party.map(c => c.id), stage: 'gather', mx: Math.round(mx), my: Math.round(my), since: g.tick, round: 0, haul: null, lost: [], posse };
+    // Phase 132: the roads are everyone's. Towns near a big camp that are not at war with the town calling out its watch
+    // send a few of their own to meet it at the camp (they skip the muster and wait at home until the watch marches)
+    const friends = [];
+    if (posse) for (const o of g.colonies) {
+      if (o === col || !o.alive || !o.keepWasBuilt || o.alert || o.rout || g.popOf(o) < 24 || warBetween(g, o, col)) continue;
+      if (Math.hypot(best.x - o.cx, best.y - o.cy) > 110 || g.quests.some(q => q.col === o.id && q.stage !== 'done')) continue;
+      const fit = g.colonists.filter(c => c.col === o.id && !c.dead && !c.gone && c.age >= 16 && c.age < 56 && c.hp > c.maxHp * 0.7 && c.id !== o.stewardId && !c.sick && !busy(g, c))
+        .sort((a, b) => score(b) - score(a)).slice(0, Math.min(4, Math.floor(g.popOf(o) * 0.1)));
+      if (fit.length >= 2) friends.push([o, fit]);
+      if (friends.length >= 2) break;
+    }
+    if (posse && party.length + friends.reduce((a, [, f]) => a + f.length, 0) < Math.ceil(best.outlaws.length / 2)) continue; // Phase 131: not enough to match half the camp, even with friends
+    for (const [, fit] of friends) party.push(...fit);
+    const q = { id: g.nextId++, col: col.id, lair: best.id, party: party.map(c => c.id), stage: 'gather', mx: Math.round(mx), my: Math.round(my), since: g.tick, round: 0, haul: null, lost: [], posse, friends: friends.map(([o]) => o.id) };
     g.quests.push(q); col.questAt = g.tick;
     for (const c of party) { if (c.inside) c.inside = null; c.task = { type: 'quest', q: q.id, t: 0 }; c.path = null; }
     const why = best.danger >= 40 && nearestTown(g, best.x, best.y) === col ? `to put an end to what comes out of ${best.name}` : `to seek what lies in ${best.name}${best.relic ? ' (they say ' + best.relic + ' is down there)' : ''}`;
-    if (posse) g.say(`${col.name} calls out its watch to break the outlaw camp in ${best.name}: ${party.map(c => c.name.split(' ')[0]).join(', ')} gather ${inn ? 'at ' + inn.name : 'in the square'}.`, 'story', { x: q.mx, y: q.my });
+    if (posse) g.say(`${col.name} calls out its watch to break the outlaw camp in ${best.name}: ${party.filter(c => c.col === col.id).map(c => c.name.split(' ')[0]).join(', ')} gather ${inn ? 'at ' + inn.name : 'in the square'}.${friends.length ? ' ' + friends.map(([o, fit]) => `${o.name} sends ${fit.length}`).join(' and ') + ' to meet them at the camp.' : ''}`, 'story', { x: q.mx, y: q.my });
     else g.say(`${party.map(c => c.name.split(' ')[0]).join(', ')} of ${col.name} take up arms ${why}. They gather ${inn ? 'at ' + inn.name : 'in the square'}.`, 'story', { x: q.mx, y: q.my });
   }
 }
@@ -316,8 +330,8 @@ function stepQuest(g, q) {
   const t = g.tick - q.since;
   if (q.stage === 'gather') {
     if (col.alert === 2) return end(`The party bound for ${L.name} stands down: ${col.name} needs every arm at home.`, 'info');
-    const ready = party.filter(c => Math.hypot(c.x - q.mx, c.y - q.my) < 3.5).length;
-    if (ready >= party.length || (t > 500 && ready >= 3)) { q.stage = 'march'; q.since = g.tick; }
+    const own = party.filter(c => c.col === q.col), ready = own.filter(c => Math.hypot(c.x - q.mx, c.y - q.my) < 3.5).length;
+    if (ready >= own.length || (t > 500 && ready >= 3)) { q.stage = 'march'; q.since = g.tick; }
     else if (t > 1400) return end(`The party bound for ${L.name} never quite gathers; the venture is given up.`, 'info');
     return;
   }
@@ -382,7 +396,7 @@ function stepQuest(g, q) {
     return;
   }
   if (q.stage === 'return') {
-    const home = party.filter(c => rIn(col, c.x, c.y) < col.ringR).length;
+    const home = party.filter(c => { const h = g.colonies[c.col] || col; return !h.alive || rIn(h, c.x, c.y) < h.ringR; }).length; // Phase 132: friends go to their own homes
     if (home >= party.length || t > 3000) {
       const h = q.haul || {};
       const got = [];
@@ -390,6 +404,7 @@ function stepQuest(g, q) {
       for (const c of party) {
         c.quests = (c.quests || 0) + 1; c.skills.combat = Math.min(20, c.skills.combat + (q.won ? 2.5 : 1));
         g.addThought(c, q.won ? `Came back from ${L.name}` : `What we saw in ${L.name}`, q.won ? 12 : -10, DAY_TICKS * 4);
+        if (c.col !== q.col && q.won) g.addThought(c, `Fought beside the watch of ${col.name}`, 5, DAY_TICKS * 6);
       }
       if (h.relic) {
         (col.relics || (col.relics = [])).push(h.relic);

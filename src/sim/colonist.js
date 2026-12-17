@@ -1135,7 +1135,7 @@ function runTask(g, c) {
       const q = questById(g, t.q), L = q && lairById(g, q.lair);
       if (!q || !L || q.stage === 'done') return endTask(g, c);
       if (c.hunger < 25 || c.rest < 20) { c.hunger = Math.max(c.hunger, 60); c.rest = Math.max(c.rest, 50); } // provisions and camping on the road
-      if (q.stage === 'gather') { if (Math.hypot(c.x - q.mx, c.y - q.my) > 2.5) goTo(g, c, rectAt(q.mx, q.my, 1), 'qm' + q.id); return; }
+      if (q.stage === 'gather') { if (c.col !== q.col) return; if (Math.hypot(c.x - q.mx, c.y - q.my) > 2.5) goTo(g, c, rectAt(q.mx, q.my, 1), 'qm' + q.id); return; } // Phase 132: a friend town's men wait at home for the march
       if (q.stage === 'march') { if (Math.hypot(c.x - L.x, c.y - L.y) > 2) { const r = goTo(g, c, rectAt(L.x, L.y, 1), 'ql' + L.id); if (r === 'fail') { c.x += Math.sign(L.x - c.x) * 0.06; c.y += Math.sign(L.y - c.y) * 0.06; g.unstick(c); } } return; }
       if (q.stage === 'return') { const k = g.keep(); if (k && rIn(col, c.x, c.y) > col.ringR - 3) goTo(g, c, rectB(k), 'k' + k.id); return; }
       return;
