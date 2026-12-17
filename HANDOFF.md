@@ -2831,3 +2831,14 @@ pass before any building body (both in the zoomed-out building layer and the per
   the camp's numbers; a watch beaten back sets col.posseWait (8 days) before the town musters again.
 - posse16.mjs (seed 21, 16-outlaw camp 41 tiles off): the town waits until it can field 8 (day 17 instead of 12) and
   breaks the camp. A/B vs ab128: +5.9 (se 6.9).
+
+## Phase 132: friends at the camp
+
+- quests.js postQuests: when a town calls out its watch against a big camp, up to two nearby towns (alive, keep built,
+  not alert or routed, pop 24+, within 110 of the camp, not at war with the caller, no quest of their own) send their
+  best 2-4 (10% of pop) to meet it at the camp (q.friends). A watch that cannot match half the camp even with friends
+  does not go. Friends skip the muster (colonist.js quest 'gather': they wait at home) and join the march; the gather
+  stage waits only on the town's own. Return: each goes to their own town (home test per member's colony); friends of a
+  winning watch get "Fought beside the watch of X". The haul goes to the calling town.
+- friends.mjs (seed 8, 16-outlaw camp between Hearthmoor and Halla's Reach): Halla's Reach sends 3, the camp is broken
+  in a day, the friends walk home to their own town. A/B vs ab131: identical (such camps are rare before day 50).
