@@ -1084,9 +1084,21 @@ export class Renderer {
       ctx.fillRect(x - 0.12, y - r - 0.24, 0.24, 0.2);
     }
     if (c.hp < c.maxHp) this.hpBar(ctx, x, y - r - 0.1, c.hp / c.maxHp);
-    if (c.task && c.task.type === 'quest' && z > 9) { // an adventurer's pennant
-      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.lineTo(x - 0.22, y - r - 0.45); ctx.stroke();
-      ctx.fillStyle = '#c23b3b'; ctx.beginPath(); ctx.moveTo(x - 0.22, y - r - 0.45); ctx.lineTo(x + 0.08, y - r - 0.35); ctx.lineTo(x - 0.22, y - r - 0.25); ctx.fill();
+    if (c.task && c.task.type === 'quest') { // an adventurer's pennant; Phase 130: the watch marches under its town's banner
+      const q = (this.g.quests || []).find(q => q.id === c.task.q), posse = q && q.posse, col = posse && this.g.colonies[q.col];
+      if (posse && z > 4) {
+        const lead = q.party[0] === c.id, h = lead ? 0.75 : 0.45, wave = Math.sin(this.g.tick * 0.15 + c.id) * 0.04;
+        ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.lineTo(x - 0.22, y - r - h); ctx.stroke();
+        ctx.fillStyle = (col && col.color) || '#c23b3b'; ctx.beginPath(); ctx.moveTo(x - 0.22, y - r - h); ctx.lineTo(x + (lead ? 0.28 : 0.1), y - r - h + 0.14 + wave); ctx.lineTo(x - 0.22, y - r - h + 0.3); ctx.fill();
+        if (lead && col && z > 6 && q.stage !== 'done') {
+          ctx.font = 'bold 0.46px sans-serif'; ctx.textAlign = 'center'; const label = `The watch of ${col.name}`;
+          ctx.strokeStyle = 'rgba(20,16,12,0.85)'; ctx.lineWidth = 0.12; ctx.lineJoin = 'round'; ctx.strokeText(label, x, y - r - h - 0.14);
+          ctx.fillStyle = '#fff4dc'; ctx.fillText(label, x, y - r - h - 0.14); ctx.textAlign = 'left';
+        }
+      } else if (z > 9) {
+        ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(x - 0.22, y + 0.1); ctx.lineTo(x - 0.22, y - r - 0.45); ctx.stroke();
+        ctx.fillStyle = '#c23b3b'; ctx.beginPath(); ctx.moveTo(x - 0.22, y - r - 0.45); ctx.lineTo(x + 0.08, y - r - 0.35); ctx.lineTo(x - 0.22, y - r - 0.25); ctx.fill();
+      }
     }
     if (c.breakUntil > this.g.tick) { ctx.fillStyle = '#d070ff'; ctx.font = '0.6px sans-serif'; ctx.fillText('?', x - 0.12, y - 0.4); }
     if (ui && ui.selected === c) {
