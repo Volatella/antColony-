@@ -1417,7 +1417,16 @@ function runTask(g, c) {
     }
     case 'desert': {
       // Phase 122: a deserter makes for the outlaws in the woods (outlaw.js), not the edge of the world
-      if (t.stage === 'go') { const L = outlawed(g, c, 'deserted', true); t.px = L ? L.x : c.x < w.W / 2 ? 0 : w.W - 1; t.py = L ? L.y : Math.round(c.y); t.camp = !!L; t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; }
+      if (t.stage === 'go') { // Phase 125: most of the hopeless walk to another town for a fresh start; the rest go to the woods
+        const home = g.colonies[c.col];
+        const others = g.colonies.filter(o => o.alive && o !== home && !o.rout && !o.alert && g.popOf(o) >= 15 && Math.hypot(o.cx - c.x, o.cy - c.y) < 220);
+        if (others.length && g.rng.chance(0.65)) {
+          const to = others.sort((a, b) => Math.hypot(a.cx - c.x, a.cy - c.y) - Math.hypot(b.cx - c.x, b.cy - c.y))[0];
+          c.breakUntil = 0; c.moveTo = to.id; c.moveWhy = 'A fresh start'; g.addThought(c, 'Left a town without hope', 10, DAY_TICKS * 3);
+          if (home) noteToll(g, home, 'strife', 0.25);
+          return setTask(g, c, { type: 'move', to: to.id });
+        }
+        const L = outlawed(g, c, 'deserted', true); t.px = L ? L.x : c.x < w.W / 2 ? 0 : w.W - 1; t.py = L ? L.y : Math.round(c.y); t.camp = !!L; t.stage = 'move'; const n = Math.min(2, Math.max(0, Math.floor(col.res.food || 0))); col.res.food -= n; c.pack = (c.pack || 0) + n; }
       const r = t.camp ? goTo(g, c, rectAt(t.px, t.py, 1), 'dc' + t.px + ',' + t.py) : goTo(g, c, { x0: t.px, y0: 0, x1: t.px, y1: w.H - 1 }, 'desert');
       if (r === 'arrived' || r === 'fail' || t.t > 4000) { c.gone = true; c.dead = true; releaseClaims(g, c); g.say(`${c.name} has deserted ${(g.colonies[c.col] || {}).name || 'the colony'}${t.camp ? ' for the outlaws in the woods' : ''}.`, 'bad', { x: Math.round(c.x), y: Math.round(c.y) }); noteToll(g, g.colonies[c.col], 'strife', 0.5); }
       return;

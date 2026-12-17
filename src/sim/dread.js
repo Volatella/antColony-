@@ -174,7 +174,7 @@ export function updateDread(g) {
       if (home0 && (home0.risenNight || 0) >= risenCap(g, home0) && home0.risenOn === g.day) continue; // the dead rise a few at a time (more where many lie unburied)
       let heap = 0; for (const o of bodies) if (o !== b && !o.carried && Math.abs(o.x - b.x) <= 4 && Math.abs(o.y - b.y) <= 4) heap++;
       const lain = (g.tick - b.tick) / DAY_TICKS;
-      let p = 0.0012 * (b.foe ? 0.5 : 1) * (b.bitten ? 4 : 1) * (b.risen === 1 ? 1.5 : 1) * (1 + Math.min(4, lain * 0.6)) /* Phase 120: the longer it lies, the likelier */ * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
+      let p = 0.0012 * (b.foe ? 0.3 : 1) * (b.bitten ? 4 : 1) * (b.risen === 1 ? 1.5 : 1) * (1 + Math.min(2, lain * 0.4)) /* Phase 120: the longer it lies, the likelier (Phase 125: gentler) */ * (1 + heap * 0.35) * (1 + (col.dread || 0) / 35) * (b.violent ? 1.5 : 0.6) * (far ? 1.6 : 1) * (omens(g) ? 2.2 : 1);
       if (!g.rng.chance(p)) continue;
       const home = col.alive ? col : g.colonies.find(o => o.alive && o.keepWasBuilt && Math.hypot(o.cx - b.x, o.cy - b.y) < 120) || col; // Phase 120: far from any living town, it rises into its own dead town's horde
       if (rise(g, home, b.x, b.y, b.name, b.risen ? (b.risen === 1 && home && home.againSaid !== g.day ? (home.againSaid = g.day, `${b.name}, cut down and left where it fell, gets up again. The dead of ${home.name} will not stay down until they are buried.`) : null) : `Where ${b.name} fell and was left, something gets up and walks toward ${home ? home.name : 'the lights'}.`, b.risen || 0, !home.alive)) {

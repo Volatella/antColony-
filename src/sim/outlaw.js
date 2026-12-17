@@ -43,13 +43,14 @@ function forsakenWood(g, x, y) {
 }
 
 const camps = g => (g.lairs || []).filter(L => L.kind === 'camp');
+const CAMP_MAX = 16; // Phase 125: a camp holds so many; more than that and they make another
 
 // colonist.js: someone has left a town for good, alive. Where do they go?
 export function outlawed(g, c, why, force = false) {
   if (c.age < 15 || !g.lairs) return;
   const col = g.colonies[c.col];
   const x = c.x, y = c.y;
-  let L = camps(g).filter(k => Math.hypot(k.x - x, k.y - y) < 160).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  let L = camps(g).filter(k => Math.hypot(k.x - x, k.y - y) < 160 && (k.outlaws || []).length < CAMP_MAX).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (L && L.cleared) {
     if (g.day - L.clearedAt < 8) L = null; // too soon: nobody goes back to the hanging-tree
     else { L.cleared = false; L.outlaws = []; if (L.found) g.say(`Outlaws are gathering again in ${L.name}.`, 'warn', { x: L.x, y: L.y }); }
@@ -83,7 +84,7 @@ export function havenFor(g, raid, x, y, beast) {
   if (raid && raid[key]) { const L = g.lairs.find(l => l.id === raid[key]); if (L && !L.cleared) return L; }
   const kinds = HAVEN[beast ? 'beast' : 'man'];
   const safe = L => !g.colonies.some(c => c.alive && Math.hypot(c.cx - L.x, c.cy - L.y) < c.ringR + 14);
-  let L = g.lairs.filter(l => !l.cleared && kinds.includes(l.kind) && Math.hypot(l.x - x, l.y - y) < 150 && safe(l))
+  let L = g.lairs.filter(l => !l.cleared && kinds.includes(l.kind) && Math.hypot(l.x - x, l.y - y) < 150 && safe(l) && !(l.kind === 'camp' && (l.outlaws || []).length >= CAMP_MAX))
     .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!L) {
     const p = campSpot(g, x, y); if (!p) return null;
@@ -101,7 +102,7 @@ export function reachHaven(g, L, e, raid) {
   if (raid && raid.list && L.spillRaid === raid.id) return; // its own men coming home: outlaw.js daily already kept them
   if (L.kind === 'camp') {
     L.outlaws = L.outlaws || [];
-    if (L.outlaws.length < 14) L.outlaws.push({ name: `${g.rng.pick(FIRST_NAMES)} the ${g.rng.pick(['Scarred', 'Lame', 'Broken', 'Grim', 'One-Eyed', 'Silent', 'Hungry'])}`, from: raid ? raid.name : '', why: 'survived a broken host', day: g.day });
+    if (L.outlaws.length < CAMP_MAX) L.outlaws.push({ name: `${g.rng.pick(FIRST_NAMES)} the ${g.rng.pick(['Scarred', 'Lame', 'Broken', 'Grim', 'One-Eyed', 'Silent', 'Hungry'])}`, from: raid ? raid.name : '', why: 'survived a broken host', day: g.day });
     L.danger = Math.min(100, 8 + L.outlaws.length * 7 + (L.robbed || 0) * 2);
   } else L.danger = Math.min(100, L.danger + (e.def.beast ? 4 : 3));
 }
@@ -138,7 +139,7 @@ function daily(g) {
       }
     }
     // drifters: the landless and the hunted find their way to a camp that is known on the roads
-    if (L.outlaws.length && g.rng.chance(0.04 + Math.min(0.08, (L.robbed || 0) * 0.01))) L.outlaws.push({ name: `${g.rng.pick(FIRST_NAMES)} the ${g.rng.pick(['Red', 'Lame', 'Bastard', 'Fox', 'Silent', 'Tall', 'Hungry'])}`, from: '', why: 'a drifter', day: g.day });
+    if (L.outlaws.length && L.outlaws.length < 12 && g.rng.chance(0.04 + Math.min(0.08, (L.robbed || 0) * 0.01))) L.outlaws.push({ name: `${g.rng.pick(FIRST_NAMES)} the ${g.rng.pick(['Red', 'Lame', 'Bastard', 'Fox', 'Silent', 'Tall', 'Hungry'])}`, from: '', why: 'a drifter', day: g.day });
     // a camp that is down to nobody breaks up
     if (!L.outlaws.length) { L.cleared = true; L.clearedAt = g.day; if (L.found) g.say(`The camp in ${L.name} stands empty; its fires are cold.`, 'info', { x: L.x, y: L.y }); continue; }
     L.danger = Math.min(100, 8 + L.outlaws.length * 7 + (L.robbed || 0) * 2);

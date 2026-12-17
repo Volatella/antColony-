@@ -245,7 +245,7 @@ function fadeLairs(g) {
 const busy = (g, c) => c.task && ['quest', 'escape', 'lost', 'fight', 'garrison', 'post'].includes(c.task.type);
 function postQuests(g) {
   for (const col of g.colonies) {
-    if (!col.alive || !col.keepWasBuilt || col.alert || col.rout) continue;
+    if (!col.alive || !col.keepWasBuilt || col.alert >= 2 || col.rout) continue; // Phase 125: a watchful town (alert 1) still sends its watch against a big camp (below)
     if (g.quests.some(q => q.col === col.id && q.stage !== 'done')) continue;
     if (g.tick - (col.questAt || -1e9) < DAY_TICKS * 3) continue;
     const pop = g.popOf(col); if (pop < 16) continue;
@@ -253,14 +253,14 @@ function postQuests(g) {
     // Phase 124: a robber camp grown big (8+ outlaws, often a broken host fallen back to it, outlaw.js) near a town is
     // no secret for long, and the town calls out its own watch to break it rather than wait on adventurers
     for (const L of g.lairs) {
-      if (L.kind !== 'camp' || L.cleared || L.found || (L.outlaws || []).length < 8 || nearestTown(g, L.x, L.y) !== col) continue;
+      if (L.kind !== 'camp' || L.cleared || L.found || (L.outlaws || []).length < 8 || Math.hypot(L.x - col.cx, L.y - col.cy) > 110) continue;
       L.found = true;
       g.say(`Word comes to ${col.name} of a robber camp in ${L.name}, ${L.outlaws.length} strong and growing.`, 'warn', { x: L.x, y: L.y });
     }
     for (const L of g.lairs) {
       if (!L.found || L.cleared || g.quests.some(q => q.lair === L.id && q.stage !== 'done') || (col.cult && col.cult.pact && col.cult.lair === L.id)) continue;
       const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 110) continue;
-      const big = L.kind === 'camp' && (L.outlaws || []).length >= 8 && nearestTown(g, L.x, L.y) === col;
+      const big = L.kind === 'camp' && (L.outlaws || []).length >= 8 && pop >= 24;
       const threat = big ? 80 + L.outlaws.length * 4 : L.danger >= 40 && nearestTown(g, L.x, L.y) === col ? L.danger : 0;
       const greed = (L.relic ? 30 : 0) + Object.values(L.loot).reduce((a, b) => a + b, 0) / 8;
       const s = (threat * 1.5 + greed) / (1 + d / 40);
@@ -271,6 +271,7 @@ function postQuests(g) {
     const score = c => c.skills.combat * 1.5 + (c.role === 'soldier' ? 6 : 0) + (c.traits.includes('brave') ? 5 : 0) + (c.hero ? 12 : 0) + (c.kills || 0) / 3 + (c.quests || 0) * 3 + (c.mood < 40 && c.age < 30 ? 3 : 0) + g.rng.range(0, 4);
     people.sort((a, b) => score(b) - score(a));
     const posse = best.kind === 'camp' && (best.outlaws || []).length >= 8;
+    if (col.alert && !posse) continue; // only the watch goes out from a watchful town; adventurers wait for quiet
     const size = posse ? Math.min(8, 4 + Math.floor(best.outlaws.length / 3), Math.floor(pop * 0.2))
       : Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
     if (size < (posse ? 4 : 3) || people.length < size) continue;
