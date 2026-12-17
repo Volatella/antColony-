@@ -2877,3 +2877,14 @@ pass before any building body (both in the zoomed-out building layer and the per
   made elsewhere and are not escorted.
 - caravan.mjs (seed 8): a stone caravan plundered day 37, 77 stone into the Hanged Oak's loot; the next tribute caravan
   on that road (day 39) goes under guard with 150 hp. A/B vs ab132: identical (plunder is rare before day 50).
+
+## Phase 137: goods won back go home
+
+- settlements.js ambushed(): the camp that receives a plundered caravan's goods records whose they were in L.plunder
+  ({col, day, goods}; the owner is the sender, or the receiver of tribute).
+- quests.js, a watch or party that clears the camp: for each L.plunder entry, goods still in the haul go home to the
+  owning town if it is another living town (taken out of the haul, added to its stores, relation +10, chronicle "...sends
+  them home to X, which will not forget it"); the watch's own goods are named in the chronicle and kept. quests.js does
+  not import settlements.js (Phase 133/135), so the relation key is written inline.
+- rescue.mjs (seed 8): Hearthmoor's watch breaks the Hanged Oak and sends 77 stone home to Appledown (relation 70 -> 79);
+  with its own wagons' goods the chronicle names them. A/B vs ab136: identical.
