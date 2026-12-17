@@ -2783,3 +2783,15 @@ pass before any building body (both in the zoomed-out building layer and the per
   the dead ... cut down" (", and the pyres burn late" from 6), and its people get "We are fighting back"
   (+1 + N/2, max 6) for a day.
 - Check: from the day-75 save, Cloverton and Eldermoor report 2-5 a day. A/B 32 seeds day 50 vs ab125d: -1.9 (se 4.5).
+
+## Phase 127: one fire for the heap (chosen after Phase 126)
+
+- "The stench of the unburied dead" (heaps, dread.js piles) was the largest mood drain on the miserable in a spiral.
+  Test (heap2.mjs: 10 bodies heaped just outside Hearthmoor, seed 21 day 14): ten townsfolk each carried one body to
+  the graveyard; the heap took 0.99 days to clear. Guards never burned it (every body was already claimed).
+- colonist.js bury: a burier who reaches a body with 3+ other unclaimed non-enemy bodies within 3 tiles burns it where
+  it lies (t.burn), and the fire takes the whole heap (t.heap, up to 14 more; work 45 + 10 per extra body), with a
+  big burn effect, dread -0.5 a body, and one chronicle line per half day ("... burns them, N on one fire").
+  pyreTask: bodies in a heap near the town (piles, cached every 60 ticks) are burned at once, whatever their age.
+- Check: the test heap now goes in 0.66 days on one fire. A/B 32 seeds day 50 vs ab126: +10.5 (se 6.0); heaps per
+  realm 0.4 (was 0.9).
