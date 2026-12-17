@@ -245,7 +245,7 @@ function fadeLairs(g) {
 const busy = (g, c) => c.task && ['quest', 'escape', 'lost', 'fight', 'garrison', 'post'].includes(c.task.type);
 function postQuests(g) {
   for (const col of g.colonies) {
-    if (!col.alive || !col.keepWasBuilt || col.alert >= 2 || col.rout) continue; // Phase 125: a watchful town (alert 1) still sends out a party
+    if (!col.alive || !col.keepWasBuilt || col.alert >= 2 || col.rout) continue; // Phase 125: a watchful town (alert 1) still sends its watch against a big camp (below)
     if (g.quests.some(q => q.col === col.id && q.stage !== 'done')) continue;
     if (g.tick - (col.questAt || -1e9) < DAY_TICKS * 3) continue;
     const pop = g.popOf(col); if (pop < 16) continue;
@@ -271,6 +271,7 @@ function postQuests(g) {
     const score = c => c.skills.combat * 1.5 + (c.role === 'soldier' ? 6 : 0) + (c.traits.includes('brave') ? 5 : 0) + (c.hero ? 12 : 0) + (c.kills || 0) / 3 + (c.quests || 0) * 3 + (c.mood < 40 && c.age < 30 ? 3 : 0) + g.rng.range(0, 4);
     people.sort((a, b) => score(b) - score(a));
     const posse = best.kind === 'camp' && (best.outlaws || []).length >= 8;
+    if (col.alert && !posse) continue; // only the watch goes out from a watchful town; adventurers wait for quiet
     const size = posse ? Math.min(8, 4 + Math.floor(best.outlaws.length / 3), Math.floor(pop * 0.2))
       : Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
     if (size < (posse ? 4 : 3) || people.length < size) continue;
