@@ -13,7 +13,7 @@ import { leisureSpot, atLeisure, ROOKERY_THOUGHT } from './districts.js';
 import { doomed, mortalDeath } from './mortality.js';
 import { specMul } from './specs.js';
 import { rIn, ringPoint } from './shape.js';
-import { bodyById, graveSpot, bury, removeBody } from './dread.js';
+import { bodyById, graveSpot, bury, removeBody, piles } from './dread.js';
 import { dugOut, millFor, lotTile } from './beyond.js';
 import { isFishingSpot, fished, herdById, startle } from './wild.js';
 import { freeDock, seaRoute, row, land } from './boats.js';
@@ -454,11 +454,15 @@ function pyreTask(g, c, col) {
   for (const b of g.bodies) if (!b.carried && Math.hypot(b.x - col.cx, b.y - col.cy) < reach) near++;
   if (!near) return null;
   const few = civs < 4 || near > civs * 2;
+  // Phase 127: a heap outside the walls (dread.js piles) is the worst of the stench and the carrion: it is burned at
+  // once, whatever its age, and one fire takes the whole heap (the 'pyre' stage below)
+  const T = tc(col);
+  if (T.hpT === undefined || g.tick - T.hpT >= 60) { T.hpT = g.tick; T.hp = new Set(); for (const P of piles(g)) if (Math.hypot(P.x - col.cx, P.y - col.cy) < reach) for (const b of P.bodies) T.hp.add(b.id); }
   let best = null, bd = 1e9;
   for (const b of g.bodies) {
     if (b.carried || (b.col !== col.id && g.colonies[b.col] && g.colonies[b.col].alive)) continue;
     if (Math.hypot(b.x - col.cx, b.y - col.cy) >= reach) continue;
-    if (!few && g.tick - b.tick < DAY_TICKS * 1.5 / (1 + lesson(col, 'dead'))) continue; // Phase 109: a town that has learned burns them sooner
+    if (!few && !T.hp.has(b.id) && g.tick - b.tick < DAY_TICKS * 1.5 / (1 + lesson(col, 'dead'))) continue; // Phase 109: a town that has learned burns them sooner
     const key = 'd' + b.id; if (col.claims.has(key)) continue;
     const d = distTo(c, b.x, b.y); if (d < bd) { bd = d; best = b; }
   }
@@ -1069,7 +1073,11 @@ function runTask(g, c) {
       if (t.stage === 'go') {
         const r = goTo(g, c, rectAt(b.x, b.y, 1), t.key);
         if (r === 'fail') return markUnreachable(g, c, t.key);
-        if (r === 'arrived' && (b.foe || t.burn || (b.plague && lesson(col, 'plague')))) { t.stage = 'pyre'; return; } // Phase 109: the plague dead are burned where the town has learned // the enemy dead are burnt where they lie
+        if (r === 'arrived' && !b.foe && !t.burn) { // Phase 127: a heap is not carried off one by one to the graveyard: it is burned where it lies
+          const others = g.bodies.filter(o => o !== b && !o.foe && (!o.carried || o.carried === c.id) && Math.abs(o.x - b.x) <= 3 && Math.abs(o.y - b.y) <= 3);
+          if (others.length >= 3) t.burn = true;
+        }
+        if (r === 'arrived' && (b.foe || t.burn || (b.plague && lesson(col, 'plague')))) { t.stage = 'pyre'; if (t.burn) t.heap = g.bodies.filter(o => o !== b && !(o.carried && bodyById(g, o.id) && g.colonists.some(k => k.id === o.carried && !k.dead && k.task && k.task.stage === 'carry')) && !o.foe && Math.abs(o.x - b.x) <= 3 && Math.abs(o.y - b.y) <= 3).slice(0, 14).map(o => o.id); return; } // Phase 109: the plague dead are burned where the town has learned // the enemy dead are burnt where they lie
         const pg = r === 'arrived' && pyreOf(g, col); // Phase 112: a town with a pyre ground sends its dead to the fire
         if (pg) { b.carried = c.id; t.stage = 'carry'; t.pyreAt = pg.id; t.spot = g.world.idx(pg.x + (b.id & 1), pg.y + ((b.id >> 1) & 1)); return; }
         if (r === 'arrived') { b.carried = c.id; t.stage = 'carry'; t.spot = graveSpot(g, col); if (t.spot < 0) { b.carried = 0; return endTask(g, c); } }
@@ -1078,7 +1086,18 @@ function runTask(g, c) {
       if (t.stage === 'pyre') {
         t.work = (t.work || 0) + workSpeed(c);
         if (g.tick % 30 === 0) g.addFx('burn', b.x, b.y, 20);
-        if (t.work >= 45) { removeBody(g, b); tally(c, 'bury'); if (t.burn && !b.foe) { col.dread = Math.max(0, (col.dread || 0) - 1); g.addThought(c, 'Burned our own dead', -1, DAY_TICKS); } endTask(g, c); }
+        const heap = t.heap && t.heap.length >= 2 ? t.heap : null;
+        if (t.work >= 45 + (heap ? heap.length * 10 : 0)) {
+          removeBody(g, b); tally(c, 'bury');
+          if (heap) { // Phase 127: the whole heap goes on the one fire
+            let n = 1; for (const id of heap) { const o = bodyById(g, id); if (o && !o.carried) { removeBody(g, o); n++; } }
+            g.addFx('burn', b.x, b.y, 160);
+            col.dread = Math.max(0, (col.dread || 0) - n * 0.5);
+            if (g.tick - (col.heapSaid ?? -1e9) > DAY_TICKS / 2) { col.heapSaid = g.tick; g.say(`${c.name} drags the heaped dead outside ${col.name} together and burns them, ${n} on one fire. The smoke hangs over the fields all day.`, 'info', { x: Math.round(b.x), y: Math.round(b.y) }); }
+          }
+          if (t.burn && !b.foe) { col.dread = Math.max(0, (col.dread || 0) - 1); g.addThought(c, 'Burned our own dead', -1, DAY_TICKS); }
+          endTask(g, c);
+        }
         return;
       }
       const W = g.world.W, gx = t.spot % W, gy = (t.spot / W) | 0;
