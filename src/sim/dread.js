@@ -492,7 +492,7 @@ function dawn(g) {
     addDread(col, Math.min(10, lying * 1.2) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2) - Math.min(2, chapels) * 3 - Math.min(5, watch * 0.7));
     const D = col.dread || 0;
     if (D >= 25) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, D >= 70 ? 'Terror of the night' : D >= 45 ? 'Dread of the dark' : 'Uneasy nights', -Math.round(D / 12), DAY_TICKS - 40);
-    if (D >= 25 && watch >= 3) for (const c of g.colonists) if (!c.dead && c.col === col.id && c.role !== 'soldier') g.addThought(c, 'Torches on the walls all night', Math.min(4, Math.round(watch / 2)), DAY_TICKS - 40);
+    if (D >= 25 && watch >= 3) for (const c of g.colonists) if (!c.dead && c.col === col.id && c.role !== 'soldier') g.addThought(c, 'The watch kept the walls all night', Math.min(4, Math.round(watch / 2)), DAY_TICKS - 40);
     if (D >= 70 && !col.dreadSaid) { col.dreadSaid = true; g.say(`A terror has settled on ${col.name}. Doors are barred at dusk, and no one goes out after dark if they can help it.`, 'warn', { x: col.cx, y: col.cy }); }
     if (D < 40) col.dreadSaid = false;
   }
