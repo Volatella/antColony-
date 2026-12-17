@@ -20,6 +20,8 @@ import { COURSES } from '../sim/moot.js';
 import { sayingText } from '../sim/omens.js';
 
 import { popupsOn } from './prefs.js';
+// Phase 129: counts named in the value ("4 towers · 15 walls"), so no label is cut short.
+const tally = parts => { const out = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : (many || one + 's')}`); return out.length ? out.join(' · ') : 'none'; };
 import { lessonsText } from '../sim/lessons.js';
 const shutGroups = () => { try { return JSON.parse(localStorage.getItem('bulwark.shutGroups') || '[]'); } catch (e) { return []; } };
 
@@ -328,7 +330,7 @@ export class UI {
       <h3 class="sec">${esc(col.name)}</h3>
       <div class="kv">
         <span>Colonists</span><span>${alive.length}</span>
-        <span>Soldiers / workers</span><span>${alive.filter(c => c.role === 'soldier').length} / ${alive.filter(c => c.role !== 'soldier').length}</span>
+        <span>Soldiers, workers</span><span>${alive.filter(c => c.role === 'soldier').length} · ${alive.filter(c => c.role !== 'soldier').length}</span>
         <span>Champions</span><span>${alive.filter(c => c.hero).length}</span>
         <span>Sick</span><span>${alive.filter(c => c.sick).length}</span>
         <span>Beds</span><span>${beds}</span>
@@ -338,7 +340,7 @@ export class UI {
         ${col.ways ? `<span>Ways</span><span>${WAYS[col.ways.id].name[0].toUpperCase() + WAYS[col.ways.id].name.slice(1)} <span class="muted">(since day ${col.ways.since})</span></span>` : ''}
         ${col.course ? `<span>Course</span><span>${COURSES[col.course.id].short} <span class="muted">(since day ${col.course.since}${col.course.made || col.course.failed ? `; ${col.course.made || 0} came good, ${col.course.failed || 0} failed` : ''})</span></span>` : ''}
         <span>Captain</span><span>${esc((g.colonists.find(c => c.id === col.captainId && !c.dead) || { name: 'none' }).name)}</span>
-        <span>Children / elders</span><span>${alive.filter(c => c.age < 14).length} / ${alive.filter(c => c.age >= 60).length}</span>
+        <span>Children, elders</span><span>${alive.filter(c => c.age < 14).length} · ${alive.filter(c => c.age >= 60).length}</span>
         <span>Couples</span><span>${alive.filter(c => c.partner).length / 2 | 0}</span>
         <span>Unrest</span><span style="color:${(col.unrest || 0) > 50 ? '#ff7a66' : 'inherit'}">${Math.round(col.unrest || 0)}%</span>
         ${col.spec ? `<span>Known for</span><span title="${esc(SPECS[col.spec].desc)}">${SPECS[col.spec].icon} ${SPECS[col.spec].name}${col.spec === 'fishery' && col.fishCatch ? ` <span class="muted">(${col.fishCatch} food a day)</span>` : ''}${col.spec2 && col.spec2 !== col.spec ? `, <span title="${esc(SPECS[col.spec2].desc)}">${SPECS[col.spec2].icon} ${SPECS[col.spec2].name}</span>` : ''}</span>` : ''}
@@ -346,8 +348,8 @@ export class UI {
         ${col.union && g.day < col.union.until ? `<span>Union</span><span style="color:#8fdc7a" title="Work goes 12% faster until day ${col.union.until}">one town with ${esc(col.union.with)} since day ${col.union.since}: many hands</span>` : ''}
         ${alive.some(c => c.lentFrom !== undefined) ? `<span>Allied soldiers</span><span>${alive.filter(c => c.lentFrom !== undefined).length} from ${[...new Set(alive.filter(c => c.lentFrom !== undefined).map(c => g.colonies[c.lentFrom].name))].map(esc).join(', ')}</span>` : ''}
         <span>Wall ring</span><span>r=${col.ringR}, ${Math.round((col.ringComplete || 0) * 100)}% built</span>
-        <span>Towers / walls / gates</span><span>${cnt('tower')} / ${cnt('wall') + cnt('palisade')} / ${cnt('gate')}</span>
-        <span>Houses / halls / storehouses</span><span>${cnt('house') + cnt('townhouse')} / ${cnt('hall')} / ${cnt('storehouse')}</span>
+        <span>Defences</span><span>${tally([[cnt('tower'), 'tower'], [cnt('wall') + cnt('palisade'), 'wall'], [cnt('gate'), 'gate']])}</span>
+        <span>Dwellings</span><span>${tally([[cnt('house') + cnt('townhouse'), 'house'], [cnt('hall'), 'hall'], [cnt('storehouse'), 'store']])}</span>
         ${(() => { const m = g.director.realmMul(); return `<span>Threat</span><span>${m < 1.15 ? 'Quiet' : m < 1.45 ? 'Rising' : m < 1.8 ? 'Grave' : 'Dire'} <span class="muted">(hosts ×${m.toFixed(2)}: a greater realm draws greater hosts)</span>${col.rout ? ' · <b style="color:#ff7a66">ROUTED: its people are fleeing</b>' : ''}</span>`; })()}
         ${(col.quarters || []).length ? `<span>Quarters</span><span>${col.quarters.map(q => esc(q.name)).join(', ')}</span>` : ''}
         <span>Dread</span><span>${dreadWord(col.dread || 0)} <span class="muted">(${Math.round(col.dread || 0)})${(col.graves || []).length ? ` · ${col.graves.length} graves` : ''}${(() => { const n = [...g.buildings.values()].filter(b => b.col === col.id && b.type === 'crypt' && b.built).reduce((s, b) => s + (b.interred || []).length, 0); return n ? ` · ${n} in the crypt` : ''; })()}${(g.bodies || []).filter(b => b.col === col.id).length ? ` · ${(g.bodies || []).filter(b => b.col === col.id).length} unburied` : ''}</span></span>
@@ -381,11 +383,11 @@ export class UI {
         ${bl.some(b => b.derelict) ? `<span>Empty houses</span><span>${bl.filter(b => b.derelict).length} <span class="muted">(falling in)</span></span>` : ''}
         ${bl.some(b => b.farmstead) ? `<span>Farmsteads</span><span>${bl.filter(b => b.farmstead).length}${(col.hamlets || []).length ? ' <span class="muted">(hamlets: ' + col.hamlets.map(h => esc(h.name)).join(', ') + ')</span>' : ''}</span>` : ''}
         ${col.bridge && col.bridge.length ? `<span>Bridge</span><span>${col.bridge.length} span${col.bridge.length > 1 ? 's' : ''} to go</span>` : ''}
-        <span>Barracks / infirmary / smithy</span><span>${cnt('barracks')} / ${cnt('infirmary')} / ${cnt('smithy')}</span>
-        <span>Ballistae / cannons / traps</span><span>${cnt('ballista')} / ${cnt('cannon')} / ${cnt('trap')}</span>
-        <span>Libraries / markets</span><span>${cnt('library')} / ${cnt('market')}</span>
+        <span>Garrison</span><span>${tally([[cnt('barracks'), 'barracks', 'barracks'], [cnt('infirmary'), 'infirmary', 'infirmaries'], [cnt('smithy'), 'smithy', 'smithies']])}</span>
+        <span>Engines</span><span>${tally([[cnt('ballista'), 'ballista', 'ballistae'], [cnt('cannon'), 'cannon'], [cnt('trap'), 'trap']])}</span>
+        <span>Learning, trade</span><span>${tally([[cnt('library'), 'library', 'libraries'], [cnt('market'), 'market']])}</span>
         <span>Fields</span><span>${bl.filter(b => b.crop).length}</span>
-        <span>Born / died</span><span>${g.stats.born} / ${g.stats.died}</span>
+        <span>Born, died</span><span>${g.stats.born} · ${g.stats.died}</span>
         <span>Invaders slain</span><span>${g.stats.killed}</span>
         <span>Attacks survived</span><span>${g.stats.raidsRepelled}</span>
       </div>
