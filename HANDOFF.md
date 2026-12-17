@@ -2900,3 +2900,20 @@ pass before any building body (both in the zoomed-out building layer and the per
   Appledown calm and garrisoned because the test sieges otherwise struck it too): Appledown sends 4 riders on the first
   day and the debt is cleared. Rare in natural play (needs a plunder, a camp broken by a non-ally, then a siege within
   40 days). A/B vs ab137: identical.
+
+- Long check after Phase 138, 12 worlds to day 150 (seeds 1/3/5/8/9/11/13/17/21/27/33/40): Phase 130 total 3,201
+  people, Phase 138 total 3,460. No realm died out. Single worlds swing by hundreds either way; six are not enough.
+
+## Phase 139: why vassals rebel
+
+- settlements.js loyalty() now records each pressure on a vassal's loyalty as a grudge (col.why: tribute, size,
+  distance, war, hunger, unrest, years, steward, firebrands), decaying 4% a day.
+- Below 30 loyalty the chronicle warns once (col.loyWarned, re-armed above 45) and names the top grudge.
+- Tribute remission (a lord at peace forgiving the tribute for 15 days) was tried and dropped: across 7 worlds to day
+  110 it cost about a third of the people (1,221 vs 1,805; worse in 5 of 7), likely by delaying secessions until the
+  lord was strong enough to crush them. The loyalty arithmetic is left exactly as before (same order of terms), so
+  the phase changes only what the chronicle says.
+- secede() names the two biggest grudges ("...declares itself free, sick of X and Y!").
+- minstrel.js settle(): crashed (best null) when every town was in rout; now settles where it stands or leaves.
+  This crash was live; it stopped the game loop.
+- A/B 32 seeds day 50 vs Phase 138: identical. Seed 21 to day 110 matches main exactly (253 people, 6 towns).

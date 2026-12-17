@@ -490,7 +490,7 @@ function trade(g, cols) {
     const cargo = {};
     for (const [k, n] of surplus(g, col)) cargo[k] = Math.floor(n * 0.25);
     col.lastTribute = g.day;
-    if (send(g, 'tribute', col, lord, cargo)) col.loyalty = clamp(col.loyalty - 2, 0, 100);
+    if (send(g, 'tribute', col, lord, cargo)) { col.loyalty = clamp(col.loyalty - 2, 0, 100); grudge(col, 'tribute', 2); }
   }
 }
 
@@ -503,22 +503,56 @@ function loyalty(g, cols) {
     const pop = alivePeople(g, col).length, lpop = alivePeople(g, lord).length;
     const dist = Math.hypot(col.cx - lord.cx, col.cy - lord.cy);
     // loyalty erodes as a daughter grows into a town of its own, far from its lord
+    // Phase 139: each pull on the oath is kept as a grudge (col.why, fading 4% a day), so the chronicle can say why
+    if (col.why) for (const k in col.why) col.why[k] *= 0.96;
+    const parts = {
+      unrest: (col.unrest || 0) / 25, distance: Math.max(0, dist - 70) / 30, size: pop / Math.max(10, lpop) * 2.2,
+      war: g.realm.wars.some(w => w.a === lord.id || w.b === lord.id) ? 0.6 : 0,
+      hunger: col.res.food < pop * 2 ? 2 : 0, // a hungry town blames its lord
+      years: 0.6 * Math.max(0, Math.min(1.5, (g.day - 40) / 80)), // as the land fills, old oaths wear thin (the rivals rise)
+    };
+    for (const k in parts) grudge(col, k, parts[k]);
     let d = 0.5 - (col.unrest || 0) / 25 - Math.max(0, dist - 70) / 30 - pop / Math.max(10, lpop) * 2.2 + (g.realm.wars.some(w => w.a === lord.id || w.b === lord.id) ? -0.6 : 0);
     const st = g.colonists.find(c => c.id === col.stewardId && !c.dead);
-    if (st && st.traits.includes('brave')) d -= 1;
+    if (st && st.traits.includes('brave')) { d -= 1; grudge(col, 'steward', 1); }
     if (st && st.traits.includes('coward')) d += 1;
     if (col.res.food < pop * 2) d -= 2; // a hungry town blames its lord
     d -= 0.6 * Math.max(0, Math.min(1.5, (g.day - 40) / 80)); // as the land fills, old oaths wear thin (the rivals rise)
     col.loyalty = clamp(col.loyalty + d + eraAdd(g, 'loyalty'), 0, 100);
-    if (g.rng.chance(0.04) && col.loyalty < 70) { col.loyalty -= 12; g.say(`Firebrands in ${col.name} ask why they should feed the granaries of ${lord.name}.`, 'warn', { x: col.cx, y: col.cy }); }
+    if (g.rng.chance(0.04) && col.loyalty < 70) { col.loyalty -= 12; grudge(col, 'firebrands', 12); g.say(`Firebrands in ${col.name} ask why they should feed the granaries of ${lord.name}.`, 'warn', { x: col.cx, y: col.cy }); }
+    // Phase 139: the turn is seen coming. Below 30 the talk is told once (until loyalty recovers past 45)
+    if (col.loyalty >= 45) col.loyWarned = false;
+    if (col.loyalty < 30 && !col.loyWarned && col.loyalty >= 12) {
+      col.loyWarned = true;
+      g.say(`Talk in ${col.name} turns against ${lord.name}: ${whyText(col, lord, 1)}.`, 'warn', { x: col.cx, y: col.cy });
+    }
     if (col.loyalty < 12) secede(g, col, lord);
   }
+}
+
+// Phase 139: why a vassal turns. The biggest grudges, in words
+const WHY = {
+  tribute: (c, l) => `the tribute carts that leave for ${l.name} every few days`,
+  size: (c, l) => `bending the knee to a lord no greater than itself`,
+  distance: (c, l) => `a far-off lord who does little for it`,
+  war: (c, l) => `${l.name}'s wars`,
+  hunger: (c, l) => `empty granaries while ${l.name} eats`,
+  unrest: (c, l) => `unrest in its own streets`,
+  years: (c, l) => `an old oath worn thin`,
+  steward: (c, l) => `kneeling, as its proud steward puts it`,
+  firebrands: (c, l) => `feeding another town's granaries`,
+};
+function grudge(col, k, n) { if (n > 0) (col.why || (col.why = {}))[k] = ((col.why || {})[k] || 0) + n; }
+function whyText(col, lord, n = 2) {
+  const top = Object.entries(col.why || {}).filter(([k, v]) => v > 0.5 && WHY[k]).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => WHY[k](col, lord));
+  return top.length ? top.join(' and ') : 'an old oath worn thin';
 }
 
 export function secede(g, col, lord) {
   col.lord = -1;
   addRelation(g, col, lord, -45);
-  g.say(`${col.name} renounces its oath to ${lord.name} and declares itself free!`, 'bad', { x: col.cx, y: col.cy });
+  g.say(`${col.name} renounces its oath to ${lord.name} and declares itself free, sick of ${whyText(col, lord)}!`, 'bad', { x: col.cx, y: col.cy });
+  col.why = {}; col.loyWarned = false;
   for (const c of alivePeople(g, lord)) g.addThought(c, `${col.name} betrayed us`, -4, DAY_TICKS * 2);
   for (const c of alivePeople(g, col)) g.addThought(c, 'Free of our lords', 6, DAY_TICKS * 2);
   if (g.director.strengthOf(lord) > g.director.strengthOf(col) * 1.2 && g.rng.chance(0.7)) declareWar(g, lord, col, 'to bring its rebels to heel');
