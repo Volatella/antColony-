@@ -17,12 +17,17 @@ function bundle(entry) {
   };
   visit(join(root, entry));
   let js = 'const __mods = {};\n';
+  const done = new Set(); // Phase 135: modules already emitted, to catch an import cycle before it ships
   for (const file of order) {
     let src = readFileSync(file, 'utf8');
     const id = relative(root, file);
     const header = [];
     src = src.replace(/^import\s+\{([^}]*)\}\s+from\s+'([^']+)';\s*$/gm, (_, names, from) => {
       const dep = relative(root, resolve(dirname(file), from));
+      // Phase 135: each module is run in bundle order, so an import of a module not yet run (an import cycle) would
+      // throw at page load ("Cannot destructure property ... of __mods[...]") although node, which resolves cycles
+      // lazily, runs fine. Fail the build instead of shipping a game that will not start.
+      if (!done.has(dep)) throw new Error(`Import cycle: ${id} imports ${dep}, which is not loaded yet in the bundle (it imports ${id}, directly or through other modules). Break the cycle, e.g. by inlining what is needed.`);
       const parts = names.split(',').map(s => s.trim()).filter(Boolean).map(s => s.replace(/\s+as\s+/, ': '));
       header.push(`const { ${parts.join(', ')} } = __mods[${JSON.stringify(dep)}];`);
       return '';
@@ -31,6 +36,7 @@ function bundle(entry) {
     src = src.replace(/^export\s+(async\s+function|function|class|const|let)\s+([A-Za-z_$][\w$]*)/gm, (_, kw, name) => { exports.push(name); return `${kw} ${name}`; });
     src = src.replace(/^export\s+\{([^}]*)\};?\s*$/gm, (_, names) => { exports.push(...names.split(',').map(s => s.trim()).filter(Boolean)); return ''; });
     if (/^\s*(import|export)\s/m.test(src)) throw new Error(`Unsupported import/export form in ${id}`);
+    done.add(id);
     js += `\n// ---- ${id} ----\n__mods[${JSON.stringify(id)}] = (() => {\n${header.join('\n')}\n${src}\nreturn { ${exports.join(', ')} };\n})();\n`;
   }
   return { js, count: order.length };
