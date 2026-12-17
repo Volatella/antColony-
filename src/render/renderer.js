@@ -1148,6 +1148,12 @@ export class Renderer {
     ctx.fillStyle = '#7a5a3a'; ctx.beginPath(); ctx.ellipse(0.85, 0, 0.26, 0.13, 0, 0, 7); ctx.fill(); // the ox
     ctx.restore();
     if (v.kind === 'settlers' || v.kind === 'wedding') { ctx.strokeStyle = v.kind === 'wedding' ? '#f4d03f' : '#ddd'; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 1.1); ctx.stroke(); ctx.fillStyle = v.color; const wv = Math.sin(this.g.tick * 0.15) * 0.06; ctx.beginPath(); ctx.moveTo(x, y - 1.1); ctx.lineTo(x + 0.5, y - 0.98 + wv); ctx.lineTo(x, y - 0.82); ctx.fill(); }
+    if (v.escort) for (const s of [-1, 1]) { // Phase 136: two riders of the escort, one either side of the wagons
+      const rx = x + Math.cos(ang + s * 1.9) * 0.9, ry = y + Math.sin(ang + s * 1.9) * 0.9;
+      ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(rx, ry + 0.08, 0.3, 0.15, ang, 0, 7); ctx.fill();
+      ctx.fillStyle = '#9aa0a6'; ctx.beginPath(); ctx.arc(rx, ry - 0.08, 0.15, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ccc'; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(rx + 0.12, ry - 0.05); ctx.lineTo(rx + 0.12, ry - 0.55); ctx.stroke();
+    }
     if (v.hp < v.maxHp) this.hpBar(ctx, x, y - 0.6, v.hp / v.maxHp);
   }
 
