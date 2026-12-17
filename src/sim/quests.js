@@ -4,7 +4,8 @@ import { addDread } from './dread.js';
 import { addDeed } from './legacy.js';
 import { houseNote } from './market.js';
 import { goWild } from './wild.js';
-import { warBetween } from './settlements.js';
+// Phase 133: warBetween inlined; importing settlements.js here made a circular module load that broke the browser build
+const warBetween = (g, a, b) => (g.realm.wars || []).some(w => (w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id));
 
 // Phase 19: lairs, adventurers and quests. Like everything else, the dungeons come out of what happens:
 // - Lairs (g.lairs): caves in deep rock (a few from the start; miners can break into new ones), barrows (an old

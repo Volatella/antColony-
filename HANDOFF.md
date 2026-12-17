@@ -2842,3 +2842,11 @@ pass before any building body (both in the zoomed-out building layer and the per
   winning watch get "Fought beside the watch of X". The haul goes to the calling town.
 - friends.mjs (seed 8, 16-outlaw camp between Hearthmoor and Halla's Reach): Halla's Reach sends 3, the camp is broken
   in a day, the friends walk home to their own town. A/B vs ab131: identical (such camps are rare before day 50).
+
+## Phase 133: hotfix, the browser build would not start
+
+- Phase 132 made quests.js import warBetween from settlements.js. The node tests pass (ES modules resolve cycles
+  lazily) but the bundled browser build evaluates modules in order and threw "Cannot destructure property
+  'releaseClaims' of __mods['src/sim/colonist.js']" at load: the live game would not start. warBetween is now inlined
+  in quests.js. Same behaviour, no A/B needed. Lesson: run the browser check (scratchpad uicheck.cjs) on every phase
+  that adds an import, not only node smoke.
