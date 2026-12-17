@@ -416,6 +416,9 @@ function ambushed(g, v) {
     if (L) {
       L.loot = L.loot || {};
       for (const [k, n] of goods) L.loot[k] = (L.loot[k] || 0) + Math.floor(n * 0.7);
+      // Phase 137: whose goods they were, so a watch that breaks the camp can say so and send them home (quests.js)
+      const owner = v.kind === 'tribute' ? to : from;
+      (L.plunder || (L.plunder = [])).push({ col: owner.id, day: g.day, goods: Object.fromEntries(goods.map(([k, n]) => [k, Math.floor(n * 0.7)])) });
       g.say(`The plunder is carried off to the outlaws of ${L.name}.`, 'warn', { x: L.x, y: L.y });
     }
   }
