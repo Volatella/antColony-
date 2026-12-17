@@ -217,10 +217,16 @@ function relief(g) {
     if (n < Math.max(10, own * 1.2) && !levy) continue;
     if (g.caravans.some(v => !v.done && v.kind === 'relief' && v.to === col.id)) continue;
     if (g.colonists.some(c => !c.dead && c.lentFrom !== undefined && c.col === col.id)) continue;
-    for (const ally of defenders(g, col)) {
+    // Phase 138: besides allies and lord or vassal, a town that owes this one (its stolen goods were sent home by this
+    // town's watch, quests.js) rides to its aid once, and the debt is paid
+    const friends = defenders(g, col), owing = g.liveColonies().filter(o => o !== col && !friends.includes(o) && o.debts && o.debts[col.id] >= g.day && !warBetween(g, o, col));
+    for (const ally of [...owing, ...friends]) { // a debt is paid first
       if (dist(ally, col) > 140 || ally.alert >= 2 || (ally.lastRelief || -1e9) > g.tick - DAY_TICKS * 2) continue;
       if (levy && [...g.raids.values()].some(r => r.levy && !r.done && r.col === col.id && r.fromCol === ally.id)) continue;
-      if (sendRelief(g, ally, col)) break;
+      if (sendRelief(g, ally, col)) {
+        if (owing.includes(ally)) { delete ally.debts[col.id]; g.say(`${ally.name} has not forgotten who brought its goods home from the outlaws. It pays the debt in riders.`, 'good', { x: ally.cx, y: ally.cy }); }
+        break;
+      }
     }
   }
 }
