@@ -107,6 +107,8 @@ function leave(g) {
 function settle(g, M) {
   let best = null;
   for (const col of towns(g)) if (!best || (M.fav[col.id] || 0) > (M.fav[best.id] || 0)) best = col;
+  if (!best) best = g.colonies[M.at]; // Phase 139: every town in flight (rout) left none to choose: settle where they are
+  if (!best) return gone(g);
   g.say(`${M.name} has sung ${M.songs} times across the realm and is tired of the road. They hang up their lute in ${best.name}, the town they loved best, and will sing only at weddings now.`, 'story', { x: best.cx, y: best.cy });
   const R = g.realm || (g.realm = {});
   R.minstrels = [...(R.minstrels || []), M.name];
