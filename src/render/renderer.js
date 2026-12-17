@@ -2030,6 +2030,7 @@ export class Renderer {
       else if (b.def.beds || b.def.craft) glow(cx, cy, 2.6, 0.7);
       else if (b.type === 'gate') glow(cx, cy, 2.5, 0.6);
     }
+    for (const c of g.colonists) if (c.onWall && !c.dead) glow(c.x, c.y, 3.4, 0.85); // Phase 128: the watch carries torches along the wall-walk
     let nf = 0;
     for (const i of g.fire.burning) { if (++nf > 260) break; const W = g.world.W; glow(i % W + 0.5, ((i / W) | 0) + 0.5, 3, 0.6); }
     for (const f2 of g.fx) if ((f2.type === 'boom' || f2.type === 'lightning') && f2.life > 0) glow(f2.x + 0.5, f2.y + 0.5, 6, f2.life / f2.max);

@@ -699,6 +699,10 @@ export class Game {
     if (this.tick % 30 === 15) this.checkFallen();
     if (this.tick % 100 === 61) afterTheFall(this); // Phase 121: a new people comes after the fall
     if (this.tick % DAY_TICKS === Math.floor(DAY_TICKS * 0.66)) this.huntTold(); // Phase 126
+    if (this.tick % 150 === 75 && this.isNight()) { // Phase 128: who keeps the night watch (on the wall-walk or in a tower); dread.js eases fear by it
+      const n = new Map(); for (const c of this.colonists) if (!c.dead && !c.gone && (c.onWall || (c.task && c.task.type === 'garrison'))) n.set(c.col, (n.get(c.col) || 0) + 1);
+      for (const col of this.colonies) if (col.alive) { col.nwSum = (col.nwSum || 0) + (n.get(col.id) || 0); col.nwN = (col.nwN || 0) + 1; }
+    }
     this.use(this.colonies[this.focus] && this.colonies[this.focus].alive ? this.colonies[this.focus] : this.capital);
   }
 

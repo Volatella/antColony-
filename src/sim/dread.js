@@ -487,9 +487,12 @@ function dawn(g) {
     if (heaped.length) { const n = heaped.reduce((s, P) => s + P.bodies.length, 0); for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, 'The stench of the unburied dead', -Math.min(10, 2 + n), DAY_TICKS - 40); addDread(col, Math.min(8, n)); }
     const chapels = [...g.buildings.values()].filter(b => b.col === col.id && b.type === 'chapel' && b.built).length;
     col.chapels = chapels;
-    addDread(col, Math.min(10, lying * 1.2) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2) - Math.min(2, chapels) * 3);
+    // Phase 128: a town that keeps a watch on its walls through the night sleeps easier (game.js samples it)
+    const watch = col.nwN ? col.nwSum / col.nwN : 0; col.nightWatch = watch; col.nwSum = col.nwN = 0;
+    addDread(col, Math.min(10, lying * 1.2) - 6 - Math.min(4, (col.monuments || 0) * 1.5) - (col.alert ? 0 : 2) - Math.min(2, chapels) * 3 - Math.min(5, watch * 0.7));
     const D = col.dread || 0;
     if (D >= 25) for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, D >= 70 ? 'Terror of the night' : D >= 45 ? 'Dread of the dark' : 'Uneasy nights', -Math.round(D / 12), DAY_TICKS - 40);
+    if (D >= 25 && watch >= 3) for (const c of g.colonists) if (!c.dead && c.col === col.id && c.role !== 'soldier') g.addThought(c, 'Torches on the walls all night', Math.min(4, Math.round(watch / 2)), DAY_TICKS - 40);
     if (D >= 70 && !col.dreadSaid) { col.dreadSaid = true; g.say(`A terror has settled on ${col.name}. Doors are barred at dusk, and no one goes out after dark if they can help it.`, 'warn', { x: col.cx, y: col.cy }); }
     if (D < 40) col.dreadSaid = false;
   }
