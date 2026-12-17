@@ -2813,3 +2813,11 @@ pass before any building body (both in the zoomed-out building layer and the per
 - ui.js town panel: rows like "Towers / walls / gates" were cut short ("Barracks / infirmary / s..."). Those rows now
   have one short label (Defences, Dwellings, Garrison, Engines, Learning, trade) and a named value built by tally()
   ("5 towers · 40 walls · 3 gates", zeros left out, "none" when empty). Pairs read "2 · 18". UI only, no A/B.
+
+## Phase 130: the watch marches under its banner
+
+- renderer.js drawColonist: a posse member (quest task whose q.posse) carries a pennant in its town's colour (col.color),
+  seen from zoom 4 up; the first of the party carries a taller one and the label "The watch of X" (bold, dark outline,
+  zoom 6 up). Ordinary adventurers keep their small red pennant at zoom 9 up.
+- ui.js town panel: the quest row reads "The watch" for a posse, with the camp's outlaws left and "fighting at the camp"
+  for the delve stage. Drawing and panel only, no A/B.
