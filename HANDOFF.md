@@ -2751,3 +2751,22 @@ pass before any building body (both in the zoomed-out building layer and the per
   (8 + 7 per outlaw, as outlaw.js daily). Own chronicle lines for call-out, attack, win/loss and homecoming.
 - Scenario (posse.mjs, seeds 21 and 5, 12-outlaw camp 41 tiles out): the watch gathers on day 12, breaks the camp
   the same or next day (one man lost in seed 5) and comes home with its food. A/B 32 seeds day 50 vs ab122: +0.6 (se 2.8).
+
+## Phase 125: the long game holds (chosen: a long check to day 120 after Phase 124)
+
+- Long check, 6 seeds to day 120 (long120.mjs in the scratchpad, logs l124_*/l125*_*): Phase 124 realms collapsed late
+  (seed 8: 588 people at day 120 on Phase 119, 21 on Phase 124; seed 3 22, seed 33 4). Seed 8 bisect: Phase 119 444 at
+  day 90, Phases 120/121 107, Phase 124 70. Two loops: (1) the undead rising faster since Phase 120; (2) since Phase
+  122 every deserter (117 in 40 days in seed 8) joined an outlaw camp, so camps grew to 40-108 outlaws, raided and
+  robbed, and more people despaired. Posses (Phase 124) almost never went out: towns in long games are nearly always
+  at alert 1, and postQuests skipped any town with an alert.
+- colonist.js desert: 65% of the hopeless walk to the nearest other living town (pop 15+, not on alert, within 220)
+  for a fresh start (the 'move' task, +10 thought); the rest go to an outlaw camp as before.
+- outlaw.js: a camp holds at most 16 (CAMP_MAX); a full camp is passed over (deserters and broken hosts go to another
+  or make a new one); drifters only join camps under 12.
+- quests.js: a town still on alert 1 sends its watch against a big camp (only a posse; adventurers wait for quiet);
+  any town of 24+ within 110 of a camp of 8+ can send it, not only the nearest.
+- dread.js rise: corpse age factor 1 + min(2, lain*0.4) (was min(4, lain*0.6)); enemy corpses 0.3 (was 0.5).
+- Results at day 120: seed 3 22 -> 255, seed 8 21 -> 373 (day 100), seed 13 258 -> 426, seed 21 153 -> 16 (an undead
+  spiral either way: it was 0 in another variant), seed 27 48 -> 42, seed 33 4 -> 36. Camps stop at 16.
+  A/B 32 seeds day 50 vs ab124: +4.4 (se 11.7). (A first version that let every quest leave a watchful town: -20.)

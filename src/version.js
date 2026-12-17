@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 124;
+export const PHASE = 125;
 export const NEW = [
+  'Long games hold together better: most people who lose all hope move to another town instead of joining the outlaws, camps hold at most 16, the watch goes out against big camps even when the town is watchful, and the dead rise a little less eagerly',
   'Towns call out their watch to break big outlaw camps (8+ outlaws) nearby, and you can watch the fight at the camp',
   'Outlaw camps grow on the map as survivors and deserters gather in them: more shelters, a wider stockade, outlaws round the fire, and a count on the label',
   'Broken raiders no longer vanish off the edge of the map: they fall back to an outlaw camp, ruin or den and raid again from there',
