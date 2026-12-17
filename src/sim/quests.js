@@ -250,10 +250,18 @@ function postQuests(g) {
     if (g.tick - (col.questAt || -1e9) < DAY_TICKS * 3) continue;
     const pop = g.popOf(col); if (pop < 16) continue;
     let best = null, bs = 0;
+    // Phase 124: a robber camp grown big (8+ outlaws, often a broken host fallen back to it, outlaw.js) near a town is
+    // no secret for long, and the town calls out its own watch to break it rather than wait on adventurers
+    for (const L of g.lairs) {
+      if (L.kind !== 'camp' || L.cleared || L.found || (L.outlaws || []).length < 8 || nearestTown(g, L.x, L.y) !== col) continue;
+      L.found = true;
+      g.say(`Word comes to ${col.name} of a robber camp in ${L.name}, ${L.outlaws.length} strong and growing.`, 'warn', { x: L.x, y: L.y });
+    }
     for (const L of g.lairs) {
       if (!L.found || L.cleared || g.quests.some(q => q.lair === L.id && q.stage !== 'done') || (col.cult && col.cult.pact && col.cult.lair === L.id)) continue;
       const d = Math.hypot(L.x - col.cx, L.y - col.cy); if (d > 110) continue;
-      const threat = L.danger >= 40 && nearestTown(g, L.x, L.y) === col ? L.danger : 0;
+      const big = L.kind === 'camp' && (L.outlaws || []).length >= 8 && nearestTown(g, L.x, L.y) === col;
+      const threat = big ? 80 + L.outlaws.length * 4 : L.danger >= 40 && nearestTown(g, L.x, L.y) === col ? L.danger : 0;
       const greed = (L.relic ? 30 : 0) + Object.values(L.loot).reduce((a, b) => a + b, 0) / 8;
       const s = (threat * 1.5 + greed) / (1 + d / 40);
       if (s > bs && s > 12) { bs = s; best = L; }
@@ -262,22 +270,25 @@ function postQuests(g) {
     const people = g.colonists.filter(c => c.col === col.id && !c.dead && !c.gone && c.age >= 16 && c.age < 56 && c.hp > c.maxHp * 0.7 && c.id !== col.stewardId && !c.sick && !busy(g, c));
     const score = c => c.skills.combat * 1.5 + (c.role === 'soldier' ? 6 : 0) + (c.traits.includes('brave') ? 5 : 0) + (c.hero ? 12 : 0) + (c.kills || 0) / 3 + (c.quests || 0) * 3 + (c.mood < 40 && c.age < 30 ? 3 : 0) + g.rng.range(0, 4);
     people.sort((a, b) => score(b) - score(a));
-    const size = Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
-    if (size < 3 || people.length < size) continue;
+    const posse = best.kind === 'camp' && (best.outlaws || []).length >= 8;
+    const size = posse ? Math.min(8, 4 + Math.floor(best.outlaws.length / 3), Math.floor(pop * 0.2))
+      : Math.min(Math.max(3, Math.min(6, 3 + Math.floor(best.danger / 30))), Math.floor(pop * 0.15));
+    if (size < (posse ? 4 : 3) || people.length < size) continue;
     const party = people.slice(0, size);
     const inn = [...g.buildings.values()].find(b => b.type === 'inn' && b.built && b.col === col.id);
     const keep = col.keepId ? g.buildings.get(col.keepId) : null;
     const mx = inn ? inn.x + 1 : keep ? keep.x + 1 : col.cx, my = inn ? inn.y + 3 : keep ? keep.y + 4 : col.cy + 3;
     // a sellsword drinking at the inn signs on
-    if (inn && g.rng.chance(0.5)) g.within(col, () => {
+    if (inn && !posse && g.rng.chance(0.5)) g.within(col, () => {
       const s = g.spawnColonist(inn.x + 1, inn.y + 2.5, { age: g.rng.range(22, 40) });
       if (s) { s.role = 'soldier'; s.skills.combat = Math.max(s.skills.combat, 9); party.push(s); g.say(`${s.name}, a sellsword drinking at ${inn.name}, signs on with them for a share.`, 'info', { x: inn.x, y: inn.y }); }
     });
-    const q = { id: g.nextId++, col: col.id, lair: best.id, party: party.map(c => c.id), stage: 'gather', mx: Math.round(mx), my: Math.round(my), since: g.tick, round: 0, haul: null, lost: [] };
+    const q = { id: g.nextId++, col: col.id, lair: best.id, party: party.map(c => c.id), stage: 'gather', mx: Math.round(mx), my: Math.round(my), since: g.tick, round: 0, haul: null, lost: [], posse };
     g.quests.push(q); col.questAt = g.tick;
     for (const c of party) { if (c.inside) c.inside = null; c.task = { type: 'quest', q: q.id, t: 0 }; c.path = null; }
     const why = best.danger >= 40 && nearestTown(g, best.x, best.y) === col ? `to put an end to what comes out of ${best.name}` : `to seek what lies in ${best.name}${best.relic ? ' (they say ' + best.relic + ' is down there)' : ''}`;
-    g.say(`${party.map(c => c.name.split(' ')[0]).join(', ')} of ${col.name} take up arms ${why}. They gather ${inn ? 'at ' + inn.name : 'in the square'}.`, 'story', { x: q.mx, y: q.my });
+    if (posse) g.say(`${col.name} calls out its watch to break the outlaw camp in ${best.name}: ${party.map(c => c.name.split(' ')[0]).join(', ')} gather ${inn ? 'at ' + inn.name : 'in the square'}.`, 'story', { x: q.mx, y: q.my });
+    else g.say(`${party.map(c => c.name.split(' ')[0]).join(', ')} of ${col.name} take up arms ${why}. They gather ${inn ? 'at ' + inn.name : 'in the square'}.`, 'story', { x: q.mx, y: q.my });
   }
 }
 
@@ -310,14 +321,19 @@ function stepQuest(g, q) {
     const there = party.filter(c => Math.hypot(c.x - L.x, c.y - L.y) < 3).length;
     if (there >= party.length || (t > 900 && there >= 2)) {
       q.stage = 'delve'; q.since = g.tick; q.round = 0;
-      for (const c of party) { c.delving = q.id; c.x = L.x; c.y = L.y; c.path = null; c.hunger = Math.max(c.hunger, 60); }
-      g.say(`The party from ${col.name} lights torches and goes down into ${L.name}.`, 'story', { x: L.x, y: L.y });
+      if (q.posse) { // the watch fights in the open, round the camp's fires, where it can be seen
+        for (const c of party) { c.path = null; c.hunger = Math.max(c.hunger, 60); }
+        g.say(`The watch of ${col.name} falls on the camp in ${L.name}.`, 'story', { x: L.x, y: L.y });
+      } else {
+        for (const c of party) { c.delving = q.id; c.x = L.x; c.y = L.y; c.path = null; c.hunger = Math.max(c.hunger, 60); }
+        g.say(`The party from ${col.name} lights torches and goes down into ${L.name}.`, 'story', { x: L.x, y: L.y });
+      }
       L.found = true;
     } else if (t > 3000) return end(`The party bound for ${L.name} loses its way and turns back.`, 'info');
     return;
   }
   if (q.stage === 'delve') {
-    if (t < (q.round + 1) * 70) return;
+    if (t < (q.round + 1) * (q.posse ? 160 : 70)) return; // Phase 124: a fight in the open is slower, and seen
     q.round++;
     const P = party.reduce((a, c) => a + power(c), 0), D = 20 + L.danger * 2.2 + (L.kind === 'cave' ? 15 : 0) + (L.wyrm && g.wyrm && g.wyrm.state !== 'raid' ? g.wyrm.hp / 8 : 0); // the wyrm at home (wyrm.js)
     // each round: someone may fall; the lair is pushed back
@@ -333,7 +349,11 @@ function stepQuest(g, q) {
         }
       }
     }
-    L.danger = Math.max(0, L.danger - P / 18);
+    if (q.posse) { // outlaws cut down or scattered each round; the camp's strength is its numbers (outlaw.js daily)
+      const k = Math.min(L.outlaws.length, Math.max(1, Math.round(P / 70)));
+      L.outlaws.splice(0, k); L.danger = L.outlaws.length ? 8 + L.outlaws.length * 7 : 0;
+      g.addFx('chip', L.x, L.y, 12);
+    } else L.danger = Math.max(0, L.danger - P / 18);
     const alive = party.filter(c => !c.dead);
     const broken = alive.length < 2 || alive.reduce((a, c) => a + c.hp / c.maxHp, 0) / alive.length < 0.35;
     if (L.danger <= 0 || broken || q.round >= 9) {
@@ -350,8 +370,9 @@ function stepQuest(g, q) {
       } else q.haul = g.rng.chance(0.4) ? Object.fromEntries(Object.entries(L.loot).map(([k, v]) => [k, Math.floor(v * 0.25)])) : null;
       q.won = won; q.stage = 'return'; q.since = g.tick;
       for (const c of alive) { c.delving = 0; c.x = L.x + g.rng.range(-1, 1); c.y = L.y + g.rng.range(-1, 1); g.unstick(c); }
-      const lost = q.lost.length ? ` ${q.lost.join(', ')} ${q.lost.length > 1 ? 'do' : 'does'} not come up.` : '';
-      g.say(won ? `The party from ${col.name} comes up out of ${L.name} into the daylight. It is quiet down there now.${lost}` : `The party from ${col.name} flees ${L.name}, beaten.${lost}`, won ? 'good' : 'bad', { x: L.x, y: L.y });
+      const lost = q.lost.length ? ` ${q.lost.join(', ')} ${q.posse ? (q.lost.length > 1 ? 'fall' : 'falls') + ' in the fight' : (q.lost.length > 1 ? 'do' : 'does') + ' not come up'}.` : '';
+      if (q.posse) g.say(won ? `The watch of ${col.name} breaks the camp in ${L.name} and burns its shelters. The roads are safer.${lost}` : `The watch of ${col.name} is beaten back from ${L.name}.${lost}`, won ? 'good' : 'bad', { x: L.x, y: L.y });
+      else g.say(won ? `The party from ${col.name} comes up out of ${L.name} into the daylight. It is quiet down there now.${lost}` : `The party from ${col.name} flees ${L.name}, beaten.${lost}`, won ? 'good' : 'bad', { x: L.x, y: L.y });
     }
     return;
   }
@@ -376,7 +397,7 @@ function stepQuest(g, q) {
         for (const c of g.colonists) if (!c.dead && c.col === col.id) g.addThought(c, `${L.name} is cleared`, 6, DAY_TICKS * 2);
         addDread(col, -8);
       }
-      if (got.length) g.say(`The adventurers of ${col.name} are home${q.won ? ' in triumph' : ''}, with ${got.join(', ')}.`, 'info', { x: col.cx, y: col.cy });
+      if (got.length) g.say(`The ${q.posse ? 'watch' : 'adventurers'} of ${col.name} ${q.posse ? 'is' : 'are'} home${q.won ? ' in triumph' : ''}, with ${got.join(', ')}.`, 'info', { x: col.cx, y: col.cy });
       return end(null);
     }
   }
