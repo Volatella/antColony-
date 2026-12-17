@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 127;
+export const PHASE = 128;
 export const NEW = [
+  'A town that keeps a night watch in its towers and on its walls is less afraid of the dark, and the watch carries torches along the wall-walk',
   'Heaps of dead outside the walls are burned where they lie, the whole heap on one fire, instead of carried off one by one',
   'At dusk the chronicle tells how many of the dead each town hunted down that day, and a town fighting back takes heart',
   'Long games hold together better: most people who lose all hope move to another town instead of joining the outlaws, camps hold at most 16, the watch goes out against big camps even when the town is watchful, and the dead rise a little less eagerly',

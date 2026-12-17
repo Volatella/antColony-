@@ -2795,3 +2795,13 @@ pass before any building body (both in the zoomed-out building layer and the per
   pyreTask: bodies in a heap near the town (piles, cached every 60 ticks) are burned at once, whatever their age.
 - Check: the test heap now goes in 0.66 days on one fire. A/B 32 seeds day 50 vs ab126: +10.5 (se 6.0); heaps per
   realm 0.4 (was 0.9).
+
+## Phase 128: the night watch (chosen after Phase 127)
+
+- "Terror of the night" (col.dread >= 70) was the second mood drain in a spiral, and nothing a town did on its walls
+  eased it. game.js: every 150 ticks at night, count each town's people on the wall-walk (c.onWall) or in a tower
+  (task 'garrison'); dread.js daily: the night's average (col.nightWatch) takes min(5, 0.7 a watcher) off dread, and
+  while dread is 25+ a watch of 3+ gives non-soldiers "The watch kept the walls all night" (+watch/2, max 4).
+  renderer.js drawLighting: anyone on the wall-walk after dark carries a torch (glow 3.4).
+- Most of the night watch is in the towers (soldiers sleep rather than walk the wall at night). Check from the day-75
+  save: Eldermoor kept ~3 on watch and its dread fell to 17 (19 without). A/B 32 seeds day 50 vs ab127: +1.7 (se 4.9).
