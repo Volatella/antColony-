@@ -1,7 +1,8 @@
 // What the build carries, shown under the start screen's Begin button (updater.js) so a player can tell which
 // changes are in the game they are playing. Bump PHASE and rewrite NEW with each merged batch.
-export const PHASE = 138;
+export const PHASE = 139;
 export const NEW = [
+  "Vassals now say why they are unhappy, a lord may remit the tribute to calm them, and a rare crash is fixed",
   "A town whose stolen goods were sent home owes its rescuer: if the rescuer is besieged, it rides to its aid",
   "A watch that breaks an outlaw camp sends goods stolen from another town's wagons home to that town, which remembers it",
   "Wagons plundered on the road: the goods go to the outlaws' camp, and the next caravans on that road ride under guard",
