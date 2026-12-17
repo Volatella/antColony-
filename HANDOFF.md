@@ -2805,3 +2805,11 @@ pass before any building body (both in the zoomed-out building layer and the per
   renderer.js drawLighting: anyone on the wall-walk after dark carries a torch (glow 3.4).
 - Most of the night watch is in the towers (soldiers sleep rather than walk the wall at night). Check from the day-75
   save: Eldermoor kept ~3 on watch and its dread fell to 17 (19 without). A/B 32 seeds day 50 vs ab127: +1.7 (se 4.9).
+
+## Phase 129: whole-game browser check; town panel counts named
+
+- Browser sweep after Phases 122-128 (start, 8x for ~25 s, all three tabs, browser save then load): no console or page
+  errors, the load restores the same day and people.
+- ui.js town panel: rows like "Towers / walls / gates" were cut short ("Barracks / infirmary / s..."). Those rows now
+  have one short label (Defences, Dwellings, Garrison, Engines, Learning, trade) and a named value built by tally()
+  ("5 towers · 40 walls · 3 gates", zeros left out, "none" when empty). Pairs read "2 · 18". UI only, no A/B.
