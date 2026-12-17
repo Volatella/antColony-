@@ -2865,3 +2865,15 @@ pass before any building body (both in the zoomed-out building layer and the per
   with "Import cycle: A imports B, which is not loaded yet ..." instead of producing a page that throws at load. The
   Pages workflow runs the build before deploying, so such a bundle can no longer go live. Checked by putting the
   Phase 132 import back in a scratch copy: the build stops and names settlements.js and colonist.js.
+
+## Phase 136: bad roads, guarded wagons
+
+- Check (six long-game logs to day 150): 18-46 caravans sold per world, 2-6 plundered: trade works, about 1 in 10 lost.
+- settlements.js ambushed(): the road is remembered (g.realm.badRoads[minId:maxId] = day), and a plundered caravan's
+  goods (70%) go into the loot of the nearest uncleared outlaw camp within 60 tiles ("The plunder is carried off to the
+  outlaws of X"), so a watch that breaks the camp brings them home (quests.js haul).
+- send(): a trade or tribute caravan on a road plundered within 10 days goes under guard: v.escort, hp 150 (was 60),
+  one chronicle line. renderer drawCaravan draws two riders flanking the wagons. Weddings, relief and settlers are
+  made elsewhere and are not escorted.
+- caravan.mjs (seed 8): a stone caravan plundered day 37, 77 stone into the Hanged Oak's loot; the next tribute caravan
+  on that road (day 39) goes under guard with 150 hp. A/B vs ab132: identical (plunder is rare before day 50).
