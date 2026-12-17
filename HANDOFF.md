@@ -2888,3 +2888,15 @@ pass before any building body (both in the zoomed-out building layer and the per
   not import settlements.js (Phase 133/135), so the relation key is written inline.
 - rescue.mjs (seed 8): Hearthmoor's watch breaks the Hanged Oak and sends 77 stone home to Appledown (relation 70 -> 79);
   with its own wagons' goods the chronicle names them. A/B vs ab136: identical.
+
+## Phase 138: a debt of gratitude
+
+- Found: relief columns (diplomacy.js relief) come only from defenders(): sworn allies and lord or vassal. A good
+  relation alone (Phase 137's +10) never brought riders.
+- quests.js: a town whose stolen goods a watch sends home gets o.debts[rescuer] = day + 40.
+- diplomacy.js relief(): towns owing the besieged town (debt live, not at war) are tried before its allies; one that
+  sends riders pays the debt (deleted) with a chronicle line. One relief at a time still holds.
+- debt.mjs (seed 8, a debt set by hand from Appledown to Halla's Reach, sieges loosed on Halla's Reach; the harness keeps
+  Appledown calm and garrisoned because the test sieges otherwise struck it too): Appledown sends 4 riders on the first
+  day and the debt is cleared. Rare in natural play (needs a plunder, a camp broken by a non-ally, then a siege within
+  40 days). A/B vs ab137: identical.
